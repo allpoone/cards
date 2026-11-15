@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>관리자 화면 미리보기(검증용)</title>
+<meta name="theme-color" content="#07080b" />
+<link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="styles.css?v=202611160148" />
+<link rel="stylesheet" href="admin.css?v=202611160148" />
+</head>
+<body class="admin-body">
+
+<!-- DB 연동 전 테스트 모드 안내 -->
+<div class="demo-banner" id="demoBanner" hidden>
+  <span class="demo-banner__tag">TEST</span>
+  <span id="demoBannerText">DB 연동 전 테스트 모드입니다. 주문은 이 브라우저에만 저장됩니다.</span>
+</div>
+
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="index.html">
+      <img class="brand__logo" src="logo-160.png" alt="ALL PO ONE 로고" width="40" height="40" decoding="async" />
+      <span class="brand__text">
+        <strong>ALL PO ONE</strong>
+        <small>주문 · 재고 관리</small>
+      </span>
+    </a>
+    <div class="header-actions">
+      <span class="whoami" id="whoami" hidden></span>
+      <a class="btn btn--ghost btn--sm" href="index.html">사이트로</a>
+      <button class="btn btn--ghost btn--sm" type="button" id="logoutBtn" hidden>로그아웃</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap admin-main">
+
+  <!-- ── 잠금 화면 ─────────────────────────────────────── -->
+  <section class="lock" id="adminLock">
+    <div class="lock__card">
+      <p class="lock__eyebrow">OWNER ONLY</p>
+      <h1 class="lock__title">사장님 페이지</h1>
+      <p class="lock__desc" id="lockDesc">주문 확인 · 입금 처리 · 재고 수정은 관리자 계정으로 로그인해야 합니다.</p>
+
+      <form id="loginForm" class="lock__form" novalidate>
+        <label class="lock__label" for="adminEmail">관리자 이메일</label>
+        <input
+          id="adminEmail"
+          class="lock__input"
+          type="email"
+          inputmode="email"
+          autocomplete="username"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="name@example.com"
+          aria-describedby="lockError"
+        />
+        <label class="lock__label" for="adminPassword">비밀번호</label>
+        <input
+          id="adminPassword"
+          class="lock__input"
+          type="password"
+          autocomplete="current-password"
+          placeholder="비밀번호"
+          aria-describedby="lockError"
+        />
+        <p class="lock__error" id="lockError" role="alert" hidden></p>
+        <button class="btn btn--gold btn--block" type="submit" id="loginBtn">로그인</button>
+      </form>
+
+      <!-- 테스트 모드(DB 연동 전) 전용 -->
+      <div class="lock__demo" id="demoLock" hidden>
+        <p class="lock__desc">DB 연동 전 테스트 모드입니다. 로그인 없이 이 브라우저에만 저장된 주문을 처리해 볼 수 있습니다.</p>
+        <button class="btn btn--gold btn--block" type="button" id="demoOpenBtn">테스트 모드로 열기</button>
+      </div>
+
+      <button class="btn btn--ghost btn--block lock__logout" type="button" id="logoutInline" hidden>다른 계정으로 로그인</button>
+
+      <p class="lock__hint" id="lockHint">관리자 계정은 Supabase Authentication 에 등록된 이메일 계정이며, 관리자 권한(<code>role: admin</code>)이 있는 계정만 열 수 있습니다.</p>
+      <p class="lock__warn">비밀번호는 사이트 코드에 저장하지 않습니다. 로그인 상태는 이 브라우저에 안전하게 보관되며, [로그아웃]을 누르면 즉시 해제됩니다.</p>
+    </div>
+  </section>
+
+  <!-- ── 관리 화면 ─────────────────────────────────────── -->
+  <div id="adminApp" hidden>
+
+    <section class="admin-stats" aria-label="요약">
+      <div class="admin-stat">
+        <span class="admin-stat__label">입금대기</span>
+        <strong id="statPending">0</strong>
+      </div>
+      <div class="admin-stat">
+        <span class="admin-stat__label">입금완료</span>
+        <strong id="statPaid">0</strong>
+      </div>
+      <div class="admin-stat">
+        <span class="admin-stat__label">발송완료</span>
+        <strong id="statShipped">0</strong>
+      </div>
+      <div class="admin-stat admin-stat--money">
+        <span class="admin-stat__label">입금 확인 매출</span>
+        <strong id="statRevenue">₩0</strong>
+      </div>
+    </section>
+
+    <section class="panel" id="settingsPanel">
+      <header class="panel__head">
+        <div>
+          <h2 class="panel__title">주문 설정</h2>
+          <p class="panel__desc">손님이 로그인 없이 주문할 수 있는지 정합니다. 바꾸면 손님 화면에 바로 적용됩니다.</p>
+        </div>
+      </header>
+      <div class="set-row">
+        <div class="set-row__text">
+          <b id="requireLoginTitle">비로그인(게스트) 주문 허용</b>
+          <p id="requireLoginDesc">지금은 누구나 로그인 없이 주문할 수 있습니다. 회원만 주문하게 하려면 스위치를 켜세요.</p>
+        </div>
+        <button class="switch" type="button" id="requireLoginSwitch" role="switch" aria-checked="false" aria-labelledby="requireLoginTitle" disabled>
+          <span class="switch__knob" aria-hidden="true"></span>
+          <span class="switch__state" id="requireLoginState">OFF</span>
+        </button>
+      </div>
+      <p class="set-hint" id="requireLoginHint" hidden></p>
+    </section>
+
+    <section class="panel" id="ordersPanel">
+      <header class="panel__head">
+        <div>
+          <h2 class="panel__title">주문 관리</h2>
+          <p class="panel__desc">입금이 확인되면 [입금확인 완료], 발송하면 [발송완료]를 눌러 주세요. 미입금 취소는 재고를 자동 복구합니다.</p>
+        </div>
+        <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
+      </header>
+
+      <div class="filters filters--admin" role="group" aria-label="주문 상태 필터">
+        <div class="chips" id="orderFilter">
+          <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
+          <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
+          <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
+          <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
+          <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
+        </div>
+      </div>
+
+      <div class="aorder-list" id="orderList"></div>
+      <div class="admin-empty" id="orderEmpty" hidden>
+        <p>아직 주문이 없습니다.</p>
+        <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
+      </div>
+    </section>
+
+    <section class="panel" id="eventPanel">
+      <header class="panel__head">
+        <div>
+          <h2 class="panel__title">자동 입금 확인 로그</h2>
+          <p class="panel__desc">은행 입금 알림(MacroDroid)으로 자동 처리된 결과입니다. <b>ambiguous</b>(동명이인·같은 금액 2건 이상)·<b>unmatched</b>(금액·입금자명 불일치)는 자동 확정하지 않으니 주문 관리에서 직접 확인해 주세요.</p>
+        </div>
+        <button class="btn btn--ghost btn--sm" type="button" id="eventReloadBtn">로그 새로고침</button>
+      </header>
+      <div class="event-list" id="eventList"></div>
+      <p class="admin-empty__desc" id="eventHint" hidden></p>
+    </section>
+
+    <section class="panel" id="stockPanel">
+      <header class="panel__head">
+        <div>
+          <h2 class="panel__title">상품 관리</h2>
+          <p class="panel__desc">상품명·가격·재고·사진을 고치고 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 재고가 0이면 자동 품절 처리됩니다.</p>
+        </div>
+        <div class="panel__actions">
+          <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="stockReloadBtn">새로고침</button>
+        </div>
+      </header>
+      <div class="new-product" id="newProductForm" hidden></div>
+      <div class="stock-list" id="stockList"></div>
+    </section>
+
+    <p class="admin-foot">
+      주문 상태: <b>입금대기</b> → <b>입금완료</b> → <b>발송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
+    </p>
+  </div>
+</main>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+var SITE_CONFIG = { shopName: "ALL PO ONE", supabaseUrl: "", supabaseAnonKey: "" };
+var PRODUCTS = [
+  { id: "box-terastal-festival-jp", type: "box", game: "pokemon", name: "테라스탈 페스티벌 ex 박스",
+    series: "테라스탈 페스티벌 ex", setCode: "SV8a", language: "JP", shrink: "O",
+    stock: 4, remaining: 4, price: 320000, status: "available", c1: "#1a1040", c2: "#7c3aed", accent: "#c4b5fd", glyph: "💎" },
+  { id: "oripa-op05-jp", type: "oripa", game: "onepiece", name: "OP-05 오리파", series: "새 시대의 주인공",
+    language: "JP", stock: 7, price: 19900, status: "low", c1: "#5c0f14", c2: "#ef4444", accent: "#fca5a5", glyph: "🎰" }
+];
+</script>
+<script src="store.js?v=202611160148"></script>
+<script src="admin.js?v=202611160148"></script>
+</body>
+</html>
