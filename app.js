@@ -477,8 +477,8 @@
       '<span class="art__holo"></span>' +
       '<span class="art__sheen"></span>' +
       '<span class="art__frame"></span>' +
-      '<span class="art__glyph" aria-hidden="true">' + esc(p.glyph || "📦") + "</span>" +
-      '<span class="art__label">' + esc(p.name) + "</span>" +
+      /* 사진이 없는 카드에만 이름을 아트 안에 크게 — 사진 카드는 사진 위에 이름을 겹치지 않습니다 */
+      (p.image ? "" : '<span class="art__label">' + esc(p.name) + "</span>") +
       '<span class="art__tags">' +
       '<span class="art__game" data-game="' + esc(p.game) + '">' + esc(GAME_LABEL[p.game] || "") + "</span>" +
       (p.sample ? '<span class="art__sample">SAMPLE</span>' : "") +
@@ -676,7 +676,6 @@
       (p.image
         ? '<img class="art__img" src="' + esc(p.image) + '" alt="' + esc(p.name) + ' 사진" />'
         : '<span class="art__noise"></span><span class="art__holo" style="opacity:.7"></span><span class="art__frame"></span>') +
-      '<span class="art__glyph" aria-hidden="true">' + esc(p.glyph || "📦") + "</span>" +
       "</div></div>" +
       '<div class="detail__info">' +
       '<div class="detail__kind">' +
