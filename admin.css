@@ -849,3 +849,100 @@
 #blockPanel .block-form,
 #kakaoPanel { margin-top: 0; }
 #kakaoPanel { margin-top: 14px; }
+
+/* ── 카드결제 등급별 기본 적립률 ───────────────────────── */
+#cardBaseRow { margin-top: 12px; }
+.rate-grades__title { display: block; font-size: 0.86rem; font-weight: 800; }
+.rate-grades__desc { margin: 4px 0 10px; font-size: 0.72rem; line-height: 1.55; color: var(--text-faint); }
+.rate-grades__list { display: grid; gap: 7px; }
+.rate-grade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.22);
+}
+.rate-grade .rate-edit input { width: 78px; }
+.rate-grades__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.rate-grades__foot span { font-size: 0.72rem; color: var(--text-faint); }
+
+/* ── 회원등급 배지 ────────────────────────────────────── */
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.grade-badge i { font-style: normal; font-size: 0.6rem; opacity: 0.9; }
+.grade-badge[data-grade="bronze"] { color: #f0bd8e; border-color: rgba(200, 130, 70, 0.45); background: rgba(200, 130, 70, 0.15); }
+.grade-badge[data-grade="silver"] { color: #e4eaf2; border-color: rgba(200, 212, 226, 0.45); background: rgba(200, 212, 226, 0.15); }
+.grade-badge[data-grade="gold"] { color: #ffe08a; border-color: rgba(255, 208, 120, 0.5); background: rgba(255, 208, 120, 0.16); }
+.grade-badge[data-grade="diamond"] { color: #9fd8ff; border-color: rgba(96, 176, 255, 0.5); background: rgba(96, 176, 255, 0.16); }
+.grade-badge[data-grade="red_diamond"] { color: #ff9a9a; border-color: rgba(255, 90, 90, 0.55); background: rgba(255, 60, 60, 0.2); }
+
+/* ── 회원 카드: 등급 · 카드결제 개별 적립률 ───────────── */
+.memprow__grade,
+.memprow__cardrate {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 13px 10px;
+}
+.memprow__pick { display: flex; flex-direction: column; gap: 5px; flex: 1 1 150px; min-width: 0; }
+.memprow__label { font-size: 0.68rem; font-weight: 700; color: var(--text-faint); }
+.memprow__pick select {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.memprow__pick select:focus { border-color: var(--gold); outline: none; }
+.memprow__pick select:disabled,
+.memprow__cardrate .rate-edit input:disabled { opacity: 0.5; }
+.memprow__tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 192, 122, 0.45);
+  background: rgba(227, 192, 122, 0.14);
+  color: var(--gold-soft);
+  font-size: 0.6rem;
+  font-style: normal;
+  font-weight: 800;
+}
+.memprow__rate-hint { font-size: 0.68rem; color: var(--text-faint); padding-bottom: 10px; }
+.memprow__note {
+  margin: 0;
+  padding: 0 13px 10px;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+.memprow__note b { color: var(--gold-soft); font-weight: 800; }

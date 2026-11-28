@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202611282253" />
-<link rel="stylesheet" href="admin.css?v=202611282253" />
+<link rel="stylesheet" href="styles.css?v=202611282327" />
+<link rel="stylesheet" href="admin.css?v=202611282327" />
 </head>
 <body class="admin-body">
 
@@ -213,41 +213,6 @@
     <!-- ── 3. 회원 적립금 ────────────────────────────── -->
     <div class="admin-pane" data-admin-pane="members" hidden>
 
-      <section class="panel" id="ratePanel">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">기본 적립률</h2>
-            <p class="panel__desc">결제 수단별로 확인된 주문 금액의 몇 %를 적립금으로 드릴지 정합니다. 100원 단위로 반올림됩니다. (0 ~ 50%)</p>
-          </div>
-        </header>
-        <div class="rate-rows">
-          <div class="set-row set-row--rate">
-            <div class="set-row__text">
-              <b id="pointRateTitle">계좌입금 기본 적립률(%)</b>
-              <p id="pointRateDesc">계좌이체 주문에 적용됩니다.</p>
-            </div>
-            <div class="rate-edit">
-              <input type="number" id="pointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="2" aria-label="계좌입금 기본 적립률(%)" />
-              <span class="rate-edit__unit">%</span>
-              <button class="btn btn--gold btn--sm" type="button" id="pointRateSave">저장</button>
-            </div>
-          </div>
-          <div class="set-row set-row--rate">
-            <div class="set-row__text">
-              <b id="cardPointRateTitle">카드결제 기본 적립률(%)</b>
-              <p id="cardPointRateDesc">카드결제(PG) 주문에 적용됩니다.</p>
-            </div>
-            <div class="rate-edit">
-              <input type="number" id="cardPointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="1" aria-label="카드결제 기본 적립률(%)" />
-              <span class="rate-edit__unit">%</span>
-              <button class="btn btn--gold btn--sm" type="button" id="cardPointRateSave">저장</button>
-            </div>
-          </div>
-        </div>
-        <p class="set-hint" id="pointRateHint" hidden></p>
-        <p class="set-hint" id="cardPointRateHint" hidden></p>
-      </section>
-
       <section class="panel" id="memberPanel">
         <header class="panel__head">
           <div>
@@ -267,6 +232,92 @@
 
     <!-- ── 4. 회원 관리 (차단 번호 · 회원 번호 변경 · 계정 삭제) ── -->
     <div class="admin-pane" data-admin-pane="manage" hidden>
+
+      <section class="panel" id="ratePanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">기본 적립률</h2>
+            <p class="panel__desc">계좌이체 주문은 회원등급과 상관없이 아래 적립률을 그대로 적용하고, 카드결제 주문만 회원등급별 적립률을 적용합니다. 100원 단위로 반올림됩니다. (0 ~ 50%)</p>
+          </div>
+        </header>
+        <div class="rate-rows">
+          <div class="set-row set-row--rate">
+            <div class="set-row__text">
+              <b id="pointRateTitle">계좌입금 기본 적립률(%)</b>
+              <p id="pointRateDesc">계좌이체 주문에 적용됩니다. 회원등급과 무관합니다.</p>
+            </div>
+            <div class="rate-edit">
+              <input type="number" id="pointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="2" aria-label="계좌입금 기본 적립률(%)" />
+              <span class="rate-edit__unit">%</span>
+              <button class="btn btn--gold btn--sm" type="button" id="pointRateSave">저장</button>
+            </div>
+          </div>
+        </div>
+        <p class="set-hint" id="pointRateHint" hidden></p>
+
+        <div class="set-sep" aria-hidden="true"></div>
+
+        <div class="rate-grades" id="cardGradeBox" hidden>
+          <b class="rate-grades__title">카드결제 등급별 기본 적립률(%)</b>
+          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다.</p>
+          <div class="rate-grades__list">
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="bronze"><i aria-hidden="true">◆</i>브론즈</span>
+              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="0.5" data-grade-input="bronze" aria-label="브론즈 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="silver"><i aria-hidden="true">◆</i>실버</span>
+              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1" data-grade-input="silver" aria-label="실버 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="gold"><i aria-hidden="true">◆</i>골드</span>
+              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5" data-grade-input="gold" aria-label="골드 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="diamond"><i aria-hidden="true">◆</i>다이아</span>
+              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="2" data-grade-input="diamond" aria-label="다이아 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="red_diamond"><i aria-hidden="true">◆</i>레드다이아</span>
+              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="3" data-grade-input="red_diamond" aria-label="레드다이아 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+            </div>
+          </div>
+          <div class="rate-grades__foot">
+            <span>5개 등급을 한 번에 저장합니다.</span>
+            <button class="btn btn--gold btn--sm" type="button" id="cardGradeSave">저장</button>
+          </div>
+        </div>
+        <p class="set-hint" id="cardGradeHint" hidden></p>
+
+        <div class="set-row set-row--rate" id="cardBaseRow" hidden>
+          <div class="set-row__text">
+            <b id="cardPointRateTitle">카드결제 기본 적립률(%)</b>
+            <p id="cardPointRateDesc">카드결제(PG) 주문에 일괄 적용됩니다.</p>
+          </div>
+          <div class="rate-edit">
+            <input type="number" id="cardPointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="1" aria-label="카드결제 기본 적립률(%)" />
+            <span class="rate-edit__unit">%</span>
+            <button class="btn btn--gold btn--sm" type="button" id="cardPointRateSave">저장</button>
+          </div>
+        </div>
+        <p class="set-hint" id="cardPointRateHint" hidden></p>
+      </section>
+
+      <section class="panel" id="managePanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">회원 관리</h2>
+            <p class="panel__desc">회원의 등급과 카드결제 적립률을 정하고, 휴대폰 번호를 바꾸거나 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 로그인 계정과 적립금을 지우고 주문 기록은 남기며, <b>그 번호를 자동으로 차단</b>합니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="manageReloadBtn">새로고침</button>
+        </header>
+        <div class="member-search">
+          <input type="search" id="manageSearch" placeholder="아이디 · 이름 · 휴대폰 번호로 검색" aria-label="회원 검색" autocomplete="off" />
+          <button class="btn btn--ghost btn--sm" type="button" id="manageSearchBtn">검색</button>
+        </div>
+        <div class="member-list" id="manageList"></div>
+        <p class="admin-empty__desc" id="manageEmpty" hidden>아직 가입한 회원이 없습니다.</p>
+      </section>
 
       <section class="panel" id="blockPanel">
         <header class="panel__head">
@@ -301,22 +352,6 @@
         <ul class="block-list" id="kakaoList"></ul>
         <p class="admin-empty__desc" id="kakaoEmpty" hidden>차단된 카카오 계정이 없습니다.</p>
       </section>
-
-      <section class="panel" id="managePanel">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">회원 관리</h2>
-            <p class="panel__desc">회원의 휴대폰 번호를 바꾸거나 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 로그인 계정과 적립금을 지우고 주문 기록은 남기며, <b>그 번호를 자동으로 차단</b>합니다.</p>
-          </div>
-          <button class="btn btn--ghost btn--sm" type="button" id="manageReloadBtn">새로고침</button>
-        </header>
-        <div class="member-search">
-          <input type="search" id="manageSearch" placeholder="아이디 · 이름 · 휴대폰 번호로 검색" aria-label="회원 검색" autocomplete="off" />
-          <button class="btn btn--ghost btn--sm" type="button" id="manageSearchBtn">검색</button>
-        </div>
-        <div class="member-list" id="manageList"></div>
-        <p class="admin-empty__desc" id="manageEmpty" hidden>아직 가입한 회원이 없습니다.</p>
-      </section>
     </div>
 
     <!-- ── 5. 입금 로그 ──────────────────────────────── -->
@@ -342,8 +377,8 @@
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202611282253"></script>
-<script src="store.js?v=202611282253"></script>
-<script src="admin.js?v=202611282253"></script>
+<script src="cards.js?v=202611282327"></script>
+<script src="store.js?v=202611282327"></script>
+<script src="admin.js?v=202611282327"></script>
 </body>
 </html>

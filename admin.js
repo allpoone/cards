@@ -20,6 +20,31 @@
   var GAME = { pokemon: "포켓몬", onepiece: "원피스", other: "기타" };
   var EDITION = { "": "해당없음", KR: "한판(KR)", JP: "일판(JP)", EN: "영판(EN)" };
 
+  /* 회원등급 5단계 (카드결제 적립률은 등급별로 다릅니다) */
+  var GRADES = [
+    { key: "bronze", label: "브론즈" },
+    { key: "silver", label: "실버" },
+    { key: "gold", label: "골드" },
+    { key: "diamond", label: "다이아" },
+    { key: "red_diamond", label: "레드다이아" },
+  ];
+  var GRADE_LABEL = { bronze: "브론즈", silver: "실버", gold: "골드", diamond: "다이아", red_diamond: "레드다이아" };
+
+  function gradeText(key) { return GRADE_LABEL[key] || "브론즈"; }
+
+  function gradeOptions(selected) {
+    var sel = GRADE_LABEL[selected] ? selected : "bronze";
+    return GRADES.map(function (g) {
+      return '<option value="' + g.key + '"' + (g.key === sel ? " selected" : "") + ">" + g.label + "</option>";
+    }).join("");
+  }
+
+  function gradeBadge(key) {
+    if (!GRADE_LABEL[key]) return "";
+    return '<span class="grade-badge" data-grade="' + esc(key) + '">' +
+      '<i aria-hidden="true">◆</i>' + esc(gradeText(key)) + "</span>";
+  }
+
   function options(defs, selected) {
     return Object.keys(defs).map(function (k) {
       return '<option value="' + k + '"' + (String(selected || "") === k ? " selected" : "") + ">" +
@@ -52,7 +77,10 @@
     if (adminTab === "orders") loadOrders();
     else if (adminTab === "products") renderProducts();
     else if (adminTab === "members") loadMembers();
-    else if (adminTab === "manage") loadManage();
+    else if (adminTab === "manage") {
+      renderSettings();
+      loadManage();
+    }
     else if (adminTab === "events") loadEvents();
   }
 
@@ -1344,6 +1372,38 @@
         (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, cRate)) : "-") + " 적립";
       if (cardHint) { cardHint.textContent = cmsg; cardHint.hidden = !cmsg; }
     }
+
+    /* 카드결제 등급별 기본 적립률(%) — 5단계 한 번에 저장 */
+    var gradeBox = $("cardGradeBox");
+    var gradeSave = $("cardGradeSave");
+    var gradeHint = $("cardGradeHint");
+    var baseRow = $("cardBaseRow");
+    var gradeReady = !!(s.gradeReady && s.gradeReady());
+    var gradeRates = s.cardGradeRates ? s.cardGradeRates() : null;
+    if (gradeBox) gradeBox.hidden = !gradeReady;
+    /* 패치 전에는 예전 '카드결제 기본 적립률' 한 칸을 그대로 쓸 수 있게 남깁니다. */
+    if (baseRow) baseRow.hidden = gradeReady;
+    var gradeInputs = document.querySelectorAll("[data-grade-input]");
+    for (var gi = 0; gi < gradeInputs.length; gi++) {
+      var gKey = gradeInputs[gi].getAttribute("data-grade-input");
+      if (gradeRates && gradeRates[gKey] != null && document.activeElement !== gradeInputs[gi]) {
+        gradeInputs[gi].value = String(gradeRates[gKey]);
+      }
+      gradeInputs[gi].disabled = demo || !ready || !gradeReady;
+    }
+    if (gradeSave) gradeSave.disabled = demo || !ready || !gradeReady;
+    var gmsg = "";
+    if (demo) gmsg = "DB 연동 전 테스트 모드에서는 등급별 적립률을 바꿀 수 없습니다.";
+    else if (!ready) gmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
+    else if (!gradeReady) {
+      gmsg = "회원등급별 카드결제 적립률은 SQL 패치(supabase-patch-member-grades.sql)를 실행한 뒤에 저장할 수 있습니다. " +
+        " 지금은 카드결제 기본 적립률(" + (s.cardPointRate ? s.cardPointRate() : 1) + "%)이 적용됩니다.";
+    } else if (gradeRates) {
+      gmsg = "지금 설정: " + GRADES.map(function (g) {
+        return g.label + " " + gradeRates[g.key] + "%";
+      }).join(" · ");
+    }
+    if (gradeHint) { gradeHint.textContent = gmsg; gradeHint.hidden = !gmsg; }
   }
 
   function savePointRate() {
@@ -1392,6 +1452,39 @@
         setBusy(btn, false);
         renderSettings();
         toast((err && err.message) || "카드결제 적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function saveCardGradeRates() {
+    var s = window.APOStore;
+    if (!s || !s.setCardGradeRates) return;
+    var rates = {};
+    var inputs = document.querySelectorAll("[data-grade-input]");
+    for (var i = 0; i < inputs.length; i++) {
+      var key = inputs[i].getAttribute("data-grade-input");
+      var raw = String(inputs[i].value == null ? "" : inputs[i].value).trim();
+      var v = Number(raw);
+      if (raw === "" || !isFinite(v) || v < 0 || v > 50) {
+        toast(gradeText(key) + " 적립률을 0 ~ 50 사이로 입력해 주세요.", "warn");
+        inputs[i].focus();
+        return;
+      }
+      rates[key] = v;
+    }
+    var btn = $("cardGradeSave");
+    setBusy(btn, true, "저장 중…");
+    s.setCardGradeRates(rates)
+      .then(function (out) {
+        setBusy(btn, false);
+        renderSettings();
+        refreshManageAll();
+        toast("카드결제 등급별 적립률을 저장했습니다." +
+          (out ? " (" + GRADES.map(function (g) { return g.label + " " + out[g.key] + "%"; }).join(" · ") + ")" : ""), "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        toast((err && err.message) || "등급별 적립률을 저장하지 못했습니다.", "warn");
       });
   }
 
@@ -1717,8 +1810,13 @@
   }
 
   function manageRow(m) {
+    var s = window.APOStore || {};
     var d = digits(m.phone);
     var blocked = isBlockedPhone(d);
+    var grade = String(m.member_grade || "");
+    var gradeReady = !!(s.gradeReady && s.gradeReady());
+    var indiv = m.card_point_rate != null && isFinite(Number(m.card_point_rate));
+    var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
     var sub = [
       m.username ? "아이디 " + m.username : "",
       d ? phoneText(d) : "번호 없음",
@@ -1727,12 +1825,37 @@
 
     return (
       '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' +
-      esc(m.name || m.username || "회원") + '" data-phone="' + esc(d) + '">' +
+      esc(m.name || m.username || "회원") + '" data-phone="' + esc(d) + '" data-grade="' +
+      esc(grade) + '" data-card-rate="' + esc(indiv ? String(m.card_point_rate) : "") + '">' +
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
       '<span>' + esc(sub) + "</span></div>" +
+      (gradeReady && grade ? gradeBadge(grade) : "") +
       (blocked ? '<span class="tag tag--danger">차단된 번호</span>' : "") +
       "</div>" +
+      '<div class="memprow__grade">' +
+      '<div class="memprow__pick"><span class="memprow__label">회원등급</span>' +
+      '<select data-grade-select aria-label="회원등급"' + (gradeReady ? "" : " disabled") + ">" +
+      gradeOptions(gradeReady ? grade : "bronze") + "</select></div>" +
+      '<button class="btn btn--ghost btn--sm" type="button" data-grade-save' +
+      (gradeReady ? "" : " disabled") + ">변경</button>" +
+      "</div>" +
+      '<div class="memprow__cardrate">' +
+      '<div class="memprow__pick"><span class="memprow__label">카드결제 개별 적립률(%)' +
+      (indiv ? ' <em class="memprow__tag">개별 적용</em>' : "") + "</span>" +
+      '<span class="rate-edit">' +
+      '<input type="number" inputmode="decimal" min="0" max="50" step="0.1" data-card-rate value="' +
+      (indiv ? esc(String(m.card_point_rate)) : "") + '" placeholder="자동" aria-label="카드결제 개별 적립률(%)"' +
+      (gradeReady ? "" : " disabled") + " />" +
+      '<span class="rate-edit__unit">%</span>' +
+      '<button class="btn btn--gold btn--sm" type="button" data-card-rate-save' +
+      (gradeReady ? "" : " disabled") + ">저장</button>" +
+      "</span></div>" +
+      '<span class="memprow__rate-hint">' +
+      (gradeReady ? "비우면 " + fallbackRate + "% 적용" : "SQL 패치 후 쓸 수 있습니다") +
+      "</span>" +
+      "</div>" +
+      '<p class="memprow__note">계좌이체는 기존 적립률 그대로 적용 · <b>카드결제만</b> 등급/개별 적립률 적용</p>' +
       '<div class="memprow__manage">' +
       '<button class="btn btn--ghost btn--xs" type="button" data-phone-edit>번호 수정</button>' +
       '<button class="btn btn--ghost btn--xs" type="button" data-phone-block>' +
@@ -1956,6 +2079,81 @@
       });
   }
 
+  /* 회원등급 변경 */
+  function saveMemberGrade(row) {
+    var s = window.APOStore;
+    if (!s || !s.setMemberGrade || manageBusy) return;
+    var sel = row.querySelector("[data-grade-select]");
+    var next = sel ? String(sel.value || "") : "";
+    var cur = row.getAttribute("data-grade") || "";
+    var name = row.getAttribute("data-name") || "회원";
+    if (!GRADE_LABEL[next]) return;
+    if (next === cur) {
+      toast("지금 등급과 같습니다.", "info");
+      return;
+    }
+
+    var btn = row.querySelector("[data-grade-save]");
+    manageBusy = true;
+    setBusy(btn, true, "변경 중…");
+    s.setMemberGrade(row.getAttribute("data-user"), next)
+      .then(function (res) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast(name + " 회원 등급을 " + gradeText((res && res.member_grade) || next) + "(으)로 바꿨습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "회원 등급을 바꾸지 못했습니다.", "warn");
+      });
+  }
+
+  /* 회원별 카드결제 적립률 저장 (비우면 등급 기본률로 되돌림) */
+  function saveMemberCardRate(row) {
+    var s = window.APOStore;
+    if (!s || !s.setMemberCardRate || manageBusy) return;
+    var input = row.querySelector("[data-card-rate]");
+    var name = row.getAttribute("data-name") || "회원";
+    var raw = String(input && input.value != null ? input.value : "").trim();
+    var next = null;
+    if (raw !== "") {
+      var n = Number(raw);
+      if (!isFinite(n) || n < 0 || n > 50) {
+        toast("적립률은 0 ~ 50 사이로 입력해 주세요.", "warn");
+        if (input) input.focus();
+        return;
+      }
+      next = Math.round(n * 100) / 100;
+    }
+    var curRaw = row.getAttribute("data-card-rate") || "";
+    var cur = curRaw === "" ? null : Number(curRaw);
+    if ((next === null && cur === null) || (next !== null && cur !== null && next === cur)) {
+      toast("지금 설정과 같습니다.", "info");
+      return;
+    }
+
+    var btn = row.querySelector("[data-card-rate-save]");
+    manageBusy = true;
+    setBusy(btn, true, "저장 중…");
+    s.setMemberCardRate(row.getAttribute("data-user"), next)
+      .then(function (res) {
+        manageBusy = false;
+        setBusy(btn, false);
+        var saved = res ? res.card_point_rate : next;
+        toast(saved == null
+          ? name + " 회원은 개별 적립률을 해제하고 등급 기본률을 적용합니다."
+          : name + " 회원의 카드결제 적립률을 " + saved + "% 로 저장했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
   function deleteMember(row) {
     var s = window.APOStore;
     if (!s || !s.deleteMember || manageBusy) return;
@@ -2135,6 +2333,9 @@
         if (e.key === "Enter") { e.preventDefault(); saveCardPointRate(); }
       });
     }
+    if ($("cardGradeSave")) {
+      $("cardGradeSave").addEventListener("click", saveCardGradeRates);
+    }
 
     /* ── 회원 적립금 ── */
     $("memberReloadBtn").addEventListener("click", function () {
@@ -2227,15 +2428,19 @@
       }
       if (e.target.closest("[data-phone-save]")) { saveMemberPhone(row); return; }
       if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }
+      if (e.target.closest("[data-grade-save]")) { saveMemberGrade(row); return; }
+      if (e.target.closest("[data-card-rate-save]")) { saveMemberCardRate(row); return; }
       if (e.target.closest("[data-member-delete]")) { deleteMember(row); return; }
     });
     $("manageList").addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
-      var input = e.target.closest("[data-new-phone]");
+      var input = e.target.closest("[data-new-phone], [data-card-rate]");
       if (!input) return;
       e.preventDefault();
       var row = input.closest(".memprow");
-      if (row) saveMemberPhone(row);
+      if (!row) return;
+      if (input.hasAttribute("data-card-rate")) saveMemberCardRate(row);
+      else saveMemberPhone(row);
     });
 
     /* ── 주문 설정 토글 ── */

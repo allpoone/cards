@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, ready: false, pointsReady: false, cardRateReady: false };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1045,6 +1045,28 @@
   }
 
   /* 사장님 공개 설정 (비로그인 주문 허용 여부 · 기본 적립률). 표가 없으면 게스트 주문 허용·2%로 봅니다. */
+  /* ── 회원등급 · 카드결제 등급별 적립률 ──────────────────
+     · 계좌이체는 기존 기본 적립률(point_rate) 그대로입니다.
+     · 카드결제만 회원등급별 기본 적립률(card_grade_rates)을 쓰고,
+       회원에게 개별 적립률(card_point_rate)이 있으면 그 값이 먼저 적용됩니다.
+     · SQL 패치(supabase-patch-member-grades.sql) 전이면 등급 기능은
+       조용히 꺼지고 기존 카드결제 기본 적립률(card_point_rate)로 계산합니다. */
+  var GRADE_KEYS = ["bronze", "silver", "gold", "diamond", "red_diamond"];
+  var DEFAULT_GRADE_RATES = { bronze: 0.5, silver: 1, gold: 1.5, diamond: 2, red_diamond: 3 };
+
+  function isGradeKey(g) {
+    return GRADE_KEYS.indexOf(String(g || "")) >= 0;
+  }
+
+  function normalizeGradeRates(raw) {
+    var out = {};
+    GRADE_KEYS.forEach(function (k) {
+      var v = raw && typeof raw === "object" ? Number(raw[k]) : NaN;
+      out[k] = (isFinite(v) && v >= 0 && v <= 50) ? v : DEFAULT_GRADE_RATES[k];
+    });
+    return out;
+  }
+
   function fetchSettings() {
     if (mode === "demo" && !wantDb) {
       settings.ready = false;
@@ -1053,23 +1075,31 @@
       settings.cardPointRate = 1;
       settings.pointsReady = false;
       settings.cardRateReady = false;
+      settings.cardGradeRates = normalizeGradeRates(null);
+      settings.gradeRatesReady = false;
       return Promise.resolve(false);
     }
     var withRate = true;
     var withCard = true;
+    var withGrade = true;
     return connectDb()
       .then(function (c) {
-        /* point_rate·card_point_rate 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록
-           카드결제 적립률 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
-        return c.from("shop_public_settings").select("require_login_to_order, point_rate, card_point_rate").eq("id", 1)
+        /* point_rate·card_point_rate·card_grade_rates 열이 아직 없는 DB(업그레이드 전)에서도
+           동작하도록 등급별 → 카드결제 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
+        return c.from("shop_public_settings").select("require_login_to_order, point_rate, card_point_rate, card_grade_rates").eq("id", 1)
           .then(function (res) {
             if (!res.error) return res;
-            withCard = false;
-            return c.from("shop_public_settings").select("require_login_to_order, point_rate").eq("id", 1)
+            withGrade = false;
+            return c.from("shop_public_settings").select("require_login_to_order, point_rate, card_point_rate").eq("id", 1)
               .then(function (res2) {
                 if (!res2.error) return res2;
-                withRate = false;
-                return c.from("shop_public_settings").select("require_login_to_order").eq("id", 1);
+                withCard = false;
+                return c.from("shop_public_settings").select("require_login_to_order, point_rate").eq("id", 1)
+                  .then(function (res3) {
+                    if (!res3.error) return res3;
+                    withRate = false;
+                    return c.from("shop_public_settings").select("require_login_to_order").eq("id", 1);
+                  });
               });
           });
       })
@@ -1086,6 +1116,9 @@
         settings.cardPointRate = row && withCard && row.card_point_rate != null ? Number(row.card_point_rate) : 1;
         if (!isFinite(settings.cardPointRate)) settings.cardPointRate = 1;
         settings.cardRateReady = !!(row && withCard && row.card_point_rate != null);
+        /* 회원등급별 카드결제 적립률 — 패치 전이면 기본값만 들고 기능은 꺼 둡니다. */
+        settings.cardGradeRates = normalizeGradeRates(row && withGrade ? row.card_grade_rates : null);
+        settings.gradeRatesReady = !!(row && withGrade && row.card_grade_rates);
         return settings.ready;
       })
       .catch(function (err) {
@@ -1094,6 +1127,8 @@
         settings.pointsReady = false;
         settings.cardPointRate = 1;
         settings.cardRateReady = false;
+        settings.cardGradeRates = normalizeGradeRates(null);
+        settings.gradeRatesReady = false;
         if (window.console && console.warn) console.warn("[ALL PO ONE] 설정 조회 실패:", err);
         return false;
       });
@@ -2789,6 +2824,134 @@
       });
   }
 
+  /* ── 카드결제 등급별 기본 적립률 (브론즈·실버·골드·다이아·레드다이아) ── */
+  function gradeReady() {
+    return !!settings.gradeRatesReady;
+  }
+
+  function cardGradeRates() {
+    return normalizeGradeRates(settings.cardGradeRates);
+  }
+
+  function cardGradeRate(grade) {
+    var all = cardGradeRates();
+    var key = isGradeKey(grade) ? String(grade) : "bronze";
+    return all[key];
+  }
+
+  /* 회원 한 명에게 지금 적용되는 카드결제 적립률(%)
+     · 개별 적립률이 있으면 그 값
+     · 없으면 등급 기본률 (패치 전이면 예전 카드결제 기본 적립률) */
+  function memberCardRate(member) {
+    if (member && member.card_point_rate != null && isFinite(Number(member.card_point_rate))) {
+      return Number(member.card_point_rate);
+    }
+    if (gradeReady()) return cardGradeRate(member && member.member_grade);
+    return cardPointRate();
+  }
+
+  function setCardGradeRates(rates) {
+    if (mode !== "db") {
+      var e0 = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    var src = rates || {};
+    var clean = {};
+    for (var i = 0; i < GRADE_KEYS.length; i++) {
+      var k = GRADE_KEYS[i];
+      var n = Number(src[k]);
+      if (src[k] === "" || src[k] == null || !isFinite(n) || n < 0 || n > 50) {
+        var bad = new Error("등급별 적립률 5개를 0 ~ 50 사이 숫자로 입력해 주세요.");
+        bad.code = "BAD_INPUT";
+        return Promise.reject(bad);
+      }
+      clean[k] = Math.round(n * 100) / 100;
+    }
+
+    return rpc("admin_set_card_grade_rates", { p_rates: clean, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.cardGradeRates = normalizeGradeRates(raw && raw.card_grade_rates ? raw.card_grade_rates : clean);
+        settings.gradeRatesReady = true;
+        pointsCache = null;
+        emit("settings");
+        return settings.cardGradeRates;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e1 = new Error(
+            "등급별 카드결제 적립률은 Supabase SQL Editor 에서 " +
+            "supabase-patch-member-grades.sql 을 한 번 실행한 뒤에 저장할 수 있습니다."
+          );
+          e1.code = "NEED_UPGRADE";
+          throw e1;
+        }
+        throw err;
+      });
+  }
+
+  function gradePatchNeeded() {
+    var e = new Error(
+      "회원등급은 DB 패치가 필요합니다. Supabase SQL Editor 에서 " +
+      "supabase-patch-member-grades.sql 을 한 번 실행해 주세요."
+    );
+    e.code = "NEED_UPGRADE";
+    return e;
+  }
+
+  /* 사장님: 회원 등급 변경 (브론즈·실버·골드·다이아·레드다이아) */
+  function setMemberGrade(userId, grade) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 골라 주세요."));
+    var g = String(grade || "");
+    if (!isGradeKey(g)) return Promise.reject(new Error("회원등급을 골라 주세요."));
+
+    return rpc("admin_set_member_grade", { p_user_id: userId, p_grade: g, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.gradeRatesReady = true;
+        return {
+          user_id: userId,
+          member_grade: String((raw && raw.member_grade) || g),
+          card_point_rate: raw && raw.card_point_rate != null ? Number(raw.card_point_rate) : null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw gradePatchNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 카드결제 개별 적립률 저장/해제 (null 이면 등급 기본률로 되돌립니다) */
+  function setMemberCardRate(userId, rate) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 골라 주세요."));
+
+    var v = null;
+    if (rate !== null && rate !== undefined && String(rate).trim() !== "") {
+      var n = Number(rate);
+      if (!isFinite(n) || n < 0 || n > 50) {
+        return Promise.reject(new Error("적립률은 0 ~ 50 사이로 입력해 주세요."));
+      }
+      v = Math.round(n * 100) / 100;
+    }
+
+    return rpc("admin_set_member_card_rate", { p_user_id: userId, p_rate: v, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.gradeRatesReady = true;
+        return {
+          user_id: userId,
+          card_point_rate: raw && raw.card_point_rate != null ? Number(raw.card_point_rate) : null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw gradePatchNeeded();
+        throw err;
+      });
+  }
+
   /* 사장님: 회원 목록 + 보유 적립금 */
   function listMemberPoints(query) {
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -2807,6 +2970,11 @@
             phone: m.phone || "",
             balance: Number(m.balance) || 0,
             joined_at: m.joined_at,
+            /* 등급·개별 적립률 — 패치 전 응답에는 없으므로 빈 값으로 둡니다. */
+            member_grade: m.member_grade == null ? "" : String(m.member_grade),
+            card_point_rate: (m.card_point_rate == null || !isFinite(Number(m.card_point_rate)))
+              ? null
+              : Number(m.card_point_rate),
           };
         });
       })
@@ -3165,6 +3333,13 @@
     pointRate: pointRate,
     cardPointRate: cardPointRate,
     cardRateReady: cardRateReady,
+    gradeReady: gradeReady,
+    cardGradeRates: cardGradeRates,
+    cardGradeRate: cardGradeRate,
+    memberCardRate: memberCardRate,
+    setCardGradeRates: setCardGradeRates,
+    setMemberGrade: setMemberGrade,
+    setMemberCardRate: setMemberCardRate,
     productRate: productRate,
     calcEarnForLines: calcEarnForLines,
     pointsReady: pointsReady,
