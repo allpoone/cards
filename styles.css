@@ -1934,15 +1934,23 @@ body.auth-pending #headerUser { visibility: hidden; }
   font-weight: 700;
   color: var(--gold-soft);
 }
+/* 닉네임 입력 + [중복확인] */
+.nick-row { display: flex; gap: 8px; align-items: stretch; }
+.nick-row input { flex: 1 1 auto; min-width: 0; }
+.nick-row__btn { flex: 0 0 auto; white-space: nowrap; }
+.field__hint[data-state="ok"] { color: #63d29a; }
+.field__hint[data-state="bad"] { color: #ff8a8a; }
+.field__hint[data-state="warn"] { color: var(--gold-soft); }
+.field__hint[data-state="wait"] { color: var(--text-dim); }
 @media (max-width: 1000px) { .icon-btn__label { display: none; } }
 @media (max-width: 720px) {
   .header-account__label { display: none; }
   .header-user__mail { max-width: 74px; }
 }
-/* 좁은 화면: 아이디는 숨기고 적립금 배지만 남깁니다. */
+/* 좁은 화면: 닉네임은 짧으니 그대로 두고 적립금 배지와 함께 보여 줍니다. */
 @media (max-width: 480px) {
   .header-user { gap: 4px; }
-  .header-user__mail { display: none; }
+  .header-user__mail { display: block; max-width: 76px; font-size: 0.72rem; }
 }
 
 /* ── 회원: 로그인 · 회원가입 모달 ───────────────────────── */

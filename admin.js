@@ -1818,6 +1818,7 @@
     var indiv = m.card_point_rate != null && isFinite(Number(m.card_point_rate));
     var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
     var sub = [
+      m.nickname ? "닉네임 " + m.nickname : "",
       m.username ? "아이디 " + m.username : "",
       d ? phoneText(d) : "번호 없음",
       m.joined_at ? stamp(m.joined_at) + " 가입" : "",
@@ -1825,7 +1826,7 @@
 
     return (
       '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' +
-      esc(m.name || m.username || "회원") + '" data-phone="' + esc(d) + '" data-grade="' +
+      esc(m.name || m.username || "회원") + '" data-nickname="' + esc(m.nickname || "") + '" data-phone="' + esc(d) + '" data-grade="' +
       esc(grade) + '" data-card-rate="' + esc(indiv ? String(m.card_point_rate) : "") + '">' +
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +

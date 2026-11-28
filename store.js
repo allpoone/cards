@@ -2201,6 +2201,7 @@
         rememberSession(session);
         pointsCache = null;
         pointsPromise = null;
+        profileCache = null;
         emit("auth");
         return { session: session, user: user };
       });
@@ -2226,6 +2227,14 @@
     if (username) data.username = username;
     if (info.name) data.name = String(info.name).trim();
     if (info.phone) data.phone = digits(info.phone);
+    /* 닉네임 — 가입 즉시 profiles 에 들어가도록 apo_nickname 으로 넘깁니다.
+       (카카오가 넣는 nickname 메타데이터와 섞이지 않게 다른 키를 씁니다) */
+    var nick = String(info.nickname == null ? "" : info.nickname).trim();
+    if (nick) {
+      var nickBad = nicknameProblem(nick);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+      data.apo_nickname = nick;
+    }
 
     return connectDb()
       .then(function (c) {
@@ -2255,6 +2264,7 @@
         rememberSession(session);
         pointsCache = null;
         pointsPromise = null;
+        profileCache = null;
         emit("auth");
         return { needsConfirm: false, session: session, user: user || sessionUser(session) };
       });
@@ -2279,6 +2289,40 @@
       .catch(function (err) {
         if (window.console && console.warn) {
           console.warn("[ALL PO ONE] 휴대폰 중복 확인을 건너뜁니다:", (err && (err.code || err.message)) || err);
+        }
+        return { ok: true, checked: false };
+      });
+  }
+
+  /* 가입 전 닉네임 중복 확인 — 서버 함수 check_nickname_available(p_nickname).
+     중복 여부(boolean)만 돌려주므로 개인정보는 노출되지 않습니다.
+     함수가 아직 없으면(패치 전) 막지 않고 그냥 통과합니다. */
+  function nicknameProblem(nickname) {
+    var v = String(nickname == null ? "" : nickname).trim();
+    if (!v) return "닉네임을 입력해 주세요.";
+    if (/\s/.test(v)) return "닉네임에는 공백을 쓸 수 없습니다.";
+    if (v.length < 2 || v.length > 12) return "닉네임은 2~12자로 입력해 주세요.";
+    return "";
+  }
+
+  function checkNicknameAvailable(nickname) {
+    var v = String(nickname == null ? "" : nickname).trim();
+    var bad = nicknameProblem(v);
+    if (bad) return Promise.resolve({ ok: false, checked: true, reason: "format", message: bad });
+    if (mode !== "db") return Promise.resolve({ ok: true, checked: false });
+
+    return connectDb()
+      .then(function (c) { return c.rpc("check_nickname_available", { p_nickname: v }); })
+      .then(function (res) {
+        if (res && res.error) throw res.error;
+        var got = res ? res.data : null;
+        if (Array.isArray(got)) got = got.length ? got[0] : null;
+        if (got && typeof got === "object") got = got.check_nickname_available;
+        return { ok: got !== false, checked: true };
+      })
+      .catch(function (err) {
+        if (window.console && console.warn) {
+          console.warn("[ALL PO ONE] 닉네임 중복 확인을 건너뜁니다:", (err && (err.code || err.message)) || err);
         }
         return { ok: true, checked: false };
       });
@@ -2323,6 +2367,9 @@
         profileCache = {
           name: String(raw.name || ""),
           phone: digits(raw.phone),
+          /* 닉네임은 패치(supabase-patch-nickname.sql) 전 응답에는 없습니다 → 빈 값 */
+          nickname: String(raw.nickname || "").trim(),
+          nickname_ready: Object.prototype.hasOwnProperty.call(raw, "nickname"),
           needs_phone: !digits(raw.phone),
           blocked: !!raw.blocked,
           block_reason: String(raw.block_reason || ""),
@@ -2337,6 +2384,18 @@
 
   function profileReady() {
     return !!profileCache;
+  }
+
+  /* 화면에 보여줄 닉네임 — 계정 메타데이터(apo_nickname) 우선, 없으면 프로필 값.
+     카카오가 자동으로 넣는 메타데이터 'nickname' 과 섞이지 않도록 apo_nickname 을 씁니다. */
+  function nickname(user) {
+    var u = user || currentUser();
+    if (!u) return "";
+    var meta = u.user_metadata || {};
+    var m = String(meta.apo_nickname || "").trim();
+    if (m) return m;
+    if (profileCache && String(profileCache.nickname || "").trim()) return profileCache.nickname.trim();
+    return "";
   }
 
   /* 카카오 로그인 — Supabase Auth 의 kakao 제공자로 넘깁니다. */
@@ -2385,6 +2444,10 @@
   function profileMessage(err) {
     var raw = String((err && (err.message || err.msg || err.error_description)) || "");
     var code = String((err && err.code) || "");
+    if (code === "23505" || /duplicate key/i.test(raw)) {
+      return "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.";
+    }
+    if (/이미 사용 중인 닉네임/.test(raw)) return raw;
     if (/should be different|same as the old/i.test(raw)) {
       return "새 비밀번호가 지금 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.";
     }
@@ -2416,17 +2479,37 @@
        아직 번호가 없는 회원(카카오 첫 로그인 등)이 처음 등록할 때만 전달됩니다. */
     var phoneInput = input.phone !== undefined ? digits(input.phone) : "";
     if (phoneInput) data.phone = phoneInput;
+    /* 닉네임 — 비우면 바꾸지 않습니다(기존 값 유지). */
+    var nickInput = input.nickname !== undefined ? String(input.nickname || "").trim() : "";
+    if (nickInput) {
+      var nickBad = nicknameProblem(nickInput);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+      data.apo_nickname = nickInput;
+    }
     var pw = input.password ? String(input.password) : "";
 
     var payload = { data: data };
     if (pw) payload.password = pw;
 
+    /* 프로필 행 저장 — 닉네임 패치 전(함수가 2개 인자)이면 닉네임만 빼고 다시 시도합니다. */
     var applyDb = function () {
-      if (data.name === undefined && !phoneInput && !pw) return Promise.resolve(null);
-      return rpc("update_my_profile", {
+      if (data.name === undefined && !phoneInput && !nickInput && !pw) return Promise.resolve(null);
+      var args = {
         p_name: data.name !== undefined ? data.name : null,
         p_phone: phoneInput || null,
-      }).catch(function () { return null; });
+      };
+      if (nickInput) args.p_nickname = nickInput;
+      return rpc("update_my_profile", args).catch(function (err) {
+        if (!rpcMissing(err)) throw err;
+        if (!nickInput) return null;
+        return rpc("update_my_profile", {
+          p_name: data.name !== undefined ? data.name : null,
+          p_phone: phoneInput || null,
+        }).catch(function (err2) {
+          if (rpcMissing(err2)) return null;
+          throw err2;
+        });
+      });
     };
 
     return applyDb()
@@ -2458,21 +2541,33 @@
 
   /* 최초 1회 휴대폰 번호 등록 (카카오 로그인 직후 프로필 완성).
      이름은 항상, 번호는 아직 등록 전일 때만 받습니다. */
-  function saveMyProfile(name, phone) {
+  function saveMyProfile(name, phone, nicknameInput) {
     var u = currentUser();
     if (!u) return Promise.reject(new Error("로그인 후 이용해 주세요."));
     if (mode !== "db") return Promise.reject(demoAuthError());
 
     var n = String(name || "").trim();
     var p = digits(phone);
+    var nick = String(nicknameInput == null ? "" : nicknameInput).trim();
     if (!n) return Promise.reject(new Error("이름을 입력해 주세요."));
     if (!p || !/^01[016789][0-9]{7,8}$/.test(p)) {
       return Promise.reject(new Error("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)"));
     }
+    if (nick) {
+      var nickBad = nicknameProblem(nick);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+    }
 
     var wasNew = !(digits((userMeta() || {}).phone));
 
-    return rpc("update_my_profile", { p_name: n, p_phone: wasNew ? p : null })
+    var args = { p_name: n, p_phone: wasNew ? p : null };
+    if (nick) args.p_nickname = nick;
+
+    return rpc("update_my_profile", args)
+      .catch(function (err) {
+        if (!rpcMissing(err) || !nick) throw err;
+        return rpc("update_my_profile", { p_name: n, p_phone: wasNew ? p : null });
+      })
       .then(function (res) {
         var raw = Array.isArray(res) ? res[0] : (res || {});
         if (raw.blocked) {
@@ -2480,16 +2575,21 @@
           be.code = "BLOCKED";
           throw be;
         }
+        var savedNick = String(raw.nickname || nick || "").trim();
         profileCache = {
           name: String(raw.name || n),
           phone: digits(raw.phone) || p,
+          nickname: savedNick,
+          nickname_ready: true,
           needs_phone: !digits(raw.phone),
           blocked: false,
           block_reason: "",
         };
+        var metaNext = { name: n, phone: digits(raw.phone) || p };
+        if (savedNick) metaNext.apo_nickname = savedNick;
         return connectDb()
           .then(function (c) {
-            return c.auth.updateUser({ data: { name: n, phone: digits(raw.phone) || p } });
+            return c.auth.updateUser({ data: metaNext });
           })
           .then(function (r2) {
             if (r2 && r2.error) return null;
@@ -2971,6 +3071,7 @@
             user_id: m.user_id,
             username: m.username || "",
             name: m.name || "",
+            nickname: m.nickname == null ? "" : String(m.nickname),
             phone: m.phone || "",
             balance: Number(m.balance) || 0,
             joined_at: m.joined_at,
@@ -3373,6 +3474,9 @@
     signInUser: signInUser,
     signUpUser: signUpUser,
     checkPhoneAvailable: checkPhoneAvailable,
+    checkNicknameAvailable: checkNicknameAvailable,
+    nickname: nickname,
+    nicknameProblem: nicknameProblem,
     signOutUser: signOutUser,
     saveShipping: saveShipping,
     updateProfile: updateProfile,

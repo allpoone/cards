@@ -1337,6 +1337,10 @@
 
   function userLabel(user) {
     if (!user) return "";
+    var s = authSdk();
+    /* 닉네임을 정했으면 어디서나 닉네임으로 보여 줍니다. */
+    var nick = s && s.nickname ? s.nickname(user) : "";
+    if (nick) return nick;
     var id = memberId(user);
     if (id) return id;
     var meta = user.user_metadata || {};
@@ -1344,6 +1348,12 @@
     if (nm) return nm;
     var mail = String(user.email || "");
     return mail ? mail.split("@")[0] : "회원";
+  }
+
+  /* 현재 회원이 설정한 닉네임 (없으면 빈 문자열) */
+  function myNickname(user) {
+    var s = authSdk();
+    return s && s.nickname ? s.nickname(user || currentUser()) : "";
   }
 
   /* 카카오처럼 이메일이 없는 계정인지 (이메일·비밀번호 로그인 수단이 없음) */
@@ -1366,6 +1376,115 @@
     return mail || "카카오 로그인 계정";
   }
 
+  /* ── 닉네임 중복확인 ─────────────────────────────────────
+     회원가입 · 카카오 첫 로그인 · 마이페이지 내 정보에서 같이 씁니다.
+     중복확인을 통과해야 저장되고, 서버(패치 전)에서는 막지 않고 통과시킵니다. */
+  var nickCheck = { auth: null, profile: null, mypage: null };
+  var NICK_INPUT = { auth: "authNickname", profile: "profileNickname", mypage: "mpNickname" };
+  var NICK_HINT = { auth: "authNickHint", profile: "profileNickHint", mypage: "mpNickHint" };
+  var NICK_BTN = { auth: "[data-check-nick=\"auth\"]", profile: "[data-check-nick=\"profile\"]", mypage: "[data-check-nick=\"mypage\"]" };
+
+  function nickProblem(value) {
+    var s = authSdk();
+    var v = String(value == null ? "" : value).trim();
+    if (s && s.nicknameProblem) return s.nicknameProblem(v);
+    if (!v) return "닉네임을 입력해 주세요.";
+    if (/\s/.test(v)) return "닉네임에는 공백을 쓸 수 없습니다.";
+    if (v.length < 2 || v.length > 12) return "닉네임은 2~12자로 입력해 주세요.";
+    return "";
+  }
+
+  function setNickHint(kind, msg, state) {
+    var el = $(NICK_HINT[kind]);
+    if (!el) return;
+    el.textContent = msg || "";
+    if (state) el.setAttribute("data-state", state);
+    else el.removeAttribute("data-state");
+  }
+
+  function nickValue(kind) {
+    var el = $(NICK_INPUT[kind]);
+    return el ? String(el.value || "").trim() : "";
+  }
+
+  /* 중복확인 버튼 — 통과하면 nickCheck[kind] 에 통과한 값을 남깁니다. */
+  function runNickCheck(kind) {
+    var s = authSdk();
+    var v = nickValue(kind);
+    var input = $(NICK_INPUT[kind]);
+    var btn = document.querySelector(NICK_BTN[kind]);
+    var label = btn ? btn.dataset.label || btn.textContent : "중복확인";
+    nickCheck[kind] = null;
+
+    var bad = nickProblem(v);
+    if (bad) {
+      setNickHint(kind, bad, "bad");
+      if (input) input.focus();
+      return Promise.resolve(null);
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = "확인 중…"; }
+    setNickHint(kind, "중복을 확인하는 중…", "wait");
+
+    var ask = s && s.checkNicknameAvailable
+      ? s.checkNicknameAvailable(v)
+      : Promise.resolve({ ok: true, checked: false });
+
+    var done = function (res) {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      if (res && res.ok === false) {
+        setNickHint(kind, res.message || "이미 사용 중인 닉네임입니다.", "bad");
+        return null;
+      }
+      if (res && res.checked === false) {
+        /* 서버 확인이 안 되는 경우(패치 전 등)에는 막지 않고 통과시킵니다. */
+        setNickHint(kind, "지금은 중복확인을 하지 못했습니다. 그대로 저장할 수 있습니다.", "warn");
+        nickCheck[kind] = { value: v, ok: true, checked: false };
+        return nickCheck[kind];
+      }
+      setNickHint(kind, "사용할 수 있는 닉네임입니다.", "ok");
+      nickCheck[kind] = { value: v, ok: true, checked: true };
+      return nickCheck[kind];
+    };
+
+    return ask.then(done, function () {
+      return done({ ok: true, checked: false });
+    });
+  }
+
+  /* 저장 전 확인 — 중복확인을 통과한 값 그대로인가 */
+  function nickCheckPassed(kind, value) {
+    var st = nickCheck[kind];
+    return !!(st && st.ok && st.value === String(value == null ? "" : value).trim());
+  }
+
+  /* 닉네임 입력줄 (입력 + 중복확인 버튼) */
+  function nickFieldHtml(kind, value, hint) {
+    return (
+      "<div class=\"field\">" +
+      '<label for="' + NICK_INPUT[kind] + '">닉네임 <span class="req">*</span></label>' +
+      '<div class="nick-row">' +
+      '<input id="' + NICK_INPUT[kind] + '" type="text" maxlength="12" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="2~12자, 공백 없이" value="' + esc(value || "") + '" />' +
+      '<button class="btn btn--ghost btn--sm nick-row__btn" type="button" data-check-nick="' + kind + '">중복확인</button>' +
+      "</div>" +
+      '<p class="field__hint" id="' + NICK_HINT[kind] + '" data-hint="' + esc(hint) + '">' + esc(hint) + "</p>" +
+      '<p class="field__err" data-err="' + NICK_INPUT[kind] + '" hidden></p>' +
+      "</div>"
+    );
+  }
+
+  /* 헤더·마이페이지 제목에 닉네임을 바로 반영 */
+  function paintAccountName() {
+    var user = currentUser();
+    if (!user) return;
+    var name = userLabel(user) + "님";
+    var mail = $("headerUserMail");
+    if (mail) mail.textContent = userLabel(user);
+    if ($("mypagePageTitle")) $("mypagePageTitle").textContent = name;
+    var t2 = $("mypageTitle");
+    if (t2) t2.textContent = name;
+  }
+
   /* 헤더: 로그인 전에는 [로그인], 로그인 후에는 아이디 + 보유 적립금 + [내 주문] + [로그아웃] */
   function renderAccount() {
     var user = currentUser();
@@ -1384,7 +1503,8 @@
     }
     if (mail && user) {
       mail.textContent = userLabel(user);
-      mail.title = memberId(user) ? "아이디 " + memberId(user) : String(user.email || "");
+      mail.title = (myNickname(user) ? "닉네임 " + myNickname(user) + " · " : "") +
+        (memberId(user) ? "아이디 " + memberId(user) : String(user.email || ""));
     }
 
     paintHeaderPoints();
@@ -1547,7 +1667,8 @@
           '<p class="field__err" data-err="authPhone" hidden></p>' +
           "</div>" +
           "</div>" +
-          '<p class="field__hint">휴대폰 번호는 주문서에 자동으로 채워집니다. 같은 번호로는 한 번만 가입할 수 있습니다.</p>'
+          '<p class="field__hint">휴대폰 번호는 주문서에 자동으로 채워집니다. 같은 번호로는 한 번만 가입할 수 있습니다.</p>' +
+          nickFieldHtml("auth", "", "사이트 위쪽과 마이페이지에 표시되는 이름입니다. 2~12자, 공백 없이.")
         : "") +
       '<p class="auth__error" id="authError" role="alert" hidden></p>' +
       '<button class="btn btn--gold btn--block" type="submit" id="authSubmit"' + (demo ? " disabled" : "") + ">" +
@@ -1575,6 +1696,7 @@
   function renderAuth() {
     var body = $("authBody");
     if (!body) return;
+    nickCheck.auth = null;   /* 화면을 다시 그리면 중복확인 결과도 새로 */
     body.innerHTML = authPaneMarkup();
     var first = $("authId");
     if (first && !currentUser()) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
@@ -1709,6 +1831,19 @@
         if ($("authPhone")) $("authPhone").focus();
         return;
       }
+      var nickname = nickValue("auth");
+      var nickBad = nickProblem(nickname);
+      if (nickBad) {
+        setAuthError(nickBad);
+        if ($("authNickname")) $("authNickname").focus();
+        return;
+      }
+      if (!nickCheckPassed("auth", nickname)) {
+        setAuthError("닉네임 중복확인을 먼저 해 주세요.");
+        setNickHint("auth", "[중복확인]을 놓렀어요. 버튼을 누르면 바로 확인합니다.", "bad");
+        if ($("authNickname")) $("authNickname").focus();
+        return;
+      }
     }
 
     setAuthBusy(true, isSignup ? "가입 중…" : "로그인 중…");
@@ -1727,7 +1862,7 @@
           return null;
         }
         return isSignup
-          ? s.signUpUser(loginRaw, pw, { name: name, phone: phone })
+          ? s.signUpUser(loginRaw, pw, { name: name, phone: phone, nickname: nickValue("auth") })
           : s.signInUser(loginRaw, pw);
       })
       .then(function (res) {
@@ -1829,6 +1964,9 @@
     var meta = user.user_metadata || {};
     var name = metaName(meta) || String((p && p.name) || "").trim();
     var phone = digits(meta.phone) || digits(p && p.phone);
+    var nick = (s && s.nickname ? s.nickname(user) : "") || String((p && p.nickname) || "").trim();
+    /* 이미 저장된 닉네임을 그대로 보여 주면 다시 중복확인을 받지 않습니다. */
+    nickCheck.profile = nick ? { value: nick, ok: true, checked: true } : null;
 
     profileGate = force !== false;   /* 기본값: 강제 모드 */
 
@@ -1838,8 +1976,8 @@
       '<h2 class="auth__title" id="profileTitle">가입 정보 입력</h2>' +
       '<p class="auth__lede">' +
       (profileGate
-        ? '쇼핑몰을 이용하려면 <b>이름</b>과 <b>휴대폰 번호</b>를 꼭 입력해야 합니다.\n입력하지 않고는 주문·마이페이지를 쓸 수 없습니다.'
-        : '쇼핑몰 이용에 필요한 <b>이름</b>과 <b>휴대폰 번호</b>를 한 번만 등록해 주세요.') +
+        ? '쇼핑몰을 이용하려면 <b>이름</b>·<b>닉네임</b>·<b>휴대폰 번호</b>를 꼭 입력해야 합니다.\n입력하지 않고는 주문·마이페이지를 쓸 수 없습니다.'
+        : '쇼핑몰 이용에 필요한 <b>이름</b>·<b>닉네임</b>·<b>휴대폰 번호</b>를 한 번만 등록해 주세요.') +
       '\n등록한 번호는 주문서에 자동으로 채워지고, 이후에는 직접 바꿀 수 없습니다 (번호 변경은 오픈톡으로 문의해 주세요).</p>' +
       '<form id="profileForm" class="auth__form" novalidate>' +
       '<div class="field">' +
@@ -1852,6 +1990,7 @@
       '<input id="profilePhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" value="' + esc(phoneText(phone)) + '" />' +
       '<p class="field__err" id="profilePhoneErr" hidden></p>' +
       "</div>" +
+      nickFieldHtml("profile", nick, "쇼핑몰에 표시할 이름입니다. 2~12자, 공백 없이.") +
       '<p class="auth__error" id="profileError" role="alert" hidden></p>' +
       '<button class="btn btn--gold btn--block" type="submit" id="profileSave">가입 완료</button>' +
       '<button class="btn btn--text btn--block" type="button" data-auth-logout>다른 계정으로 로그인</button>' +
@@ -1869,7 +2008,7 @@
 
   function closeProfileCompletion() {
     if (profileGate) {
-      toast("이름과 휴대폰 번호를 입력해야 계속할 수 있습니다.", "warn");
+      toast("이름·닉네임·휴대폰 번호를 입력해야 계속할 수 있습니다.", "warn");
       return;
     }
     var closeBtn = document.querySelector('#profileModal .modal__close');
@@ -1903,6 +2042,21 @@
       return;
     }
 
+    var nick = nickValue("profile");
+    var nickBad = nickProblem(nick);
+    if (nickBad) {
+      profileError(nickBad);
+      setNickHint("profile", nickBad, "bad");
+      if ($("profileNickname")) $("profileNickname").focus();
+      return;
+    }
+    if (!nickCheckPassed("profile", nick)) {
+      profileError("닉네임 중복확인을 먼저 해 주세요.");
+      setNickHint("profile", "[중복확인]을 놓렀어요. 버튼을 누르면 바로 확인합니다.", "bad");
+      if ($("profileNickname")) $("profileNickname").focus();
+      return;
+    }
+
     profileBusy(true);
     var ready = s.checkPhoneAvailable ? s.checkPhoneAvailable(phone) : Promise.resolve({ ok: true });
     ready
@@ -1916,7 +2070,7 @@
           if ($("profilePhone")) $("profilePhone").focus();
           return null;
         }
-        return s.saveMyProfile(name, phone);
+        return s.saveMyProfile(name, phone, nick);
       })
       .then(function (res) {
         if (!res) return;
@@ -1926,6 +2080,7 @@
         if (closeBtn) closeBtn.style.display = "";
         closeEl($("profileModal"));
         renderAccount();
+        paintAccountName();
         toast("가입 정보를 등록했습니다. 쇼핑을 시작해 보세요!", "ok");
         /* 헤더·마이페이지 이름/번호를 즉시 새 값으로 */
         if (authSdk() && authSdk().myProfile) authSdk().myProfile(true).catch(function () {});
@@ -1979,6 +2134,9 @@
             closeEl(el3);
           }
         }
+        /* 프로필(닉네임 포함)을 읽은 뒤 헤더·마이페이지 제목을 다시 맞춥니다. */
+        renderAccount();
+        paintAccountName();
       })
       .catch(function (err) {
         if (window.console && console.warn) console.warn("[ALL PO ONE] 프로필 확인 실패:", err);
@@ -2025,6 +2183,8 @@
           : "카카오 계정으로 로그인했습니다. 이메일 제공에 동의하지 않아 이메일은 표시되지 않습니다.");
     var name = metaName(meta);
     var phone = digits(meta.phone);
+    var nick = myNickname(user);
+    nickCheck.mypage = nick ? { value: nick, ok: true, checked: true } : null;
     var pwBlock = hasEmailLogin(user)
       ? '<div class="mypage__grid">' +
         '<div class="field">' +
@@ -2051,6 +2211,7 @@
       '<input id="mpName" type="text" autocomplete="name" maxlength="30" value="' + esc(name) + '" placeholder="홍길동" />' +
       '<p class="field__err" data-err="mpName" hidden></p>' +
       "</div>" +
+      nickFieldHtml("mypage", nick, "사이트 위쪽과 마이페이지에 표시되는 이름입니다. 바꾸면 [중복확인]을 해 주세요.") +
       '<div class="field">' +
       '<label for="mpPhone">휴대폰 번호 <span class="req">*</span></label>' +
       '<input id="mpPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" value="' + esc(phoneText(phone)) + '" placeholder="010-0000-0000"' +
@@ -2432,15 +2593,24 @@
 
     var name = (($("mpName") || {}).value || "").trim();
     var phone = phoneLocked ? oldPhone : digits(($("mpPhone") || {}).value || "");
+    var savedNick = myNickname(user);
+    var nick = nickValue("mypage");
     var pw = ($("mpPw") || {}).value || "";
     var pw2 = ($("mpPw2") || {}).value || "";
 
-    ["mpName", "mpPhone", "mpPw", "mpPw2"].forEach(function (k) { setMpFieldError(k, ""); });
+    ["mpName", "mpPhone", "mpNickname", "mpPw", "mpPw2"].forEach(function (k) { setMpFieldError(k, ""); });
     var box = $("mypageError");
     if (box) { box.textContent = ""; box.hidden = true; }
 
     var bad = null;
     if (!name) { setMpFieldError("mpName", "이름을 입력해 주세요."); bad = bad || "mpName"; }
+    var nickBadMsg = nickProblem(nick);
+    if (nickBadMsg) { setMpFieldError("mpNickname", nickBadMsg); bad = bad || "mpNickname"; }
+    else if (nick !== savedNick && !nickCheckPassed("mypage", nick)) {
+      setMpFieldError("mpNickname", "닉네임 중복확인을 먼저 해 주세요.");
+      setNickHint("mypage", "바꿀 닉네임은 [중복확인]을 먼저 해 주세요.", "bad");
+      bad = bad || "mpNickname";
+    }
     if (!phone) { setMpFieldError("mpPhone", "휴대폰 번호를 입력해 주세요."); bad = bad || "mpPhone"; }
     else if (!/^01[016789][0-9]{7,8}$/.test(phone)) {
       setMpFieldError("mpPhone", "휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)");
@@ -2460,7 +2630,7 @@
     }
 
     var phoneChanged = phone !== oldPhone && !phoneLocked;
-    if (!phoneChanged && name === oldName && !pw) {
+    if (!phoneChanged && name === oldName && !pw && nick === savedNick) {
       toast("바뀐 내용이 없습니다.", "info");
       return;
     }
@@ -2482,10 +2652,10 @@
         }
         /* 번호를 처음 등록하는 회원(카카오 등)은 saveMyProfile 로 프로필에 저장합니다. */
         var saving = (!phoneLocked && phone && phoneChanged)
-          ? s.saveMyProfile(name, phone).then(function () {
+          ? s.saveMyProfile(name, phone, nick).then(function () {
               return pw ? s.updateProfile({ password: pw }) : null;
             })
-          : s.updateProfile({ name: name, password: pw });
+          : s.updateProfile({ name: name, password: pw, nickname: nick !== savedNick ? nick : undefined });
         return saving.then(function () {
           setMpBusy(false);
           renderAccount();
@@ -2495,8 +2665,14 @@
           var nowMeta = (now && now.user_metadata) || {};
           if ($("mpName")) $("mpName").value = String(nowMeta.name || name);
           if ($("mpPhone")) $("mpPhone").value = phoneText(digits(nowMeta.phone) || phone);
+          /* 닉네임도 새 값으로 (중복확인 통과 기록 유지) */
+          var nowNick = myNickname(now);
+          if ($("mpNickname")) $("mpNickname").value = nowNick;
+          nickCheck.mypage = nowNick ? { value: nowNick, ok: true, checked: true } : null;
+          if (nowNick && nowNick !== savedNick) setNickHint("mypage", "닉네임을 \"" + nowNick + "\"(으)로 바꿨습니다.", "ok");
           /* 모달 제목·안내줄도 새 값으로 */
           if ($("mypageTitle") && now) $("mypageTitle").textContent = userLabel(now) + "님";
+          if ($("mypagePageTitle") && now) $("mypagePageTitle").textContent = userLabel(now) + "님";
           var lede = document.querySelector("#mypageBody .mypage__lede");
           if (lede && now) {
             var parts = [userContact(now)];
@@ -2619,6 +2795,12 @@
       if (authTab) {
         e.preventDefault();
         setAuthMode(authTab.getAttribute("data-auth-mode"));
+        return;
+      }
+      var nickBtn = t.closest("[data-check-nick]");
+      if (nickBtn) {
+        e.preventDefault();
+        runNickCheck(nickBtn.getAttribute("data-check-nick"));
         return;
       }
       if (t.closest("[data-auth-guest]")) {
@@ -2772,6 +2954,24 @@
       var s = store();
       if (!s) return;
       s.setQty(input.getAttribute("data-cart-qty"), Number(input.value) || 1);
+    });
+
+    /* 닉네임 입력을 고치면 중복확인 결과를 무효로 */
+    document.addEventListener("input", function (e) {
+      var el = e.target;
+      if (!el || !el.id) return;
+      var kind = el.id === "authNickname" ? "auth"
+        : el.id === "profileNickname" ? "profile"
+        : el.id === "mpNickname" ? "mypage" : "";
+      if (!kind) return;
+      var st = nickCheck[kind];
+      if (st && st.value === String(el.value || "").trim()) return;
+      nickCheck[kind] = null;
+      var hint = $(NICK_HINT[kind]);
+      if (hint && hint.getAttribute("data-state")) {
+        hint.textContent = hint.getAttribute("data-hint") || "";
+        hint.removeAttribute("data-state");
+      }
     });
 
     document.addEventListener("keydown", function (e) {
