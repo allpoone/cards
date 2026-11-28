@@ -1321,7 +1321,7 @@
       var rmsg = "";
       if (demo) rmsg = "DB 연동 전 테스트 모드에서는 적립률을 바꿀 수 없습니다.";
       else if (!ready) rmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
-      else rmsg = "지금 설정: " + rate + "% · 49,900원 주문 시 " +
+      else rmsg = "지금 설정: " + rate + "% · 49,900원 계좌입금 주문 시 " +
         (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, rate)) : "-") + " 적립";
       if (rateHint) { rateHint.textContent = rmsg; rateHint.hidden = !rmsg; }
     }
