@@ -68,7 +68,7 @@ const SITE_CONFIG = {
 
   /* ---- 샘플 데이터 안내 배너 ------------------------------------
      실제 상품으로 교체한 뒤에는 showSampleBanner: false 로 바꾸세요. */
-  showSampleBanner: true,
+  showSampleBanner: false,
   sampleBannerText:
     "지금 보이는 상품은 화면 확인용 샘플입니다. 실제 재고와 라인업은 라이브·오픈톡에서 업데이트됩니다.",
 
