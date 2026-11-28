@@ -624,20 +624,10 @@ button.badge[aria-pressed="true"]::after {
 }
 .card:hover .art__sheen { opacity: 1; }
 
-.art__frame {
-  position: absolute;
-  inset: 7%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 8px;
-  box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.07);
-  pointer-events: none;
-}
+/* 상품 아트 위 내부 장식 테두리 — 사진을 가리지 않도록 사용하지 않습니다 */
+.art__frame,
 .art__frame::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
+  display: none !important;
 }
 .art__label {
   position: absolute;
