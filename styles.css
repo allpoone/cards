@@ -2246,6 +2246,14 @@ body.auth-pending #headerUser { visibility: hidden; }
 @media (max-width: 440px) {
   .detail__buy-actions { flex: 1 1 100%; }
 }
+/* 좁은 화면: [수량] [남은 수량] 한 줄 → [장바구니·바로구매] → 금액 요약
+   (오리파는 번호판 흐름이라 그대로 둡니다 — .detail__buy--qty 에만 적용) */
+@media (max-width: 620px) {
+  .detail__buy--qty .qty { order: 1; }
+  .detail__buy--qty .detail__stock { order: 2; margin-left: auto; }
+  .detail__buy--qty .detail__buy-actions { order: 3; }
+  .detail__buy--qty .buy-sum { order: 4; }
+}
 
 /* ============================================================
    적립금(포인트)

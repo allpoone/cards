@@ -785,7 +785,7 @@
        (불러오기 전에 차례 되면 번호 없는 바로구매가 만들어지지 않게) */
     var wait = isOripa ? " disabled" : "";
     return (
-      '<div class="detail__buy">' +
+      '<div class="detail__buy' + (isOripa ? "" : " detail__buy--qty") + '">' +
       stepperMarkup(p, isOripa) +
       '<div class="detail__buy-actions">' +
       '<button class="btn btn--ghost btn--buy" type="button" data-cart-add="' + esc(p.id) + '"' + wait + '>장바구니 담기</button>' +
