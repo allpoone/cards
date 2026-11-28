@@ -747,7 +747,7 @@
     var earn = s && s.calcEarnForLines ? Number(s.calcEarnForLines([line], total, 0)) || 0 : 0;
     var out = "";
 
-    out += '<div class="buy-sum__row"><span>상품 금액 (' + n + esc(unitWord(p)) + ")</span><b>" + won(subtotal) + "</b></div>";
+    out += '<div class="buy-sum__row"><span>상품 금액 (' + won(p.price) + " × " + n + ")</span><b>" + won(subtotal) + "</b></div>";
     out += '<div class="buy-sum__row buy-sum__row--ship"><span>배송비</span>' + shipFeeRowHtml(quote) + "</div>";
 
     if (quote && quote.ready) {
@@ -1074,7 +1074,9 @@
     box.innerHTML =
       '<span class="seat__sum-label">선택 번호</span>' +
       '<span class="seat__sum-nums">' + nums + "</span>" +
-      '<span class="seat__sum-total">' + picked.length + "구 · " + seatWon(picked.length * seat.price) + "</span>";
+      '<span class="seat__sum-total">' + (picked.length
+        ? seatWon(seat.price) + " × " + picked.length + " · " + seatWon(picked.length * seat.price)
+        : "0구 · " + seatWon(0)) + "</span>";
     box.hidden = false;
 
     /* 장바구니에 이 상품이 담겨 있는지 — 담겨 있으면 0구여도 빼기로 눌러 줄 수 있게 둡니다. */
@@ -1090,7 +1092,7 @@
     var label = document.querySelector("[data-seat-buy-label]");
     if (label) {
       label.textContent = picked.length
-        ? picked.length + "구 · " + seatWon(picked.length * seat.price)
+        ? seatWon(seat.price) + " × " + picked.length + " · " + seatWon(picked.length * seat.price)
         : "번호를 선택해 주세요";
     }
     var buyBtn = document.querySelector("#modalBody [data-buy-now]");
