@@ -1700,7 +1700,7 @@ body.modal-open { overflow: hidden; }
 .co-summary__list { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
 .co-summary__list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.82rem; }
 .co-summary__name { color: var(--text-dim); min-width: 0; }
-.co-summary__name em { font-style: normal; color: var(--text-faint); font-size: 0.76rem; }
+.co-summary__name em { font-style: normal; color: var(--text-faint); font-size: 0.76rem; white-space: nowrap; }
 .co-summary__list b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .co-summary__total {
   display: flex;
@@ -1794,6 +1794,56 @@ body.modal-open { overflow: hidden; }
 }
 .co-actions { display: grid; gap: 8px; margin-bottom: 10px; }
 .co__agree { margin: 0; font-size: 0.7rem; color: var(--text-faint); text-align: center; line-height: 1.55; }
+
+/* 주문서 2단계 — 결제 확인 → 배송지 */
+.co-steps { display: flex; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.co-steps__item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.co-steps__item b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+.co-steps__item.is-on {
+  border-color: rgba(227, 192, 122, 0.55);
+  background: rgba(227, 192, 122, 0.12);
+  color: var(--gold-soft);
+}
+.co-steps__item.is-on b { background: linear-gradient(180deg, #f0d9a9, #e3c07a); color: #241a06; }
+.co-steps__item.is-done { color: var(--text-dim); border-color: rgba(227, 192, 122, 0.28); }
+.co-payline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(227, 192, 122, 0.35);
+  background: rgba(227, 192, 122, 0.1);
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.co-payline strong { font-size: 1.05rem; font-weight: 850; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+.co-payline__note { margin: 6px 2px 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
 
 /* ── 상태 배지 ─────────────────────────────────────────── */
 .status-pill {

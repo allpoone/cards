@@ -496,9 +496,10 @@
       '<p class="co-summary__label">주문 상품 ' + lines.length + "종</p>",
       '<ul class="co-summary__list">' +
         lines.map(function (l) {
+          var unit = l.unitPrice != null ? Number(l.unitPrice) : Math.round((Number(l.lineTotal) || 0) / (Number(l.qty) || 1));
           return '<li><span class="co-summary__name">' + esc(l.product.name) +
             (seatTagOf(l) ? ' <em class="seat-nums">' + esc(seatTagOf(l)) + "</em>" : "") +
-            ' <em>×' + l.qty + "</em></span><b>" + won(l.lineTotal) + "</b></li>";
+            ' <em>(' + won(unit) + " × " + l.qty + ")</em></span><b>" + won(l.lineTotal) + "</b></li>";
         }).join("") +
         "</ul>",
       '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
@@ -528,6 +529,9 @@
 
   /* ── 적립금 (주문서 계산) ─────────────────────────────── */
   var checkoutUsePoints = 0;
+
+  /* 주문서 단계 — 1: 주문서·배송지 확인, 2: 결제 */
+  var checkoutStep = 1;
 
   function pointsCalcState() {
     var s = store();
@@ -643,8 +647,24 @@
     if ($("coEarn")) $("coEarn").textContent = pts(earn);
     var submit = $("checkoutSubmit");
     if (submit) {
-      submit.dataset.label = (currentUser() ? "주문하기" : "비회원으로 주문하기") + " · " + won(finalPay);
+      submit.dataset.label = "결제하기 · " + won(finalPay);
       if (!submit.disabled) submit.textContent = submit.dataset.label;
+    }
+    /* 1단계 [주문하기 · ₩금액]도 같은 금액으로 */
+    var next = $("coNext");
+    if (next) {
+      next.dataset.label = "주문하기 · " + won(finalPay);
+      next.textContent = next.dataset.label;
+    }
+    /* 2단계 하단 한 줄 요약 */
+    if ($("coPayLineAmt")) $("coPayLineAmt").textContent = won(finalPay);
+    var note = $("coPayLineNote");
+    if (note) {
+      var parts = ["상품 " + won(st.total)];
+      if (st.fee) parts.push("배송비 " + won(st.fee));
+      if (use > 0) parts.push("적립금 -" + won(use));
+      note.textContent = parts.join(" · ");
+      note.hidden = !(st.fee || use > 0);
     }
   }
 
@@ -767,20 +787,36 @@
         '<button class="btn btn--ghost btn--xs" type="button" data-auth-open="login" data-auth-next="checkout">로그인 / 회원가입 후 주문하기</button>' +
         "</div>";
 
-    var submitLabel = user ? "주문하기 · " + won(payTotal) : "비회원으로 주문하기 · " + won(payTotal);
+    var submitLabel = "결제하기 · " + won(payTotal);
+    var closeLabel = s.checkoutIsDirect && s.checkoutIsDirect() ? "바로구매 그만 두기" : "장바구니로 돌아가기";
 
     checkoutUsePoints = 0;
+    checkoutStep = 1;
 
     $("checkoutBody").innerHTML =
       '<div class="co">' +
       '<p class="co__eyebrow">ACCOUNT TRANSFER ORDER</p>' +
-      '<h2 class="co__title" id="checkoutTitle">계좌이체 주문서</h2>' +
-      '<p class="co__lede">주문서를 보내면 입금 계좌와 주문번호가 나옵니다. 입금 확인 후 [입금완료]로 상태가 바뀝니다.</p>' +
+      '<h2 class="co__title" id="checkoutTitle">주문서 · 결제 확인</h2>' +
+      '<p class="co__lede">결제 수단과 상품·금액을 확인하고 [주문하기]를 누르면 배송지 입력으로 넘어갑니다. 마지막 [결제하기]를 눌러야 주문이 접수됩니다.</p>' +
+      '<ol class="co-steps" aria-label="주문 단계">' +
+      '<li class="co-steps__item is-on" data-co-chip="1"><b>1</b> 결제 확인</li>' +
+      '<li class="co-steps__item" data-co-chip="2"><b>2</b> 배송지</li>' +
+      "</ol>" +
       accountLine +
       (demo
         ? '<p class="co__demo">DB 연동 전 테스트 모드입니다. 주문은 이 브라우저에만 저장되고, 사장님 페이지(admin.html)에서 확인할 수 있습니다.</p>'
         : "") +
       '<form id="checkoutForm" class="co-form" novalidate>' +
+      '<div class="co-step" data-co-step="1">' +
+      payMethodMarkup() +
+
+      summaryMarkup(lines, total, quote) +
+
+      pointsBoxMarkup(user) +
+      "</div>" +
+
+      /* ── 2단계: 주문자 정보 · 배송지 ───────── */
+      '<div class="co-step" data-co-step="2" hidden>' +
       '<fieldset class="co-fieldset">' +
       '<legend>주문자 정보</legend>' +
       /* 회원은 주문자명을 따로 받지 않습니다 (계정 이름으로 고정 · DB도 같은 규칙) */
@@ -841,25 +877,47 @@
       '<input id="coMemo" name="memo" type="text" maxlength="120" placeholder="예: 문 앞에 놓아 주세요" />' +
       "</div>" +
       "</fieldset>" +
-
-      payMethodMarkup() +
-
-      summaryMarkup(lines, total, quote) +
-
-      pointsBoxMarkup(user) +
+      '<div class="co-payline" id="coPayLine">' +
+      '<span>최종 결제 금액</span><strong id="coPayLineAmt">' + won(payTotal) + "</strong>" +
+      "</div>" +
+      '<p class="co-payline__note" id="coPayLineNote" hidden></p>' +
+      "</div>" +
 
       '<div class="co-err" id="checkoutError" hidden></div>' +
 
-      '<div class="co-actions">' +
-      '<button class="btn btn--gold btn--block" type="submit" id="checkoutSubmit">' + esc(submitLabel) + "</button>" +
-      '<button class="btn btn--ghost btn--block" type="button" data-close-checkout>' +
-      esc(s.checkoutIsDirect && s.checkoutIsDirect() ? "바로구매 그만 두기" : "장바구니로 돌아가기") + "</button>" +
+      '<div class="co-actions" data-co-actions="1">' +
+      '<button class="btn btn--gold btn--block" type="button" data-co-next id="coNext" data-label="주문하기 · ' + won(payTotal) + '">주문하기 · ' + won(payTotal) + "</button>" +
+      '<button class="btn btn--ghost btn--block" type="button" data-close-checkout>' + esc(closeLabel) + "</button>" +
       "</div>" +
-      '<p class="co__agree">주문을 넣으면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.</p>' +
+      '<div class="co-actions" data-co-actions="2" hidden>' +
+      '<button class="btn btn--gold btn--block" type="submit" id="checkoutSubmit">' + esc(submitLabel) + "</button>" +
+      '<button class="btn btn--ghost btn--block" type="button" data-co-back>← 이전</button>' +
+      "</div>" +
+      '<p class="co__agree">[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.</p>' +
       "</form>" +
       "</div>";
 
     $("checkoutForm").addEventListener("submit", submitOrder);
+    var nextBtn = document.querySelector("#checkoutForm [data-co-next]");
+    if (nextBtn) nextBtn.addEventListener("click", goCheckoutStep2);
+    var backBtn = document.querySelector("#checkoutForm [data-co-back]");
+    if (backBtn) {
+      backBtn.addEventListener("click", function () {
+        setCheckoutStep(1);
+      });
+    }
+    setCheckoutStep(1, { focus: false });
+
+    /* 입력을 고치면 그 칸의 빨간 안내를 바로 지웁니다. */
+    ["coName", "coPhone", "coPostcode", "coAddress"].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener("input", function () {
+        setFieldError(id, "");
+        var box = $("checkoutError");
+        if (box) box.hidden = true;
+      });
+    });
 
     /* ── 도로명주소 검색 (카카오 · 다음 우편번호, 임베드 방식) ── */
     var findBtn = $("coFindAddr");
@@ -897,8 +955,80 @@
     if (user && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
       s.refreshShippingInfo(true).then(function () { repaintCheckout(); }).catch(function () { /* 무시 */ });
     }
-    var first = $("coName") || $("coPostcode");
-    if (first) setTimeout(function () { first.focus(); }, 60);
+    var first = $("coName") || $("coDepositor") || $("coPostcode");
+    if (first && !first.readOnly) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
+  }
+
+  /* ── 주문서 2단계 ───────────────────────────────────────
+     1단계(결제 수단·상품·적립금) → [주문하기 · ₩금액] → 2단계(주문자·배송지)
+     → [결제하기 · ₩금액]에서 배송지 검사를 통과해야 placeOrder 가 실행됩니다. */
+  function setCheckoutStep(step, opts) {
+    checkoutStep = step === 2 ? 2 : 1;
+    var form = $("checkoutForm");
+    if (!form) return;
+    var blocks = form.querySelectorAll("[data-co-step]");
+    for (var i = 0; i < blocks.length; i++) {
+      blocks[i].hidden = Number(blocks[i].getAttribute("data-co-step")) !== checkoutStep;
+    }
+    var bars = form.querySelectorAll("[data-co-actions]");
+    for (var j = 0; j < bars.length; j++) {
+      bars[j].hidden = Number(bars[j].getAttribute("data-co-actions")) !== checkoutStep;
+    }
+    var chips = form.querySelectorAll("[data-co-chip]");
+    for (var k = 0; k < chips.length; k++) {
+      var n = Number(chips[k].getAttribute("data-co-chip"));
+      chips[k].classList.toggle("is-on", n === checkoutStep);
+      chips[k].classList.toggle("is-done", n < checkoutStep);
+    }
+    if ($("checkoutTitle")) {
+      $("checkoutTitle").textContent = checkoutStep === 2 ? "주문서 · 배송지 확인" : "주문서 · 결제 확인";
+    }
+    var errBox = $("checkoutError");
+    if (errBox) errBox.hidden = true;
+
+    /* 창을 위로 올려 새 단계의 처음부터 보이게 */
+    var dialog = document.querySelector("#checkoutModal .modal__dialog");
+    var body = document.querySelector("#checkoutModal .modal__body");
+    if (dialog) dialog.scrollTop = 0;
+    if (body) body.scrollTop = 0;
+    if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) { /* 무시 */ } }
+
+    if (checkoutStep === 2) {
+      updateCheckoutPoints();
+      var firstField = $("coName") || $("coPostcode");
+      if (firstField) setTimeout(function () { try { firstField.focus(); } catch (e) {} }, 60);
+    } else if (!opts || opts.focus !== false) {
+      var payBtn = $("coNext");
+      if (payBtn) setTimeout(function () { try { payBtn.focus(); } catch (e) {} }, 60);
+    }
+  }
+
+  /* 1단계 입력을 읽습니다 (회원은 이름·입금자명·연락처를 회원 정보로 고정). */
+  function readCheckoutForm() {
+    var s = store();
+    var form = {
+      name: (($("coName") || {}).value || "").trim(),
+      depositor: ($("coDepositor") ? $("coDepositor").value : "").trim(),
+      phone: ($("coPhone") ? $("coPhone").value : "").trim(),
+      postcode: ($("coPostcode") ? $("coPostcode").value : "").trim(),
+      address: ($("coAddress") ? $("coAddress").value : "").trim(),
+      address_detail: ($("coAddressDetail") ? $("coAddressDetail").value : "").trim(),
+      memo: ($("coMemo") ? $("coMemo").value : "").trim(),
+      usePoints: checkoutUsePoints || 0,
+    };
+    var meta = currentUser() && s && s.userMeta ? s.userMeta() : {};
+    if (meta && meta.name && meta.phone) {
+      form.name = String(meta.name);
+      form.depositor = String(meta.name);
+      form.phone = phoneText(digits(meta.phone));
+    }
+    return form;
+  }
+
+  /* 1단계 → 2단계: 금액·수단 확인만 하고 넘어갑니다 (검사는 마지막 결제에서). */
+  function goCheckoutStep2() {
+    setCheckoutStep(2);
+    return true;
   }
 
   /* 주문서 금액 칸만 다시 그림 (배송비·합배송 정보가 늦게 올 때) */
@@ -955,24 +1085,13 @@
     var s = store();
     if (!s) return;
 
-    var form = {
-      name: (($("coName") || {}).value || "").trim(),
-      depositor: ($("coDepositor").value || "").trim(),
-      phone: ($("coPhone").value || "").trim(),
-      postcode: ($("coPostcode").value || "").trim(),
-      address: ($("coAddress").value || "").trim(),
-      address_detail: ($("coAddressDetail").value || "").trim(),
-      memo: ($("coMemo").value || "").trim(),
-      usePoints: checkoutUsePoints || 0,
-    };
-
-    /* 회원 주문은 이름·입금자명·휴대폰을 회원 정보로 강제합니다 (DB도 같은 규칙). */
-    var s2meta = currentUser() && s.userMeta ? s.userMeta() : {};
-    if (s2meta && s2meta.name && s2meta.phone) {
-      form.name = String(s2meta.name);
-      form.depositor = String(s2meta.name);
-      form.phone = phoneText(digits(s2meta.phone));
+    /* 1단계에서는 주문을 넣지 않고 배송지 단계로만 넘깁니다. */
+    if (checkoutStep !== 2) {
+      goCheckoutStep2();
+      return;
     }
+
+    var form = readCheckoutForm();
 
     var bad = validate(form);
     var errBox = $("checkoutError");
