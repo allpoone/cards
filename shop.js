@@ -615,9 +615,9 @@
     var rates = st.rates || [];
     if (!rates.length) return "지금은 적립률이 0%인 상품만 담겨 있습니다.";
     var head = rates.length === 1
-      ? "실결제 금액(적립금 사용분 제외)의 " + rates[0] + "% 적립"
-      : "상품별 적립률(" + rates.join(" · ") + "%)로 실결제 금액 기준 적립";
-    return head + " · 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
+      ? "상품 금액(적립금 사용분 제외)의 " + rates[0] + "% 적립"
+      : "상품별 적립률(" + rates.join(" · ") + "%)로 적립금 사용분을 뺀 상품 금액 기준 적립";
+    return head + " · 배송비는 적립 대상이 아니고, 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
   }
 
   /* 입력에 따라 최종 입금액·적립 예정 포인트를 다시 계산 */
@@ -628,12 +628,17 @@
     if (!st) return;
     var input = $("coUsePoints");
     var hint = $("coPointsHint");
-    var maxUse = Math.min(st.balance == null ? 0 : st.balance, st.total);
+    var payLimit = st.total + (Number(st.fee) || 0);
+    var maxUse = Math.min(st.balance == null ? 0 : st.balance, payLimit);
     var use = input ? Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0) : 0;
 
     if (use > maxUse) {
       use = maxUse;
-      if (hint) hint.textContent = "보유 적립금(" + pts(st.balance || 0) + ")까지만 사용할 수 있습니다.";
+      if (hint) {
+        hint.textContent = (st.balance != null && st.balance < payLimit)
+          ? "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다."
+          : "결제 금액(상품 " + won(st.total) + (Number(st.fee) ? " + 배송비 " + won(st.fee) : "") + ")까지만 사용할 수 있습니다.";
+      }
     } else if (hint) {
       hint.textContent = earnHint(st);
     }
@@ -946,7 +951,10 @@
       allPointsBtn.addEventListener("click", function () {
         var st = pointsCalcState();
         if (!st || st.balance == null) return;
-        if ($("coUsePoints")) $("coUsePoints").value = String(Math.min(st.balance, st.total));
+        if ($("coUsePoints")) {
+          var stFee = Number(st.fee) || 0;
+          $("coUsePoints").value = String(Math.min(st.balance, st.total + stFee));
+        }
         updateCheckoutPoints();
       });
     }
