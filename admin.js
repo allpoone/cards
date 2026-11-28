@@ -950,7 +950,11 @@
       .catch(function (err) {
         shipBusy = false;
         setBusy(btn, false);
-        toast((err && err.message) || "발송완료로 바꾸지 못했습니다.", "warn");
+        var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
+        var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
+          ? "택배사·송장번호를 저장하려면 SQL 패치(supabase-patch-shipping-2.sql)가 필요합니다. 지금은 택배사·송장번호를 비우고 [발송완료]만 할 수 있습니다."
+          : ((err && err.message) || "발송완료로 바꾸지 못했습니다.");
+        toast(msg, "warn");
       });
   }
 
