@@ -466,6 +466,7 @@
    적립금(포인트) 관리
    ============================================================ */
 .set-sep { height: 1px; margin: 12px 0; background: var(--line); }
+.rate-rows { display: grid; gap: 10px; }
 .rate-edit { flex: none; display: flex; align-items: center; gap: 6px; }
 .rate-edit input {
   width: 84px;

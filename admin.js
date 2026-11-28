@@ -1325,6 +1325,25 @@
         (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, rate)) : "-") + " 적립";
       if (rateHint) { rateHint.textContent = rmsg; rateHint.hidden = !rmsg; }
     }
+
+    /* 카드결제 기본 적립률(%) */
+    var cardInput = $("cardPointRateInput");
+    var cardSave = $("cardPointRateSave");
+    var cardHint = $("cardPointRateHint");
+    var cardReady = !!(s.cardRateReady && s.cardRateReady());
+    if (cardInput) {
+      var cRate = s.cardPointRate ? s.cardPointRate() : 1;
+      if (document.activeElement !== cardInput) cardInput.value = String(cRate);
+      cardInput.disabled = demo || !ready || !cardReady;
+      if (cardSave) cardSave.disabled = demo || !ready || !cardReady;
+      var cmsg = "";
+      if (demo) cmsg = "DB 연동 전 테스트 모드에서는 적립률을 바꿀 수 없습니다.";
+      else if (!ready) cmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
+      else if (!cardReady) cmsg = "카드결제 적립률은 SQL 패치(supabase-patch-card-point-rate.sql)를 실행한 뒤에 저장할 수 있습니다. 지금은 기본 1%로 계산됩니다.";
+      else cmsg = "지금 설정: " + cRate + "% · 49,900원 카드결제 시 " +
+        (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, cRate)) : "-") + " 적립";
+      if (cardHint) { cardHint.textContent = cmsg; cardHint.hidden = !cmsg; }
+    }
   }
 
   function savePointRate() {
@@ -1348,6 +1367,31 @@
       .catch(function (err) {
         setBusy(btn, false);
         toast((err && err.message) || "적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function saveCardPointRate() {
+    var s = window.APOStore;
+    if (!s || !s.setCardPointRate) return;
+    var input = $("cardPointRateInput");
+    var v = Number(input ? input.value : NaN);
+    if (!isFinite(v) || v < 0 || v > 50) {
+      toast("적립률은 0 ~ 50 사이로 입력해 주세요.", "warn");
+      if (input) input.focus();
+      return;
+    }
+    var btn = $("cardPointRateSave");
+    setBusy(btn, true, "저장 중…");
+    s.setCardPointRate(v)
+      .then(function (rate) {
+        setBusy(btn, false);
+        renderSettings();
+        toast("카드결제 기본 적립률을 " + rate + "% 로 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        toast((err && err.message) || "카드결제 적립률을 저장하지 못했습니다.", "warn");
       });
   }
 
@@ -2085,6 +2129,12 @@
     $("pointRateInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); savePointRate(); }
     });
+    if ($("cardPointRateSave")) {
+      $("cardPointRateSave").addEventListener("click", saveCardPointRate);
+      $("cardPointRateInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); saveCardPointRate(); }
+      });
+    }
 
     /* ── 회원 적립금 ── */
     $("memberReloadBtn").addEventListener("click", function () {

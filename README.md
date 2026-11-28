@@ -23,6 +23,7 @@
 | `supabase-patch-product-rate.sql` | **상품별 적립률(%) + 상품 숨김(비공개) + 주문이력 상품 삭제 패치** — v3 실행 뒤 한 번 더 [Run] (오늘 배포분부터 통합) |
 | `supabase-patch-oripa-seats.sql` | **오리파 번호판(1~N번) + 번호 잠금 + 당첨 라인업 5등급 + 디코 알림 번호 표시** — ①번 파일 (테이블·함수·트리거) |
 | `supabase-patch-oripa-seats-2.sql` | 위 패치의 **②번 파일** (`place_order` — 주문할 때 번호를 잠그고 중복을 막는 함수) |
+| `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
 | `logo.png` | 가게 로고 원본 (1254×1254, og:image·apple-touch-icon 용) |
 | `logo-160.png` | 헤더·파비콘용 소형 로고 (160×160) |
 

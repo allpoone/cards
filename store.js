@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, ready: false, pointsReady: false };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, ready: false, pointsReady: false, cardRateReady: false };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1050,18 +1050,27 @@
       settings.ready = false;
       settings.requireLogin = false;
       settings.pointRate = 2;
+      settings.cardPointRate = 1;
       settings.pointsReady = false;
+      settings.cardRateReady = false;
       return Promise.resolve(false);
     }
     var withRate = true;
+    var withCard = true;
     return connectDb()
       .then(function (c) {
-        /* point_rate 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록 단계적으로 줄입니다. */
-        return c.from("shop_public_settings").select("require_login_to_order, point_rate").eq("id", 1)
+        /* point_rate·card_point_rate 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록
+           카드결제 적립률 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
+        return c.from("shop_public_settings").select("require_login_to_order, point_rate, card_point_rate").eq("id", 1)
           .then(function (res) {
             if (!res.error) return res;
-            withRate = false;
-            return c.from("shop_public_settings").select("require_login_to_order").eq("id", 1);
+            withCard = false;
+            return c.from("shop_public_settings").select("require_login_to_order, point_rate").eq("id", 1)
+              .then(function (res2) {
+                if (!res2.error) return res2;
+                withRate = false;
+                return c.from("shop_public_settings").select("require_login_to_order").eq("id", 1);
+              });
           });
       })
       .then(function (res) {
@@ -1073,12 +1082,18 @@
         if (!isFinite(settings.pointRate)) settings.pointRate = 2;
         /* 적립금 기능이 DB에 준비됐는지 (point_rate 열이 실제로 있을 때만) */
         settings.pointsReady = !!(row && withRate && row.point_rate != null);
+        /* 카드결제 적립률은 SQL 패치(card_point_rate 열) 전이면 기본 1%로 조용히 대체 */
+        settings.cardPointRate = row && withCard && row.card_point_rate != null ? Number(row.card_point_rate) : 1;
+        if (!isFinite(settings.cardPointRate)) settings.cardPointRate = 1;
+        settings.cardRateReady = !!(row && withCard && row.card_point_rate != null);
         return settings.ready;
       })
       .catch(function (err) {
         settings.ready = false;
         settings.requireLogin = false;
         settings.pointsReady = false;
+        settings.cardPointRate = 1;
+        settings.cardRateReady = false;
         if (window.console && console.warn) console.warn("[ALL PO ONE] 설정 조회 실패:", err);
         return false;
       });
@@ -2624,10 +2639,21 @@
     return Math.max(0, Math.round(step2));
   }
 
-  /* 화면에 보여줄 기본 적립률(%) */
+  /* 계좌입금 기본 적립률(%) */
   function pointRate() {
     var r = Number(settings.pointRate);
     return isFinite(r) && r >= 0 ? r : 0;
+  }
+
+  /* 카드결제 기본 적립률(%) — card_point_rate 열이 없는 DB에서도 1%로 안전하게 돌려줍니다. */
+  function cardPointRate() {
+    var r = Number(settings.cardPointRate);
+    return isFinite(r) && r >= 0 ? r : 1;
+  }
+
+  /* 카드결제 적립률 칸이 DB에 준비됐는지 (SQL 패치 실행 여부) */
+  function cardRateReady() {
+    return !!settings.cardRateReady;
   }
 
   /* 상품 하나에 적용되는 적립률(%)
@@ -2733,6 +2759,32 @@
       })
       .catch(function (err) {
         if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  function setCardPointRate(rate) {
+    if (mode !== "db") {
+      var e = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_set_card_point_rate", { p_rate: Number(rate), p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.cardPointRate = Number(raw && raw.card_point_rate);
+        if (!isFinite(settings.cardPointRate)) settings.cardPointRate = Number(rate) || 0;
+        settings.cardRateReady = true;
+        pointsCache = null;
+        emit("settings");
+        return settings.cardPointRate;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e = new Error("카드결제 적립률 저장은 Supabase SQL Editor 에서 supabase-patch-card-point-rate.sql 을 한 번 실행한 뒤에 쓸 수 있습니다.");
+          e.code = "NEED_UPGRADE";
+          throw e;
+        }
         throw err;
       });
   }
@@ -3111,6 +3163,8 @@
 
     /* 적립금 */
     pointRate: pointRate,
+    cardPointRate: cardPointRate,
+    cardRateReady: cardRateReady,
     productRate: productRate,
     calcEarnForLines: calcEarnForLines,
     pointsReady: pointsReady,
@@ -3118,6 +3172,7 @@
     myPoints: myPoints,
     cachedPoints: cachedPoints,
     setPointRate: setPointRate,
+    setCardPointRate: setCardPointRate,
     listMemberPoints: listMemberPoints,
     adjustPoints: adjustPoints,
     getMemberPointHistory: getMemberPointHistory,
