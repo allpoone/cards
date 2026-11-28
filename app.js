@@ -747,7 +747,7 @@
     var earn = s && s.calcEarnForLines ? Number(s.calcEarnForLines([line], total, 0)) || 0 : 0;
     var out = "";
 
-    out += '<div class="buy-sum__row"><span>상품 금액 (' + won(p.price) + " × " + n + ")</span><b>" + won(subtotal) + "</b></div>";
+    out += '<div class="buy-sum__row"><span>상품 금액 <span class="unit-price">(' + won(p.price) + " × " + n + ")</span></span><b>" + won(subtotal) + "</b></div>";
     out += '<div class="buy-sum__row buy-sum__row--ship"><span>배송비</span>' + shipFeeRowHtml(quote) + "</div>";
 
     if (quote && quote.ready) {
@@ -1075,7 +1075,7 @@
       '<span class="seat__sum-label">선택 번호</span>' +
       '<span class="seat__sum-nums">' + nums + "</span>" +
       '<span class="seat__sum-total">' + (picked.length
-        ? seatWon(seat.price) + " × " + picked.length + " · " + seatWon(picked.length * seat.price)
+        ? '<span class="unit-price">' + seatWon(seat.price) + " × " + picked.length + "</span> · " + seatWon(picked.length * seat.price)
         : "0구 · " + seatWon(0)) + "</span>";
     box.hidden = false;
 

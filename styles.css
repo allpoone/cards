@@ -1630,6 +1630,33 @@ body.modal-open { overflow: hidden; }
   cursor: not-allowed;
 }
 .field input.is-locked:focus { border-color: var(--line-strong); box-shadow: none; }
+/* 배송 메모 선택 (다크 골드 셀렉트) */
+.field select {
+  width: 100%;
+  padding: 11px 38px 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background-color: rgba(0, 0, 0, 0.32);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e3c07a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field select:focus {
+  outline: none;
+  border-color: rgba(227, 192, 122, 0.7);
+  box-shadow: 0 0 0 3px rgba(227, 192, 122, 0.14);
+}
+.field select option { background: #12141a; color: var(--text); }
+.field select:invalid { color: var(--text-faint); }
+.field--memo input[type="text"] { margin-top: 8px; }
 .field--zip { max-width: 220px; }
 .zip-row {
   display: flex;
@@ -1701,6 +1728,15 @@ body.modal-open { overflow: hidden; }
 .co-summary__list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.82rem; }
 .co-summary__name { color: var(--text-dim); min-width: 0; }
 .co-summary__name em { font-style: normal; color: var(--text-faint); font-size: 0.76rem; white-space: nowrap; }
+/* (단가 × 수량) — 상품명과 구분되는 밝은 골드 */
+.unit-price {
+  color: #f5c469;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.co-summary__name em.unit-price { color: #f5c469; }
+.buy-sum__row .unit-price { color: #f5c469; font-weight: 650; }
+.seat__sum-total .unit-price { color: #f5c469; font-weight: 700; }
 .co-summary__list b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .co-summary__total {
   display: flex;

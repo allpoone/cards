@@ -499,7 +499,7 @@
           var unit = l.unitPrice != null ? Number(l.unitPrice) : Math.round((Number(l.lineTotal) || 0) / (Number(l.qty) || 1));
           return '<li><span class="co-summary__name">' + esc(l.product.name) +
             (seatTagOf(l) ? ' <em class="seat-nums">' + esc(seatTagOf(l)) + "</em>" : "") +
-            ' <em>(' + won(unit) + " × " + l.qty + ")</em></span><b>" + won(l.lineTotal) + "</b></li>";
+            ' <em class="unit-price">(' + won(unit) + " × " + l.qty + ")</em></span><b>" + won(l.lineTotal) + "</b></li>";
         }).join("") +
         "</ul>",
       '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
@@ -877,9 +877,19 @@
       '<label for="coAddressDetail">상세주소</label>' +
       '<input id="coAddressDetail" name="address_detail" type="text" maxlength="80" placeholder="101동 1001호" value="' + esc(buyer.address_detail || "") + '" />' +
       "</div>" +
-      '<div class="field">' +
-      '<label for="coMemo">배송 메모 <span class="opt">(선택)</span></label>' +
-      '<input id="coMemo" name="memo" type="text" maxlength="120" placeholder="예: 문 앞에 놓아 주세요" />' +
+      '<div class="field field--memo">' +
+      '<label for="coMemoPreset">배송 메모 <span class="opt">(선택)</span></label>' +
+      '<div class="select-wrap">' +
+      '<select id="coMemoPreset" name="memo_preset" autocomplete="off">' +
+      '<option value="">배송 메모를 선택해 주세요</option>' +
+      '<option value="문 앞에 놓아 주세요">문 앞에 놓아 주세요</option>' +
+      '<option value="부재 시 문 앞에 놓아 주세요">부재 시 문 앞에 놓아 주세요</option>' +
+      '<option value="경비실에 맡겨 주세요">경비실에 맡겨 주세요</option>' +
+      '<option value="배송 전 연락 바랍니다">배송 전 연락 바랍니다</option>' +
+      '<option value="__custom">직접 입력</option>' +
+      "</select>" +
+      "</div>" +
+      '<input id="coMemo" name="memo" type="text" maxlength="120" placeholder="예: 문 앞에 놓아 주세요" hidden />' +
       "</div>" +
       "</fieldset>" +
       '<div class="co-payline" id="coPayLine">' +
@@ -924,6 +934,20 @@
       });
     });
 
+    /* ── 배송 메모: 자주 쓰는 문구(프리셋) 또는 직접 입력 ── */
+    var memoPreset = $("coMemoPreset");
+    var memoCustom = $("coMemo");
+    if (memoPreset && memoCustom) {
+      memoPreset.addEventListener("change", function () {
+        var custom = memoPreset.value === "__custom";
+        memoCustom.hidden = !custom;
+        if (custom) {
+          /* [직접 입력]을 고른 것은 사장님(구매자)의 직접 선택이므로 입력칸으로 포커스를 옮깁니다. */
+          setTimeout(function () { try { memoCustom.focus({ preventScroll: true }); } catch (e) {} }, 40);
+        }
+      });
+    }
+
     /* ── 도로명주소 검색 (카카오 · 다음 우편번호, 임베드 방식) ── */
     var findBtn = $("coFindAddr");
     if (findBtn) findBtn.addEventListener("click", openPostcodeSearch);
@@ -963,8 +987,8 @@
     if (user && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
       s.refreshShippingInfo(true).then(function () { repaintCheckout(); }).catch(function () { /* 무시 */ });
     }
-    var first = $("coName") || $("coDepositor") || $("coPostcode");
-    if (first && !first.readOnly) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
+    /* 주문서를 열 때도 어떤 입력칸에도 자동 포커스를 주지 않습니다.
+       (모바일에서 키보드가 바로 올라와 화면을 가리는 문제) */
   }
 
   /* ── 주문서 2단계 ───────────────────────────────────────
@@ -1009,8 +1033,13 @@
 
     if (checkoutStep === 2) {
       updateCheckoutPoints();
-      var firstField = $("coName") || $("coPostcode");
-      if (firstField) setTimeout(function () { try { firstField.focus(); } catch (e) {} }, 60);
+      /* 2단계(배송지)에서는 어떤 칸에도 자동 포커스를 주지 않습니다.
+         회원은 주소가 이미 채워져 있고, 포커스가 잡히면 모바일 숫자 키보드가
+         바로 올라와 모달 상단을 가립니다. 스크롤만 맨 위로 맞춥니다. */
+      var active = document.activeElement;
+      if (active && active !== document.body && active.blur) {
+        try { active.blur(); } catch (e) { /* 무시 */ }
+      }
     } else if (!opts || opts.focus !== false) {
       var payBtn = $("coNext");
       if (payBtn) setTimeout(function () { try { payBtn.focus(); } catch (e) {} }, 60);
@@ -1027,7 +1056,7 @@
       postcode: ($("coPostcode") ? $("coPostcode").value : "").trim(),
       address: ($("coAddress") ? $("coAddress").value : "").trim(),
       address_detail: ($("coAddressDetail") ? $("coAddressDetail").value : "").trim(),
-      memo: ($("coMemo") ? $("coMemo").value : "").trim(),
+      memo: readCheckoutMemo(),
       usePoints: checkoutUsePoints || 0,
     };
     var meta = currentUser() && s && s.userMeta ? s.userMeta() : {};
@@ -1057,6 +1086,16 @@
     var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
     if ($("coSummary")) $("coSummary").innerHTML = summaryFields(lines, sub, quote);
     updateCheckoutPoints();
+  }
+
+  /* 배송 메모: 프리셋을 고르면 그 문구 그대로, [직접 입력]이면 입력칸의 값을 씁니다. */
+  function readCheckoutMemo() {
+    var preset = $("coMemoPreset");
+    var custom = $("coMemo");
+    var typed = custom ? String(custom.value || "").trim() : "";
+    if (!preset) return typed;
+    if (preset.value === "__custom") return typed;
+    return String(preset.value || "").trim();
   }
 
   function setFieldError(id, msg) {
