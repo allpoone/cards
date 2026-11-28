@@ -921,8 +921,8 @@
   .rate-grade { grid-template-columns: auto minmax(0, 1fr); }
 }
 @media (min-width: 700px) {
-  .rate-grade__fields { flex-wrap: nowrap; }
-  .rate-field { flex: 0 1 auto; width: 128px; }
+  .rate-grade__fields { flex-wrap: nowrap; margin-left: auto; }
+  .rate-field { flex: 0 1 auto; width: 150px; }
 }
 .rate-grades__foot {
   display: flex;
