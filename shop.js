@@ -306,6 +306,13 @@
     var lines = s.cart();
     var count = s.cartCount();
     var total = s.cartTotal();
+    var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
+
+    /* 회원이면 합배송 무료 여부를 서버에 한 번 물어보고 그림을 다시 그립니다. */
+    if (currentUser() && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
+      s.refreshShippingInfo().catch(function () { /* 무시 */ });
+    }
 
     /* 헤더 · 플로팅 바 */
     var badge = $("cartBadge");
@@ -381,6 +388,18 @@
       "<span>총 상품 금액</span>" +
       "<strong>" + won(total) + "</strong>" +
       "</div>" +
+      (quote && quote.ready
+        ? '<div class="cart-sum cart-sum--ship">' +
+          "<span>배송비</span>" +
+          "<strong>" + (fee ? won(fee) : "무료") +
+          (quote.label ? ' <em class="ship-tag">' + esc(quote.label) + "</em>" : "") + "</strong></div>" +
+          '<div class="cart-sum cart-sum--total"><span>결제 예정</span><strong>' + won(total + fee) + "</strong></div>"
+        : "") +
+      (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1
+        ? '<p class="cart-ship-note">' + won(Math.max(0, quote.threshold - quote.regular)) + " 더 담으면 무료배송이에요 · 합배송 합계가 " + won(quote.threshold) + "을 넘으면 낸 배송비는 적립금으로 돌려드려요.</p>"
+        : quote && quote.ready && quote.bundle
+          ? '<p class="cart-ship-note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
+          : "") +
       '<p class="cart-note">계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.</p>' +
       '<button class="btn btn--gold btn--block" type="button" data-go-checkout>주문하기</button>';
   }
@@ -428,20 +447,44 @@
     } catch (e) { /* 무시 */ }
   }
 
-  function summaryMarkup(lines, total) {
-    return (
-      '<div class="co-summary">' +
-      '<p class="co-summary__label">주문 상품 ' + lines.length + "종</p>" +
+  function summaryFields(lines, subtotal, quote) {
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
+    var total = subtotal + fee;
+    var rows = [
+      '<p class="co-summary__label">주문 상품 ' + lines.length + "종</p>",
       '<ul class="co-summary__list">' +
-      lines.map(function (l) {
-        return '<li><span class="co-summary__name">' + esc(l.product.name) +
-          (seatTagOf(l) ? ' <em class="seat-nums">' + esc(seatTagOf(l)) + "</em>" : "") +
-          ' <em>×' + l.qty + "</em></span><b>" + won(l.lineTotal) + "</b></li>";
-      }).join("") +
-      "</ul>" +
-      '<div class="co-summary__total"><span>총 입금액</span><strong>' + won(total) + "</strong></div>" +
-      "</div>"
-    );
+        lines.map(function (l) {
+          return '<li><span class="co-summary__name">' + esc(l.product.name) +
+            (seatTagOf(l) ? ' <em class="seat-nums">' + esc(seatTagOf(l)) + "</em>" : "") +
+            ' <em>×' + l.qty + "</em></span><b>" + won(l.lineTotal) + "</b></li>";
+        }).join("") +
+        "</ul>",
+      '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
+    ];
+    if (quote && quote.ready) {
+      rows.push(
+        '<div class="co-summary__row co-summary__row--ship"><span>배송비</span><b>' +
+          (fee ? won(fee) : "무료") +
+          (quote.label ? ' <em class="ship-tag">' + esc(quote.label) + "</em>" : "") +
+          "</b></div>"
+      );
+      if (quote.bundle) {
+        rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
+      } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1) {
+        rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.regular)) +
+          " 더 담으면 무료배송이에요." + (fee ? " (합배송으로 묶이면 10만원이 넘을 때 배송비를 적립금으로 돌려드려요.)" : "") + "</p>");
+      } else if (quote.reason === "oripa") {
+        rows.push('<p class="co-summary__note">오리파 상품은 발송할 물건이 없어 배송비가 없습니다.</p>');
+      } else if (quote.reason === "threshold") {
+        rows.push('<p class="co-summary__note">일반 상품 ' + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
+      }
+    }
+    rows.push('<div class="co-summary__total"><span>총 입금액</span><strong>' + won(total) + "</strong></div>");
+    return rows.join("");
+  }
+
+  function summaryMarkup(lines, subtotal, quote) {
+    return '<div class="co-summary" id="coSummary">' + summaryFields(lines, subtotal, quote) + "</div>";
   }
 
   /* ── 적립금 (주문서 계산) ─────────────────────────────── */
@@ -453,6 +496,8 @@
     /* 주문서 기준: 바로구매면 그 1건, 아니면 장바구니 */
     var lines = s.checkoutLines ? s.checkoutLines() : s.cart();
     var total = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
+    var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var rates = [];
     lines.forEach(function (l) {
       if (!l.product || l.product.earnPoints === false) return;
@@ -464,6 +509,8 @@
     return {
       lines: lines,
       total: total,
+      quote: quote,
+      fee: fee,
       rates: rates,
       excluded: excluded,
       rate: rates.length === 1 ? rates[0] : (rates.length ? null : 0),
@@ -506,8 +553,11 @@
       '<p class="co-points__hint" id="coPointsHint">' + esc(earnHint(st)) + "</p>" +
       '<dl class="co-points__sum">' +
       "<div><dt>상품 합계</dt><dd>" + won(st.total) + "</dd></div>" +
+      (st.quote && st.quote.ready
+        ? "<div><dt>배송비</dt><dd>" + (st.fee ? won(st.fee) : "무료") + "</dd></div>"
+        : "") +
       '<div><dt>적립금 사용</dt><dd id="coUsed">- ' + won(0) + "</dd></div>" +
-      '<div class="is-total"><dt>최종 입금액</dt><dd id="coFinal">' + won(st.total) + "</dd></div>" +
+      '<div class="is-total"><dt>최종 입금액</dt><dd id="coFinal">' + won(st.total + st.fee) + "</dd></div>" +
       '<div class="is-earn"><dt>입금확인 시 적립</dt><dd id="coEarn">' +
       pts(earnFor(st, 0)) + "</dd></div>" +
       "</dl>" +
@@ -547,7 +597,7 @@
     if (input && String(input.value) !== String(use)) input.value = String(use);
     checkoutUsePoints = use;
 
-    var finalPay = Math.max(0, st.total - use);
+    var finalPay = Math.max(0, st.total + (Number(st.fee) || 0) - use);
     var earn = earnFor(st, use);
     if ($("coUsed")) $("coUsed").textContent = "- " + won(use);
     if ($("coFinal")) $("coFinal").textContent = won(finalPay);
@@ -642,6 +692,8 @@
     }
 
     var total = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
+    var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
+    var payTotal = total + (quote ? Number(quote.fee) || 0 : 0);
     var saved = savedBuyer();
     var meta = user && s.userMeta ? s.userMeta() : {};
 
@@ -676,7 +728,7 @@
         '<button class="btn btn--ghost btn--xs" type="button" data-auth-open="login" data-auth-next="checkout">로그인 / 회원가입 후 주문하기</button>' +
         "</div>";
 
-    var submitLabel = user ? "주문하기 · " + won(total) : "비회원으로 주문하기 · " + won(total);
+    var submitLabel = user ? "주문하기 · " + won(payTotal) : "비회원으로 주문하기 · " + won(payTotal);
 
     checkoutUsePoints = 0;
 
@@ -747,7 +799,7 @@
       "</div>" +
       "</fieldset>" +
 
-      summaryMarkup(lines, total) +
+      summaryMarkup(lines, total, quote) +
 
       pointsBoxMarkup(user) +
 
@@ -796,8 +848,26 @@
       });
     }
     if (user) fillCheckoutPoints();
+    /* 합배송 여부를 서버에 한 번 물어 보고, 늦게 도착하면 금액만 다시 그립니다. */
+    if (user && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
+      s.refreshShippingInfo(true).then(function () { repaintCheckout(); }).catch(function () { /* 무시 */ });
+    }
     var first = $("coName");
     if (first) setTimeout(function () { first.focus(); }, 60);
+  }
+
+  /* 주문서 금액 칸만 다시 그림 (배송비·합배송 정보가 늦게 올 때) */
+  function repaintCheckout() {
+    var s = store();
+    if (!s) return;
+    var modal = $("checkoutModal");
+    if (!modal || modal.hidden) return;
+    var lines = s.checkoutLines ? s.checkoutLines() : s.cart();
+    if (!lines.length) return;
+    var sub = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
+    var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
+    if ($("coSummary")) $("coSummary").innerHTML = summaryFields(lines, sub, quote);
+    updateCheckoutPoints();
   }
 
   function setFieldError(id, msg) {
@@ -1056,6 +1126,9 @@
       "<span>" + (paid ? "결제 금액" : "입금 금액") + "</span>" +
       "<strong>" + won(order.total_amount) + "</strong>" +
       "</div>" +
+      (Number(order.shipping_fee) > 0
+        ? '<p class="done__ship">상품 ' + won(order.subtotal_amount) + " + 배송비 " + won(order.shipping_fee) + "</p>"
+        : "") +
 
       (usedPt > 0 || earnedPt > 0
         ? '<div class="done__points">' +
@@ -1173,6 +1246,27 @@
     }
   }
 
+  /* 발송완료 주문의 택배사 · 송장번호 · 복사 · 배송 조회 */
+  function trackingMarkup(o) {
+    if (!o || o.status !== "shipped") return "";
+    var company = String(o.shipping_company || "").trim();
+    var no = String(o.tracking_no || "").trim();
+    if (!no) return "";
+    var url = "https://search.naver.com/search.naver?query=" +
+      encodeURIComponent((company ? company + " " : "") + no + " 운송장");
+    return (
+      '<div class="track">' +
+      '<p class="track__title">🚚 배송 정보</p>' +
+      '<div class="track__row"><span>택배사</span><b>' + esc(company || "택배") + "</b></div>" +
+      '<div class="track__row"><span>송장번호</span><b class="track__no">' + esc(no) + "</b></div>" +
+      '<div class="track__actions">' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-copy="tracking" data-tracking="' + esc(no) + '">복사</button>' +
+      '<a class="btn btn--gold btn--xs" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">배송 조회</a>' +
+      "</div>" +
+      "</div>"
+    );
+  }
+
   function orderCard(o) {
     var s = store();
     var st = statusOf(o);
@@ -1207,6 +1301,12 @@
       }).join("") +
       "</ul>" +
       '<div class="order-card__total"><span>총 입금액</span><strong>' + won(o.total_amount) + "</strong></div>" +
+      (Number(o.shipping_fee) > 0
+        ? '<p class="order-card__ship">상품 ' + won(o.subtotal_amount || (Number(o.total_amount) - Number(o.shipping_fee))) +
+          " + 배송비 " + won(o.shipping_fee) +
+          (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 ' + pts(o.shipping_fee) + " 환급</em>" : "") + "</p>"
+        : "") +
+      trackingMarkup(o) +
       (Number(o.used_points) > 0 || Number(o.earned_points) > 0
         ? '<div class="order-card__points">' +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
@@ -1555,7 +1655,11 @@
     if (!list.length) return '<li class="pt-row pt-row--empty">아직 적립금 내역이 없습니다.</li>';
     return list.map(function (t) {
       var plus = t.amount > 0;
-      var label = t.kind === "earn" ? "적립" : t.kind === "use" ? "사용" : t.kind === "refund" ? "환불" : "조정";
+      var label = t.kind === "earn" ? "적립"
+        : t.kind === "use" ? "사용"
+        : t.kind === "refund" ? "환불"
+        : t.kind === "shipping_refund" ? "배송비 환급"
+        : "조정";
       return '<li class="pt-row">' +
         '<div class="pt-row__main"><b class="pt-row__label" data-kind="' + esc(t.kind) + '">' + esc(label) + "</b>" +
         '<span class="pt-row__memo">' + esc(t.memo || t.order_no || "") + "</span></div>" +
@@ -2882,6 +2986,11 @@
           if (no) copy(no, "주문번호를 복사했습니다.");
           return;
         }
+        if (kind === "tracking") {
+          var tr = copyBtn.getAttribute("data-tracking") || "";
+          if (tr) copy(tr, "송장번호를 복사했습니다.");
+          return;
+        }
       }
 
       var modeBtn = t.closest("[data-lookup-mode]");
@@ -2993,6 +3102,10 @@
     window.addEventListener("apo:cart", renderCart);
     window.addEventListener("apo:products", renderCart);
     window.addEventListener("apo:orders", renderCart);
+    window.addEventListener("apo:shipping", function () {
+      renderCart();
+      if ($("checkoutModal") && !$("checkoutModal").hidden) repaintCheckout();
+    });
     window.addEventListener("apo:auth", function () {
       renderAccount();
       checkProfileCompletion();

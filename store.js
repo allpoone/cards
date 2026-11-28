@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1099,11 +1099,15 @@
       settings.gradeThresholds = normalizeGradeThresholds(null);
       settings.gradeRatesReady = false;
       settings.thresholdsReady = false;
+      settings.shippingFee = 0;
+      settings.shippingReady = false;
       return Promise.resolve(false);
     }
     /* 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록 자동등업 기준 → 등급별 적립률 →
        카드결제 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
     var COLUMN_SETS = [
+      "*",
+      "shipping_fee, free_shipping_threshold, require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
       "require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
       "require_login_to_order, point_rate, card_point_rate, card_grade_rates",
       "require_login_to_order, point_rate, card_point_rate",
@@ -1123,29 +1127,30 @@
       })
       .then(function (out) {
         var res = out.res;
-        var level = out.level;
-        var withGrade = level <= 1;
-        var withTh = level === 0;
-        var withCard = level <= 2;
-        var withRate = level <= 3;
         if (res.error) throw new Error(res.error.message || "설정을 불러오지 못했습니다.");
-        var row = (res.data || [])[0];
+        var row = (res.data || [])[0] || null;
         settings.ready = !!row;
         settings.requireLogin = !!(row && row.require_login_to_order);
         settings.pointRate = row && row.point_rate != null ? Number(row.point_rate) : 2;
         if (!isFinite(settings.pointRate)) settings.pointRate = 2;
         /* 적립금 기능이 DB에 준비됐는지 (point_rate 열이 실제로 있을 때만) */
-        settings.pointsReady = !!(row && withRate && row.point_rate != null);
+        settings.pointsReady = !!(row && row.point_rate != null);
         /* 카드결제 적립률은 SQL 패치(card_point_rate 열) 전이면 기본 1%로 조용히 대체 */
-        settings.cardPointRate = row && withCard && row.card_point_rate != null ? Number(row.card_point_rate) : 1;
+        settings.cardPointRate = row && row.card_point_rate != null ? Number(row.card_point_rate) : 1;
         if (!isFinite(settings.cardPointRate)) settings.cardPointRate = 1;
-        settings.cardRateReady = !!(row && withCard && row.card_point_rate != null);
+        settings.cardRateReady = !!(row && row.card_point_rate != null);
         /* 회원등급별 카드결제 적립률 — 패치 전이면 기본값만 들고 기능은 꺼 둡니다. */
-        settings.cardGradeRates = normalizeGradeRates(row && withGrade ? row.card_grade_rates : null);
-        settings.gradeRatesReady = !!(row && withGrade && row.card_grade_rates);
+        settings.cardGradeRates = normalizeGradeRates(row && row.card_grade_rates);
+        settings.gradeRatesReady = !!(row && row.card_grade_rates);
         /* 자동등업 기준 금액 — grade_thresholds 열이 있을 때만 켭니다. */
-        settings.gradeThresholds = normalizeGradeThresholds(row && withTh ? row.grade_thresholds : null);
-        settings.thresholdsReady = !!(row && withTh && row.grade_thresholds);
+        settings.gradeThresholds = normalizeGradeThresholds(row && row.grade_thresholds);
+        settings.thresholdsReady = !!(row && row.grade_thresholds);
+        /* 배송비 — shipping_fee 열이 있을 때만 켭니다. 패치 전 DB는 예전처럼 무료배송 */
+        settings.shippingReady = !!(row && row.shipping_fee != null);
+        settings.shippingFee = settings.shippingReady ? clampInt(row.shipping_fee, 0, 1000000) : 0;
+        settings.freeThreshold = row && row.free_shipping_threshold != null
+          ? clampInt(row.free_shipping_threshold, 0, 100000000)
+          : 100000;
         return settings.ready;
       })
       .catch(function (err) {
@@ -1158,8 +1163,180 @@
         settings.gradeThresholds = normalizeGradeThresholds(null);
         settings.gradeRatesReady = false;
         settings.thresholdsReady = false;
+        settings.shippingFee = 0;
+        settings.shippingReady = false;
         if (window.console && console.warn) console.warn("[ALL PO ONE] 설정 조회 실패:", err);
         return false;
+      });
+  }
+
+  /* ── 배송비 · 합배송 ──────────────────────────────────────
+     · 오리파 상품만 담으면 금액과 상관없이 배송비 0원
+     · 일반 상품(미개봉 박스·낱팩 등)은 무료배송 기준 금액 이상이면 0원
+     · 기준 미만이어도 이미 입금완료(paid)된 미발송 일반상품 주문이 있으면 합배송 0원
+     · 그 합계가 나중에 기준을 넘으면 앞서 낸 배송비를 적립금으로 돌려줍니다(서버 처리)
+     서버(place_order)와 같은 규칙이고, 화면 표시용으로만 먼저 계산합니다. */
+  var shipInfo = { loaded: false, at: 0, hasPaid: false, regularTotal: 0, loading: null };
+
+  function shippingReady() {
+    return !!settings.shippingReady && mode === "db";
+  }
+
+  function shippingFee() {
+    if (!shippingReady()) return 0;
+    return clampInt(settings.shippingFee, 0, 1000000);
+  }
+
+  function freeShipping() {
+    return Math.max(0, clampInt(settings.freeThreshold, 0, 100000000));
+  }
+
+  /* 100000 → "10만원" 처럼 짧게 */
+  function manWon(n) {
+    var v = Math.max(0, Math.round(Number(n) || 0));
+    if (v >= 10000 && v % 10000 === 0) return (v / 10000) + "만원";
+    return won(v);
+  }
+
+  function shippingQuote(lines) {
+    var list = lines || checkoutLines();
+    var subtotal = 0, regular = 0, hasRegular = false, hasOripa = false;
+    (list || []).forEach(function (l) {
+      var p = l && l.product;
+      if (!p) return;
+      var lt = Number(l.lineTotal) || 0;
+      subtotal += lt;
+      if (p.type === "oripa") hasOripa = true;
+      else { hasRegular = true; regular += lt; }
+    });
+
+    var fee = shippingFee();
+    var threshold = freeShipping();
+    var q = {
+      ready: shippingReady(),
+      subtotal: subtotal,
+      regular: regular,
+      hasRegular: hasRegular,
+      hasOripa: hasOripa,
+      threshold: threshold,
+      fee: 0,
+      total: subtotal,
+      label: "",
+      reason: "",
+      bundle: false,
+    };
+
+    if (!q.ready) { q.reason = "off"; q.label = "무료배송"; return q; }
+    if (!list || !list.length) { q.reason = "empty"; return q; }
+    if (!hasRegular) { q.reason = "oripa"; q.label = "오리파 무료"; return q; }
+    if (threshold >= 1 && regular >= threshold) {
+      q.reason = "threshold";
+      q.label = manWon(threshold) + " 이상 무료";
+      return q;
+    }
+    if (shipInfo.hasPaid) {
+      q.bundle = true;
+      q.reason = "bundle";
+      q.label = "합배송 무료";
+      return q;
+    }
+
+    q.fee = fee;
+    q.total = subtotal + fee;
+    q.reason = fee ? "charged" : "free";
+    q.label = fee ? "기본 배송비" : "무료배송";
+    return q;
+  }
+
+  function shippingFresh() {
+    return !!shipInfo.loaded && (Date.now() - shipInfo.at) < 30000;
+  }
+
+  /* 주문 하나의 일반 상품 금액 (패치 전 주문은 상품 종류로 추정) */
+  function orderRegularAmount(o) {
+    if (!o) return { has: false, amount: 0 };
+    if (o.has_regular === true) {
+      return { has: true, amount: Number(o.regular_amount) || 0 };
+    }
+    var sum = 0, has = false;
+    (o.items || []).forEach(function (it) {
+      var p = getProduct(it && it.product_id);
+      if (p && p.type === "oripa") return;
+      has = true;
+      sum += Number(it && it.line_total) || 0;
+    });
+    return { has: has, amount: sum };
+  }
+
+  /* 로그인 회원의 합배송 가능 여부 (입금완료·미발송 일반상품 주문 유무) */
+  function refreshShippingInfo(force) {
+    var user = currentUser();
+    if (mode !== "db" || !user || !shippingReady()) {
+      shipInfo.loaded = true;
+      shipInfo.at = Date.now();
+      shipInfo.hasPaid = false;
+      shipInfo.regularTotal = 0;
+      return Promise.resolve(shipInfo);
+    }
+    if (!force && shippingFresh()) return Promise.resolve(shipInfo);
+    if (shipInfo.loading) return shipInfo.loading;
+
+    shipInfo.loading = rpc("my_shipping_info", {})
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        shipInfo.hasPaid = !!(raw && raw.has_paid_unshipped_regular);
+        shipInfo.regularTotal = Number(raw && raw.regular_total) || 0;
+      })
+      .catch(function () {
+        /* 패치 전 DB: 내 주문 목록에서 직접 계산 */
+        return myOrders().then(function (list) {
+          var has = false, sum = 0;
+          (list || []).forEach(function (o) {
+            if (!o || o.status !== "paid") return;
+            var info = orderRegularAmount(o);
+            if (!info.has) return;
+            has = true;
+            sum += info.amount;
+          });
+          shipInfo.hasPaid = has;
+          shipInfo.regularTotal = sum;
+        }).catch(function () {
+          shipInfo.hasPaid = false;
+          shipInfo.regularTotal = 0;
+        });
+      })
+      .then(function () {
+        shipInfo.loaded = true;
+        shipInfo.at = Date.now();
+        shipInfo.loading = null;
+        emit("shipping");
+        return shipInfo;
+      });
+
+    return shipInfo.loading;
+  }
+
+  /* 사장님: 기본 배송비 · 무료배송 기준 금액 저장 */
+  function setShippingSettings(fee, threshold) {
+    if (mode !== "db") {
+      var e0 = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    var f = clampInt(fee, 0, 1000000);
+    var t = clampInt(threshold, 0, 100000000);
+    return rpc("admin_set_shipping_settings", { p_fee: f, p_threshold: t, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.shippingFee = raw && raw.shipping_fee != null ? Number(raw.shipping_fee) : f;
+        settings.freeThreshold = raw && raw.free_shipping_threshold != null ? Number(raw.free_shipping_threshold) : t;
+        settings.shippingReady = true;
+        emit("settings");
+        return { fee: settings.shippingFee, threshold: settings.freeThreshold };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
       });
   }
 
@@ -1188,6 +1365,13 @@
       cancelled_at: o.cancelled_at,
       expires_at: o.expires_at || null,
       total_amount: Number(o.total_amount) || 0,
+      subtotal_amount: Number(o.subtotal_amount) || ((Number(o.total_amount) || 0) + (Number(o.used_points) || 0)),
+      shipping_fee: Number(o.shipping_fee) || 0,
+      shipping_company: o.shipping_company ? String(o.shipping_company) : "",
+      tracking_no: o.tracking_no ? String(o.tracking_no) : "",
+      shipping_refunded: !!o.shipping_refunded,
+      has_regular: !!o.has_regular,
+      regular_amount: Number(o.regular_amount) || 0,
       used_points: Number(o.used_points) || 0,
       earned_points: Number(o.earned_points) || 0,
       points_awarded: !!o.points_awarded,
@@ -1308,7 +1492,7 @@
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
   var STATUS_ORDER = ["pending_payment", "paid", "shipped", "cancelled"];
 
-  function localSetStatus(orderNo, status) {
+  function localSetStatus(orderNo, status, shipping) {
     var orders = readOrders();
     var target = null;
     for (var i = 0; i < orders.length; i++) {
@@ -1351,25 +1535,28 @@
     if (status === "shipped") {
       target.paid_at = target.paid_at || now;
       target.shipped_at = target.shipped_at || now;
+      if (shipping) {
+        if (shipping.company) target.shipping_company = String(shipping.company);
+        if (shipping.tracking) target.tracking_no = String(shipping.tracking);
+      }
     }
     saveOrders(orders);
     return target;
   }
 
-  function setOrderStatus(orderNo, status) {
+  function setOrderStatus(orderNo, status, shipping) {
+    var company = shipping && shipping.company ? String(shipping.company).trim() : "";
+    var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
+
     if (mode !== "db") {
       try {
-        return Promise.resolve(localSetStatus(orderNo, status));
+        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }));
       } catch (err) {
         return Promise.reject(err);
       }
     }
-    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
-    return rpc("update_order_status", {
-      p_order_no: orderNo,
-      p_status: status,
-      p_pin: null,
-    }).then(function (data) {
+
+    function done(data) {
       var raw = Array.isArray(data) ? data[0] : data;
       var order = normalizeDbOrder(raw && raw.order ? raw.order : raw);
       return fetchDbProducts().then(function () {
@@ -1377,6 +1564,21 @@
         emit("orders");
         return order;
       });
+    }
+
+    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
+    return rpc("update_order_status", {
+      p_order_no: orderNo,
+      p_status: status,
+      p_pin: null,
+      p_shipping_company: company || null,
+      p_tracking_no: tracking || null,
+    }).then(done).catch(function (err) {
+      /* 송장번호 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
+      if (rpcMissing(err) && !company && !tracking) {
+        return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
+      }
+      throw err;
     });
   }
 
@@ -3608,6 +3810,16 @@
     requireLogin: requireLogin,
     settingsReady: settingsReady,
     setRequireLogin: setRequireLogin,
+
+    /* 배송비 · 합배송 */
+    shippingReady: shippingReady,
+    shippingFee: shippingFee,
+    freeShipping: freeShipping,
+    shippingQuote: shippingQuote,
+    shippingFresh: shippingFresh,
+    refreshShippingInfo: refreshShippingInfo,
+    setShippingSettings: setShippingSettings,
+    manWon: manWon,
 
     /* 적립금 */
     pointRate: pointRate,

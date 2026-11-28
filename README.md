@@ -24,6 +24,11 @@
 | `supabase-patch-oripa-seats.sql` | **오리파 번호판(1~N번) + 번호 잠금 + 당첨 라인업 5등급 + 디코 알림 번호 표시** — ①번 파일 (테이블·함수·트리거) |
 | `supabase-patch-oripa-seats-2.sql` | 위 패치의 **②번 파일** (`place_order` — 주문할 때 번호를 잠그고 중복을 막는 함수) |
 | `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
+| `supabase-patch-shipping-1.sql` | **배송비·합배송·송장 ①** — 설정/주문 열 추가, `order_json` (배송비·택배사·송장 포함), 합배송 배송비 적립금 환급 함수 |
+| `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
+| `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
+| `supabase-patch-shipping-4.sql` | 위 패치 **④** — `place_order` (배송비 계산·합배송 무료) |
+| `supabase-patch-shipping-5.sql` | 위 패치 **⑤** — `auto_confirm_deposit` (자동 입금확인 때도 합배송 배송비 환급 확인) |
 | `logo.png` | 가게 로고 원본 (1254×1254, og:image·apple-touch-icon 용) |
 | `logo-160.png` | 헤더·파비콘용 소형 로고 (160×160) |
 

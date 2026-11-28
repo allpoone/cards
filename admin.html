@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202611290036" />
-<link rel="stylesheet" href="admin.css?v=202611290036" />
+<link rel="stylesheet" href="styles.css?v=202611290121" />
+<link rel="stylesheet" href="admin.css?v=202611290121" />
 </head>
 <body class="admin-body">
 
@@ -177,6 +177,29 @@
           </button>
         </div>
         <p class="set-hint" id="requireLoginHint" hidden></p>
+
+        <div class="set-sep" aria-hidden="true"></div>
+
+        <div class="ship-set" id="shipSetBox">
+          <b class="rate-grades__title">배송비 설정</b>
+          <p class="rate-grades__desc">
+            <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(미개봉 박스·낱팩 등)이 섞이면 아래 기준으로 계산합니다.
+            일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미발송 주문</b>이 있으면 합배송으로 무료입니다.
+            나중에 그 합계가 무료배송 기준을 넘으면 앞서 낸 배송비를 회원 <b>적립금</b>으로 자동 돌려줍니다.
+          </p>
+          <div class="ship-set__grid">
+            <label class="pf"><span>기본 택배비 <em>(원)</em></span>
+              <input type="text" id="shipFeeInput" inputmode="numeric" autocomplete="off" data-comma value="4,000" aria-label="기본 택배비(원)" />
+            </label>
+            <label class="pf"><span>무료배송 기준 금액 <em>(원 이상)</em></span>
+              <input type="text" id="freeShipInput" inputmode="numeric" autocomplete="off" data-comma value="100,000" aria-label="무료배송 기준 금액(원)" />
+            </label>
+          </div>
+          <div class="ship-set__save">
+            <button class="btn btn--gold btn--sm" type="button" id="shipSaveBtn">배송비 저장</button>
+          </div>
+          <p class="set-hint" id="shipHint" hidden></p>
+        </div>
       </section>
 
       <section class="panel" id="stockPanel">
@@ -279,7 +302,7 @@
                   <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1" data-grade-input="silver" aria-label="실버 카드결제 적립률(%)" />
                 </label>
                 <label class="rate-field"><span>자동등업 기준(원 이상)</span>
-                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="silver" aria-label="실버 자동등업 기준 금액(원)" />
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="silver" aria-label="실버 자동등업 기준 금액(원)" />
                 </label>
               </div>
             </div>
@@ -290,7 +313,7 @@
                   <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5" data-grade-input="gold" aria-label="골드 카드결제 적립률(%)" />
                 </label>
                 <label class="rate-field"><span>자동등업 기준(원 이상)</span>
-                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="gold" aria-label="골드 자동등업 기준 금액(원)" />
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="gold" aria-label="골드 자동등업 기준 금액(원)" />
                 </label>
               </div>
             </div>
@@ -301,7 +324,7 @@
                   <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="2" data-grade-input="diamond" aria-label="다이아 카드결제 적립률(%)" />
                 </label>
                 <label class="rate-field"><span>자동등업 기준(원 이상)</span>
-                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="diamond" aria-label="다이아 자동등업 기준 금액(원)" />
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="diamond" aria-label="다이아 자동등업 기준 금액(원)" />
                 </label>
               </div>
             </div>
@@ -312,7 +335,7 @@
                   <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="3" data-grade-input="red_diamond" aria-label="레드다이아 카드결제 적립률(%)" />
                 </label>
                 <label class="rate-field"><span>자동등업 기준(원 이상)</span>
-                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="red_diamond" aria-label="레드다이아 자동등업 기준 금액(원)" />
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="red_diamond" aria-label="레드다이아 자동등업 기준 금액(원)" />
                 </label>
               </div>
             </div>
@@ -410,10 +433,50 @@
   </div>
 </main>
 
+<!-- ── 발송완료: 택배사 · 송장번호 입력 ─────────────────── -->
+<div class="modal" id="shipModal" hidden role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
+  <div class="modal__backdrop" data-close-ship aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-ship aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="shipModalTitle">발송완료 처리</h2>
+      <p class="shipmodal__desc" id="shipModalDesc">택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. 보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.</p>
+      <form class="shipmodal__form" id="shipForm" novalidate>
+        <label class="pf"><span>택배사</span>
+          <select id="shipCompanyInput" aria-label="택배사">
+            <option value="">선택 안 함</option>
+            <option value="CJ대한통운">CJ대한통운</option>
+            <option value="우체국택배">우체국택배</option>
+            <option value="한진택배">한진택배</option>
+            <option value="롯데택배">롯데택배</option>
+            <option value="로젠택배">로젠택배</option>
+            <option value="CU편의점택배">CU편의점택배</option>
+            <option value="GS25편의점택배">GS25편의점택배</option>
+            <option value="경동택배">경동택배</option>
+            <option value="대신택배">대신택배</option>
+            <option value="합동택배">합동택배</option>
+            <option value="__custom">직접 입력</option>
+          </select>
+        </label>
+        <label class="pf" id="shipCompanyCustomWrap" hidden><span>택배사 이름</span>
+          <input type="text" id="shipCompanyCustom" maxlength="20" autocomplete="off" placeholder="예: 편의점택배" />
+        </label>
+        <label class="pf"><span>송장번호 <em>(선택)</em></span>
+          <input type="text" id="shipTrackingInput" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="예: 123456789012" />
+        </label>
+        <div class="shipmodal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-close-ship>취소</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="shipSubmitBtn">발송완료</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202611290036"></script>
-<script src="store.js?v=202611290036"></script>
-<script src="admin.js?v=202611290036"></script>
+<script src="cards.js?v=202611290121"></script>
+<script src="store.js?v=202611290121"></script>
+<script src="admin.js?v=202611290121"></script>
 </body>
 </html>

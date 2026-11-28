@@ -1680,6 +1680,59 @@ body.modal-open { overflow: hidden; }
 }
 .co-summary__total span { font-size: 0.82rem; color: var(--text-dim); }
 .co-summary__total strong { font-size: 1.15rem; font-weight: 850; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+
+/* 배송비 줄 · 합배송 표시 */
+.co-summary__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 0.82rem;
+}
+.co-summary__row span { color: var(--text-dim); }
+.co-summary__row b { font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.co-summary__row--ship { border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+.co-summary__note { margin: 4px 0 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+.ship-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 247, 204, 0.4);
+  background: rgba(143, 247, 204, 0.1);
+  color: #8ff7cc;
+  font-size: 0.64rem;
+  font-style: normal;
+  font-weight: 750;
+  vertical-align: 1px;
+}
+.ship-tag--done { border-color: rgba(227, 192, 122, 0.45); background: rgba(227, 192, 122, 0.12); color: var(--gold-soft); }
+.cart-sum--ship strong, .cart-sum--total strong { font-size: 0.95rem; }
+.cart-sum--total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(227, 192, 122, 0.3);
+}
+.cart-ship-note { margin: 2px 0 10px; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+.order-card__ship { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-faint); }
+.done__ship { margin: 4px 0 0; font-size: 0.74rem; color: var(--text-faint); }
+
+/* 발송완료 → 택배사 · 송장번호 · 배송 조회 */
+.track {
+  margin: 10px 0 0;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(143, 247, 204, 0.28);
+  background: rgba(143, 247, 204, 0.06);
+}
+.track__title { margin: 0 0 8px; font-size: 0.74rem; font-weight: 800; color: #8ff7cc; letter-spacing: 0.02em; }
+.track__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: 0.8rem; }
+.track__row span { color: var(--text-dim); }
+.track__row b { font-weight: 750; }
+.track__no { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.track__actions { display: flex; gap: 6px; margin-top: 9px; }
+.track__actions .btn { flex: 1; text-align: center; }
 .co-err {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -2267,6 +2320,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .pt-row__label[data-kind="use"] { color: var(--gold-soft); }
 .pt-row__label[data-kind="refund"] { color: #9fc7ff; }
 .pt-row__label[data-kind="admin"] { color: var(--text-dim); }
+.pt-row__label[data-kind="shipping_refund"] { color: #8ff7cc; }
 .pt-row__memo {
   font-size: 0.7rem;
   color: var(--text-faint);

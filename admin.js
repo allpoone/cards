@@ -32,6 +32,31 @@
 
   function gradeText(key) { return GRADE_LABEL[key] || "브론즈"; }
 
+  /* 1,000,000 처럼 천 단위 쉰표 — 입력칸은 숫자만 받고 화면에는 쉼표를 보여 줍니다. */
+  function commaNum(v) {
+    var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+    if (d === "") return "";
+    return String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* [data-comma] 입력칸을 치는 동안에도 바로 쉼표를 붙입니다(카트 위치 유지). */
+  function formatCommaInput(el) {
+    if (!el || !el.value) return;
+    var before = el.value;
+    var caret = el.selectionStart == null ? before.length : el.selectionStart;
+    var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
+    var next = commaNum(before);
+    if (next === before) return;
+    el.value = next;
+    var pos = 0;
+    var seen = 0;
+    while (pos < next.length && seen < digitsBefore) {
+      if (/[0-9]/.test(next.charAt(pos))) seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* 입력칸이 아니면 무시 */ }
+  }
+
   /* [회원 수정] 폼 안내문 */
   var MEMBER_EDIT_HINT = "아이디를 바꾸면 그 회원은 새 아이디로 로그인해야 합니다(비밀번호는 그대로). 닉네임을 비우면 닉네임이 지워집니다.";
   var MEMBER_EDIT_HINT_EMAIL = "카카오·이메일로 로그인하는 계정은 아이디를 바꿀 수 없습니다. 이름·닉네임·번호·등급만 고칠 수 있습니다.";
@@ -665,6 +690,7 @@
       return (
         unhide +
         '<span class="aorder__done">발송 처리 완료</span>' +
+        '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">송장 수정</button>' +
         '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>'
       );
     }
@@ -709,6 +735,18 @@
       "</ul>" +
 
       '<div class="aorder__total"><span>총 입금액</span><strong>' + won(o.total_amount) + "</strong></div>" +
+
+      (Number(o.shipping_fee) > 0
+        ? '<p class="aorder__ship">상품 <b>' +
+          won(Number(o.subtotal_amount) || (Number(o.total_amount) - Number(o.shipping_fee))) +
+          " + 배송비 <b>" + won(o.shipping_fee) + "</b>" +
+          (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 적립금 환급</em>' : "") + "</p>"
+        : "") +
+
+      (o.status === "shipped" && (o.shipping_company || o.tracking_no)
+        ? '<p class="aorder__track">택배 ' + (o.shipping_company ? esc(o.shipping_company) : "-") +
+          " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
+        : "") +
 
       (Number(o.used_points) > 0 || Number(o.earned_points) > 0
         ? '<div class="aorder__points">' +
@@ -822,15 +860,111 @@
     });
   }
 
+  /* ── 발송완료: 택배사 · 송장번호 입력 창 ────────────── */
+  var shipNo = "";
+  var shipBusy = false;
+
+  function openShipModal(orderNo) {
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    if (!target) return;
+
+    shipNo = orderNo;
+    var sel = $("shipCompanyInput");
+    var custom = $("shipCompanyCustom");
+    var wrap = $("shipCompanyCustomWrap");
+    var tr = $("shipTrackingInput");
+    var known = ["CJ대한통운", "우체국택배", "한진택배", "롯데택배", "로젠택배",
+      "CU편의점택배", "GS25편의점택배", "경동택배", "대신택배", "합동택배"];
+    var company = String(target.shipping_company || "").trim();
+    if (sel) {
+      if (company && known.indexOf(company) < 0) { sel.value = "__custom"; if (custom) custom.value = company; }
+      else sel.value = company;
+    }
+    if (wrap) wrap.hidden = !(sel && sel.value === "__custom");
+    if (tr) tr.value = String(target.tracking_no || "");
+
+    var desc = $("shipModalDesc");
+    if (desc) {
+      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") +
+        " 님 주문을 [발송완료]로 바꿉니다. 택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. " +
+        "보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.";
+    }
+
+    shipBusy = false;
+    var btn = $("shipSubmitBtn");
+    setBusy(btn, false);
+    var modal = $("shipModal");
+    if (modal) modal.hidden = false;
+    document.body.classList.add("modal-open");
+  }
+
+  function closeShipModal() {
+    var modal = $("shipModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    shipNo = "";
+    shipBusy = false;
+  }
+
+  function submitShip() {
+    var s = window.APOStore;
+    if (!s || !shipNo || shipBusy) return;
+
+    var sel = $("shipCompanyInput");
+    var custom = $("shipCompanyCustom");
+    var tr = $("shipTrackingInput");
+    var company = sel ? String(sel.value || "") : "";
+    if (company === "__custom") company = custom ? String(custom.value || "").trim() : "";
+    var tracking = tr ? String(tr.value || "").trim() : "";
+
+    if (!company && tracking) {
+      toast("택배사를 먼저 골라 주세요. 송장번호만 있으면 배송 조회가 열리지 않습니다.", "warn");
+      if (sel) sel.focus();
+      return;
+    }
+    if (company && !tracking) {
+      toast("송장번호를 넣어 주세요. (송장번호 없이 발송완료만 하려면 택배사를 [선택 안 함]으로 두세요)", "warn");
+      if (tr) tr.focus();
+      return;
+    }
+    if (tracking && !/^[0-9A-Za-z-]{4,24}$/.test(tracking)) {
+      toast("송장번호는 숫자·영문·- 로 4~24자리까지 입력할 수 있습니다.", "warn");
+      if (tr) tr.focus();
+      return;
+    }
+
+    var no = shipNo;
+    shipBusy = true;
+    var btn = $("shipSubmitBtn");
+    setBusy(btn, true, "처리 중…");
+
+    s.setOrderStatus(no, "shipped", { company: company, tracking: tracking })
+      .then(function () {
+        shipBusy = false;
+        setBusy(btn, false);
+        closeShipModal();
+        toast(no + " · 발송완료 처리했습니다." + (tracking ? " (" + company + " " + tracking + ")" : ""), "ok");
+        return loadOrders();
+      })
+      .catch(function (err) {
+        shipBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "발송완료로 바꾸지 못했습니다.", "warn");
+      });
+  }
+
   function changeStatus(orderNo, status) {
     var s = window.APOStore;
     if (!s) return;
     var target = null;
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
 
+    /* 발송완료는 택배사·송장번호를 넣는 창을 거칩니다(빈칸 완료 가능). */
+    if (status === "shipped") { openShipModal(orderNo); return; }
+
     var ask = {
       paid: "입금이 확인되었습니까? 상태를 [입금완료]로 바꿉니다.",
-      shipped: "발송을 마쳤습니까? 상태를 [발송완료]로 바꿉니다.",
       cancelled: "주문을 취소할까요?\n차감된 재고가 자동으로 복구되고, 0이었던 상품은 다시 판매 상태가 됩니다.",
     }[status];
     if (ask && !window.confirm(ask)) return;
@@ -1377,6 +1511,30 @@
       if (cardHint) { cardHint.textContent = cmsg; cardHint.hidden = !cmsg; }
     }
 
+    /* 배송비 — 기본 택배비 · 무료배송 기준 금액 */
+    var feeInput = $("shipFeeInput");
+    var thInput = $("freeShipInput");
+    var shipSave = $("shipSaveBtn");
+    var shipHint = $("shipHint");
+    var shipReady = !!(s.shippingReady && s.shippingReady());
+    var feeNow = shipReady && s.shippingFee ? s.shippingFee() : 4000;
+    var thNow = shipReady && s.freeShipping ? s.freeShipping() : 100000;
+    if (feeInput) {
+      if (document.activeElement !== feeInput) feeInput.value = commaNum(feeNow);
+      feeInput.disabled = demo || !ready || !shipReady;
+    }
+    if (thInput) {
+      if (document.activeElement !== thInput) thInput.value = commaNum(thNow);
+      thInput.disabled = demo || !ready || !shipReady;
+    }
+    if (shipSave) shipSave.disabled = demo || !ready || !shipReady;
+    var smsg = "";
+    if (demo) smsg = "DB 연동 전 테스트 모드에서는 배송비를 바꿀 수 없습니다.";
+    else if (!ready) smsg = "설정 표가 아직 없습니다. Supabase SQL Editor 에서 supabase-upgrade-v3.sql 을 한 번 실행해 주세요.";
+    else if (!shipReady) smsg = "배송비 설정은 SQL 패치(supabase-patch-shipping-1~4.sql)를 실행한 뒤에 저장할 수 있습니다. 지금은 예전처럼 배송비 없이(무료) 계산됩니다.";
+    else smsg = "지금 설정: 기본 택배비 " + won(feeNow) + " · 일반 상품 " + won(thNow) + " 이상 무료배송 (오리파 상품만 담으면 금액과 상관없이 무료)";
+    if (shipHint) { shipHint.textContent = smsg; shipHint.hidden = !smsg; }
+
     /* 카드결제 등급별 기본 적립률(%) + 자동등업 기준금액 — 5단계 한 번에 저장 */
     var gradeBox = $("cardGradeBox");
     var gradeSave = $("cardGradeSave");
@@ -1401,7 +1559,7 @@
     for (var ti = 0; ti < thInputs.length; ti++) {
       var thKey = thInputs[ti].getAttribute("data-grade-threshold");
       if (thValues && document.activeElement !== thInputs[ti]) {
-        thInputs[ti].value = String(thValues[thKey] || 0);
+        thInputs[ti].value = commaNum(thValues[thKey] || 0);
       }
       thInputs[ti].disabled = demo || !ready || !gradeReady || !thReady;
     }
@@ -1534,6 +1692,47 @@
       });
   }
 
+  function saveShippingSettings() {
+    var s = window.APOStore;
+    if (!s || !s.setShippingSettings) return;
+    var feeInput = $("shipFeeInput");
+    var thInput = $("freeShipInput");
+    var feeRaw = String(feeInput ? feeInput.value : "").replace(/[^0-9]/g, "");
+    var thRaw = String(thInput ? thInput.value : "").replace(/[^0-9]/g, "");
+    var fee = feeRaw === "" ? NaN : Number(feeRaw);
+    var th = thRaw === "" ? NaN : Number(thRaw);
+    if (!isFinite(fee) || fee < 0 || fee > 1000000) {
+      toast("기본 택배비는 0 ~ 1,000,000원 사이로 입력해 주세요.", "warn");
+      if (feeInput) feeInput.focus();
+      return;
+    }
+    if (!isFinite(th) || th < 0 || th > 100000000) {
+      toast("무료배송 기준 금액을 다시 확인해 주세요.", "warn");
+      if (thInput) thInput.focus();
+      return;
+    }
+    if (th > 0 && th <= fee) {
+      if (!window.confirm("무료배송 기준(" + won(th) + ")이 기본 택배비(" + won(fee) + ")보다 크지 않습니다.\n그대로 저장할까요?")) return;
+    }
+
+    var btn = $("shipSaveBtn");
+    setBusy(btn, true, "저장 중…");
+    s.setShippingSettings(fee, th)
+      .then(function (out) {
+        setBusy(btn, false);
+        renderSettings();
+        toast("배송비 설정을 저장했습니다. (기본 " + won(out.fee) + " · " + won(out.threshold) + " 이상 무료)", "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        var msg = (err && err.code === "NEED_UPGRADE")
+          ? "배송비 설정은 SQL 패치(supabase-patch-shipping-1~4.sql)를 실행한 뒤에 저장할 수 있습니다."
+          : ((err && err.message) || "배송비 설정을 저장하지 못했습니다.");
+        toast(msg, "warn");
+      });
+  }
+
   function toggleRequireLogin() {
     var s = window.APOStore;
     if (!s) return;
@@ -1601,6 +1800,7 @@
     use: { label: "사용", cls: "use" },
     refund: { label: "환불", cls: "refund" },
     admin: { label: "관리자 조정", cls: "admin" },
+    shipping_refund: { label: "배송비 환급", cls: "refund" },
   };
 
   function pointHistoryRow(t) {
@@ -2606,6 +2806,41 @@
 
     /* ── 주문 설정 토글 ── */
     $("requireLoginSwitch").addEventListener("click", toggleRequireLogin);
+
+    /* ── 배송비 설정 저장 ── */
+    if ($("shipSaveBtn")) $("shipSaveBtn").addEventListener("click", saveShippingSettings);
+    if ($("freeShipInput")) $("freeShipInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveShippingSettings(); }
+    });
+
+    /* 금액 입력칸([data-comma])은 치는 즉시 천 단위 쉬표 */
+    document.addEventListener("input", function (e) {
+      var el = e.target;
+      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+    });
+    document.addEventListener("blur", function (e) {
+      var el = e.target;
+      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+    }, true);
+
+    /* ── 발송완료: 택배사 · 송장번호 창 ── */
+    if ($("shipForm")) $("shipForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitShip();
+    });
+    if ($("shipCompanyInput")) $("shipCompanyInput").addEventListener("change", function () {
+      var customMode = this.value === "__custom";
+      var wrap = $("shipCompanyCustomWrap");
+      if (wrap) wrap.hidden = !customMode;
+      if (customMode && $("shipCompanyCustom")) $("shipCompanyCustom").focus();
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close-ship]")) closeShipModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      var modal = $("shipModal");
+      if (e.key === "Escape" && modal && !modal.hidden) closeShipModal();
+    });
 
     /* ── 새 상품 추가 ── */
     $("newProductBtn").addEventListener("click", openNewProduct);
