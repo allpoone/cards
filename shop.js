@@ -797,7 +797,7 @@
       '<div class="co">' +
       '<p class="co__eyebrow">ACCOUNT TRANSFER ORDER</p>' +
       '<h2 class="co__title" id="checkoutTitle">주문서 · 결제 확인</h2>' +
-      '<p class="co__lede">결제 수단과 상품·금액을 확인하고 [주문하기]를 누르면 배송지 입력으로 넘어갑니다. 마지막 [결제하기]를 눌러야 주문이 접수됩니다.</p>' +
+      '<p class="co__lede" id="checkoutLede">결제 수단과 상품·금액을 확인하고 [주문하기]를 누르면 배송지 입력으로 넘어갑니다. 마지막 [결제하기]를 눌러야 주문이 접수됩니다.</p>' +
       '<ol class="co-steps" aria-label="주문 단계">' +
       '<li class="co-steps__item is-on" data-co-chip="1"><b>1</b> 결제 확인</li>' +
       '<li class="co-steps__item" data-co-chip="2"><b>2</b> 배송지</li>' +
@@ -974,7 +974,8 @@
     for (var j = 0; j < bars.length; j++) {
       bars[j].hidden = Number(bars[j].getAttribute("data-co-actions")) !== checkoutStep;
     }
-    var chips = form.querySelectorAll("[data-co-chip]");
+    /* 단계 표시(co-steps)는 form 바깥(#checkoutBody)에 있으므로 body 기준으로 찾습니다. */
+    var chips = $("checkoutBody").querySelectorAll("[data-co-chip]");
     for (var k = 0; k < chips.length; k++) {
       var n = Number(chips[k].getAttribute("data-co-chip"));
       chips[k].classList.toggle("is-on", n === checkoutStep);
@@ -982,6 +983,11 @@
     }
     if ($("checkoutTitle")) {
       $("checkoutTitle").textContent = checkoutStep === 2 ? "주문서 · 배송지 확인" : "주문서 · 결제 확인";
+    }
+    if ($("checkoutLede")) {
+      $("checkoutLede").textContent = checkoutStep === 2
+        ? "주문자 정보와 배송지를 확인하고 [결제하기]를 누르면 입금 계좌와 주문번호가 나옵니다."
+        : "결제 수단과 상품·금액을 확인하고 [주문하기]를 누르면 배송지 입력으로 넘어갑니다. 마지막 [결제하기]를 눌러야 주문이 접수됩니다.";
     }
     var errBox = $("checkoutError");
     if (errBox) errBox.hidden = true;

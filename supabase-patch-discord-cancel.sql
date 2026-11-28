@@ -97,7 +97,7 @@ set search_path = private, public, pg_temp
 as $$
 begin
   if position('**[주문취소]**' in p_message) > 0
-     and coalesce(current_setting('apo.admin_cancel', true), '') <> 'on' then
+     and coalesce(current_setting('apo.admin_cancel', true), '') != 'on' then
     return;
   end if;
   perform private.notify_discord(p_message);
