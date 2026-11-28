@@ -1059,9 +1059,13 @@
   }
 
   function normalizeGradeRates(raw) {
+    var src = raw;
+    if (typeof src === "string") {
+      try { src = JSON.parse(src); } catch (e) { src = null; }
+    }
     var out = {};
     GRADE_KEYS.forEach(function (k) {
-      var v = raw && typeof raw === "object" ? Number(raw[k]) : NaN;
+      var v = src && typeof src === "object" ? Number(src[k]) : NaN;
       out[k] = (isFinite(v) && v >= 0 && v <= 50) ? v : DEFAULT_GRADE_RATES[k];
     });
     return out;
