@@ -32,6 +32,10 @@
 
   function gradeText(key) { return GRADE_LABEL[key] || "브론즈"; }
 
+  /* [회원 수정] 폼 안내문 */
+  var MEMBER_EDIT_HINT = "아이디를 바꾸면 그 회원은 새 아이디로 로그인해야 합니다(비밀번호는 그대로). 닉네임을 비우면 닉네임이 지워집니다.";
+  var MEMBER_EDIT_HINT_EMAIL = "카카오·이메일로 로그인하는 계정은 아이디를 바꿀 수 없습니다. 이름·닉네임·번호·등급만 고칠 수 있습니다.";
+
   function gradeOptions(selected) {
     var sel = GRADE_LABEL[selected] ? selected : "bronze";
     return GRADES.map(function (g) {
@@ -1373,13 +1377,15 @@
       if (cardHint) { cardHint.textContent = cmsg; cardHint.hidden = !cmsg; }
     }
 
-    /* 카드결제 등급별 기본 적립률(%) — 5단계 한 번에 저장 */
+    /* 카드결제 등급별 기본 적립률(%) + 자동등업 기준금액 — 5단계 한 번에 저장 */
     var gradeBox = $("cardGradeBox");
     var gradeSave = $("cardGradeSave");
     var gradeHint = $("cardGradeHint");
     var baseRow = $("cardBaseRow");
     var gradeReady = !!(s.gradeReady && s.gradeReady());
+    var thReady = !!(s.thresholdsReady && s.thresholdsReady());
     var gradeRates = s.cardGradeRates ? s.cardGradeRates() : null;
+    var thValues = s.gradeThresholds ? s.gradeThresholds() : null;
     if (gradeBox) gradeBox.hidden = !gradeReady;
     /* 패치 전에는 예전 '카드결제 기본 적립률' 한 칸을 그대로 쓸 수 있게 남깁니다. */
     if (baseRow) baseRow.hidden = gradeReady;
@@ -1387,9 +1393,17 @@
     for (var gi = 0; gi < gradeInputs.length; gi++) {
       var gKey = gradeInputs[gi].getAttribute("data-grade-input");
       if (gradeRates && gradeRates[gKey] != null && document.activeElement !== gradeInputs[gi]) {
-        gradeInputs[gi].value = String(gradeRates[gKey]);
+        gradeInputs[gi].value = rateText(gradeRates[gKey]);
       }
       gradeInputs[gi].disabled = demo || !ready || !gradeReady;
+    }
+    var thInputs = document.querySelectorAll("[data-grade-threshold]");
+    for (var ti = 0; ti < thInputs.length; ti++) {
+      var thKey = thInputs[ti].getAttribute("data-grade-threshold");
+      if (thValues && document.activeElement !== thInputs[ti]) {
+        thInputs[ti].value = String(thValues[thKey] || 0);
+      }
+      thInputs[ti].disabled = demo || !ready || !gradeReady || !thReady;
     }
     if (gradeSave) gradeSave.disabled = demo || !ready || !gradeReady;
     var gmsg = "";
@@ -1400,8 +1414,15 @@
         " 지금은 카드결제 기본 적립률(" + (s.cardPointRate ? s.cardPointRate() : 1) + "%)이 적용됩니다.";
     } else if (gradeRates) {
       gmsg = "지금 설정: " + GRADES.map(function (g) {
-        return g.label + " " + gradeRates[g.key] + "%";
+        return g.label + " " + rateText(gradeRates[g.key]) + "%";
       }).join(" · ");
+      if (!thReady) {
+        gmsg += " / 자동등업: SQL 패치(supabase-patch-auto-grade.sql)를 실행한 뒤에 설정할 수 있습니다";
+      } else if (thValues) {
+        var pairs = GRADES.filter(function (g) { return g.key !== "bronze" && Number(thValues[g.key]) > 0; })
+          .map(function (g) { return g.label + " " + won(thValues[g.key]) + " 이상"; });
+        gmsg += " / 자동등업: " + (pairs.length ? pairs.join(" · ") : "설정 안 함 (기준 금액 0원)");
+      }
     }
     if (gradeHint) { gradeHint.textContent = gmsg; gradeHint.hidden = !gmsg; }
   }
@@ -1471,15 +1492,40 @@
       }
       rates[key] = v;
     }
+
+    var thReady = !!(s.thresholdsReady && s.thresholdsReady());
+    var thresholds = {};
+    var thInputs = document.querySelectorAll("[data-grade-threshold]");
+    for (var j = 0; j < thInputs.length; j++) {
+      var tKey = thInputs[j].getAttribute("data-grade-threshold");
+      var tRaw = String(thInputs[j].value == null ? "" : thInputs[j].value).replace(/[^0-9]/g, "");
+      var t = tRaw === "" ? 0 : Number(tRaw);
+      if (!isFinite(t) || t < 0 || t > 1000000000) {
+        toast(gradeText(tKey) + " 자동등업 기준 금액을 확인해 주세요.", "warn");
+        thInputs[j].focus();
+        return;
+      }
+      thresholds[tKey] = t;
+    }
+
     var btn = $("cardGradeSave");
     setBusy(btn, true, "저장 중…");
-    s.setCardGradeRates(rates)
+    var task = (s.setGradeSettings && thReady)
+      ? s.setGradeSettings(rates, thresholds)
+      : s.setCardGradeRates(rates);
+    task
       .then(function (out) {
         setBusy(btn, false);
         renderSettings();
         refreshManageAll();
-        toast("카드결제 등급별 적립률을 저장했습니다." +
-          (out ? " (" + GRADES.map(function (g) { return g.label + " " + out[g.key] + "%"; }).join(" · ") + ")" : ""), "ok");
+        var line = GRADES.map(function (g) { return g.label + " " + rates[g.key] + "%"; }).join(" · ");
+        var extra = "";
+        if (out && out.thresholds) {
+          var pairs = GRADES.filter(function (g) { return g.key !== "bronze" && Number(out.thresholds[g.key]) > 0; })
+            .map(function (g) { return g.label + " " + won(out.thresholds[g.key]) + " 이상"; });
+          extra = " / 자동등업 " + (pairs.length ? pairs.join(" · ") : "설정 안 함");
+        }
+        toast("등급별 적립률을 저장했습니다. (" + line + ")" + extra, "ok");
       })
       .catch(function (err) {
         setBusy(btn, false);
@@ -1826,7 +1872,9 @@
 
     return (
       '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' +
-      esc(m.name || m.username || "회원") + '" data-nickname="' + esc(m.nickname || "") + '" data-phone="' + esc(d) + '" data-grade="' +
+      esc(m.name || m.username || "회원") + '" data-name-real="' + esc(m.name || "") +
+      '" data-nickname="' + esc(m.nickname || "") + '" data-username="' + esc(m.username || "") +
+      '" data-phone="' + esc(d) + '" data-grade="' +
       esc(grade) + '" data-card-rate="' + esc(indiv ? String(m.card_point_rate) : "") + '">' +
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
@@ -1858,20 +1906,35 @@
       "</div>" +
       '<p class="memprow__note">계좌이체는 기존 적립률 그대로 적용 · <b>카드결제만</b> 등급/개별 적립률 적용</p>' +
       '<div class="memprow__manage">' +
-      '<button class="btn btn--ghost btn--xs" type="button" data-phone-edit>번호 수정</button>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-member-edit>회원 수정</button>' +
       '<button class="btn btn--ghost btn--xs" type="button" data-phone-block>' +
       (blocked ? "차단됨 · 해제" : "번호 차단") + "</button>" +
       '<button class="btn btn--danger btn--xs" type="button" data-member-delete>계정 삭제</button>' +
       "</div>" +
-      '<div class="memprow__phone-edit" hidden>' +
+      '<div class="memprow__edit" hidden>' +
       '<div class="memprow__fields">' +
-      '<label class="pf"><span>새 휴대폰 번호</span>' +
-      '<input type="tel" inputmode="numeric" maxlength="13" data-new-phone value="' +
+      '<label class="pf"><span>이름</span>' +
+      '<input type="text" data-edit-name maxlength="30" autocomplete="off" value="' +
+      esc(m.name || "") + '" placeholder="이름" /></label>' +
+      '<label class="pf"><span>닉네임</span>' +
+      '<input type="text" data-edit-nickname maxlength="12" autocomplete="off" value="' +
+      esc(m.nickname || "") + '" placeholder="닉네임" /></label>' +
+      '<label class="pf"><span>아이디</span>' +
+      '<input type="text" data-edit-username maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
+      esc(m.username || "") + '" placeholder="아이디" /></label>' +
+      '<label class="pf"><span>휴대폰 번호</span>' +
+      '<input type="tel" inputmode="numeric" maxlength="13" data-edit-phone value="' +
       esc(phoneText(d)) + '" placeholder="010-0000-0000" /></label>' +
+      '<label class="pf"><span>회원등급</span>' +
+      '<select data-edit-grade' + (gradeReady ? "" : " disabled") + ">" +
+      gradeOptions(gradeReady ? grade : "bronze") + "</select></label>" +
       "</div>" +
+      '<p class="memprow__edit-hint" data-edit-hint>' +
+      MEMBER_EDIT_HINT +
+      "</p>" +
       '<div class="memprow__actions">' +
-      '<button class="btn btn--gold btn--sm" type="button" data-phone-save>저장</button>' +
-      '<button class="btn btn--text btn--xs" type="button" data-phone-edit>닫기</button>' +
+      '<button class="btn btn--gold btn--sm" type="button" data-member-save>저장</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-member-edit>닫기</button>' +
       "</div>" +
       "</div>" +
       "</article>"
@@ -2038,45 +2101,152 @@
       });
   }
 
-  function saveMemberPhone(row) {
+  /* [회원 수정] — 이름·닉네임·아이디·휴대폰 번호·회원등급을 한 번에 저장 */
+  function memberEditInputs(row) {
+    return {
+      name: row.querySelector("[data-edit-name]"),
+      nickname: row.querySelector("[data-edit-nickname]"),
+      username: row.querySelector("[data-edit-username]"),
+      phone: row.querySelector("[data-edit-phone]"),
+      grade: row.querySelector("[data-edit-grade]"),
+    };
+  }
+
+  function openMemberEdit(row) {
+    var box = row.querySelector(".memprow__edit");
+    if (!box) return;
+    var open = box.hidden;
+    box.hidden = !open;
+    if (!open) return;
+
+    var f = memberEditInputs(row);
+    if (f.name) f.name.focus();
+
+    /* 패치 후에는 서버에서 최신 값과 로그인 방식을 다시 받아 옵니다. */
     var s = window.APOStore;
-    if (!s || !s.updateMemberPhone || manageBusy) return;
+    if (!s || !s.getMemberEditInfo || manageBusy) return;
+    var userId = row.getAttribute("data-user");
+    if (!userId) return;
+    s.getMemberEditInfo(userId)
+      .then(function (info) {
+        if (!info || box.hidden) return;
+        var fill = function (el, cur, next) {
+          if (!el || next == null) return;
+          var now = String(el.value == null ? "" : el.value).trim();
+          if (now !== String(cur == null ? "" : cur).trim()) return;
+          el.value = next;
+        };
+        fill(f.name, row.getAttribute("data-name-real") || "", info.name);
+        fill(f.nickname, row.getAttribute("data-nickname") || "", info.nickname);
+        fill(f.username, row.getAttribute("data-username") || "", info.username);
+        fill(f.phone, digits(row.getAttribute("data-phone")), info.phone ? phoneText(info.phone) : "");
+        if (f.grade && info.member_grade && String(f.grade.value) === String(row.getAttribute("data-grade") || "bronze")) {
+          f.grade.value = info.member_grade;
+        }
+        var hint = box.querySelector("[data-edit-hint]");
+        if (hint && info.login_type === "email") {
+          hint.textContent = MEMBER_EDIT_HINT_EMAIL;
+          if (f.username) {
+            f.username.disabled = true;
+            f.username.title = "카카오·이메일 계정은 아이디를 바꿀 수 없습니다.";
+          }
+        }
+      })
+      .catch(function () { /* 패치 전이거나 조회 실패 — 카드에 있는 값으로 그대로 쓴다 */ });
+  }
+
+  function saveMemberEdit(row) {
+    var s = window.APOStore;
+    if (!s || manageBusy) return;
     var userId = row.getAttribute("data-user");
     var name = row.getAttribute("data-name") || "회원";
-    var oldPhone = digits(row.getAttribute("data-phone"));
-    var input = row.querySelector("[data-new-phone]");
-    var next = digits(input ? input.value : "");
-    if (!next) {
-      toast("새 휴대폰 번호를 입력해 주세요.", "warn");
-      if (input) input.focus();
-      return;
-    }
-    if (!/^01[016789][0-9]{7,8}$/.test(next)) {
-      toast("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)", "warn");
-      if (input) input.focus();
-      return;
-    }
-    if (next === oldPhone) {
-      toast("지금 번호와 같습니다.", "info");
-      return;
-    }
-    if (!window.confirm("[" + name + "] 회원의 번호를 " +
-      (oldPhone ? phoneText(oldPhone) : "(없음)") + " → " + phoneText(next) + " 로 바꿀까요?")) return;
+    var f = memberEditInputs(row);
 
-    var btn = row.querySelector("[data-phone-save]");
+    var cur = {
+      name: String(row.getAttribute("data-name-real") || "").trim(),
+      nickname: String(row.getAttribute("data-nickname") || "").trim(),
+      username: String(row.getAttribute("data-username") || "").trim().toLowerCase(),
+      phone: digits(row.getAttribute("data-phone")),
+      grade: String(row.getAttribute("data-grade") || "bronze"),
+    };
+    var next = {
+      name: String(f.name && f.name.value ? f.name.value : "").trim(),
+      nickname: String(f.nickname && f.nickname.value ? f.nickname.value : "").trim(),
+      username: String(f.username && f.username.value ? f.username.value : "").trim().toLowerCase(),
+      phone: digits(f.phone ? f.phone.value : ""),
+      grade: String(f.grade && f.grade.value ? f.grade.value : cur.grade),
+    };
+
+    if (next.name && next.name.length > 30) {
+      toast("이름은 30자까지 입력할 수 있습니다.", "warn");
+      if (f.name) f.name.focus();
+      return;
+    }
+    if (next.nickname) {
+      var nickBad = s.nicknameProblem ? s.nicknameProblem(next.nickname) : "";
+      if (nickBad) {
+        toast(nickBad, "warn");
+        if (f.nickname) f.nickname.focus();
+        return;
+      }
+    }
+    if (next.username && !/^[a-z0-9_-]{4,20}$/.test(next.username)) {
+      toast("아이디는 영문 소문자·숫자·_·- 4~20자로 입력해 주세요.", "warn");
+      if (f.username) f.username.focus();
+      return;
+    }
+    if (next.phone && !/^01[016789][0-9]{7,8}$/.test(next.phone)) {
+      toast("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)", "warn");
+      if (f.phone) f.phone.focus();
+      return;
+    }
+
+    var patch = { };
+    var labels = [];
+    if (next.name && next.name !== cur.name) {
+      patch.name = next.name;
+      labels.push("이름 " + next.name);
+    }
+    if (next.nickname !== cur.nickname) {
+      patch.nickname = next.nickname;
+      labels.push(next.nickname ? "닉네임 " + next.nickname : "닉네임 지움");
+    }
+    if (next.username && next.username !== cur.username) {
+      patch.username = next.username;
+      labels.push("아이디 " + next.username + "(새 아이디로 로그인)");
+    }
+    if (next.phone && next.phone !== cur.phone) {
+      patch.phone = next.phone;
+      labels.push("번호 " + (cur.phone ? phoneText(cur.phone) : "(없음)") + " → " + phoneText(next.phone));
+    }
+    if (next.grade && next.grade !== cur.grade) {
+      patch.grade = next.grade;
+      labels.push("등급 " + gradeText(cur.grade) + " → " + gradeText(next.grade));
+    }
+
+    if (!labels.length) {
+      toast("바뀐 내용이 없습니다.", "info");
+      return;
+    }
+    if (!window.confirm("[" + name + "] 회원 정보를 이렇게 바꿀까요?\n\n· " + labels.join("\n· "))) return;
+
+    var btn = row.querySelector("[data-member-save]");
     manageBusy = true;
     setBusy(btn, true, "저장 중…");
-    s.updateMemberPhone(userId, next)
+    var task = s.updateMemberProfile
+      ? s.updateMemberProfile(userId, patch)
+      : Promise.reject(new Error("회원 정보를 저장할 수 없습니다."));
+    task
       .then(function (res) {
         manageBusy = false;
         setBusy(btn, false);
-        toast(name + " 회원 번호를 " + phoneText((res && res.phone) || next) + " 로 바꿨습니다.", "ok");
+        toast(name + " 회원 정보를 저장했습니다. (" + labels.join(" · ") + ")", "ok");
         return refreshManageAll();
       })
       .catch(function (err) {
         manageBusy = false;
         setBusy(btn, false);
-        toast((err && err.message) || "번호를 바꾸지 못했습니다.", "warn");
+        toast((err && err.message) || "회원 정보를 바꾸지 못했습니다.", "warn");
       });
   }
 
@@ -2416,18 +2586,8 @@
     $("manageList").addEventListener("click", function (e) {
       var row = e.target.closest(".memprow");
       if (!row) return;
-      if (e.target.closest("[data-phone-edit]")) {
-        var box = row.querySelector(".memprow__phone-edit");
-        if (!box) return;
-        var open = box.hidden;
-        box.hidden = !open;
-        if (open) {
-          var input = box.querySelector("[data-new-phone]");
-          if (input) input.focus();
-        }
-        return;
-      }
-      if (e.target.closest("[data-phone-save]")) { saveMemberPhone(row); return; }
+      if (e.target.closest("[data-member-edit]")) { openMemberEdit(row); return; }
+      if (e.target.closest("[data-member-save]")) { saveMemberEdit(row); return; }
       if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }
       if (e.target.closest("[data-grade-save]")) { saveMemberGrade(row); return; }
       if (e.target.closest("[data-card-rate-save]")) { saveMemberCardRate(row); return; }
@@ -2435,13 +2595,13 @@
     });
     $("manageList").addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
-      var input = e.target.closest("[data-new-phone], [data-card-rate]");
+      var input = e.target.closest("[data-edit-name], [data-edit-nickname], [data-edit-username], [data-edit-phone], [data-card-rate]");
       if (!input) return;
       e.preventDefault();
       var row = input.closest(".memprow");
       if (!row) return;
       if (input.hasAttribute("data-card-rate")) saveMemberCardRate(row);
-      else saveMemberPhone(row);
+      else saveMemberEdit(row);
     });
 
     /* ── 주문 설정 토글 ── */

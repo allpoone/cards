@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202611282351" />
-<link rel="stylesheet" href="admin.css?v=202611282351" />
+<link rel="stylesheet" href="styles.css?v=202611290034" />
+<link rel="stylesheet" href="admin.css?v=202611290034" />
 </head>
 <body class="admin-body">
 
@@ -258,32 +258,67 @@
         <div class="set-sep" aria-hidden="true"></div>
 
         <div class="rate-grades" id="cardGradeBox" hidden>
-          <b class="rate-grades__title">카드결제 등급별 기본 적립률(%)</b>
-          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다.</p>
+          <b class="rate-grades__title">카드결제 등급별 기본 적립률(%) · 자동등업 기준</b>
+          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다. <b>자동등업 기준</b>은 회원의 누적 결제(입금완료·발송완료) 금액이 그 금액 이상이 되면 자동으로 그 등급까지 올려 줍니다. 0원이면 그 등급은 자동등업에 쓰지 않고, 등급은 내려가지 않습니다.</p>
           <div class="rate-grades__list">
             <div class="rate-grade">
               <span class="grade-badge" data-grade="bronze"><i aria-hidden="true">◆</i>브론즈</span>
-              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="0.5" data-grade-input="bronze" aria-label="브론즈 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="0.5" data-grade-input="bronze" aria-label="브론즈 카드결제 적립률(%)" />
+                </label>
+                <div class="rate-field"><span>자동등업 기준</span>
+                  <span class="rate-field__fixed">기본 등급 (0원)</span>
+                </div>
+              </div>
             </div>
             <div class="rate-grade">
               <span class="grade-badge" data-grade="silver"><i aria-hidden="true">◆</i>실버</span>
-              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1" data-grade-input="silver" aria-label="실버 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1" data-grade-input="silver" aria-label="실버 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="silver" aria-label="실버 자동등업 기준 금액(원)" />
+                </label>
+              </div>
             </div>
             <div class="rate-grade">
               <span class="grade-badge" data-grade="gold"><i aria-hidden="true">◆</i>골드</span>
-              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5" data-grade-input="gold" aria-label="골드 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5" data-grade-input="gold" aria-label="골드 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="gold" aria-label="골드 자동등업 기준 금액(원)" />
+                </label>
+              </div>
             </div>
             <div class="rate-grade">
               <span class="grade-badge" data-grade="diamond"><i aria-hidden="true">◆</i>다이아</span>
-              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="2" data-grade-input="diamond" aria-label="다이아 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="2" data-grade-input="diamond" aria-label="다이아 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="diamond" aria-label="다이아 자동등업 기준 금액(원)" />
+                </label>
+              </div>
             </div>
             <div class="rate-grade">
               <span class="grade-badge" data-grade="red_diamond"><i aria-hidden="true">◆</i>레드다이아</span>
-              <span class="rate-edit"><input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="3" data-grade-input="red_diamond" aria-label="레드다이아 카드결제 적립률(%)" /><span class="rate-edit__unit">%</span></span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="3" data-grade-input="red_diamond" aria-label="레드다이아 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="number" inputmode="numeric" min="0" step="1000" value="0" data-grade-threshold="red_diamond" aria-label="레드다이아 자동등업 기준 금액(원)" />
+                </label>
+              </div>
             </div>
           </div>
           <div class="rate-grades__foot">
-            <span>5개 등급을 한 번에 저장합니다.</span>
+            <span>5개 등급의 적립률과 자동등업 기준을 한 번에 저장합니다.</span>
             <button class="btn btn--gold btn--sm" type="button" id="cardGradeSave">저장</button>
           </div>
         </div>
@@ -307,7 +342,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">회원 관리</h2>
-            <p class="panel__desc">회원의 등급과 카드결제 적립률을 정하고, 휴대폰 번호를 바꾸거나 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 로그인 계정과 적립금을 지우고 주문 기록은 남기며, <b>그 번호를 자동으로 차단</b>합니다.</p>
+            <p class="panel__desc">회원의 등급과 카드결제 적립률을 정하고, <b>[회원 수정]</b>으로 이름·닉네임·아이디·휴대폰 번호·등급을 한 번에 고치거나 번호를 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 로그인 계정과 적립금을 지우고 주문 기록은 남기며, <b>그 번호를 자동으로 차단</b>합니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="manageReloadBtn">새로고침</button>
         </header>
@@ -377,8 +412,8 @@
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202611282351"></script>
-<script src="store.js?v=202611282351"></script>
-<script src="admin.js?v=202611282351"></script>
+<script src="cards.js?v=202611290034"></script>
+<script src="store.js?v=202611290034"></script>
+<script src="admin.js?v=202611290034"></script>
 </body>
 </html>
