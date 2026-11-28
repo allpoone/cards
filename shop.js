@@ -237,6 +237,9 @@
         var s2 = store();
         if (s2 && s2.clearDirect) s2.clearDirect();
         APONav.refreshLock();
+        /* 바로구매로 연 주문서였고 뒤에 상품 상세가 남아 있으면, 그 화면으로 돌아갑니다. */
+        var dm = $("detailModal");
+        if (dm && !dm.hidden) return;
         if (s2 && s2.cart().length) openCart();
       },
       function () { openCheckout(); }
@@ -391,8 +394,7 @@
       (quote && quote.ready
         ? '<div class="cart-sum cart-sum--ship">' +
           "<span>배송비</span>" +
-          "<strong>" + (fee ? won(fee) : "무료") +
-          (quote.label ? ' <em class="ship-tag">' + esc(quote.label) + "</em>" : "") + "</strong></div>" +
+          shipCellMarkup(quote, fee) + "</div>" +
           '<div class="cart-sum cart-sum--total"><span>결제 예정</span><strong>' + won(total + fee) + "</strong></div>"
         : "") +
       (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1
@@ -447,6 +449,46 @@
     } catch (e) { /* 무시 */ }
   }
 
+  /* 배송비 줄 — 배지가 먼저, 금액은 오른쪽 끝 (주문서 · 장바구니 · 상세 공통 규칙)
+     무료일 때는 금액 대신 사유 배지만 둘다 ("10만원 이상 무료" 같은 말이 두 번 반복되지 않게) */
+  function shipCellMarkup(quote, fee) {
+    var label = quote && quote.label ? String(quote.label) : "";
+    if (fee > 0) {
+      return (
+        '<span class="ship-cell">' +
+        (label ? '<em class="ship-tag">' + esc(label) + "</em>" : "") +
+        "<b>" + won(fee) + "</b>" +
+        "</span>"
+      );
+    }
+    if (label && label !== "무료배송") {
+      return '<span class="ship-cell"><em class="ship-tag">' + esc(label) + "</em></span>";
+    }
+    return '<span class="ship-cell"><b>무료</b></span>';
+  }
+
+  /* 결제 수단 — 지금은 계좌이체만 받습니다 (카드결제는 준비 중 표시) */
+  function payMethodMarkup() {
+    return (
+      '<fieldset class="co-fieldset">' +
+      "<legend>결제 수단</legend>" +
+      '<div class="pay-list" role="radiogroup" aria-label="결제 수단">' +
+      '<label class="pay-opt is-on">' +
+      '<input type="radio" name="payMethod" value="bank" checked />' +
+      '<span class="pay-opt__radio" aria-hidden="true"></span>' +
+      '<span class="pay-opt__body"><b>계좌이체</b><em>주문서를 보내면 입금 계좌와 주문번호가 나옵니다</em></span>' +
+      "</label>" +
+      '<label class="pay-opt is-off" aria-disabled="true">' +
+      '<input type="radio" name="payMethod" value="card" disabled />' +
+      '<span class="pay-opt__radio" aria-hidden="true"></span>' +
+      '<span class="pay-opt__body"><b>카드결제</b><em>지금은 계좌이체만 받고 있습니다</em></span>' +
+      '<span class="pay-opt__soon">준비중</span>' +
+      "</label>" +
+      "</div>" +
+      "</fieldset>"
+    );
+  }
+
   function summaryFields(lines, subtotal, quote) {
     var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var total = subtotal + fee;
@@ -463,10 +505,7 @@
     ];
     if (quote && quote.ready) {
       rows.push(
-        '<div class="co-summary__row co-summary__row--ship"><span>배송비</span><b>' +
-          (fee ? won(fee) : "무료") +
-          (quote.label ? ' <em class="ship-tag">' + esc(quote.label) + "</em>" : "") +
-          "</b></div>"
+        '<div class="co-summary__row co-summary__row--ship"><span>배송비</span>' + shipCellMarkup(quote, fee) + "</div>"
       );
       if (quote.bundle) {
         rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
@@ -744,19 +783,23 @@
       '<form id="checkoutForm" class="co-form" novalidate>' +
       '<fieldset class="co-fieldset">' +
       '<legend>주문자 정보</legend>' +
-      '<div class="field">' +
-      '<label for="coName">주문자명 <span class="req">*</span></label>' +
-      '<input id="coName" name="name" type="text" autocomplete="name" maxlength="30" placeholder="홍길동" value="' + esc(buyer.name || "") + '"' +
-      (memberFixed ? ' readonly aria-readonly="true" class="is-locked"' : "") + " />" +
-      (memberFixed ? '<p class="field__hint"><b>회원 정보로 고정됩니다.</b></p>' : "") +
-      '<p class="field__err" data-err="coName" hidden></p>' +
-      "</div>" +
-      '<div class="field">' +
-      '<label for="coDepositor">입금자명 <span class="opt">(주문자와 다를 때만)</span></label>' +
-      '<input id="coDepositor" name="depositor" type="text" maxlength="30" placeholder="실제 입금자 이름"' +
-      (memberFixed ? ' readonly aria-readonly="true" class="is-locked"' : "") + " />" +
+      /* 회원은 주문자명을 따로 받지 않습니다 (계정 이름으로 고정 · DB도 같은 규칙) */
       (memberFixed
-        ? '<p class="field__hint">입금자명도 <b>회원 정보로 고정됩니다.</b> 실제 입금자가 다르면 입금 전에 오픈톡으로 알려 주세요.</p>'
+        ? ""
+        : '<div class="field">' +
+          '<label for="coName">주문자명 <span class="req">*</span></label>' +
+          '<input id="coName" name="name" type="text" autocomplete="name" maxlength="30" placeholder="홍길동" value="' + esc(buyer.name || "") + '" />' +
+          '<p class="field__err" data-err="coName" hidden></p>' +
+          "</div>") +
+      '<div class="field">' +
+      '<label for="coDepositor">입금자명' +
+      (memberFixed ? "" : ' <span class="opt">(주문자와 다를 때만)</span>') + '</label>' +
+      '<input id="coDepositor" name="depositor" type="text" maxlength="30" placeholder="실제 입금자 이름"' +
+      (memberFixed
+        ? ' readonly aria-readonly="true" class="is-locked" value="' + esc(meta.name || "") + '"'
+        : "") + " />" +
+      (memberFixed
+        ? '<p class="field__hint"><b>회원 정보로 고정됩니다.</b> 실제 입금자가 다르면 입금 전에 오픈톡으로 알려 주세요.</p>'
         : '<p class="field__hint">은행 이체 시 표시되는 이름이 다르면 적어 주세요. 확인이 빨라집니다.</p>') +
       "</div>" +
       '<div class="field">' +
@@ -798,6 +841,8 @@
       '<input id="coMemo" name="memo" type="text" maxlength="120" placeholder="예: 문 앞에 놓아 주세요" />' +
       "</div>" +
       "</fieldset>" +
+
+      payMethodMarkup() +
 
       summaryMarkup(lines, total, quote) +
 
@@ -852,7 +897,7 @@
     if (user && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
       s.refreshShippingInfo(true).then(function () { repaintCheckout(); }).catch(function () { /* 무시 */ });
     }
-    var first = $("coName");
+    var first = $("coName") || $("coPostcode");
     if (first) setTimeout(function () { first.focus(); }, 60);
   }
 
@@ -911,7 +956,7 @@
     if (!s) return;
 
     var form = {
-      name: ($("coName").value || "").trim(),
+      name: (($("coName") || {}).value || "").trim(),
       depositor: ($("coDepositor").value || "").trim(),
       phone: ($("coPhone").value || "").trim(),
       postcode: ($("coPostcode").value || "").trim(),
@@ -2317,7 +2362,11 @@
       "</div>" +
       '<div class="field">' +
       '<label for="mpName">이름 <span class="req">*</span></label>' +
-      '<input id="mpName" type="text" autocomplete="name" maxlength="30" value="' + esc(name) + '" placeholder="홍길동" />' +
+      '<input id="mpName" type="text" autocomplete="name" maxlength="30" value="' + esc(name) + '" placeholder="홍길동"' +
+      (name ? ' readonly aria-readonly="true" class="is-locked"' : "") + " />" +
+      (name
+        ? '<p class="field__hint">이름 변경은 <b>오픈톡으로 문의</b>해 주세요. (직접 바꿀 수 없습니다)</p>'
+        : '<p class="field__hint">주문서와 입금자명에 쓰이는 이름입니다. 한 번 등록하면 직접 바꿀 수 없습니다.</p>') +
       '<p class="field__err" data-err="mpName" hidden></p>' +
       "</div>" +
       nickFieldHtml("mypage", nick, "사이트 위쪽과 마이페이지에 표시되는 이름입니다. 바꾸면 [중복확인]을 해 주세요.") +
@@ -2333,7 +2382,7 @@
       pwBlock +
       '<p class="auth__error" id="mypageError" role="alert" hidden></p>' +
       '<button class="btn btn--gold btn--block" type="submit" id="mypageSave">저장</button>' +
-      '<p class="mypage__hint">저장하면 주문서 이름·연락처에도 바로 반영됩니다.</p>' +
+      '<p class="mypage__hint">저장하면 사이트 위쪽과 마이페이지의 닉네임이 바로 바뀝니다.</p>' +
       "</form>"
     );
   }

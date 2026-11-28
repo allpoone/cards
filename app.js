@@ -249,7 +249,14 @@
     function close(view) {
       var st = current();
       hide(view);
-      if (st && st.view === view) reset();
+      if (st && st.view === view) {
+        /* 바로구매 주문서를 닫아도 뒤에 열려 있는 상품 상세는 그 자리에 남깁니다. */
+        if (view === "checkout" && isOpen("product")) {
+          save("replace", "product", (regs.product && regs.product.id) ? regs.product.id() : "");
+        } else {
+          reset();
+        }
+      }
     }
 
     /* 공유 링크(#product=…, #mypage)로 바로 들어왔을 때의 첫 칸 */
@@ -607,16 +614,6 @@
     emptyState.hidden = list.length !== 0;
     resultCount.innerHTML = '<b>' + list.length + "</b> / " + productList().length + "개";
     searchClear.hidden = !state.q;
-    syncGameBadges();
-  }
-
-  /* 헤더 종목 버튼 상태 동기화 */
-  function syncGameBadges() {
-    var badges = document.querySelectorAll("[data-game-filter]");
-    for (var i = 0; i < badges.length; i++) {
-      var g = badges[i].getAttribute("data-game-filter");
-      badges[i].setAttribute("aria-pressed", state.game === g ? "true" : "false");
-    }
   }
 
   function updateStats() {
@@ -711,6 +708,78 @@
     );
   }
 
+  /* ── 선택 수량 기준 금액 (상품 금액 · 배송비 · 예상 결제 금액) ── */
+  function detailBuyLine(p, qty) {
+    var n = Math.max(1, Number(qty) || 1);
+    return { product: p, qty: n, lineTotal: (Number(p.price) || 0) * n };
+  }
+
+  /* 배송비 줄 — 배지가 먼저, 금액이 오른쪽 끝 (주문서·장바구니와 같은 규칙)
+     무료일 때는 금액 대신 사유 배지만 둘다 */
+  function shipFeeRowHtml(quote) {
+    if (!quote || !quote.ready) {
+      return '<span class="ship-cell"><span class="buy-sum__tbd">주문서에서 확인</span></span>';
+    }
+    var fee = Number(quote.fee) || 0;
+    var label = quote.label ? String(quote.label) : "";
+    if (fee > 0) {
+      return (
+        '<span class="ship-cell">' +
+        (label ? '<em class="ship-tag">' + esc(label) + "</em>" : "") +
+        "<b>" + won(fee) + "</b>" +
+        "</span>"
+      );
+    }
+    if (label && label !== "무료배송") {
+      return '<span class="ship-cell"><em class="ship-tag">' + esc(label) + "</em></span>";
+    }
+    return '<span class="ship-cell"><b>무료</b></span>';
+  }
+
+  function buySummaryFields(p, qty) {
+    var s = window.APOStore;
+    var n = Math.max(1, Number(qty) || 1);
+    var line = detailBuyLine(p, n);
+    var subtotal = line.lineTotal;
+    var quote = s && s.shippingQuote ? s.shippingQuote([line]) : null;
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
+    var total = subtotal + fee;
+    var earn = s && s.calcEarnForLines ? Number(s.calcEarnForLines([line], total, 0)) || 0 : 0;
+    var out = "";
+
+    out += '<div class="buy-sum__row"><span>상품 금액 (' + n + esc(unitWord(p)) + ")</span><b>" + won(subtotal) + "</b></div>";
+    out += '<div class="buy-sum__row buy-sum__row--ship"><span>배송비</span>' + shipFeeRowHtml(quote) + "</div>";
+
+    if (quote && quote.ready) {
+      if (quote.bundle) {
+        out += '<p class="buy-sum__note">아직 보내지 않은 주문과 함께 보내드려 배송비가 무료입니다.</p>';
+      } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1) {
+        out += '<p class="buy-sum__note">' + won(Math.max(0, quote.threshold - quote.regular)) +
+          " 더 담으면 무료배송이에요.</p>";
+      }
+    }
+
+    out += '<div class="buy-sum__row buy-sum__row--total"><span>예상 결제 금액</span><strong>' + won(total) + "</strong></div>";
+    if (earn > 0) {
+      out += '<p class="buy-sum__earn">입금 확인 시 <b>' + earn.toLocaleString("ko-KR") + "P</b> 적립</p>";
+    }
+    return out;
+  }
+
+  function buySummaryMarkup(p, qty) {
+    return '<div class="buy-sum" id="detailBuySum" data-qty="' + (Number(qty) || 1) + '">' + buySummaryFields(p, qty) + "</div>";
+  }
+
+  /* 수량이 바뀌면 금액만 다시 계산 (입력 중 커서가 튀지 않게 이 칸만 교체) */
+  function updateBuySummary(p) {
+    var host = $("detailBuySum");
+    if (!host) return;
+    var input = $("detailQty");
+    var n = input ? Math.max(1, Math.min(Number(input.max) || 999, Number(input.value) || 1)) : 1;
+    host.setAttribute("data-qty", String(n));
+    host.innerHTML = buySummaryFields(p, n);
+  }
+
   function buyMarkup(p, isOripa) {
     /* 오리파는 번호판을 불러온 뒤에야 누를 수 있게 두고, 번호판이 채워지면 풀립니다.
        (불러오기 전에 차례 되면 번호 없는 바로구매가 만들어지지 않게) */
@@ -725,6 +794,7 @@
       "</button>" +
       "</div>" +
       '<span class="detail__stock">남은 수량 ' + p.stock + esc(unitWord(p)) + "</span>" +
+      (isOripa ? "" : buySummaryMarkup(p, 1)) +
       (isOripa
         ? '<p class="seat__note" data-seat-buy-note hidden>선택한 번호는 주문 후 10분간 잠기고, 입금이 확인되지 않으면 다시 열립니다.</p>'
         : "") +
@@ -1187,20 +1257,7 @@
       });
     });
 
-    /* 헤더 종목 버튼: 누르면 해당 종목만, 다시 누르면 전체 */
-    var badges = document.querySelectorAll("[data-game-filter]");
-    for (var i = 0; i < badges.length; i++) {
-      badges[i].addEventListener("click", function () {
-        var g = this.getAttribute("data-game-filter");
-        state.game = state.game === g ? "all" : g;
-        buildChips();
-        render();
-        var target = $("products");
-        if (target && target.scrollIntoView) {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
-    }
+    /* 헤더 종목 버튼은 상단 필터 바와 겹쳐서 없앴습니다 (필터는 아래 칩으로만) */
 
     var t = null;
     searchInput.addEventListener("input", function () {
@@ -1254,17 +1311,8 @@
         if (action === "inquire") { e.stopPropagation(); inquire(p); return; }
         if (action === "buy") {
           e.stopPropagation();
-          /* 장바구니에 이미 담겨 있어도 막히지 않게 — 이 상품 1개만 바로 주문서로 갑니다. */
-          var buyRes = window.APOStore && APOStore.startDirectBuy
-            ? APOStore.startDirectBuy(p.id, 1)
-            : { ok: false, message: "장바구니를 사용할 수 없습니다." };
-          if (!buyRes.ok) {
-            toast(buyRes.message, "warn");
-            if (buyRes.reason === "stock" || buyRes.reason === "soldout") render();
-            return;
-          }
-          if (window.APOShop && APOShop.openCheckout) APOShop.openCheckout("direct");
-          else if (window.APOShop) APOShop.openCart();
+          /* 수량을 고르고 금액을 확인할 수 있도록 상품 상세(구매 창)로 먼저 들어갑니다. */
+          openModal(p);
           return;
         }
       }
@@ -1277,6 +1325,13 @@
       var r = art.getBoundingClientRect();
       art.style.setProperty("--mx", ((e.clientX - r.left) / r.width) * 100 + "%");
       art.style.setProperty("--my", ((e.clientY - r.top) / r.height) * 100 + "%");
+    });
+
+    /* 수량을 직접 입력해도 금액이 바로 따라갑니다 */
+    $("modalBody").addEventListener("input", function (e) {
+      if (!e.target || e.target.id !== "detailQty") return;
+      var p = findProduct(modalId);
+      if (p) updateBuySummary(p);
     });
 
     $("modalBody").addEventListener("click", function (e) {
@@ -1367,6 +1422,8 @@
           var max = Number(input.max) || 1;
           var v = (Number(input.value) || 1) + Number(stepBtn.getAttribute("data-detail-step"));
           input.value = Math.min(max, Math.max(1, v));
+          var sp = findProduct(modalId);
+          if (sp) updateBuySummary(sp);
         }
         return;
       }
@@ -1422,10 +1479,9 @@
           if (buyRes.reason === "stock" || buyRes.reason === "soldout") render();
           return;
         }
-        closeModal();
-        /* 주문서로 바로 (장바구니에 담긴 것과 상관없이 이 상품만 주문합니다) */
+        /* 상품 상세는 그대로 두고 주문서만 그 위에 엽니다 — 주문서를 닫으면 이 화면으로 돌아옵니다. */
         if (window.APOShop && APOShop.openCheckout) APOShop.openCheckout("direct");
-        else if (window.APOShop) APOShop.openCart();
+        else closeModal();
         return;
       }
 
@@ -1462,7 +1518,11 @@
     /* 장바구니가 바뀌면 열려 있는 번호판의 '장바구니' 표시를 바로 맞춥니다. */
     window.addEventListener("apo:cart", refreshCartSeats);
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeModal();
+      if (e.key !== "Escape") return;
+      /* 주문서가 그 위에 떠 있으면 주문서가 먼저 닫힙니다 (상품 상세는 남김) */
+      var co = $("checkoutModal");
+      if (co && !co.hidden) return;
+      closeModal();
     });
 
     var controls = document.querySelector(".controls");
@@ -1555,6 +1615,7 @@
       /* 히스토리 등록 — 상품 상세는 app.js 가 담당 */
       Nav.register("product", {
         isOpen: function () { var m = $("detailModal"); return !!m && !m.hidden; },
+        id: function () { return modalId; },
         show: function (id) {
           var p = findProduct(id);
           if (p) openModal(p, true);

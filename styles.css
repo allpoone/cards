@@ -219,7 +219,6 @@ a { color: inherit; }
 
 .header-actions { display: flex; align-items: center; gap: 10px; }
 
-.game-badges { display: none; gap: 6px; }
 .badge {
   font-size: 0.68rem;
   font-weight: 750;
@@ -248,10 +247,6 @@ button.badge[aria-pressed="true"]::after {
   content: "✓";
   margin-left: 4px;
   font-weight: 900;
-}
-
-@media (min-width: 700px) {
-  .game-badges { display: flex; }
 }
 
 /* ── 히어로 ─────────────────────────────────────────────── */
@@ -1358,6 +1353,42 @@ body.modal-open { overflow: hidden; }
   background: rgba(227, 192, 122, 0.06);
 }
 .detail__buy .btn--buy { flex: 1 1 150px; }
+
+/* 상품 상세 구매 영역 — 선택 수량 기준 금액 */
+.buy-sum {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 0;
+  margin-top: 2px;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(227, 192, 122, 0.28);
+}
+.buy-sum__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 1px;
+  font-size: 0.82rem;
+}
+.buy-sum__row > span:first-child { color: var(--text-dim); }
+.buy-sum__row b { font-weight: 750; font-variant-numeric: tabular-nums; }
+.buy-sum__row--total {
+  margin-top: 3px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(227, 192, 122, 0.34);
+}
+.buy-sum__row--total > span:first-child { color: var(--text); }
+.buy-sum__row--total strong {
+  font-size: 1.08rem;
+  font-weight: 850;
+  color: var(--gold-soft);
+  font-variant-numeric: tabular-nums;
+}
+.buy-sum__note { margin: 2px 1px 0; font-size: 0.68rem; line-height: 1.5; color: var(--text-faint); }
+.buy-sum__earn { margin: 1px 1px 0; font-size: 0.7rem; color: #8ff7cc; }
+.buy-sum__earn b { color: #8ff7cc; }
+.buy-sum__tbd { font-size: 0.74rem; color: var(--text-faint); }
 .detail__stock { font-size: 0.74rem; color: var(--text-faint); }
 .detail__sold {
   margin: 14px 0 0;
@@ -1708,6 +1739,24 @@ body.modal-open { overflow: hidden; }
   vertical-align: 1px;
 }
 .ship-tag--done { border-color: rgba(227, 192, 122, 0.45); background: rgba(227, 192, 122, 0.12); color: var(--gold-soft); }
+
+/* 배송비 줄 — 배지가 먼저, 금액은 오른쪽 끝 (주문서 · 장바구니 · 상품 상세 공통) */
+.ship-cell {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.ship-cell b { font-weight: 750; font-variant-numeric: tabular-nums; }
+.ship-cell .ship-tag { margin: 0; }
+.co-summary__row--ship .ship-cell,
+.cart-sum--ship .ship-cell { color: var(--text); }
+.cart-sum--ship .ship-cell b {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--gold-soft);
+}
 .cart-sum--ship strong, .cart-sum--total strong { font-size: 0.95rem; }
 .cart-sum--total {
   margin-top: 6px;
@@ -2093,6 +2142,51 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co__guest { display: grid; gap: 8px; justify-items: start; }
 .co__guest p { margin: 0; }
 .co__guest b { color: var(--text); }
+
+/* ── 주문서: 결제 수단 ─────────────────────────────────── */
+.pay-list { display: grid; gap: 8px; margin: 0 0 10px; }
+.pay-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+}
+.pay-opt.is-on { border-color: rgba(227, 192, 122, 0.55); background: rgba(227, 192, 122, 0.07); }
+.pay-opt.is-off { opacity: 0.55; cursor: not-allowed; }
+.pay-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.pay-opt:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pay-opt__radio {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+}
+.pay-opt.is-on .pay-opt__radio {
+  border-color: var(--gold);
+  background: radial-gradient(circle at center, var(--gold) 0 4.5px, transparent 5px);
+}
+.pay-opt__body { display: grid; gap: 1px; min-width: 0; }
+.pay-opt__body b { font-size: 0.84rem; font-weight: 750; color: var(--text); }
+.pay-opt.is-on .pay-opt__body b { color: var(--gold-soft); }
+.pay-opt__body em { font-style: normal; font-size: 0.7rem; color: var(--text-faint); }
+.pay-opt__soon {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-faint);
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
 
 /* ── 입금 마감 카운트다운 ──────────────────────────────── */
 .expire {
