@@ -1479,7 +1479,10 @@
     if (!user) return;
     var name = userLabel(user) + "님";
     var mail = $("headerUserMail");
-    if (mail) mail.textContent = userLabel(user);
+    if (mail) {
+      mail.textContent = userLabel(user);
+      mail.setAttribute("data-nick", myNickname(user) ? "1" : "0");
+    }
     if ($("mypagePageTitle")) $("mypagePageTitle").textContent = name;
     var t2 = $("mypageTitle");
     if (t2) t2.textContent = name;
@@ -1503,6 +1506,8 @@
     }
     if (mail && user) {
       mail.textContent = userLabel(user);
+      /* 좁은 화면에서는 짧은 닉네임만 보이고, 닉네임이 없으면 예전처럼 숨깁니다. */
+      mail.setAttribute("data-nick", myNickname(user) ? "1" : "0");
       mail.title = (myNickname(user) ? "닉네임 " + myNickname(user) + " · " : "") +
         (memberId(user) ? "아이디 " + memberId(user) : String(user.email || ""));
     }

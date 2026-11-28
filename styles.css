@@ -1947,10 +1947,11 @@ body.auth-pending #headerUser { visibility: hidden; }
   .header-account__label { display: none; }
   .header-user__mail { max-width: 74px; }
 }
-/* 좁은 화면: 닉네임은 짧으니 그대로 두고 적립금 배지와 함께 보여 줍니다. */
+/* 좁은 화면: 닉네임이 있으면 짧게 보여 주고, 없으면 예전처럼 적립금 배지만 남깁니다. */
 @media (max-width: 480px) {
   .header-user { gap: 4px; }
-  .header-user__mail { display: block; max-width: 76px; font-size: 0.72rem; }
+  .header-user__mail { display: none; }
+  .header-user__mail[data-nick="1"] { display: block; max-width: 58px; font-size: 0.72rem; }
 }
 
 /* ── 회원: 로그인 · 회원가입 모달 ───────────────────────── */
