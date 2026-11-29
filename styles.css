@@ -1727,7 +1727,7 @@ body.modal-open { overflow: hidden; }
   background: rgba(227, 192, 122, 0.05);
 }
 .co-summary__label { margin: 0 0 8px; font-size: 0.72rem; font-weight: 750; color: var(--gold); letter-spacing: 0.04em; }
-.co-summary__list { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.co-summary__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .co-summary__list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.82rem; }
 .co-summary__name { color: var(--text-dim); min-width: 0; }
 .co-summary__name em { font-style: normal; color: var(--text-faint); font-size: 0.76rem; white-space: nowrap; }
@@ -1762,8 +1762,20 @@ body.modal-open { overflow: hidden; }
 }
 .co-summary__row span { color: var(--text-dim); }
 .co-summary__row b { font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
-.co-summary__row--ship { border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+.co-summary__row--ship { border-top: 0; }
 .co-summary__note { margin: 4px 0 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+
+/* 정산 요약 — 통합 박스의 아래쪽 한 덩어리 (상품 합계 → 배송비 → 적립금 사용 → 최종 입금액 → 적립 예정) */
+.co-settle {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.co-settle .co-summary__row { padding: 5px 0; }
+.co-summary__total { margin-top: 4px; }
+.co-summary__row--use b { color: var(--text); }
+.co-settle .co-summary__row--earn { padding-top: 8px; }
+.co-summary__row--earn b { color: #8ff7cc; font-weight: 800; }
 .ship-tag {
   display: inline-block;
   margin-left: 4px;
@@ -2498,13 +2510,13 @@ body.auth-pending #headerUser { visibility: hidden; }
 .detail__earn em { font-style: normal; font-weight: 600; color: var(--text-faint); font-size: 0.86em; }
 .detail__earn.is-off { color: var(--text-faint); font-weight: 600; }
 
-/* 주문서 적립금 박스 */
+/* 주문서 적립금 — 통합 박스 안쪽 구역 (별도 카드가 아니라 구분선만) */
 .co-points {
-  margin: 14px 0 4px;
-  padding: 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(61, 220, 151, 0.26);
-  background: rgba(61, 220, 151, 0.06);
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  background: transparent;
 }
 .co-points__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .co-points__label { font-size: 0.78rem; color: var(--text-dim); font-weight: 700; }
@@ -2535,20 +2547,6 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co-points__row input:disabled { opacity: 0.55; }
 .co-points__unit { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
 .co-points__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
-.co-points__sum {
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line-strong);
-  display: grid;
-  gap: 6px;
-}
-.co-points__sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.co-points__sum dt { font-size: 0.78rem; color: var(--text-dim); }
-.co-points__sum dd { margin: 0; font-size: 0.88rem; font-weight: 750; font-variant-numeric: tabular-nums; }
-.co-points__sum .is-total { margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
-.co-points__sum .is-total dt { font-weight: 800; color: var(--text); }
-.co-points__sum .is-total dd { font-size: 1.1rem; font-weight: 850; color: var(--gold-soft); }
-.co-points__sum .is-earn dd { color: #8ff7cc; }
 
 /* 주문 완료 · 내 주문 적립금 줄 */
 .done__points {

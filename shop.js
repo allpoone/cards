@@ -514,11 +514,13 @@
     );
   }
 
-  function summaryFields(lines, subtotal, quote) {
-    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
-    var total = subtotal + fee;
-    var rows = [
-      '<p class="co-summary__label">주문 상품 ' + lines.length + "종</p>",
+  /* ── 주문서 1단계 통합 박스 ─────────────────────────────
+     예전에는 [주문 상품] 박스와 [보유 적립금] 박스가 따로 있어서
+     상품 합계 · 배송비 · 입금액이 위아래로 두 번씩 나왔습니다.
+     지금은 한 카드 안에서 상품 → 적립금 → 정산 요약 순서로 한 번만 보여 줍니다. */
+  function summaryItemsMarkup(lines) {
+    return (
+      '<p class="co-summary__label">주문 상품 ' + lines.length + "종</p>" +
       '<ul class="co-summary__list">' +
         lines.map(function (l) {
           var unit = l.unitPrice != null ? Number(l.unitPrice) : Math.round((Number(l.lineTotal) || 0) / (Number(l.qty) || 1));
@@ -526,7 +528,47 @@
             (seatTagOf(l) ? ' <em class="seat-nums">' + esc(seatTagOf(l)) + "</em>" : "") +
             ' <em class="unit-price">(' + won(unit) + " × " + l.qty + ")</em></span><b>" + won(l.lineTotal) + "</b></li>";
         }).join("") +
-        "</ul>",
+        "</ul>"
+    );
+  }
+
+  /* 적립금 영역 — 로그인 회원이고 적립금 기능이 켜져 있을 때만 (비회원이면 통째로 생략) */
+  function pointsOn(user) {
+    var s = store();
+    return !!(user && s && s.pointsReady && s.pointsReady());
+  }
+
+  function pointsSectionMarkup(st) {
+    if (!st) return "";
+    var balance = st.balance;
+    return (
+      '<div class="co-points" id="coPoints">' +
+      '<div class="co-points__head">' +
+      '<span class="co-points__label">보유 적립금</span>' +
+      '<strong class="co-points__balance" id="coPointBalance">' +
+      (balance == null ? "조회 중…" : pts(balance)) + "</strong>" +
+      (st.excluded
+        ? '<span class="co-points__note">적립 제외 상품 ' + st.excluded + "종</span>"
+        : "") +
+      "</div>" +
+      '<div class="co-points__row">' +
+      '<input id="coUsePoints" type="tel" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="사용할 적립금" value="' +
+      (checkoutUsePoints > 0 ? commaNum(checkoutUsePoints) : "0") + '"' +
+      (balance === 0 ? " disabled" : "") + " />" +
+      '<span class="co-points__unit">P</span>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-use-all-points' +
+      (balance === 0 ? " disabled" : "") + ">전액 사용</button>" +
+      "</div>" +
+      '<p class="co-points__hint" id="coPointsHint">' + esc(earnHint(st)) + "</p>" +
+      "</div>"
+    );
+  }
+
+  /* 정산 요약 — 상품 합계 / 배송비 / (회원) 적립금 사용 / 최종 입금액 / (회원) 입금확인 시 적립 */
+  function settleRowsMarkup(subtotal, quote, st) {
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
+    var use = st ? Number(checkoutUsePoints) || 0 : 0;
+    var rows = [
       '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
     ];
     if (quote && quote.ready) {
@@ -544,12 +586,36 @@
         rows.push('<p class="co-summary__note">일반 상품 ' + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
       }
     }
-    rows.push('<div class="co-summary__total"><span>총 입금액</span><strong>' + won(total) + "</strong></div>");
+    if (st) {
+      rows.push('<div class="co-summary__row co-summary__row--use"><span>적립금 사용</span><b id="coUsed">- ' + won(use) + "</b></div>");
+    }
+    rows.push('<div class="co-summary__total"><span>최종 입금액</span><strong id="coFinal">' +
+      won(Math.max(0, subtotal + fee - use)) + "</strong></div>");
+    if (st) {
+      rows.push('<div class="co-summary__row co-summary__row--earn"><span>입금확인 시 적립</span><b id="coEarn">' +
+        pts(earnFor(st, use)) + "</b></div>");
+    }
     return rows.join("");
   }
 
-  function summaryMarkup(lines, subtotal, quote) {
-    return '<div class="co-summary" id="coSummary">' + summaryFields(lines, subtotal, quote) + "</div>";
+  function settleMarkup(subtotal, quote, st) {
+    return '<div class="co-settle" id="coSettle">' + settleRowsMarkup(subtotal, quote, st) + "</div>";
+  }
+
+  /* 통합 박스 안쪽 — 상품 목록 + (회원) 적립금 영역 + 정산 요약
+     다시 그릴 때(배송비가 늦게 올 때) 적립금 입력칸과 [전액 사용] 버튼의
+     입력값·이벤트가 살아 있도록 상품 목록과 정산 요약만 부분 갱신합니다. */
+  function summaryInner(lines, subtotal, quote, user) {
+    var st = pointsOn(user) ? pointsCalcState() : null;
+    return (
+      '<div id="coSummaryItems">' + summaryItemsMarkup(lines) + "</div>" +
+      pointsSectionMarkup(st) +
+      settleMarkup(subtotal, quote, st)
+    );
+  }
+
+  function summaryMarkup(lines, subtotal, quote, user) {
+    return '<div class="co-summary" id="coSummary">' + summaryInner(lines, subtotal, quote, user) + "</div>";
   }
 
   /* ── 적립금 (주문서 계산) ─────────────────────────────── */
@@ -592,45 +658,6 @@
     if (!s || !state || state.total <= 0) return 0;
     if (s.calcEarnForLines) return s.calcEarnForLines(state.lines, state.total, use);
     return 0;
-  }
-
-  function pointsBoxMarkup(user) {
-    if (!user) return "";
-    var s0 = store();
-    if (!s0 || !s0.pointsReady || !s0.pointsReady()) return "";
-    var st = pointsCalcState();
-    if (!st) return "";
-    var balance = st.balance;
-    return (
-      '<div class="co-points" id="coPoints">' +
-      '<div class="co-points__head">' +
-      '<span class="co-points__label">보유 적립금</span>' +
-      '<strong class="co-points__balance" id="coPointBalance">' +
-      (balance == null ? "조회 중…" : pts(balance)) + "</strong>" +
-      (st.excluded
-        ? '<span class="co-points__note">적립 제외 상품 ' + st.excluded + "종</span>"
-        : "") +
-      "</div>" +
-      '<div class="co-points__row">' +
-      '<input id="coUsePoints" type="tel" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="사용할 적립금" value="0"' +
-      (balance === 0 ? " disabled" : "") + " />" +
-      '<span class="co-points__unit">P</span>' +
-      '<button class="btn btn--ghost btn--xs" type="button" data-use-all-points' +
-      (balance === 0 ? " disabled" : "") + ">전액 사용</button>" +
-      "</div>" +
-      '<p class="co-points__hint" id="coPointsHint">' + esc(earnHint(st)) + "</p>" +
-      '<dl class="co-points__sum">' +
-      "<div><dt>상품 합계</dt><dd>" + won(st.total) + "</dd></div>" +
-      (st.quote && st.quote.ready
-        ? "<div><dt>배송비</dt><dd>" + (st.fee ? won(st.fee) : "무료") + "</dd></div>"
-        : "") +
-      '<div><dt>적립금 사용</dt><dd id="coUsed">- ' + won(0) + "</dd></div>" +
-      '<div class="is-total"><dt>최종 입금액</dt><dd id="coFinal">' + won(st.total + st.fee) + "</dd></div>" +
-      '<div class="is-earn"><dt>입금확인 시 적립</dt><dd id="coEarn">' +
-      pts(earnFor(st, 0)) + "</dd></div>" +
-      "</dl>" +
-      "</div>"
-    );
   }
 
   function earnHint(st) {
@@ -887,9 +914,7 @@
       '<div class="co-step" data-co-step="1">' +
       payMethodMarkup() +
 
-      summaryMarkup(lines, total, quote) +
-
-      pointsBoxMarkup(user) +
+      summaryMarkup(lines, total, quote, user) +
 
       refundAgreeMarkup() +
       "</div>" +
@@ -1183,7 +1208,10 @@
     if (!lines.length) return;
     var sub = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
     var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
-    if ($("coSummary")) $("coSummary").innerHTML = summaryFields(lines, sub, quote);
+    /* 통합 박스에서 상품 목록·정산 요약만 다시 그립니다.
+       적립금 입력칸([전액 사용] 포함)은 그대로 두어 입력값과 이벤트가 살아 있습니다. */
+    if ($("coSummaryItems")) $("coSummaryItems").innerHTML = summaryItemsMarkup(lines);
+    if ($("coSettle")) $("coSettle").innerHTML = settleRowsMarkup(sub, quote, pointsOn(currentUser()) ? pointsCalcState() : null);
     updateCheckoutPoints();
   }
 
