@@ -645,6 +645,51 @@
     return head + " · 배송비는 적립 대상이 아니고, 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
   }
 
+  /* ── 개봉 후 환불 불가 동의 (1단계 필수 체크) ─────────────
+     사장님이 확정한 문구 그대로입니다. 문구를 바꾸려면 이 상수만 고치면 됩니다. */
+  var REFUND_AGREE_TEXT =
+    "개봉이 진행되는 오리파 · 박스깡 상품 특성상, 개봉 후에는 환불이 불가한 점 미리 안내드립니다.";
+
+  /* 주문서 맨 아래 작은 안내 — 단계에 따라 내용을 바꿉니다.
+     1단계에서는 결제(입금) 안내를 미리 꺼내지 않고 환불 불가 안내로 둡니다. */
+  var CO_AGREE_NOTE = {
+    1:
+      "개봉이 진행되는 오리파 · 박스깡 상품 특성상, <b>개봉 후에는 환불이 불가</b>합니다. " +
+      "[주문하기]를 누르면 주문자 정보와 배송지 입력으로 넘어갑니다.",
+    2:
+      "[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.",
+  };
+
+  function setAgreeNote(step) {
+    var note = $("coAgreeNote");
+    if (note) note.innerHTML = CO_AGREE_NOTE[step === 2 ? 2 : 1];
+  }
+
+  function refundAgreeMarkup() {
+    return (
+      '<label class="co-agree" id="coAgreeBox" for="coRefundAgree">' +
+      '<input type="checkbox" id="coRefundAgree" name="refund_agree" value="Y" aria-describedby="coRefundErr" />' +
+      '<span class="co-agree__text">' +
+      '<b>[필수] 개봉 후 환불 불가 안내에 동의합니다</b>' +
+      '<em>' + esc(REFUND_AGREE_TEXT) + "</em>" +
+      "</span>" +
+      "</label>" +
+      '<p class="co-agree__err" id="coRefundErr" hidden>환불 불가 안내에 동의해 주세요.</p>'
+    );
+  }
+
+  function setRefundAgreeError(on) {
+    var wrap = $("coAgreeBox");
+    var box = $("coRefundAgree");
+    var err = $("coRefundErr");
+    if (wrap) wrap.classList.toggle("is-invalid", !!on);
+    if (err) err.hidden = !on;
+    if (box) {
+      if (on) box.setAttribute("aria-invalid", "true");
+      else box.removeAttribute("aria-invalid");
+    }
+  }
+
   /* 입력에 따라 최종 입금액·적립 예정 포인트를 다시 계산 */
   function updateCheckoutPoints() {
     var s = store();
@@ -845,6 +890,8 @@
       summaryMarkup(lines, total, quote) +
 
       pointsBoxMarkup(user) +
+
+      refundAgreeMarkup() +
       "</div>" +
 
       /* ── 2단계: 주문자 정보 · 배송지 ───────── */
@@ -935,13 +982,20 @@
       '<button class="btn btn--gold btn--block" type="submit" id="checkoutSubmit">' + esc(submitLabel) + "</button>" +
       '<button class="btn btn--ghost btn--block" type="button" data-co-back>← 이전</button>' +
       "</div>" +
-      '<p class="co__agree">[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.</p>' +
+      '<p class="co__agree" id="coAgreeNote"></p>' +
       "</form>" +
       "</div>";
 
     $("checkoutForm").addEventListener("submit", submitOrder);
     var nextBtn = document.querySelector("#checkoutForm [data-co-next]");
     if (nextBtn) nextBtn.addEventListener("click", goCheckoutStep2);
+    /* 동의 체크를 하면 빨간 안내를 바로 지웁니다. */
+    var agreeBox = $("coRefundAgree");
+    if (agreeBox) {
+      agreeBox.addEventListener("change", function () {
+        if (agreeBox.checked) setRefundAgreeError(false);
+      });
+    }
     var backBtn = document.querySelector("#checkoutForm [data-co-back]");
     if (backBtn) {
       backBtn.addEventListener("click", function () {
@@ -1054,6 +1108,9 @@
     var errBox = $("checkoutError");
     if (errBox) errBox.hidden = true;
 
+    /* 맨 아래 작은 안내도 단계에 맞춥니다 (1단계: 환불 불가 / 2단계: 결제·입금 안내) */
+    setAgreeNote(checkoutStep);
+
     /* 창을 위로 올려 새 단계의 처음부터 보이게 */
     var dialog = document.querySelector("#checkoutModal .modal__dialog");
     var body = document.querySelector("#checkoutModal .modal__body");
@@ -1098,8 +1155,20 @@
     return form;
   }
 
-  /* 1단계 → 2단계: 금액·수단 확인만 하고 넘어갑니다 (검사는 마지막 결제에서). */
+  /* 1단계 → 2단계: 금액·수단 확인과 [환불 불가 동의] 체크를 확인하고 넘어갑니다.
+     (나머지 입력 검사는 마지막 [결제하기]에서) */
   function goCheckoutStep2() {
+    var agree = $("coRefundAgree");
+    if (agree && !agree.checked) {
+      setRefundAgreeError(true);
+      var wrap = $("coAgreeBox");
+      if (wrap && wrap.scrollIntoView) {
+        try { wrap.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* 무시 */ }
+      }
+      try { agree.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
+      return false;
+    }
+    setRefundAgreeError(false);
     setCheckoutStep(2);
     return true;
   }

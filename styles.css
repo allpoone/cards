@@ -1829,7 +1829,91 @@ body.modal-open { overflow: hidden; }
   line-height: 1.55;
 }
 .co-actions { display: grid; gap: 8px; margin-bottom: 10px; }
-.co__agree { margin: 0; font-size: 0.7rem; color: var(--text-faint); text-align: center; line-height: 1.55; }
+.co__agree { margin: 0; font-size: 0.7rem; color: var(--text-faint); text-align: center; line-height: 1.55; word-break: keep-all; }
+.co__agree b { color: var(--text-dim); font-weight: 750; }
+
+/* 주문서 1단계 — 개봉 후 환불 불가 동의 (필수 체크) */
+.co-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 0 0 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 192, 122, 0.32);
+  background: rgba(227, 192, 122, 0.055);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.co-agree:hover { border-color: rgba(227, 192, 122, 0.5); }
+.co-agree input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  position: relative;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1.8px solid rgba(227, 192, 122, 0.55);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.co-agree input[type="checkbox"]:checked {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, var(--gold-soft), var(--gold));
+}
+.co-agree input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 6.5px;
+  top: 2px;
+  width: 5px;
+  height: 11px;
+  border: solid #241a06;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg);
+}
+.co-agree input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.co-agree__text {
+  display: block;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.co-agree__text b { color: var(--gold-soft); font-weight: 800; }
+.co-agree__text em {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+  word-break: keep-all;
+}
+.co-agree.is-invalid {
+  border-color: rgba(255, 90, 78, 0.72);
+  background: rgba(255, 90, 78, 0.09);
+  box-shadow: 0 0 0 1px rgba(255, 90, 78, 0.28);
+}
+.co-agree.is-invalid input[type="checkbox"] { border-color: #ff5a4e; }
+.co-agree__err {
+  margin: -3px 0 12px;
+  padding-left: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #ff9c93;
+}
 
 /* 주문서 2단계 — 결제 확인 → 배송지 */
 .co-steps { display: flex; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
