@@ -16,10 +16,10 @@ security definer
 set search_path = private, public, pg_temp
 as $$
 begin
-  if position('**[새 주문]**' in p_message) > 0 then
+  if p_message like '%[새 주문]%' then
     return;
   end if;
-  if position('**[주문취소]**' in p_message) > 0
+  if p_message like '%[주문취소]%'
      and coalesce(current_setting('apo.admin_cancel', true), '') != 'on' then
     return;
   end if;
