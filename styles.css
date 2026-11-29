@@ -1849,31 +1849,32 @@ body.modal-open { overflow: hidden; }
 .co-agree:hover { border-color: rgba(227, 192, 122, 0.5); }
 .co-agree input[type="checkbox"] {
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  margin: 1px 0 0;
+  width: 24px;
+  height: 24px;
+  margin: 0 0 0;
   position: relative;
   -webkit-appearance: none;
   appearance: none;
-  border: 1.8px solid rgba(227, 192, 122, 0.55);
+  border: 1.8px solid rgba(245, 196, 105, 0.62);
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.42);
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .co-agree input[type="checkbox"]:checked {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, var(--gold-soft), var(--gold));
+  border-color: #f5c469;
+  background: linear-gradient(180deg, #ffdf9e 0%, #f5c469 55%, #e9ad3e 100%);
+  box-shadow: 0 0 0 3px rgba(245, 196, 105, 0.22), 0 3px 12px rgba(245, 196, 105, 0.42);
 }
 .co-agree input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
-  left: 6.5px;
-  top: 2px;
-  width: 5px;
-  height: 11px;
-  border: solid #241a06;
-  border-width: 0 2.2px 2.2px 0;
+  left: 7.2px;
+  top: 2.2px;
+  width: 5.6px;
+  height: 12px;
+  border: solid #14100a;
+  border-width: 0 3px 3px 0;
   transform: rotate(45deg);
 }
 .co-agree input[type="checkbox"]:focus-visible {
