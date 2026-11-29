@@ -32,11 +32,20 @@
 
   function gradeText(key) { return GRADE_LABEL[key] || "브론즈"; }
 
-  /* 1,000,000 처럼 천 단위 쉰표 — 입력칸은 숫자만 받고 화면에는 쉼표를 보여 줍니다. */
+  /* 1,000,000 처럼 천 단위 쉰표 — 입력칸은 숫자만 받고 화면에는 쉼표를 보여 줍니다.
+     맨 앞의 -(마이너스)는 적립금 차감처럼 음수 금액에 쓰기 위해 남겨 둡니다. */
   function commaNum(v) {
+    var raw = String(v == null ? "" : v);
+    var neg = /^\s*-/.test(raw);
+    var d = raw.replace(/[^0-9]/g, "");
+    if (d === "") return neg ? "-" : "";
+    return (neg ? "-" : "") + String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* 화면의 쉼표·문자 섞인 금액 문자열에서 숫자만 뽑습니다. */
+  function commaValue(v) {
     var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
-    if (d === "") return "";
-    return String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return d === "" ? 0 : Number(d);
   }
 
   /* [data-comma] 입력칸을 치는 동안에도 바로 쉼표를 붙입니다(카트 위치 유지). */
@@ -367,36 +376,19 @@
     return isFinite(r) && r >= 0 ? rateText(r) : "2";
   }
 
-  /* 상품에 적히는 적립률(%) — 상품 값이 없으면 상점 기본 적립률 */
-  function productRateText(p) {
-    if (p && p.pointRate != null) return rateText(p.pointRate);
-    return shopRateText();
-  }
-
-  /* 적립금 지급 ON/OFF + 바로 옆 적립률(%) 입력칸 (한 줄) */
-  function earnFieldMarkup(boxAttr, rateAttr, on, rateValue) {
+  /* 적립금 지급 ON/OFF — 상품마다 따로 정하던 적립률(%) 칸은 없앴습니다.
+     적립률은 언제나 [회원 관리] 탭의 기본 적립률(계좌이체 · 카드결제 등급별)만 따릅니다. */
+  function earnFieldMarkup(boxAttr, on) {
     var checked = on !== false;
-    var val = rateValue == null || rateValue === "" ? shopRateText() : rateText(rateValue);
     return (
       '<div class="pf pf--wide"><span>적립금 지급 <em>(ON/OFF)</em></span>' +
       '<div class="pf__check">' +
       '<label class="pf__earn"><input type="checkbox" ' + (checked ? "checked " : "") + boxAttr + " />" +
       " <span>이 상품을 살 때 적립금을 지급합니다</span></label>" +
-      '<span class="pf__rate' + (checked ? "" : " is-off") + '">' +
-      '<input type="number" inputmode="decimal" min="0" max="50" step="0.01" value="' +
-      esc(val) + '" aria-label="상품 적립률(%)" ' + rateAttr + (checked ? "" : " disabled") + " />" +
-      '<span class="pf__rate-unit">%</span>' +
-      "</span>" +
       "</div>" +
-      ratePatchHint() +
+      '<p class="pf__note">적립률은 [회원 관리] 탭의 기본 적립률(계좌이체 · 카드결제 등급별)을 따릅니다.</p>' +
       "</div>"
     );
-  }
-
-  /* 상품별 적립률을 아직 저장할 수 없는 DB(패치 전)일 때 안내 */
-  function ratePatchHint() {
-    if (dbFeature("rate")) return "";
-    return '<p class="pf__note">상품별 적립률 저장은 SQL 패치(supabase-patch-product-rate.sql)를 실행한 뒤부터 됩니다. 지금은 상점 기본 적립률로 계산됩니다.</p>';
   }
 
   /* 이 기능이 지금 DB에서 쓸 수 있는지 (테스트 모드에서는 항상 가능) */
@@ -423,28 +415,6 @@
         : '<p class="pf__note">숨김 기능은 SQL 패치(supabase-patch-product-rate.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
       "</div>"
     );
-  }
-
-  /* 체크박스에 맞춰 적립률 입력칸을 켜고 끕니다. */
-  function syncEarnRate(box) {
-    if (!box) return;
-    var wrap = box.closest ? box.closest(".pf__check") : null;
-    var input = wrap ? wrap.querySelector("[data-earn-rate]") : null;
-    if (!input) return;
-    var on = !!box.checked;
-    input.disabled = !on;
-    var host = input.parentNode;
-    if (host && host.classList) host.classList.toggle("is-off", !on);
-  }
-
-  /* 적립률 입력값 검사 (0 ~ 50%) — 문제가 있으면 문자열, 비었으면 상점 기본, 정상이면 숫자 */
-  function readRate(input) {
-    if (!input) return null;
-    var raw = String(input.value == null ? "" : input.value).trim();
-    if (!raw) return Number(shopRateText());
-    var n = Number(raw);
-    if (!isFinite(n) || n < 0 || n > 50) return "상품 적립률은 0 ~ 50 사이 숫자로 입력해 주세요.";
-    return Math.round(n * 100) / 100;
   }
 
   function phoneText(v) {
@@ -1009,7 +979,7 @@
 
   function earnBadgeMarkup(p) {
     if (!p || p.earnPoints === false) return "";
-    var t = productRateText(p);
+    var t = shopRateText();
     if (Number(t) <= 0) return "";
     return '<span class="prow__earn" title="입금 확인 시 적립">적립 ' + esc(t) + "%</span>";
   }
@@ -1058,10 +1028,10 @@
       '<label class="pf"><span>판본</span>' +
       '<select data-field="edition">' + options(EDITION, p.edition || "") + "</select></label>" +
       '<label class="pf"><span>가격(원)</span>' +
-      '<input type="number" inputmode="numeric" min="0" data-field="price" value="' + p.price + '" /></label>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-field="price" value="' + esc(commaNum(p.price)) + '" /></label>' +
       '<label class="pf"><span>재고</span>' +
       '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
-      earnFieldMarkup('data-earn-toggle data-field="earn_points"', 'data-earn-rate data-field="point_rate"', p.earnPoints !== false, p.pointRate) +
+      earnFieldMarkup('data-earn-toggle data-field="earn_points"', p.earnPoints !== false) +
       hiddenFieldMarkup('data-field="is_hidden"', p.hidden === true) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
@@ -1168,10 +1138,10 @@
       '<label class="pf"><span>판본</span>' +
       '<select id="npEdition">' + options(EDITION, "") + "</select></label>" +
       '<label class="pf"><span>가격(원) <em>*</em></span>' +
-      '<input type="number" id="npPrice" inputmode="numeric" min="0" value="" placeholder="금액" /></label>' +
+      '<input type="text" id="npPrice" inputmode="numeric" autocomplete="off" data-comma value="" placeholder="금액" /></label>' +
       '<label class="pf"><span>재고 <em>*</em></span>' +
       '<input type="number" id="npStock" inputmode="numeric" min="0" max="99999" value="1" /></label>' +
-      earnFieldMarkup('id="npEarn" data-earn-toggle', 'id="npRate" data-earn-rate', true, shopRateText()) +
+      earnFieldMarkup('id="npEarn" data-earn-toggle', true) +
       hiddenFieldMarkup('id="npHidden" data-field="is_hidden"', false) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" id="npSubtitle" maxlength="80" placeholder="예: SV8a / 슈링크 O" /></label>' +
@@ -1210,12 +1180,6 @@
   function saveNewProduct() {
     var s = window.APOStore;
     if (!s) return;
-    var rate = readRate($("npRate"));
-    if (typeof rate === "string") {
-      toast(rate, "warn");
-      if ($("npRate")) $("npRate").focus();
-      return;
-    }
     var host = $("newProductForm");
     var type = $("npType").value;
     var data = {
@@ -1223,12 +1187,13 @@
       type: type,
       game: $("npGame").value,
       edition: $("npEdition").value || null,
-      price: Number($("npPrice").value) || 0,
+      price: commaValue($("npPrice").value),
       stock: Number($("npStock").value) || 0,
       subtitle: ($("npSubtitle").value || "").trim(),
       image_url: ($("npImageUrl").value || "").trim(),
       earn_points: $("npEarn") ? !!$("npEarn").checked : true,
-      point_rate: rate,
+      /* 상품별 적립률은 쓰지 않습니다 — 상점 기본 적립률만 따릅니다. */
+      point_rate: null,
       is_hidden: $("npHidden") ? !!$("npHidden").checked : false,
     };
 
@@ -1302,7 +1267,7 @@
       type: String(v("type") || ""),
       game: String(v("game") || ""),
       edition: String(v("edition") || ""),
-      price: Number(v("price")) || 0,
+      price: commaValue(v("price")),
       stock: Number(v("stock")) || 0,
       subtitle: String(v("subtitle") || "").trim(),
       image_url: String(v("image_url") || "").trim(),
@@ -1310,7 +1275,7 @@
         var box = row.querySelector('[data-field="earn_points"]');
         return box ? !!box.checked : true;
       })(),
-      point_rate: readRate(row.querySelector('[data-field="point_rate"]')),
+      point_rate: null,
       is_hidden: (function () {
         var box = row.querySelector('[data-field="is_hidden"]');
         return box ? !!box.checked : false;
@@ -1325,12 +1290,6 @@
     var values = rowValues(row);
     if (!values.name) {
       toast("상품명을 비울 수 없습니다.", "warn");
-      return;
-    }
-    if (typeof values.point_rate === "string") {
-      toast(values.point_rate, "warn");
-      var rateInput = row.querySelector('[data-field="point_rate"]');
-      if (rateInput) rateInput.focus();
       return;
     }
 
@@ -1784,7 +1743,7 @@
       '<div class="memprow__edit" hidden>' +
       '<div class="memprow__fields">' +
       '<label class="pf"><span>지급(+) / 차감(-) P</span>' +
-      '<input type="number" inputmode="numeric" step="100" data-pt-amount placeholder="예: 1000 / -500" /></label>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-pt-amount placeholder="예: 1,000 / -500" /></label>' +
       '<label class="pf pf--wide"><span>사유 <em>(선택)</em></span>' +
       '<input type="text" maxlength="60" data-pt-memo placeholder="예: 이벤트 적립" /></label>' +
       "</div>" +
@@ -1903,7 +1862,7 @@
     var name = row.getAttribute("data-name") || "회원";
     var amountEl = row.querySelector("[data-pt-amount]");
     var memoEl = row.querySelector("[data-pt-memo]");
-    var amount = Math.trunc(Number(amountEl ? amountEl.value : 0) || 0);
+    var amount = Math.trunc(Number(String(amountEl ? amountEl.value : "").replace(/[^0-9-]/g, "")) || 0);
     if (!amount) {
       toast("지급(+) 또는 차감(-)할 적립금을 입력해 주세요.", "warn");
       if (amountEl) amountEl.focus();
@@ -2885,11 +2844,6 @@
       handlePhoto(input);
     });
 
-    /* 적립금 지급 ON/OFF → 바로 옆 적립률(%) 입력칸 켜고 끄기 */
-    document.addEventListener("change", function (e) {
-      var box = e.target.closest("[data-earn-toggle]");
-      if (box) syncEarnRate(box);
-    });
 
     /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
     document.addEventListener("change", function (e) {

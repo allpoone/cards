@@ -43,6 +43,31 @@
   }
 
   /* 숫자와 단위(P)를 서로 다른 색으로 그리는 마크업 — 0P · 1,200P */
+  /* 입력칸에 보이는 천 단위 쉼표 — 숫자만 남기고 세 자리마다 쉼표를 붙입니다. */
+  function commaNum(v) {
+    var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+    if (d === "") return "";
+    return String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* 입력 중에도 커트 위치를 지키며 쉼표를 붙입니다. */
+  function formatCommaInput(el) {
+    if (!el || !el.value) return;
+    var before = el.value;
+    var caret = el.selectionStart == null ? before.length : el.selectionStart;
+    var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
+    var next = commaNum(before);
+    if (next === before) return;
+    el.value = next;
+    var pos = 0;
+    var seen = 0;
+    while (pos < next.length && seen < digitsBefore) {
+      if (/[0-9]/.test(next.charAt(pos))) seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* 입력칸이 아니면 무시 */ }
+  }
+
   function ptsHtml(n) {
     return '<span class="pt-num">' + (Number(n) || 0).toLocaleString("ko-KR") +
       '</span><span class="pt-unit">P</span>';
@@ -642,7 +667,9 @@
     } else if (hint) {
       hint.textContent = earnHint(st);
     }
-    if (input && String(input.value) !== String(use)) input.value = String(use);
+    if (input && String(input.value).replace(/[^0-9]/g, "") !== String(use)) {
+      input.value = use > 0 ? commaNum(use) : "0";
+    }
     checkoutUsePoints = use;
 
     var finalPay = Math.max(0, st.total + (Number(st.fee) || 0) - use);
@@ -967,7 +994,10 @@
     /* 적립금 사용칸 */
     var useInput = $("coUsePoints");
     if (useInput) {
-      useInput.addEventListener("input", updateCheckoutPoints);
+      useInput.addEventListener("input", function () {
+        formatCommaInput(useInput);
+        updateCheckoutPoints();
+      });
       useInput.addEventListener("blur", updateCheckoutPoints);
     }
     var allPointsBtn = document.querySelector("[data-use-all-points]");
@@ -977,7 +1007,7 @@
         if (!st || st.balance == null) return;
         if ($("coUsePoints")) {
           var stFee = Number(st.fee) || 0;
-          $("coUsePoints").value = String(Math.min(st.balance, st.total + stFee));
+          $("coUsePoints").value = commaNum(Math.min(st.balance, st.total + stFee));
         }
         updateCheckoutPoints();
       });

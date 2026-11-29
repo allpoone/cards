@@ -3024,13 +3024,10 @@
 
   /* 상품 하나에 적용되는 적립률(%)
      · 적립 OFF 상품 = 0
-     · 상품 적립률이 있으면 그 값, 없으면 상점 기본 적립률 */
+     · 그 외에는 상점 기본 적립률만 따릅니다(상품마다 다른 적립률은 쓰지 않음) */
   function productRate(p) {
     if (!p || p.earnPoints === false) return 0;
-    var r = p.pointRate;
-    if (r == null || !isFinite(Number(r))) return pointRate();
-    var n = Number(r);
-    return n >= 0 ? n : 0;
+    return pointRate();
   }
 
   /* 장바구니 줄들로 계산한 예상 적립금 (서버 place_order 와 같은 방식)
