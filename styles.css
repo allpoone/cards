@@ -4,6 +4,9 @@
    ============================================================ */
 
 :root {
+  /* 이미 다크 테마이므로 브라우저(삼성 인터넷·크롬 안드로이드)의
+     '웹 콘텐츠 강제 다크 모드'가 페이지를 한 번 더 어둡게 덮지 않도록 선언한다. */
+  color-scheme: dark;
   --bg: #07080b;
   --bg-soft: #0b0d12;
   --panel: #10131a;
@@ -1859,6 +1862,9 @@ body.modal-open { overflow: hidden; }
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.42);
   cursor: pointer;
+  /* 강제 다크 모드가 체크박스 색·체크표시를 회색으로 덮지 않도록 고정 */
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
   transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .co-agree input[type="checkbox"]:checked {
@@ -1869,13 +1875,15 @@ body.modal-open { overflow: hidden; }
 .co-agree input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
-  left: 7.2px;
-  top: 2.2px;
-  width: 5.6px;
-  height: 12px;
-  border: solid #14100a;
-  border-width: 0 3px 3px 0;
+  left: 6.9px;
+  top: 2px;
+  width: 6px;
+  height: 12.8px;
+  border: solid #000000;
+  border-width: 0 3.2px 3.2px 0;
   transform: rotate(45deg);
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
 }
 .co-agree input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--gold);
