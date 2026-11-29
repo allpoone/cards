@@ -30,6 +30,7 @@
 | `supabase-patch-shipping-4.sql` | 위 패치 **④** — `place_order` (배송비 계산·합배송 무료) |
 | `supabase-patch-shipping-5.sql` | 위 패치 **⑤** — `auto_confirm_deposit` (자동 입금확인 때도 합배송 배송비 환급 확인) |
 | `supabase-patch-clear-product-point-rate.sql` | **상품별 적립률 정리** — 예전 상품에 남아 있던 `point_rate` 를 모두 비워, 적립률이 언제나 [회원 관리] 기본 적립률만 따르게 함 (한 번 [Run]) |
+| `supabase-patch-discord-paid-only.sql` | **디스코드 새 주문 알림 끄기** — 새 주문은 디스코드로 보내지 않고, 입금완료 · 적립금 전액결제 · 사장님 직접 취소 알림만 남김 (한 번 [Run]) |
 | `logo.png` | 가게 로고 원본 (1254×1254, og:image·apple-touch-icon 용) |
 | `logo-160.png` | 헤더·파비콘용 소형 로고 (160×160) |
 
