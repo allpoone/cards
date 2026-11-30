@@ -2362,7 +2362,7 @@
     var p = signupBonusPoints();
     if (p <= 0) return "";
     var n = p.toLocaleString("ko-KR");
-    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + n + '원</b>(' + n + 'P) 즉시 지급!</p>';
+    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + n + '원</b>(' + n + 'P)<br /><b>즉시 지급!</b></p>';
   }
 
   function authPaneMarkup() {
