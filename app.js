@@ -1553,6 +1553,31 @@
     $("footerShop").textContent = c.shopName;
     $("footerNote").textContent = c.footerNote || "";
 
+    /* 사업자 정보(전자상거래법 표시사항) */
+    var bizEl = $("footerBiz");
+    if (bizEl) {
+      var biz = c.business;
+      if (biz && (biz.name || biz.regNo)) {
+        var bizLine1 = [];
+        if (biz.name) bizLine1.push("상호 " + biz.name);
+        if (biz.ceo) bizLine1.push("대표자 " + biz.ceo);
+        if (biz.regNo) bizLine1.push("사업자등록번호 " + biz.regNo);
+        if (biz.mailOrderNo) bizLine1.push("통신판매업 신고 " + biz.mailOrderNo);
+        var bizLine2 = [];
+        if (biz.address) bizLine2.push("사업장 " + biz.address);
+        var bizLine3 = [];
+        if (biz.tel) bizLine3.push("Tel " + biz.tel);
+        if (biz.email) bizLine3.push(biz.email);
+        var bizLines = [bizLine1.join(" · ")];
+        if (bizLine2.length) bizLines.push(bizLine2.join(" · "));
+        if (bizLine3.length) bizLines.push(bizLine3.join(" · "));
+        bizEl.innerHTML = bizLines.map(esc).join("<br>");
+        bizEl.hidden = false;
+      } else {
+        bizEl.hidden = true;
+      }
+    }
+
     $("guideGrid").innerHTML = (c.guideItems || [])
       .map(function (g) {
         return (

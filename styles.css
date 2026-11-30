@@ -968,6 +968,16 @@ button.badge[aria-pressed="true"]::after {
 }
 .site-footer__left strong { font-size: 0.85rem; letter-spacing: 0.02em; }
 .site-footer__left p { margin: 3px 0 0; font-size: 0.72rem; color: var(--text-faint); }
+.site-footer__left .site-footer__biz {
+  margin: 9px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.75;
+  color: var(--text-faint);
+  opacity: 0.88;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+.site-footer__left .site-footer__biz[hidden] { display: none; }
 
 /* ── 모달 ───────────────────────────────────────────────── */
 .modal[hidden] { display: none; }
