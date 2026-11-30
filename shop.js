@@ -95,6 +95,14 @@
     return '<span class="status-pill" data-status="' + esc(s.cls) + '">' + esc(s.label) + "</span>";
   }
 
+  /* 카드결제 주문은 '입금완료' 대신 '결제완료'로 보여 줍니다. */
+  function statusPillFor(order) {
+    if (order && order.payment_method === "card" && order.status === "paid") {
+      return '<span class="status-pill" data-status="paid">결제완료</span>';
+    }
+    return statusPill(order && order.status);
+  }
+
   function stamp(iso) {
     if (!iso) return "";
     var d = new Date(iso);
@@ -1667,7 +1675,7 @@
           '<div class="done__meta-row"><span class="done__meta-label">주문번호</span>' +
           '<strong class="done__no">' + esc(order.order_no) + "</strong>" +
           '<button class="btn btn--ghost btn--xs" type="button" data-copy="order" data-order-no="' + esc(order.order_no) + '">복사</button></div>' +
-          '<div class="done__meta-row"><span class="done__meta-label">현재 상태</span>' + statusPill(order.status) + "</div>" +
+          '<div class="done__meta-row"><span class="done__meta-label">현재 상태</span>' + statusPillFor(order) + "</div>" +
           "</div>" +
           '<div class="done__amount"><span>결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>" +
           (Number(order.earned_points) > 0
@@ -1853,7 +1861,7 @@
       '<p class="order-card__no">' + esc(o.order_no) + "</p>" +
       '<p class="order-card__date">' + esc(stamp(o.created_at)) + " 주문</p>" +
       "</div>" +
-      statusPill(o.status) +
+      statusPillFor(o) +
       "</header>" +
       '<p class="order-card__desc">' + esc(st.desc) + "</p>" +
       paymentBadgeMarkup(o) +
