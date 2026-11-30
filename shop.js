@@ -729,9 +729,18 @@
       "[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.",
   };
 
+  /* 2단계 안내문 — 카드결제는 결제창 이동과 2분 자동취소를 알려 줍니다. */
+  function coAgreeNote(step) {
+    if (step !== 2) return CO_AGREE_NOTE[1];
+    if (payMethodNow() === "card") {
+      return "[결제하기]를 누르면 카드결제창으로 이동합니다. 카드 주문은 <b>2분 안에 결제하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 결제가 확인되면 발송이 시작됩니다.";
+    }
+    return CO_AGREE_NOTE[2];
+  }
+
   function setAgreeNote(step) {
     var note = $("coAgreeNote");
-    if (note) note.innerHTML = CO_AGREE_NOTE[step === 2 ? 2 : 1];
+    if (note) note.innerHTML = coAgreeNote(step === 2 ? 2 : 1);
   }
 
   function refundAgreeMarkup() {
@@ -1628,12 +1637,65 @@
       '<strong class="done__no">' + esc(order.order_no) + "</strong></div>" +
       '<div class="done__meta-row"><span class="done__meta-label">결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>" +
       "</div>" +
-      '<div class="done__box"><p>주문은 <b>10분간</b> 유지됩니다. 그 안에 결제하지 않으면 자동 취소되고 재고는 다시 돌아갑니다.</p></div>' +
+      '<div class="done__box"><p>카드 주문은 <b>2분간</b> 유지됩니다. 그 안에 결제하지 않으면 자동 취소되고 재고는 다시 돌아갑니다.</p></div>' +
       '<div class="done__actions">' +
       '<button class="btn btn--gold btn--sm" type="button" data-card-retry>결제창 다시 열기</button>' +
       '<button class="btn btn--ghost btn--sm" type="button" data-close-done>나중에 하기</button>' +
       "</div>"
     );
+  }
+
+  /* ── 결제창에서 뒤로 돌아온 경우 ────────────────────────
+     페이앱 결제창으로 넘어가기 직전의 주문을 sessionStorage 에 적어 둡니다.
+     결제를 마치지 않고 뒤로 돌아오면(= ?paid= 복귀가 아니면) 그 주문을 바로 취소해
+     재고가 2분씩 묶여 있지 않도록 합니다. */
+  var PENDING_CARD_KEY = "allpoone_pending_card";
+
+  function readPendingCard() {
+    try {
+      var raw = sessionStorage.getItem(PENDING_CARD_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.order_no) return null;
+      /* 6시간이 지난 기록은 버립니다. */
+      if (o.at && Date.now() - Number(o.at) > 6 * 3600 * 1000) {
+        sessionStorage.removeItem(PENDING_CARD_KEY);
+        return null;
+      }
+      return o;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearPendingCard() {
+    try { sessionStorage.removeItem(PENDING_CARD_KEY); } catch (e) { /* 무시 */ }
+  }
+
+  /* 미결제 카드 주문이 남아 있으면 취소합니다. 이미 결제된 주문은 서버가 그대로 둡니다. */
+  function abortAbandonedCard() {
+    var p = readPendingCard();
+    if (!p) return Promise.resolve(false);
+    var s = store();
+    if (!s || !s.cancelPendingCardOrder) {
+      clearPendingCard();
+      return Promise.resolve(false);
+    }
+    return s.cancelPendingCardOrder(p.order_no, digits(p.phone))
+      .then(function (res) {
+        clearPendingCard();
+        var st = res && res.status;
+        if (st === "cancelled") {
+          renderCart();
+          refreshMypage();
+          toast("결제를 마치지 않고 돌아오셔서 주문을 취소했습니다. 상품은 다시 주문할 수 있습니다.", "warn");
+        }
+        return st === "cancelled";
+      })
+      .catch(function () {
+        clearPendingCard();
+        return false;
+      });
   }
 
   /* 카드결제 요청 → 결제창으로 이동 */
@@ -1647,6 +1709,14 @@
     showCardWaiting(order);
     s.payappPay(order.order_no, phone || lastCardPhone).then(function (res) {
       try { sessionStorage.setItem("apo_card_order", order.order_no); } catch (e) { /* 무시 */ }
+      try {
+        sessionStorage.setItem(PENDING_CARD_KEY, JSON.stringify({
+          order_no: order.order_no,
+          phone: digits(phone || lastCardPhone),
+          mul_no: res && res.mul_no ? Number(res.mul_no) : null,
+          at: Date.now()
+        }));
+      } catch (e) { /* 무시 */ }
       window.location.href = res.payurl;
     }).catch(function (err) {
       showCardFailed(order, (err && err.message) || "결제창을 열지 못했습니다.");
@@ -1842,6 +1912,8 @@
     var s = store();
     var st = statusOf(o);
     var stepIndex = o.status === "cancelled" ? -1 : TIMELINE.indexOf(o.status);
+    /* 결제창을 떠난 카드 주문 — 입금(10분) 타이머 안내 대신 짧은 결제 미완료 안내만 보여 줍니다. */
+    var cardPending = o.status === "pending_payment" && o.payment_method === "card";
 
     var timeline = o.status === "cancelled"
       ? '<p class="order-card__cancelled">취소된 주문입니다. 재고는 다시 판매 가능 상태로 복구되었습니다.</p>'
@@ -1863,9 +1935,9 @@
       "</div>" +
       statusPillFor(o) +
       "</header>" +
-      '<p class="order-card__desc">' + esc(st.desc) + "</p>" +
+      '<p class="order-card__desc">' + esc(cardPending ? "결제가 완료되지 않았습니다." : st.desc) + "</p>" +
       paymentBadgeMarkup(o) +
-      expiryMarkup(o, true) +
+      (cardPending ? "" : expiryMarkup(o, true)) +
       timeline +
       '<ul class="order-card__items">' +
       (o.items || []).map(function (it) {
@@ -3411,6 +3483,15 @@
   }
 
   function wire() {
+    /* 결제창에서 뒤로가기(bfcache 복귀)로 돌아온 경우 — 남아 있는 카드 주문을 바로 정리합니다. */
+    window.addEventListener("pageshow", function (e) {
+      if (!e || !e.persisted) return;
+      var paid = "";
+      try { paid = new URLSearchParams(location.search).get("paid") || ""; } catch (err) { paid = ""; }
+      if (paid) return;
+      setTimeout(abortAbandonedCard, 150);
+    });
+
     document.addEventListener("click", function (e) {
       var t = e.target;
 
@@ -3782,9 +3863,13 @@
       var paidParam = "";
       try { paidParam = new URLSearchParams(location.search).get("paid") || ""; } catch (e) { paidParam = ""; }
       if (paidParam) {
+        clearPendingCard();
         var cleanUrl = location.pathname + location.hash;
         try { history.replaceState(null, "", cleanUrl); } catch (e) { /* 무시 */ }
         setTimeout(function () { handleCardReturn(paidParam.trim().toUpperCase()); }, 150);
+      } else {
+        /* 결제를 마치지 않고 결제창에서 돌아온 경우 — 남아 있는 카드 주문을 바로 정리합니다. */
+        setTimeout(abortAbandonedCard, 250);
       }
 
       /* 결제창에서 돌아온 직후 버퍼가 남아 있으면 정리 */

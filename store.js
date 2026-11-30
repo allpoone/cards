@@ -2986,8 +2986,10 @@
       });
   }
 
-  /* ── 주문 취소 · 10분 만료 ───────────────────────────────── */
+  /* ── 주문 취소 · 미결제 만료 ───────────────────────────────── */
+  /* 계좌이체는 10분, 카드결제는 결제창을 떠난 뒤 빨리 정리하도록 2분입니다. */
   var TTL_MS = 10 * 60 * 1000;
+  var TTL_CARD_MS = 2 * 60 * 1000;
 
   function expiresAtOf(order) {
     if (!order) return 0;
@@ -2996,7 +2998,8 @@
       if (!isNaN(t)) return t;
     }
     var c = Date.parse(order.created_at || "");
-    return isNaN(c) ? 0 : c + TTL_MS;
+    var ttl = String(order.payment_method || "") === "card" ? TTL_CARD_MS : TTL_MS;
+    return isNaN(c) ? 0 : c + ttl;
   }
 
   /* 지난 미입금 주문을 지금 정리합니다. (사이트·주문·조회를 열 때 호출) */
@@ -3055,6 +3058,43 @@
       throw e3;
     }
     return localSetStatus(orderNo, "cancelled");
+  }
+
+  /* 결제창에서 뒤로 돌아온 미결제 카드 주문을 즉시 취소합니다. (재고·적립금 복구)
+     서버가 카드 주문 · 입금대기 · 연락처 일치를 확인한 뒤에만 취소합니다. */
+  function cancelPendingCardOrder(orderNo, phone) {
+    var no = String(orderNo || "").trim().toUpperCase();
+    if (!no) return Promise.reject(new Error("주문번호를 확인해 주세요."));
+
+    if (mode !== "db") {
+      try {
+        var out = localCancelOrder(no);
+        syncCart();
+        emit("products");
+        emit("orders");
+        return Promise.resolve(out);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+
+    return rpc("cancel_pending_card_order", { p_order_no: no, p_phone: digits(phone) })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        var res = { status: String((raw && raw.status) || "") };
+        if (res.status === "cancelled") {
+          return fetchDbProducts().then(function () {
+            emit("products");
+            emit("orders");
+            return res;
+          });
+        }
+        return res;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
   }
 
   /* 손님 직접 취소 (입금대기만). 비회원은 주문자명 + 연락처로 본인 확인. */
@@ -3981,9 +4021,11 @@
     updateProfile: updateProfile,
     myOrders: myOrders,
     cancelMyOrder: cancelMyOrder,
+    cancelPendingCardOrder: cancelPendingCardOrder,
     expireNow: expireNow,
     expiresAtOf: expiresAtOf,
     TTL_MS: TTL_MS,
+    TTL_CARD_MS: TTL_CARD_MS,
 
     /* 관리자 인증 (Supabase Auth) */
     signIn: signIn,

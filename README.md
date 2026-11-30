@@ -25,6 +25,7 @@
 | `supabase-patch-oripa-seats-2.sql` | 위 패치의 **②번 파일** (`place_order` — 주문할 때 번호를 잠그고 중복을 막는 함수) |
 | `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
 | `supabase-payapp-*.sql` | **페이앱 카드결제** DB 패치(주문 결제수단·결제요청번호·확정/취소 RPC). 구조와 운영은 `docs/payapp-card-payment.md` |
+| `supabase-patch-card-2min-abandon.sql` | **카드 주문 2분 자동취소 + 결제창 뒤로가기 즉시취소** — `expire_unpaid_orders`(카드 2분·계좌 10분), `cancel_pending_card_order` (한 번 [Run], 2026-11-30 이미 적용됨) |
 | `supabase-patch-shipping-1.sql` | **배송비·합배송·송장 ①** — 설정/주문 열 추가, `order_json` (배송비·택배사·송장 포함), 합배송 배송비 적립금 환급 함수 |
 | `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
 | `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
@@ -308,7 +309,8 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
 입금대기 (pending_payment)
    ├─ [입금확인 완료]      → 입금완료 (paid) ─ [발송완료] → 발송완료 (shipped)
    ├─ [미입금 취소]        → 취소됨 (cancelled, 재고 복구)
-   └─ 10분 미입금 자동취소 → 취소됨 (cancelled, 재고 복구)
+   ├─ 10분 미입금 자동취소 → 취소됨 (cancelled, 재고 복구)   ← 계좌이체(bank)
+   └─ 2분 미결제 자동취소  → 취소됨 (cancelled, 재고 복구)   ← 카드결제(card)
 ```
 
 - 주문 카드 버튼: 실수로 누르지 않도록 **[취소]는 왼쪽**, 주 액션인 **[입금확인 완료] / [발송완료]는 오른쪽 끝**에 있습니다.
@@ -367,7 +369,7 @@ $$;
 grant execute on function public.check_phone_available(text) to anon, authenticated;
 ```
 - **입금대기 주문은 10분 안에 입금**해야 합니다. 지나면 자동 취소되고 재고가 되돌아갑니다.
-  (주문 완료 화면과 주문 조회에 남은 시간이 표시됩니다.)
+  (주문 완료 화면과 주문 조회에 남은 시간이 표시됩니다.) 카드결제 주문은 **2분**이며, 마이페이지에서는 타이머 대신 `결제가 완료되지 않았습니다` 안내와 `[카드결제 계속]` `[주문 취소]` 버튼만 보입니다.
 - 입금대기 상태에서는 손님이 **[주문 취소]** 로 직접 취소할 수 있습니다. (입금 확인 후에는 오픈톡 문의)
 
 ## 자동 입금 확인 (은행 알림 → 입금완료)
