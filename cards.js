@@ -119,7 +119,7 @@ const SITE_CONFIG = {
     ceo: "이준모",
     regNo: "707-20-02451",
     mailOrderNo: "",
-    address: "경상북도 구미시 인동2길 14-9, 303호(진평동)",
+    address: "경상북도 구미시 인동2길 14-9 (진평동)",
     tel: "010-5590-1170",
     email: "allpoone1@gmail.com",
   },
