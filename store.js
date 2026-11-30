@@ -1107,6 +1107,7 @@
        카드결제 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
     var COLUMN_SETS = [
       "*",
+      "shipping_fee, free_shipping_threshold, require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds, card_pay_enabled",
       "shipping_fee, free_shipping_threshold, require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
       "require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
       "require_login_to_order, point_rate, card_point_rate, card_grade_rates",
@@ -1145,6 +1146,9 @@
         /* 자동등업 기준 금액 — grade_thresholds 열이 있을 때만 켭니다. */
         settings.gradeThresholds = normalizeGradeThresholds(row && row.grade_thresholds);
         settings.thresholdsReady = !!(row && row.grade_thresholds);
+        /* 페이앱 카드결제 사용 여부 — DB 스위치(card_pay_enabled)가 켜져 있을 때만 손님에게 노출 */
+        settings.cardPayReady = !!(row && row.card_pay_enabled != null);
+        settings.cardPayEnabled = !!(row && row.card_pay_enabled === true);
         /* 배송비 — shipping_fee 열이 있을 때만 켭니다. 패치 전 DB는 예전처럼 무료배송 */
         settings.shippingReady = !!(row && row.shipping_fee != null);
         settings.shippingFee = settings.shippingReady ? clampInt(row.shipping_fee, 0, 1000000) : 0;
@@ -1382,6 +1386,11 @@
       address: o.address,
       address_detail: o.address_detail,
       memo: o.memo,
+      payment_method: o.payment_method === "card" ? "card" : "bank",
+      payapp_mul_no: o.payapp_mul_no == null ? null : Number(o.payapp_mul_no),
+      payapp_pay_type: o.payapp_pay_type == null ? null : Number(o.payapp_pay_type),
+      payapp_csturl: o.payapp_csturl ? String(o.payapp_csturl) : "",
+      card_paid_at: o.card_paid_at || null,
       items: items,
     };
   }
@@ -1423,6 +1432,7 @@
       };
     });
     var usePoints = clampInt(form.usePoints, 0, 100000000);
+    var payMethod = form.paymentMethod === "card" && cardPayEnabled() ? "card" : "bank";
 
     function done(data) {
       var raw = Array.isArray(data) ? data[0] : data;
@@ -1443,13 +1453,106 @@
     }
 
     /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
-    return call({ p_customer: payload, p_items: items, p_use_points: usePoints })
+    return call({ p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod })
       .catch(function (err) {
         if (usePoints === 0 && rpcMissing(err)) {
           return call({ p_customer: payload, p_items: items });
         }
         throw err;
       });
+  }
+
+  /* ── 페이앱 카드결제 ─────────────────────────────────── */
+  /* DB 스위치(shop_public_settings.card_pay_enabled)가 켜져 있을 때만 카드결제를 노출합니다. */
+  function cardPayEnabled() {
+    return mode === "db" && !!settings.cardPayEnabled;
+  }
+
+  function functionsUrl(path) {
+    var base = String(settings.dbUrl || dbUrl || "").replace(/\/+$/, "");
+    return base + "/functions/v1/" + path;
+  }
+
+  /* 주문 1건의 페이앱 결제창 주소를 받아옵니다. (금액은 서버가 DB 값으로 정합니다) */
+  function payappPay(orderNo, phone) {
+    if (mode !== "db") {
+      var e0 = new Error("DB 연동 후에 사용할 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    return window.fetch(functionsUrl("payapp-pay"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_no: String(orderNo || ""), phone: digits(phone) }),
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var b = null;
+        try { b = JSON.parse(t); } catch (e) { b = null; }
+        if (!r.ok || !b || !b.ok || !b.payurl) {
+          var e = new Error((b && b.error) || "결제창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          e.code = "PAYAPP";
+          throw e;
+        }
+        return b;
+      });
+    });
+  }
+
+  /* 관리자 카드결제 취소 (페이앱 paycancel → 취소되면 웹훅이 DB를 되돌립니다) */
+  function payappCancel(orderNo, memo) {
+    return connectDb()
+      .then(function (c) { return c.auth.getSession(); })
+      .then(function (res) {
+        var tok = res && res.data && res.data.session ? res.data.session.access_token : "";
+        if (!tok) {
+          var e = new Error("사장님 로그인이 필요합니다.");
+          e.code = "NOT_LOGGED_IN";
+          throw e;
+        }
+        return window.fetch(functionsUrl("payapp-cancel"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+          body: JSON.stringify({ order_no: String(orderNo || ""), memo: String(memo || "") }),
+        });
+      })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var b = null;
+          try { b = JSON.parse(t); } catch (e) { b = null; }
+          if (!r.ok || !b || !b.ok) {
+            var e = new Error((b && b.error) || "카드결제 취소에 실패했습니다.");
+            e.code = "PAYAPP";
+            throw e;
+          }
+          return b;
+        });
+      });
+  }
+
+  /* 회원에게 지금 적용되는 적립률(%) — 계좌는 기본 적립률, 카드는 등급/개별 적립률 */
+  function myEarnRate(method) {
+    if (method !== "card") return pointRate();
+    var p = profileCache;
+    return memberCardRate(p ? { card_point_rate: p.card_point_rate, member_grade: p.member_grade } : null);
+  }
+
+  /* 카드 적립률로 줄별 예상 적립금 계산 (서버 place_order/order_core 와 같은 방식) */
+  function calcEarnForLinesAt(lines, total, usePoints, rateFn) {
+    var t = Math.min(100000000, Math.max(0, Math.round(Number(total) || 0)));
+    if (!t) return 0;
+    var rate = typeof rateFn === "function" ? rateFn() : Number(rateFn) || 0;
+    var raw = 0;
+    (lines || []).forEach(function (l) {
+      if (!l || !l.product) return;
+      if (l.product.earnPoints === false) return;
+      raw += (Number(l.lineTotal) || 0) * rate / 100;
+    });
+    var left = Math.max(0, t - Math.round(Number(usePoints) || 0));
+    raw = raw * left / t;
+    raw = Math.round(raw * 1e6) / 1e6;
+    var step1 = Math.round(raw / 10) * 10;
+    var step2 = Math.round(step1 / 100) * 100;
+    return Math.max(0, Math.round(step2));
   }
 
   /* ── 주문 조회 (손님) ─────────────────────────────────── */
@@ -2600,6 +2703,8 @@
           needs_phone: !digits(raw.phone),
           blocked: !!raw.blocked,
           block_reason: String(raw.block_reason || ""),
+          member_grade: String(raw.member_grade || "bronze"),
+          card_point_rate: raw.card_point_rate == null ? null : Number(raw.card_point_rate),
         };
         return profileCache;
       })
@@ -3789,6 +3894,11 @@
     saveOripaLineup: saveOripaLineup,
 
     placeOrder: placeOrder,
+    payappPay: payappPay,
+    payappCancel: payappCancel,
+    cardPayEnabled: cardPayEnabled,
+    myEarnRate: myEarnRate,
+    calcEarnForLinesAt: calcEarnForLinesAt,
     lookupOrders: lookupOrders,
     listOrders: listOrders,
     setOrderStatus: setOrderStatus,

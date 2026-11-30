@@ -427,7 +427,9 @@
         : quote && quote.ready && quote.bundle
           ? '<p class="cart-ship-note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
           : "") +
-      '<p class="cart-note">계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.</p>' +
+      '<p class="cart-note">' + (store() && store().cardPayEnabled && store().cardPayEnabled()
+        ? "계좌이체 또는 카드결제 · 입금·결제 확인 후 순차 발송됩니다.<br />계좌이체 주문은 <b>10분 내</b> 미입금 시 자동 취소됩니다."
+        : "계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.") + "</p>" +
       '<button class="btn btn--gold btn--block" type="button" data-go-checkout>주문하기</button>';
   }
 
@@ -492,23 +494,35 @@
     return '<span class="ship-cell"><b>무료</b></span>';
   }
 
-  /* 결제 수단 — 지금은 계좌이체만 받습니다 (카드결제는 준비 중 표시) */
+  /* 결제 수단 — 계좌이체(bank) / 카드결제(card).
+     카드는 DB 스위치(shop_public_settings.card_pay_enabled)가 켜졌을 때만 고를 수 있습니다. */
   function payMethodMarkup() {
+    var s = store();
+    var cardOn = !!(s && s.cardPayEnabled && s.cardPayEnabled());
+    if (checkoutPay !== "card") checkoutPay = "bank";
+    if (!cardOn) checkoutPay = "bank";
+    var bankOn = checkoutPay === "bank";
     return (
       '<fieldset class="co-fieldset">' +
       "<legend>결제 수단</legend>" +
       '<div class="pay-list" role="radiogroup" aria-label="결제 수단">' +
-      '<label class="pay-opt is-on">' +
-      '<input type="radio" name="payMethod" value="bank" checked />' +
+      '<label class="pay-opt ' + (bankOn ? "is-on" : "") + '">' +
+      '<input type="radio" name="payMethod" value="bank"' + (bankOn ? " checked" : "") + " />" +
       '<span class="pay-opt__radio" aria-hidden="true"></span>' +
       '<span class="pay-opt__body"><b>계좌이체</b><em>주문서를 보내면 입금 계좌와 주문번호가 나옵니다</em></span>' +
       "</label>" +
-      '<label class="pay-opt is-off" aria-disabled="true">' +
-      '<input type="radio" name="payMethod" value="card" disabled />' +
-      '<span class="pay-opt__radio" aria-hidden="true"></span>' +
-      '<span class="pay-opt__body"><b>카드결제</b><em>지금은 계좌이체만 받고 있습니다</em></span>' +
-      '<span class="pay-opt__soon">준비중</span>' +
-      "</label>" +
+      (cardOn
+        ? '<label class="pay-opt ' + (bankOn ? "" : "is-on") + '" data-pay-card>' +
+          '<input type="radio" name="payMethod" value="card"' + (bankOn ? "" : " checked") + " />" +
+          '<span class="pay-opt__radio" aria-hidden="true"></span>' +
+          '<span class="pay-opt__body"><b>카드결제</b><em>카드 · 카카오페이 · 네이버페이 · 토스페이 (1,000원 이상)</em></span>' +
+          "</label>"
+        : '<label class="pay-opt is-off" aria-disabled="true">' +
+          '<input type="radio" name="payMethod" value="card" disabled />' +
+          '<span class="pay-opt__radio" aria-hidden="true"></span>' +
+          '<span class="pay-opt__body"><b>카드결제</b><em>지금은 계좌이체만 받고 있습니다</em></span>' +
+          '<span class="pay-opt__soon">준비중</span>' +
+          "</label>") +
       "</div>" +
       "</fieldset>"
     );
@@ -589,10 +603,10 @@
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--use"><span>적립금 사용</span><b id="coUsed">- ' + won(use) + "</b></div>");
     }
-    rows.push('<div class="co-summary__total"><span>최종 입금액</span><strong id="coFinal">' +
+    rows.push('<div class="co-summary__total"><span>' + (payMethodNow() === "card" ? "결제 금액" : "최종 입금액") + "</span><strong id=\"coFinal\">" +
       won(Math.max(0, subtotal + fee - use)) + "</strong></div>");
     if (st) {
-      rows.push('<div class="co-summary__row co-summary__row--earn"><span>입금확인 시 적립</span><b id="coEarn">' +
+      rows.push('<div class="co-summary__row co-summary__row--earn"><span>' + (payMethodNow() === "card" ? "결제완료 시 적립" : "입금확인 시 적립") + '</span><b id="coEarn">' +
         pts(earnFor(st, use)) + "</b></div>");
     }
     return rows.join("");
@@ -623,6 +637,15 @@
 
   /* 주문서 단계 — 1: 주문서·배송지 확인, 2: 결제 */
   var checkoutStep = 1;
+
+  /* 결제 수단 — "bank"(계좌이체) / "card"(페이앱 카드결제) */
+  var checkoutPay = "bank";
+
+  function payMethodNow() {
+    var s = store();
+    if (checkoutPay === "card" && s && s.cardPayEnabled && s.cardPayEnabled()) return "card";
+    return "bank";
+  }
 
   function pointsCalcState() {
     var s = store();
@@ -656,6 +679,10 @@
   function earnFor(state, use) {
     var s = store();
     if (!s || !state || state.total <= 0) return 0;
+    var method = payMethodNow();
+    if (s.calcEarnForLinesAt) {
+      return s.calcEarnForLinesAt(state.lines, state.total, use, function () { return s.myEarnRate(method); });
+    }
     if (s.calcEarnForLines) return s.calcEarnForLines(state.lines, state.total, use);
     return 0;
   }
@@ -665,7 +692,14 @@
     /* 숫자(기본 적립률)로도 부를 수 있습니다. */
     if (typeof st === "number") st = { rates: st > 0 ? [st] : [] };
     var rates = st.rates || [];
+    var s = store();
+    var method = payMethodNow();
+    var myRate = s && s.myEarnRate ? Number(s.myEarnRate(method)) || 0 : 0;
     if (!rates.length) return "지금은 적립률이 0%인 상품만 담겨 있습니다.";
+    if (method === "card") {
+      return "카드결제는 회원 등급별 적립률(" + (myRate > 0 ? myRate + "%" : "—") +
+        ")로 적립됩니다 · 상품 금액(적립금 사용분 제외) 기준, 배송비는 적립 대상이 아니고 100원 단위로 반올림됩니다.";
+    }
     var head = rates.length === 1
       ? "상품 금액(적립금 사용분 제외)의 " + rates[0] + "% 적립"
       : "상품별 적립률(" + rates.join(" · ") + "%)로 적립금 사용분을 뺀 상품 금액 기준 적립";
@@ -1012,6 +1046,20 @@
       "</div>";
 
     $("checkoutForm").addEventListener("submit", submitOrder);
+    /* 결제 수단을 바꾸면 적립 예상·버튼 금액 문구를 새 기준으로 다시 그립니다. */
+    $("checkoutForm").addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t || t.name !== "payMethod") return;
+      checkoutPay = t.value === "card" ? "card" : "bank";
+      var opts = $("checkoutForm").querySelectorAll(".pay-opt");
+      for (var i = 0; i < opts.length; i++) {
+        var input = opts[i].querySelector("input[name='payMethod']");
+        opts[i].classList.toggle("is-on", !!(input && input.checked));
+      }
+      /* 버튼 금액·적립 예상·라벨을 결제수단 기준으로 다시 그립니다. */
+      if (typeof repaintCheckout === "function") repaintCheckout();
+      else updateCheckoutPoints();
+    });
     var nextBtn = document.querySelector("#checkoutForm [data-co-next]");
     if (nextBtn) nextBtn.addEventListener("click", goCheckoutStep2);
     /* 동의 체크를 하면 빨간 안내를 바로 지웁니다. */
@@ -1286,6 +1334,9 @@
     }
     if (errBox) errBox.hidden = true;
 
+    var method = payMethodNow();
+    form.paymentMethod = method;
+
     var btn = $("checkoutSubmit");
     busy = true;
     if (btn) {
@@ -1302,6 +1353,13 @@
       closeEl($("checkoutModal"));
       closeCart();
       renderCart();
+      /* 카드결제: 주문을 만든 뒤 페이앱 결제창으로 이동합니다. */
+      if (method === "card" && Number(order.total_amount) > 0 && String(order.status) === "pending_payment") {
+        lastCardOrder = order;
+        lastCardPhone = form.phone;
+        goPayapp(order, form.phone);
+        return;
+      }
       showDone(order);
     }).catch(function (err) {
       busy = false;
@@ -1521,6 +1579,156 @@
     if (ok) ok.focus();
   }
 
+  /* ── 카드결제 화면 ──────────────────────────────────── */
+  var lastCardOrder = null;
+  var lastCardPhone = "";
+  var cardPollTimer = null;
+
+  function showCardShell(inner) {
+    $("doneBody").innerHTML = '<div class="done done--card">' + inner + "</div>";
+    openEl($("doneModal"));
+    navFresh("done");
+  }
+
+  /* 결제창으로 이동하기 직전 화면 */
+  function showCardWaiting(order) {
+    showCardShell(
+      '<p class="done__eyebrow">CARD PAYMENT</p>' +
+      '<h2 class="done__title">카드 결제창으로 이동합니다</h2>' +
+      '<p class="done__sub">잠시만 기다려 주세요. 결제창이 뜨지 않으면 아래 버튼을 눌러 주세요.</p>' +
+      '<div class="done__meta">' +
+      '<div class="done__meta-row"><span class="done__meta-label">주문번호</span>' +
+      '<strong class="done__no">' + esc(order.order_no) + "</strong></div>" +
+      (Number(order.total_amount) > 0
+        ? '<div class="done__meta-row"><span class="done__meta-label">결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>"
+        : "") +
+      "</div>" +
+      '<div class="done__actions">' +
+      '<button class="btn btn--ghost btn--sm" type="button" data-card-retry>결제창 다시 열기</button>' +
+      "</div>"
+    );
+  }
+
+  /* 결제창을 열지 못했을 때 */
+  function showCardFailed(order, message) {
+    showCardShell(
+      '<p class="done__eyebrow">CARD PAYMENT</p>' +
+      '<h2 class="done__title">결제창을 열지 못했습니다</h2>' +
+      '<p class="done__sub">' + esc(message || "잠시 후 다시 시도해 주세요.") + "</p>" +
+      '<div class="done__meta">' +
+      '<div class="done__meta-row"><span class="done__meta-label">주문번호</span>' +
+      '<strong class="done__no">' + esc(order.order_no) + "</strong></div>" +
+      '<div class="done__meta-row"><span class="done__meta-label">결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>" +
+      "</div>" +
+      '<div class="done__box"><p>주문은 <b>10분간</b> 유지됩니다. 그 안에 결제하지 않으면 자동 취소되고 재고는 다시 돌아갑니다.</p></div>' +
+      '<div class="done__actions">' +
+      '<button class="btn btn--gold btn--sm" type="button" data-card-retry>결제창 다시 열기</button>' +
+      '<button class="btn btn--ghost btn--sm" type="button" data-close-done>나중에 하기</button>' +
+      "</div>"
+    );
+  }
+
+  /* 카드결제 요청 → 결제창으로 이동 */
+  function goPayapp(order, phone) {
+    var s = store();
+    if (!order) return;
+    if (!s || !s.payappPay) {
+      showCardFailed(order, "지금은 카드결제를 시작할 수 없습니다.");
+      return;
+    }
+    showCardWaiting(order);
+    s.payappPay(order.order_no, phone || lastCardPhone).then(function (res) {
+      try { sessionStorage.setItem("apo_card_order", order.order_no); } catch (e) { /* 무시 */ }
+      window.location.href = res.payurl;
+    }).catch(function (err) {
+      showCardFailed(order, (err && err.message) || "결제창을 열지 못했습니다.");
+    });
+  }
+
+  /* 결제창에서 돌아온 화면 — ?paid=주문번호 */
+  function cardReturnMarkup(order, state) {
+    var paid = order && (order.status === "paid" || order.status === "shipped");
+    var cancelled = order && order.status === "cancelled";
+    var waiting = state === "waiting";
+    return (
+      '<p class="done__eyebrow">CARD PAYMENT</p>' +
+      '<h2 class="done__title">' +
+      (paid ? "카드 결제가 완료되었습니다" : cancelled ? "결제가 취소되었습니다" : waiting ? "결제 확인 중입니다" : "결제 결과를 확인하지 못했습니다") +
+      "</h2>" +
+      '<p class="done__sub">' +
+      (paid
+        ? "결제가 정상적으로 처리되었습니다. 발송 준비를 시작합니다."
+        : cancelled
+          ? "주문이 취소되었습니다. 다시 주문하시려면 상품 목록에서 진행해 주세요."
+          : "카드사 승인 결과를 확인하고 있습니다. 보통 몇 초면 끝나고, 늦어지면 아래 [다시 확인]을 눌러 주세요.") +
+      "</p>" +
+      (order
+        ? '<div class="done__meta">' +
+          '<div class="done__meta-row"><span class="done__meta-label">주문번호</span>' +
+          '<strong class="done__no">' + esc(order.order_no) + "</strong>" +
+          '<button class="btn btn--ghost btn--xs" type="button" data-copy="order" data-order-no="' + esc(order.order_no) + '">복사</button></div>' +
+          '<div class="done__meta-row"><span class="done__meta-label">현재 상태</span>' + statusPill(order.status) + "</div>" +
+          "</div>" +
+          '<div class="done__amount"><span>결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>" +
+          (Number(order.earned_points) > 0
+            ? '<div class="done__points"><p>' + (paid ? "<b>" + pts(order.earned_points) + " 적립되었습니다.</b>" : "결제가 확인되면 " + pts(order.earned_points) + " 적립") + "</p></div>"
+            : "") +
+          (paid && order.payapp_csturl
+            ? '<p class="done__save"><a href="' + esc(order.payapp_csturl) + '" target="_blank" rel="noopener noreferrer">매출전표 보기</a></p>'
+            : "")
+        : '<p class="done__sub">주문번호로 조회해 주세요.</p>') +
+      '<div class="done__actions">' +
+      (paid || cancelled ? "" : '<button class="btn btn--gold btn--sm" type="button" data-card-check>다시 확인</button>') +
+      '<button class="btn btn--ghost btn--sm" type="button" data-open-lookup="' + esc(order ? order.order_no : "") + '">내 주문 조회</button>' +
+      '<button class="btn btn--ghost btn--sm" type="button" data-close-done>확인</button>' +
+      "</div>"
+    );
+  }
+
+  /* 결제창 복귀 처리: 주문 상태를 확인해 화면을 그립니다. (금액·적립금은 서버 웹훅이 확정) */
+  function handleCardReturn(orderNo) {
+    var s = store();
+    if (!s) return;
+    if (cardPollTimer) { clearInterval(cardPollTimer); cardPollTimer = null; }
+    var buyer = null;
+    try { buyer = JSON.parse(localStorage.getItem(LS_BUYER) || "null"); } catch (e) { buyer = null; }
+    var tries = 0;
+
+    function paint(order, state) {
+      $("doneBody").innerHTML = '<div class="done done--card">' + cardReturnMarkup(order, state) + "</div>";
+    }
+    function check() {
+      if (!buyer || !buyer.name || !buyer.phone) {
+        paint(null, "unknown");
+        return Promise.resolve();
+      }
+      return s.lookupOrders({ orderNo: orderNo, name: buyer.name, phone: buyer.phone })
+        .then(function (list) {
+          var order = list && list.length ? list[0] : null;
+          paint(order, order && order.status === "pending_payment" ? "waiting" : "");
+          return order;
+        })
+        .catch(function () { paint(null, "unknown"); });
+    }
+
+    openEl($("doneModal"));
+    navFresh("done");
+    paint(null, "waiting");
+    check().then(function (order) {
+      if (order && order.status === "pending_payment") {
+        cardPollTimer = setInterval(function () {
+          tries += 1;
+          check().then(function (o) {
+            if ((o && o.status !== "pending_payment") || tries >= 8) {
+              clearInterval(cardPollTimer);
+              cardPollTimer = null;
+            }
+          });
+        }, 2500);
+      }
+    });
+  }
+
   /* ── 주문 조회 ────────────────────────────────────────── */
   function lookupIdentityMarkup() {
     return (
@@ -1611,6 +1819,17 @@
     );
   }
 
+  /* 결제수단 배지 + 카드 매출전표 링크 */
+  function paymentBadgeMarkup(o) {
+    var card = o.payment_method === "card";
+    return '<p class="pay-badge ' + (card ? "pay-badge--card" : "pay-badge--bank") + '">' +
+      (card ? "💳 카드결제" : "🏦 계좌이체") +
+      (card && o.payapp_csturl
+        ? ' <a href="' + esc(o.payapp_csturl) + '" target="_blank" rel="noopener noreferrer">매출전표</a>'
+        : "") +
+      "</p>";
+  }
+
   function orderCard(o) {
     var s = store();
     var st = statusOf(o);
@@ -1637,6 +1856,7 @@
       statusPill(o.status) +
       "</header>" +
       '<p class="order-card__desc">' + esc(st.desc) + "</p>" +
+      paymentBadgeMarkup(o) +
       expiryMarkup(o, true) +
       timeline +
       '<ul class="order-card__items">' +
@@ -1644,7 +1864,7 @@
         return "<li><span>" + itemNameHtml(it) + ' <em>×' + it.qty + "</em></span><b>" + won(it.line_total) + "</b></li>";
       }).join("") +
       "</ul>" +
-      '<div class="order-card__total"><span>총 입금액</span><strong>' + won(o.total_amount) + "</strong></div>" +
+      '<div class="order-card__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
       (Number(o.shipping_fee) > 0
         ? '<p class="order-card__ship">상품 ' + won(o.subtotal_amount || (Number(o.total_amount) - Number(o.shipping_fee))) +
           " + 배송비 " + won(o.shipping_fee) +
@@ -1659,7 +1879,7 @@
             : "") +
           "</div>"
         : "") +
-      (o.status === "pending_payment" ? bankMarkup(true) : "") +
+      (o.status === "pending_payment" && o.payment_method !== "card" ? bankMarkup(true) : "") +
       '<dl class="order-card__info">' +
       "<dt>주문자</dt><dd>" + esc(o.customer_name) + (o.depositor_name && o.depositor_name !== o.customer_name ? " (입금자 " + esc(o.depositor_name) + ")" : "") + "</dd>" +
       "<dt>연락처</dt><dd>" + esc(phoneText(o.phone)) + "</dd>" +
@@ -1668,6 +1888,9 @@
       "</dl>" +
       '<div class="order-card__actions">' +
       '<button class="btn btn--ghost btn--xs" type="button" data-copy="order" data-order-no="' + esc(o.order_no) + '">주문번호 복사</button>' +
+      (o.status === "pending_payment" && o.payment_method === "card"
+        ? '<button class="btn btn--gold btn--xs" type="button" data-card-pay="' + esc(o.order_no) + '" data-card-phone="' + esc(digits(o.phone)) + '">카드결제 계속</button>'
+        : "") +
       (o.status === "pending_payment"
         ? '<button class="btn btn--danger btn--xs" type="button" data-cancel-order="' + esc(o.order_no) +
           '" data-cancel-name="' + esc(o.customer_name) + '" data-cancel-phone="' + esc(digits(o.phone)) +
@@ -3316,6 +3539,32 @@
         return;
       }
 
+      if (t.closest("[data-card-pay]")) {
+        e.preventDefault();
+        var payBtn = t.closest("[data-card-pay]");
+        var payNo = payBtn.getAttribute("data-card-pay") || "";
+        var payPhone = payBtn.getAttribute("data-card-phone") || "";
+        if (payNo) {
+          lastCardOrder = { order_no: payNo, total_amount: 0 };
+          lastCardPhone = payPhone;
+          closeEl($("lookupModal"));
+          closeEl($("mypageModal"));
+          goPayapp({ order_no: payNo, total_amount: 0 }, payPhone);
+        }
+        return;
+      }
+      if (t.closest("[data-card-retry]")) {
+        e.preventDefault();
+        if (lastCardOrder) goPayapp(lastCardOrder, lastCardPhone);
+        return;
+      }
+      if (t.closest("[data-card-check]")) {
+        e.preventDefault();
+        var cardNo = lastCardOrder ? lastCardOrder.order_no : (($("doneOrderNo") || {}).textContent || "");
+        if (cardNo) handleCardReturn(String(cardNo).trim());
+        return;
+      }
+
       var copyBtn = t.closest("[data-copy]");
       if (copyBtn) {
         var kind = copyBtn.getAttribute("data-copy");
@@ -3518,6 +3767,21 @@
         /* 카카오 로그인 복귀 등 — 이름·번호가 비었으면 즉시 입력을 강제합니다. */
         checkProfileCompletion();
       };
+
+      /* 페이앱 결제창에서 돌아온 경우 — ?paid=주문번호 */
+      var paidParam = "";
+      try { paidParam = new URLSearchParams(location.search).get("paid") || ""; } catch (e) { paidParam = ""; }
+      if (paidParam) {
+        var cleanUrl = location.pathname + location.hash;
+        try { history.replaceState(null, "", cleanUrl); } catch (e) { /* 무시 */ }
+        setTimeout(function () { handleCardReturn(paidParam.trim().toUpperCase()); }, 150);
+      }
+
+      /* 결제창에서 돌아온 직후 버퍼가 남아 있으면 정리 */
+      try {
+        var backNo = sessionStorage.getItem("apo_card_order");
+        if (backNo) sessionStorage.removeItem("apo_card_order");
+      } catch (e) { /* 무시 */ }
 
       if (s.loadSession) {
         s.loadSession().then(afterSession, afterSession);

@@ -639,10 +639,20 @@
 
   function orderActions(o) {
     var no = esc(o.order_no);
+    var card = o.payment_method === "card";
     /* 숨긴 주문 탭: 다시 보이기 (숨김 해제) */
     var unhide = o.admin_hidden === true
       ? '<button class="btn btn--gold btn--xs" type="button" data-act="unhide" data-no="' + no + '">다시 보이기</button>'
       : "";
+    /* 카드결제 주문은 페이앱 취소가 먼저다 (취소되면 웹훅이 재고·적립금을 되돌립니다) */
+    if (card && o.status !== "cancelled" && o.status !== "shipped") {
+      return (
+        '<button class="btn btn--danger btn--xs" type="button" data-card-cancel="' + no + '">카드결제 취소·환불</button>' +
+        (o.status === "paid"
+          ? '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>'
+          : '<span class="aorder__done">카드 결제 대기</span>')
+      );
+    }
     /* 실수로 잘못 누르지 않도록 위험한 [취소]는 왼쪽, 주 액션은 오른쪽 끝에 둡니다. */
     if (o.status === "pending_payment") {
       return (
@@ -669,6 +679,18 @@
       '<button class="btn btn--ghost btn--xs" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>' +
       '<button class="btn btn--danger btn--xs aorder__primary" type="button" data-del-order="' + no + '">완전 삭제</button>'
     );
+  }
+
+  /* 카드결제 표시 + 매출전표 링크 (계좌이체 주문에는 아무 것도 안 보임) */
+  function cardBadge(o) {
+    if (o.payment_method !== "card") return "";
+    var payName = { 1: "신용카드", 15: "카카오페이", 16: "네이버페이", 25: "토스페이" }[Number(o.payapp_pay_type)] || "카드";
+    return '<p class="aorder__card">💳 ' + esc(payName) +
+      (o.payapp_mul_no ? ' · 요청번호 ' + esc(String(o.payapp_mul_no)) : "") +
+      (o.payapp_csturl
+        ? ' <a href="' + esc(o.payapp_csturl) + '" target="_blank" rel="noopener noreferrer">매출전표</a>'
+        : "") +
+      "</p>";
   }
 
   function seatTagOf(it) {
@@ -704,7 +726,8 @@
       }).join("") +
       "</ul>" +
 
-      '<div class="aorder__total"><span>총 입금액</span><strong>' + won(o.total_amount) + "</strong></div>" +
+      '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
+      cardBadge(o) +
 
       (Number(o.shipping_fee) > 0
         ? '<p class="aorder__ship">상품 <b>' +
@@ -809,6 +832,32 @@
     }).catch(function (err) {
       toast((err && err.message) || "주문을 정리하지 못했습니다.", "warn");
     });
+  }
+
+  /* ── 카드결제 취소 (페이앱 paycancel) ────────────────── */
+  function askCardCancel(orderNo) {
+    var s = window.APOStore;
+    if (!s || !s.payappCancel) {
+      toast("카드결제 취소를 사용할 수 없습니다.", "warn");
+      return;
+    }
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    var paid = target && target.status === "paid";
+    var ask = paid
+      ? "카드 결제를 취소하고 환불할까요?\n승인 취소 후 카드사 기준 3~5영업일 안에 취소가 반영됩니다. 주문은 취소로 바뀌고 재고·적립금은 자동으로 되돌아갑니다."
+      : "아직 결제되지 않은 카드 요청을 취소할까요?\n주문이 취소되고 재고가 복구됩니다.";
+    if (!window.confirm(orderNo + "\n\n" + ask)) return;
+
+    toast(orderNo + " · 카드결제를 취소하는 중…");
+    s.payappCancel(orderNo, paid ? "관리자 카드결제 취소" : "미결제 요청 취소")
+      .then(function () {
+        toast(orderNo + " · 페이앱 취소를 접수했습니다. 잠시 후 상태가 바뀝니다.", "ok");
+        setTimeout(function () { loadOrders(); }, 2500);
+      })
+      .catch(function (err) {
+        toast((err && err.message) || "카드결제 취소에 실패했습니다.", "warn");
+      });
   }
 
   function toggleOrderHidden(orderNo, hidden) {
@@ -2861,6 +2910,11 @@
       var delBtn = e.target.closest("[data-del-order]");
       if (delBtn) {
         askDeleteOrder(delBtn.getAttribute("data-del-order"));
+        return;
+      }
+      var cardBtn = e.target.closest("[data-card-cancel]");
+      if (cardBtn) {
+        askCardCancel(cardBtn.getAttribute("data-card-cancel"));
         return;
       }
       var btn = e.target.closest("[data-act]");

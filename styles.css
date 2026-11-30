@@ -3364,3 +3364,27 @@ body.auth-pending #headerUser { visibility: hidden; }
   height: 1px;
   background: var(--line);
 }
+
+/* ── 결제수단 배지 · 카드결제 화면 (2026-11-30 페이앱) ───────────── */
+.pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.pay-badge--card { background: rgba(122, 162, 255, 0.12); color: #b9ccff; }
+.pay-badge--bank { background: rgba(227, 192, 122, 0.10); color: var(--gold); }
+.pay-badge a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+.done--card .done__title { margin-bottom: 6px; }
+.done--card .done__meta { margin-top: 10px; }
