@@ -2277,12 +2277,13 @@ body.auth-pending #headerUser { visibility: hidden; }
   border-radius: 10px;
   border: 1px solid rgba(227, 192, 122, 0.5);
   background: linear-gradient(135deg, rgba(227, 192, 122, 0.22), rgba(227, 192, 122, 0.08));
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
   color: var(--gold-soft);
   letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 .auth__bonus b { color: var(--gold); font-weight: 850; }
 .auth__notice {
