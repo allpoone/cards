@@ -941,7 +941,7 @@
 
     $("checkoutBody").innerHTML =
       '<div class="co">' +
-      '<p class="co__eyebrow">ACCOUNT TRANSFER ORDER</p>' +
+      '<p class="co__eyebrow">ORDER · CHECKOUT</p>' +
       '<h2 class="co__title" id="checkoutTitle">주문서 · 결제 확인</h2>' +
       '<p class="co__lede" id="checkoutLede">결제 수단과 상품·금액을 확인하고 [주문하기]를 누르면 배송지 입력으로 넘어갑니다. 마지막 [결제하기]를 눌러야 주문이 접수됩니다.</p>' +
       '<ol class="co-steps" aria-label="주문 단계">' +
