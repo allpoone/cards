@@ -26,6 +26,7 @@
 | `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
 | `supabase-payapp-*.sql` | **페이앱 카드결제** DB 패치(주문 결제수단·결제요청번호·확정/취소 RPC). 구조와 운영은 `docs/payapp-card-payment.md` |
 | `supabase-patch-card-2min-abandon.sql` | **카드 주문 2분 자동취소 + 결제창 뒤로가기 즉시취소** — `expire_unpaid_orders`(카드 2분·계좌 10분), `cancel_pending_card_order` (한 번 [Run], 2026-11-30 이미 적용됨) |
+| `supabase-patch-signup-bonus.sql` | **신규 가입 축하 적립금 5,000P** — `auth.users` INSERT 트리거 + `point_transactions.kind='signup'` + `shop_public_settings.signup_bonus` (한 번 [Run], 2026-11-30 이미 적용됨) |
 | `supabase-patch-shipping-1.sql` | **배송비·합배송·송장 ①** — 설정/주문 열 추가, `order_json` (배송비·택배사·송장 포함), 합배송 배송비 적립금 환급 함수 |
 | `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
 | `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
@@ -271,6 +272,7 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
   - 체크를 끄면 그 상품은 0P, 적힌 % 는 저장되어 다시 켜면 그대로 돌아옵니다.
 - **기본 적립률 변경**: 사장님 페이지 → 주문 설정 → 기본 적립률(%) 저장 (0~50%) — 상품 적립률을 비워 둔 상품에 적용
 - **수동 지급/차감**: 사장님 페이지 → 회원 적립금 → 회원 검색 → 적립금 조정
+- **신규 가입 축하 적립금**: 가입(아이디 가입 · 카카오 첫 로그인)하면 자동 **5,000P** 지급 (`supabase-patch-signup-bonus.sql`, 2026-11-30 적용). `point_transactions.kind='signup'` 으로 기록되고 마이페이지 적립금 탭에 `가입 축하` 로 보입니다. 금액은 `shop_public_settings.signup_bonus`(기본 5000)로 바꿉니다. 이미 가입한 회원에게는 소급 지급되지 않고, 같은 회원에게 두 번 지급되지 않습니다.
 
 > 적립금 데이터는 `point_wallets`(잔액) · `point_transactions`(내역) 두 표에 쌓이고,
 > 손님 브라우저에서는 직접 읽거나 쓸 수 없습니다. 모든 처리는 서버 함수(RPC)로만 이루어집니다.
@@ -370,6 +372,7 @@ grant execute on function public.check_phone_available(text) to anon, authentica
 ```
 - **입금대기 주문은 10분 안에 입금**해야 합니다. 지나면 자동 취소되고 재고가 되돌아갑니다.
   (주문 완료 화면과 주문 조회에 남은 시간이 표시됩니다.) 카드결제 주문은 **2분**이며, 마이페이지에서는 타이머 대신 `결제가 완료되지 않았습니다` 안내와 `[카드결제 계속]` `[주문 취소]` 버튼만 보입니다.
+  자동취소는 DB 예약작업(`pg_cron` · `apo-expire-unpaid-orders`, 1분마다 `expire_unpaid_orders()`)이 돌려서, 사장님·손님이 사이트에 들어오지 않아도 제때 정리됩니다.
 - 입금대기 상태에서는 손님이 **[주문 취소]** 로 직접 취소할 수 있습니다. (입금 확인 후에는 오픈톡 문의)
 
 ## 자동 입금 확인 (은행 알림 → 입금완료)
