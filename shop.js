@@ -2306,6 +2306,7 @@
         : t.kind === "use" ? "사용"
         : t.kind === "refund" ? "환불"
         : t.kind === "shipping_refund" ? "배송비 환급"
+        : t.kind === "signup" ? "가입 축하"
         : "조정";
       return '<li class="pt-row">' +
         '<div class="pt-row__main"><b class="pt-row__label" data-kind="' + esc(t.kind) + '">' + esc(label) + "</b>" +
