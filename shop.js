@@ -938,7 +938,7 @@
     var accountLine = user
       ? '<p class="co__member">' + esc(userLabel(user)) + "님 계정으로 주문합니다. <span>" + esc(userContact(user)) + "</span></p>"
       : '<div class="co__guest">' +
-        '<p>지금은 <b>비회원</b>으로 주문합니다. 로그인하면 배송지가 자동으로 채워지고 [내 주문]에서 내역을 볼 수 있습니다.</p>' +
+        '<p>지금은 <b>비회원</b>으로 주문합니다. 로그인하면 배송지가 자동으로 채워지고 [결제 내역]에서 내역을 볼 수 있습니다.</p>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-auth-open="login" data-auth-next="checkout">로그인 / 회원가입 후 주문하기</button>' +
         "</div>";
 
@@ -2343,6 +2343,18 @@
       });
   }
 
+  /* ── 신규 가입 축하 적립금 안내 ────────────────────────
+     로그인·회원가입 두 탭 모두에서 보이도록 상단 설명 아래에 배지로 넣습니다.
+     금액을 바꿀 때는 SIGNUP_BONUS 만 고치면 됩니다. */
+  var SIGNUP_BONUS = 5000;
+
+  function signupBonusMarkup() {
+    var p = Number(SIGNUP_BONUS) || 0;
+    if (p <= 0) return "";
+    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + p.toLocaleString("ko-KR") +
+      '원</b>(' + p.toLocaleString("ko-KR") + 'P) 즉시 지급!</p>';
+  }
+
   function authPaneMarkup() {
     var s = authSdk();
     var user = currentUser();
@@ -2366,7 +2378,7 @@
         '<ul class="auth__points-list" id="authPointsList"></ul>' +
         "</div>" +
         '<div class="auth__actions">' +
-        '<button class="btn btn--gold btn--block" type="button" data-open-lookup>내 주문 보기</button>' +
+        '<button class="btn btn--gold btn--block" type="button" data-open-lookup>결제 내역 보기</button>' +
         '<button class="btn btn--ghost btn--block" type="button" data-auth-logout>로그아웃</button>' +
         '<button class="btn btn--text" type="button" data-close-auth>닫기</button>' +
         "</div>" +
@@ -2380,7 +2392,8 @@
       '<div class="auth">' +
       '<p class="auth__eyebrow">MEMBER</p>' +
       '<h2 class="auth__title" id="authTitle">' + (isSignup ? "회원가입" : "로그인") + "</h2>" +
-      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [내 주문]에서 주문 내역을 바로 볼 수 있습니다.</p>' +
+      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [결제 내역]에서 주문·결제 내역을 바로 볼 수 있습니다.</p>' +
+      signupBonusMarkup() +
       (authNotice ? '<p class="auth__notice">' + esc(authNotice) + "</p>" : "") +
       (demo
         ? '<p class="auth__notice auth__notice--warn">지금은 DB 연동 전 테스트 모드입니다. 회원 로그인 대신 비회원 주문으로 진행해 주세요.</p>'

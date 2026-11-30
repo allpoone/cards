@@ -2269,6 +2269,22 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .auth__title { margin: 0 0 6px; font-size: 1.24rem; font-weight: 850; }
 .auth__lede { margin: 0 0 14px; font-size: 0.8rem; line-height: 1.65; color: var(--text-dim); }
+/* 신규 가입 축하 적립금 배지 — 로그인·회원가입 두 탭에서 모두 보입니다. */
+.auth__bonus {
+  display: block;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(227, 192, 122, 0.5);
+  background: linear-gradient(135deg, rgba(227, 192, 122, 0.22), rgba(227, 192, 122, 0.08));
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--gold-soft);
+  letter-spacing: -0.01em;
+}
+.auth__bonus b { color: var(--gold); font-weight: 850; }
 .auth__notice {
   margin: 0 0 12px;
   padding: 10px 12px;
