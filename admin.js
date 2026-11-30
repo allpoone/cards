@@ -1813,6 +1813,7 @@
     refund: { label: "환불", cls: "refund" },
     admin: { label: "관리자 조정", cls: "admin" },
     shipping_refund: { label: "배송비 환급", cls: "refund" },
+    signup: { label: "가입 축하", cls: "earn" },
   };
 
   function pointHistoryRow(t) {

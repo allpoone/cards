@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 5000 };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1155,6 +1155,10 @@
         settings.freeThreshold = row && row.free_shipping_threshold != null
           ? clampInt(row.free_shipping_threshold, 0, 100000000)
           : 100000;
+        /* 신규 가입 축하 적립금 — signup_bonus 열이 없으면 5,000P로 안내합니다. */
+        settings.signupBonus = row && row.signup_bonus != null
+          ? clampInt(row.signup_bonus, 0, 10000000)
+          : 5000;
         return settings.ready;
       })
       .catch(function (err) {
@@ -3961,6 +3965,7 @@
     /* 배송비 · 합배송 */
     shippingReady: shippingReady,
     shippingFee: shippingFee,
+    signupBonusPoints: function () { return settings.signupBonus; },
     freeShipping: freeShipping,
     shippingQuote: shippingQuote,
     shippingFresh: shippingFresh,

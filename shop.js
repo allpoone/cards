@@ -2344,15 +2344,24 @@
   }
 
   /* ── 신규 가입 축하 적립금 안내 ────────────────────────
-     로그인·회원가입 두 탭 모두에서 보이도록 상단 설명 아래에 배지로 넣습니다.
-     금액을 바꿀 때는 SIGNUP_BONUS 만 고치면 됩니다. */
+     제목 바로 아래 · [로그인 | 회원가입] 토글 위에 곰드 박스로 넣습니다.
+     금액은 DB 설정(shop_public_settings.signup_bonus)을 읽고, 없으면 5,000P 입니다. */
   var SIGNUP_BONUS = 5000;
 
+  function signupBonusPoints() {
+    var s = store();
+    if (s && s.signupBonusPoints) {
+      var v = Number(s.signupBonusPoints());
+      if (isFinite(v) && v > 0) return v;
+    }
+    return SIGNUP_BONUS;
+  }
+
   function signupBonusMarkup() {
-    var p = Number(SIGNUP_BONUS) || 0;
+    var p = signupBonusPoints();
     if (p <= 0) return "";
-    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + p.toLocaleString("ko-KR") +
-      '원</b>(' + p.toLocaleString("ko-KR") + 'P) 즉시 지급!</p>';
+    var n = p.toLocaleString("ko-KR");
+    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + n + '원</b>(' + n + 'P) 즉시 지급!</p>';
   }
 
   function authPaneMarkup() {
@@ -2392,8 +2401,8 @@
       '<div class="auth">' +
       '<p class="auth__eyebrow">MEMBER</p>' +
       '<h2 class="auth__title" id="authTitle">' + (isSignup ? "회원가입" : "로그인") + "</h2>" +
-      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [결제 내역]에서 주문·결제 내역을 바로 볼 수 있습니다.</p>' +
       signupBonusMarkup() +
+      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [결제 내역]에서 주문·결제 내역을 바로 볼 수 있습니다.</p>' +
       (authNotice ? '<p class="auth__notice">' + esc(authNotice) + "</p>" : "") +
       (demo
         ? '<p class="auth__notice auth__notice--warn">지금은 DB 연동 전 테스트 모드입니다. 회원 로그인 대신 비회원 주문으로 진행해 주세요.</p>'
