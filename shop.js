@@ -248,7 +248,7 @@
         APONav.refreshLock();
       },
       function (id, st) {
-        openMypage(st && st.tab ? st.tab : "orders");
+        openMypage(st && st.tab ? st.tab : "info");
       }
     );
 
@@ -2828,20 +2828,21 @@
   }
 
   /* ============================================================
-     마이페이지 — 주문 내역 · 적립금 · 내 정보 / 비회원 주문 조회
+     마이페이지 — 내 정보 · 적립금 · 결제 내역 / 비회원 주문 조회
      ============================================================ */
-  var mypageTab = "orders";
+  var mypageTab = "info";
   var mpLookupMode = "no";
   var mpLastQuery = null;
   var mpSaveBusy = false;
   var mpOrders = null;
   var mpOrderFilter = "all";
 
+  /* 탭 순서: 내 정보 → 적립금 → 결제 내역 (기본은 내 정보) */
   function mypageTabsMarkup(active) {
     var tabs = [
-      { k: "orders", label: "주문 내역" },
+      { k: "info", label: "내 정보" },
       { k: "points", label: "적립금" },
-      { k: "info", label: "내 정보" }
+      { k: "orders", label: "결제 내역" }
     ];
     return (
       '<div class="mypage__tabs" role="tablist" aria-label="마이페이지 메뉴">' +
@@ -2943,7 +2944,7 @@
       '<div class="mypage">' +
       '<p class="mypage__eyebrow">LOGIN</p>' +
       '<h2 class="mypage__title" id="mypageTitle">로그인</h2>' +
-      '<p class="mypage__lede">로그인하시면 주문 내역 · 적립금 · 내 정보 수정을 한곳에서 관리할 수 있어요.</p>' +
+      '<p class="mypage__lede">로그인하시면 내 정보 · 적립금 · 결제 내역을 한곳에서 관리할 수 있어요.</p>' +
       '<button class="btn btn--gold btn--block mypage__login" type="button" data-auth-open="login">로그인 / 회원가입</button>' +
       '<div class="mypage__sep"><span>비회원 주문 조회</span></div>' +
       '<p class="mypage__note">주문번호 또는 주문자명 + 연락처로 주문 상태를 확인할 수 있어요.</p>' +
@@ -3033,8 +3034,8 @@
   }
 
   function mypageTabKey(tab) {
-    /* 마이페이지 기본 탭은 주문 내역입니다. */
-    return tab === "points" || tab === "info" ? tab : "orders";
+    /* 마이페이지 기본 탭은 내 정보입니다. (결제 완료·주문 조회로 들어올 때만 "orders") */
+    return tab === "points" || tab === "orders" ? tab : "info";
   }
 
   function setMypageTab(tab) {
@@ -3058,7 +3059,8 @@
     }
     startTicker();
     if (wasHidden) navOpen("mypage");
-    else if (window.APONav) APONav.relabel("mypage", { tab: mypageTab });
+    /* 뒤로가기로 돌아올 때 같은 탭이 다시 열리도록 지금 탭을 기록합니다. */
+    if (window.APONav) APONav.relabel("mypage", { tab: mypageTab });
     /* 비로그인: 자동 포커스를 잡지 않습니다 (모바일 키보드가 저절로 올라오지 않게). */
   }
 
@@ -3425,7 +3427,7 @@
         closeEl($("authModal"));
         closeEl($("mypageModal"));
         closeCart();
-        /* 로그인 회원은 마이페이지(주문 내역), 비회원은 주문 조회 */
+        /* 로그인 회원은 마이페이지(결제 내역), 비회원은 주문 조회 */
         if (currentUser()) openMypage("orders");
         else openLookup(orderNo);
         return;
@@ -3437,7 +3439,7 @@
         closeEl($("checkoutModal"));
         closeEl($("authModal"));
         closeCart();
-        openMypage("orders");
+        openMypage("info");
         return;
       }
       var mpTab = t.closest("[data-mypage-tab]");
@@ -3766,7 +3768,7 @@
       /* 공유 링크(#mypage)로 바로 열기 */
       if (window.APONav && location.hash === "#mypage") {
         APONav.seed("mypage", "");
-        openMypage("orders");
+        openMypage("info");
       }
 
       var afterSession = function () {
