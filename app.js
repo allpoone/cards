@@ -1201,7 +1201,7 @@
     resetSeat();
     modalId = "";
     var c = SITE_CONFIG || {};
-    document.title = (c.shopName || "ALL PO ONE") + (c.tagline ? " — " + c.tagline : "");
+    document.title = c.pageTitle || ((c.shopName || "ALL PO ONE") + (c.tagline ? " — " + c.tagline : ""));
     Nav.refreshLock();
     if (lastFocused && lastFocused.focus) {
       try { lastFocused.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
@@ -1540,7 +1540,7 @@
   /* ── 초기 렌더 ────────────────────────────────────────── */
   function applyConfig() {
     var c = SITE_CONFIG;
-    document.title = c.shopName + " — " + (c.tagline || "");
+    document.title = c.pageTitle || (c.shopName + " — " + (c.tagline || ""));
     $("shopName").textContent = c.shopName;
     $("shopNameKo").textContent = c.shopNameKo || "";
     $("intro").textContent = c.intro || "";

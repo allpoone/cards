@@ -18,6 +18,9 @@ const SITE_CONFIG = {
   shopName: "ALL PO ONE",
   shopNameKo: "올포원",
   tagline: "포켓몬 · 원피스 미개봉 박스 & 오리파",
+  /* 검색 노출용 문서 제목 (index.html 의 <title> 과 같은 값)
+     비워 두면 shopName + tagline 으로 만듭니다. */
+  pageTitle: "올포원 카드샵 ALL PO ONE — 올포원 포켓몬·원피스 TCG 미개봉 박스 & 오리파",
   intro:
     "미개봉 박스와 오리파를 유튜브 라이브로 실시간 개봉\u2060·\u2060판매합니다.\n잔여 수량과 당첨 라인업을 바로 확인해 보세요.",
 
