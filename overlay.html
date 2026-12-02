@@ -337,7 +337,6 @@
     white-space:nowrap;
   }
   .q-row.paid .q-st{color:#8bf7a8;text-shadow:0 0 10px rgba(74,222,128,.3);}
-  .q-row.pending .q-st{color:#ffd76a;}
   .q-name{
     flex:none;font-weight:800;color:#fff;
     min-width:0;white-space:nowrap;
@@ -485,7 +484,7 @@
           <span class="q-count" id="qCount" hidden>0건</span>
         </div>
         <div class="q-list" id="qList"></div>
-        <div class="q-empty" id="qEmpty"><span class="dot"></span>주문 대기 중 <span class="dim">(실시간 자동 표시)</span></div>
+        <div class="q-empty" id="qEmpty"><span class="dot"></span>입금완료 주문이 순서대로 표시됩니다 <span class="dim">(실시간 자동)</span></div>
       </section>
     </header>
 
@@ -604,8 +603,16 @@
     return seats.map(function (n) { return "#" + n; }).join(", ");
   }
 
+  /* 입금완료(paid) 주문만, 입금완료된 순서대로 표시한다. */
   function renderQueue(items) {
-    items = Array.isArray(items) ? items : [];
+    items = Array.isArray(items) ? items.filter(function (it) {
+      return it && it.status === "paid";
+    }) : [];
+    items.sort(function (a, b) {
+      var ta = Date.parse(a.paid_at || a.created_at) || 0;
+      var tb = Date.parse(b.paid_at || b.created_at) || 0;
+      return ta - tb;
+    });
     var key = JSON.stringify(items);
     if (key === state.queueKey) return;
     state.queueKey = key;
@@ -619,13 +626,12 @@
 
     for (var i = 0; i < n; i++) {
       var it = items[i] || {};
-      var paid = it.status === "paid";
       var row = document.createElement("div");
-      row.className = "q-row " + (paid ? "paid" : "pending");
+      row.className = "q-row paid";
 
       var st = document.createElement("span");
       st.className = "q-st";
-      st.textContent = paid ? "🟢 개봉대기" : "🟡 입금대기";
+      st.textContent = "🟢 개봉대기";
 
       var nm = document.createElement("span");
       nm.className = "q-name";
@@ -646,7 +652,7 @@
 
       var tm = document.createElement("span");
       tm.className = "q-time";
-      tm.textContent = relTime(it.created_at);
+      tm.textContent = relTime(it.paid_at || it.created_at);
 
       row.appendChild(st);
       row.appendChild(nm);
@@ -804,9 +810,9 @@
     // ?preview=1&demo=1 — 실제 주문 없이 대기열 미리보기용
     var nowMs = Date.now();
     renderQueue([
-      { name: "김*수", qty: 2, seats: [7, 25], status: "paid", created_at: new Date(nowMs - 95 * 1000).toISOString() },
-      { name: "이*", qty: 1, seats: [14], status: "pending", created_at: new Date(nowMs - 4 * 60 * 1000).toISOString() },
-      { name: "박**진", qty: 3, seats: [31, 32, 47], status: "paid", created_at: new Date(nowMs - 9 * 60 * 1000).toISOString() }
+      { name: "김*수", qty: 2, seats: [7, 25], status: "paid", created_at: new Date(nowMs - 2 * 60 * 1000).toISOString(), paid_at: new Date(nowMs - 95 * 1000).toISOString() },
+      { name: "이*", qty: 1, seats: [14], status: "paid", created_at: new Date(nowMs - 6 * 60 * 1000).toISOString(), paid_at: new Date(nowMs - 4 * 60 * 1000).toISOString() },
+      { name: "박**진", qty: 3, seats: [31, 32, 47], status: "paid", created_at: new Date(nowMs - 14 * 60 * 1000).toISOString(), paid_at: new Date(nowMs - 9 * 60 * 1000).toISOString() }
     ]);
   }
 
