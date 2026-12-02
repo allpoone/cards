@@ -37,6 +37,17 @@ fi
 echo "· main 푸시"
 git push origin main
 echo "· gh-pages(배포 브랜치) 푸시"
-git push origin main:gh-pages
+if ! git push origin main:gh-pages 2>/dev/null; then
+  # gh-pages 에만 있는 커밋(이전 병합 등)이 있으면, main 을 gh-pages 에 합쳐서 올립니다.
+  echo "  · gh-pages 에 main 에 없는 커밋이 있어 합쳐서 배포합니다"
+  git fetch origin gh-pages
+  TMPB="gh-pages-deploy-$$"
+  git branch -f "$TMPB" origin/gh-pages
+  git checkout -q "$TMPB"
+  git merge -q main -m "Merge branch 'main' into gh-pages"
+  git push origin HEAD:gh-pages
+  git checkout -q main
+  git branch -D "$TMPB" >/dev/null
+fi
 
 echo "· 완료 — 1~2분 뒤 사이트에 반영됩니다."
