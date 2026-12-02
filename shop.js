@@ -2499,9 +2499,10 @@
     var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) || 0 : 60000;
     var next = s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000;
     if (!(disc > 0)) return "";
+    var num = function (n) { return Number(n).toLocaleString("ko-KR"); };
     return '<p class="auth__bonus">🎟️ 회원가입하면 <b>최소 5천원 · 최대 1만원 할인!</b><br />' +
-      '<span>' + (min > 0 ? won(min) + "원 이상 " + won(disc) + "원 할인 쿠폰" : won(disc) + "원 할인 쿠폰") +
-      (next > 0 ? "이 바로 들어오고, 첫 주문에 못 쓰면 다음 주문 " + won(next) + "원 할인 쿠폰을 드려요." : "이 들어옵니다.") +
+      '<span>' + (min > 0 ? num(min) + "원 이상 " + num(disc) + "원 할인 쿠폰" : num(disc) + "원 할인 쿠폰") +
+      (next > 0 ? "이 바로 들어오고, 첫 주문에 못 쓰면 다음 주문 " + num(next) + "원 할인 쿠폰을 드려요." : "이 들어옵니다.") +
       "</span></p>";
   }
 
