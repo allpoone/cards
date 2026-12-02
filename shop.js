@@ -2512,6 +2512,7 @@
         : t.kind === "use" ? "사용"
         : t.kind === "refund" ? "환불"
         : t.kind === "shipping_refund" ? "배송비 환급"
+        : t.kind === "oripa_miss" ? "오리파 꽝 보상"
         : t.kind === "signup" ? "가입 축하"
         : "조정";
       return '<li class="pt-row">' +
