@@ -424,6 +424,14 @@
   if (params.get("preview") === "1" || params.get("preview") === "true") {
     document.body.classList.add("preview");
   }
+  // 방송 화면에 유튜브 UI가 걸리면 ?top=9&bottom=15 처럼 여백(vh)을 바로 조절할 수 있습니다.
+  (function () {
+    var stage = document.getElementById("stage");
+    var t = parseFloat(params.get("top"));
+    var bpad = parseFloat(params.get("bottom"));
+    if (stage && isFinite(t)) stage.style.paddingTop = t + "vh";
+    if (stage && isFinite(bpad)) stage.style.paddingBottom = bpad + "vh";
+  })();
 
   var el = {
     panel: document.getElementById("panel"),
