@@ -477,6 +477,7 @@ python3 -c "from PIL import Image; im=Image.open('logo.png').convert('RGB'); im.
 - 주소: `https://allpoone.github.io/cards/overlay.html`
 - 미리보기: `https://allpoone.github.io/cards/overlay.html?preview=1` (확인용 어두운 배경이 깔립니다)
 - 상품 지정: `?product=db-268f35abe3` — 생략하면 **공개된 오리파 상품**을 자동으로 찾습니다(없으면 `db-268f35abe3`).
+- 여백 조절: `?top=9&bottom=15` — 위/아래 여백을 vh 단위로 바로 조정(기본 7 / 13.2). 유튜브 제목·채팅창과 겹치면 바꿔서 쓰면 됩니다.
 - 표시 내용: 구매링크(채널 프로필 링크 클릭) · `🎉 첫 방송 LIVE` 배지 · `1구 2만원 · 200구 오리파` ·
   `남은 구수 / 총 구수 · 판매` · 잔여/총 구수 숫자 박스 · 하단 첫 주문 할인 배너.
 - **실시간 갱신**: 3초마다 Supabase `get_oripa_board` RPC를 조회해 잔여·총·판매·입금대기 구수를 다시 그립니다.
