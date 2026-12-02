@@ -1075,6 +1075,7 @@ button.badge[aria-pressed="true"]::after {
   /* 사진은 원래 비율 그대로 — 위아래 검은 여백 없이 테두리 안을 꽉 채웁니다. */
   aspect-ratio: auto;
   max-width: none;
+  min-height: 140px;
   background: #05060a;
   cursor: zoom-in;
   -webkit-tap-highlight-color: transparent;
@@ -1845,6 +1846,7 @@ body.modal-open { overflow: hidden; }
   height: auto;
   border-radius: 12px;
   border: 1px solid var(--line);
+  cursor: zoom-in;
 }
 .field__err { margin: 5px 0 0; font-size: 0.72rem; color: #ff9c93; }
 .field__hint { margin: 5px 0 0; font-size: 0.7rem; color: var(--text-faint); line-height: 1.5; }

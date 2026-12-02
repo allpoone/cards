@@ -1435,6 +1435,15 @@
         return;
       }
 
+      /* 상세 설명 속 사진도 누르면 크게 보기 */
+      var descPic = e.target.closest("img.detail__desc-img");
+      if (descPic && descPic.getAttribute("src")) {
+        e.preventDefault();
+        var dp = findProduct(modalId);
+        Photo.open(descPic.getAttribute("src"), (dp ? dp.name : "") + " 상세 사진", descPic);
+        return;
+      }
+
       /* ── 번호판 전체 선택 · 전체 해제 ── */
       var allBtn = e.target.closest("[data-seat-all]");
       if (allBtn) {
