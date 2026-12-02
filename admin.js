@@ -12,6 +12,8 @@
   var STATUS = {
     pending_payment: { label: "입금대기", cls: "pending" },
     paid: { label: "입금완료", cls: "paid" },
+    opened: { label: "개봉완료", cls: "opened" },
+    preparing: { label: "발송준비중", cls: "preparing" },
     shipped: { label: "발송완료", cls: "shipped" },
     cancelled: { label: "취소됨", cls: "cancelled" },
   };
@@ -640,31 +642,42 @@
   function orderActions(o) {
     var no = esc(o.order_no);
     var card = o.payment_method === "card";
+    var isOripa = (Number(o.oripa_qty) || 0) > 0;
     /* 숨긴 주문 탭: 다시 보이기 (숨김 해제) */
     var unhide = o.admin_hidden === true
       ? '<button class="btn btn--gold btn--xs" type="button" data-act="unhide" data-no="' + no + '">다시 보이기</button>'
       : "";
-    /* 카드결제 주문은 페이앱 취소가 먼저다 (취소되면 웹훅이 재고·적립금을 되돌립니다) */
-    if (card && o.status !== "cancelled" && o.status !== "shipped") {
-      return (
-        '<button class="btn btn--danger btn--xs" type="button" data-card-cancel="' + no + '">카드결제 취소·환불</button>' +
-        (o.status === "paid"
-          ? '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>'
-          : '<span class="aorder__done">카드 결제 대기</span>')
-      );
-    }
-    /* 실수로 잘못 누르지 않도록 위험한 [취소]는 왼쪽, 주 액션은 오른쪽 끝에 둡니다. */
+    var cardCancel = '<button class="btn btn--danger btn--xs" type="button" data-card-cancel="' + no + '">카드결제 취소·환불</button>';
+    var cancelBtn = card
+      ? cardCancel
+      : '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>';
+    var prepBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>';
+    var shipBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>';
+
     if (o.status === "pending_payment") {
+      if (card) {
+        return cardCancel + '<span class="aorder__done">카드 결제 대기</span>';
+      }
       return (
-        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">미입금 취소(재고복구)</button>' +
+        cancelBtn +
         '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="paid" data-no="' + no + '">입금확인 완료</button>'
       );
     }
+    /* 입금완료: 오리파는 [적립금 지급](꽝 보상 칸)과 [발송준비중]으로 나뉜다. */
     if (o.status === "paid") {
+      if (isOripa) return cancelBtn + prepBtn;
+      return cancelBtn + shipBtn;
+    }
+    /* 개봉완료: 적립금 지급까지 끝난 오리파 주문. 실물 힛카드가 있으면 발송준비중으로 넘긴다. */
+    if (o.status === "opened") {
       return (
-        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>' +
-        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>'
+        '<span class="aorder__done">개봉·보상 완료</span>' +
+        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>'
       );
+    }
+    /* 발송준비중: 송장번호를 넣고 [발송완료]를 누른다. */
+    if (o.status === "preparing") {
+      return cancelBtn + shipBtn;
     }
     if (o.status === "shipped") {
       return (
@@ -695,7 +708,7 @@
 
   function missPayoutMarkup(o) {
     if (o.oripa_miss_reward !== "points_1000") return "";
-    if (o.status !== "paid" && o.status !== "shipped") return "";
+    if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
     var qty = Number(o.oripa_qty) || 0;
     if (o.miss_points_awarded) {
       return '<div class="aorder__miss aorder__miss--done">' +
@@ -706,7 +719,7 @@
       '<span class="aorder__miss-label">꽝 적립금</span>' +
       '<input type="number" inputmode="numeric" min="0" max="' + qty + '" value="' + qty + '" data-miss-slots aria-label="꽝 구수" />' +
       '<span>구 × 1,000P</span>' +
-      '<button class="btn btn--gold btn--xs" type="button" data-miss-award="' + esc(o.order_no) + '">꽝 적립금 지급</button>' +
+      '<button class="btn btn--gold btn--xs" type="button" data-miss-award="' + esc(o.order_no) + '">적립금 지급</button>' +
       "</div>";
   }
 
@@ -732,12 +745,12 @@
     if (!/님$/.test(who)) who += "님";
     var ask = no + "\n\n" + who + "에게 꽝 적립금 " + slots + "구 × 1,000P = " + won(slots * 1000) + "을 지급할까요?\n\n" +
       (slots === max ? "기본값(전체 " + max + "구)입니다." : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
-      "\n지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
+      "\n지급하면 주문이 [개봉완료]로 바뀌어 라이브 오버레이 대기열에서 빠집니다. 지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
     if (!window.confirm(ask)) return;
 
     btn.disabled = true;
     s.awardOripaMissPoints(no, slots).then(function (res) {
-      toast(no + " · 꽝 적립금 " + pts(res.amount) + " 지급 완료" +
+      toast(no + " · 꽝 적립금 " + pts(res.amount) + " 지급 완료 — [개봉완료]로 옮겼습니다" +
         (res.balance ? " (보유 " + pts(res.balance) + ")" : ""), "ok");
       return loadOrders();
     }).catch(function (err) {
@@ -841,9 +854,9 @@
 
   function renderOrders() {
     /* 매출 요약은 숨긴 주문까지 전체 주문 기준 — 숨긴 발송완료 매출도 빠지지 않습니다. */
-    var counts = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
-    var sums = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
-    var hiddenCounts = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
+    var counts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
+    var sums = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
+    var hiddenCounts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     var revenue = 0;
     orders.forEach(function (o) {
       if (counts[o.status] != null) {
@@ -851,9 +864,10 @@
         if (o.admin_hidden === true) hiddenCounts[o.status]++;
         else counts[o.status]++;
       }
-      if (o.status === "paid" || o.status === "shipped") revenue += Number(o.total_amount) || 0;
+      if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) >= 0) revenue += Number(o.total_amount) || 0;
     });
-    var hiddenTotal = hiddenCounts.pending_payment + hiddenCounts.paid + hiddenCounts.shipped + hiddenCounts.cancelled;
+    var hiddenTotal = 0;
+    Object.keys(hiddenCounts).forEach(function (k) { hiddenTotal += hiddenCounts[k]; });
 
     $("statPending").textContent = counts.pending_payment;
     $("statPaid").textContent = counts.paid;
@@ -862,9 +876,11 @@
     if ($("statPendingAmt")) $("statPendingAmt").textContent = won(sums.pending_payment);
     if ($("statPaidAmt")) $("statPaidAmt").textContent = won(sums.paid);
     if ($("statShippedAmt")) $("statShippedAmt").textContent = won(sums.shipped);
-    $("cntAll").textContent = counts.pending_payment + counts.paid + counts.shipped + counts.cancelled;
+    $("cntAll").textContent = counts.pending_payment + counts.paid + counts.opened + counts.preparing + counts.shipped + counts.cancelled;
     $("cntPending").textContent = counts.pending_payment;
     $("cntPaid").textContent = counts.paid;
+    if ($("cntOpened")) $("cntOpened").textContent = counts.opened;
+    if ($("cntPreparing")) $("cntPreparing").textContent = counts.preparing;
     $("cntShipped").textContent = counts.shipped;
     $("cntCancelled").textContent = counts.cancelled;
     if ($("cntHidden")) $("cntHidden").textContent = hiddenTotal;
@@ -920,7 +936,7 @@
     }
     var target = null;
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
-    var paid = target && target.status === "paid";
+    var paid = target && ["paid", "opened", "preparing"].indexOf(target.status) >= 0;
     var ask = paid
       ? "카드 결제를 취소하고 환불할까요?\n승인 취소 후 카드사 기준 3~5영업일 안에 취소가 반영됩니다. 주문은 취소로 바뀌고 재고·적립금은 자동으로 되돌아갑니다."
       : "아직 결제되지 않은 카드 요청을 취소할까요?\n주문이 취소되고 재고가 복구됩니다.";
@@ -993,6 +1009,10 @@
     var modal = $("shipModal");
     if (modal) modal.hidden = false;
     document.body.classList.add("modal-open");
+    /* 발송준비중 주문은 바로 송장번호를 남길 수 있게 입력란으로 커서를 옴깁니다. */
+    if (target.status === "preparing" && tr) {
+      setTimeout(function () { try { tr.focus(); } catch (e) { /* 무시 */ } }, 80);
+    }
   }
 
   function closeShipModal() {
@@ -1065,9 +1085,13 @@
 
     var ask = {
       paid: "입금이 확인되었습니까? 상태를 [입금완료]로 바꿉니다.",
+      preparing: "상자를 열었습니까? 주문을 [발송준비중]으로 옮깁니다.\n라이브 오버레이 대기열에서 빠지고, 발송준비중 탭에서 송장번호를 넣고 [발송완료]를 누를 수 있습니다.",
       cancelled: "주문을 취소할까요?\n차감된 재고가 자동으로 복구되고, 0이었던 상품은 다시 판매 상태가 됩니다.",
     }[status];
     if (ask && !window.confirm(ask)) return;
+
+    /* 발송준비중으로 옮긴 주문은 바로 송장번호를 넣을 수 있게 그 탭으로 보여 줍니다. */
+    if (status === "preparing") filter = "preparing";
 
     s.setOrderStatus(orderNo, status).then(function () {
       var label = (STATUS[status] || {}).label || status;

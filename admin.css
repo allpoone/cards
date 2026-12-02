@@ -150,6 +150,8 @@
 }
 .aorder[data-status="pending"] { border-color: rgba(255, 176, 32, 0.42); box-shadow: inset 3px 0 0 rgba(255, 176, 32, 0.65); }
 .aorder[data-status="paid"] { border-color: rgba(61, 220, 151, 0.34); }
+.aorder[data-status="opened"] { border-color: rgba(150, 108, 255, 0.4); box-shadow: inset 3px 0 0 rgba(150, 108, 255, 0.55); }
+.aorder[data-status="preparing"] { border-color: rgba(255, 196, 64, 0.38); box-shadow: inset 3px 0 0 rgba(255, 196, 64, 0.55); }
 .aorder[data-status="cancelled"] { opacity: 0.66; }
 .aorder__head {
   display: flex;
