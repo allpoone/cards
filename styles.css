@@ -2654,6 +2654,56 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co-coupon select option { background: #12141a; color: var(--text); }
 .co-coupon select option:disabled { color: var(--text-faint); }
 .co-coupon__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+
+/* 주문서 오리파 꽝 상품 선택 — AR 카드(실물 배송) / 1구당 1,000P */
+.co-oripa {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.co-oripa__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.co-oripa__label { font-size: 0.78rem; color: var(--text-dim); font-weight: 700; }
+.co-oripa__req {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(227, 192, 122, 0.16);
+  color: var(--gold-soft);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.co-oripa__lead { margin: 6px 0 2px; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+.co-oripa__opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.co-oripa__opt input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--gold);
+}
+.co-oripa__body { display: grid; gap: 3px; }
+.co-oripa__body b { font-size: 0.84rem; font-weight: 800; color: var(--text); }
+.co-oripa__body b em { font-style: normal; font-weight: 700; font-size: 0.72rem; color: var(--gold-soft); }
+.co-oripa__body small { font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+.co-oripa__opt.is-on {
+  border-color: rgba(227, 192, 122, 0.65);
+  background: rgba(227, 192, 122, 0.08);
+  box-shadow: 0 0 0 3px rgba(227, 192, 122, 0.08);
+}
+.co-oripa__hint { margin: 8px 0 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+.done__oripa { margin: 4px 0 0; font-size: 0.74rem; color: var(--gold-soft); }
+.order-card__oripa { margin: 6px 0 0; font-size: 0.72rem; color: var(--gold-soft); }
 /* 정산 요약의 쿠폰 할인 줄 — 빨간 계열로 눈에 띄게 */
 .co-summary__row--coupon b { color: #ff8f8a; font-weight: 800; }
 .done__coupon { margin: 4px 0 0; font-size: 0.74rem; color: #ff8f8a; }

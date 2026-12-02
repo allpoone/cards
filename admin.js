@@ -681,6 +681,70 @@
     );
   }
 
+  /* ── 오리파 꽝 보상 (AR 카드 / 1구당 1,000P) ─────────────
+     고객이 고른 보상을 카드에 선명하게 보여 주고, 적립금 보상은 지급 버튼을 둡니다. */
+  var REWARD_LABEL = { ar_card: "🃏 AR 카드 받기", points_1000: "💰 꽝 1,000P 받기" };
+
+  function rewardBadge(o) {
+    var r = o.oripa_miss_reward;
+    if (!r || !REWARD_LABEL[r]) return "";
+    var qty = Number(o.oripa_qty) || 0;
+    return '<p class="aorder__oripa" data-reward="' + esc(r) + '">' + REWARD_LABEL[r] +
+      (qty ? " <em>오리파 " + qty + "구</em>" : "") + "</p>";
+  }
+
+  function missPayoutMarkup(o) {
+    if (o.oripa_miss_reward !== "points_1000") return "";
+    if (o.status !== "paid" && o.status !== "shipped") return "";
+    var qty = Number(o.oripa_qty) || 0;
+    if (o.miss_points_awarded) {
+      return '<div class="aorder__miss aorder__miss--done">' +
+        "<b>꽝 적립금 지급완료</b> " + pts(Number(o.miss_points) || 0) +
+        "<span>" + esc(o.miss_points_awarded_at ? stamp(o.miss_points_awarded_at) : "") + "</span></div>";
+    }
+    return '<div class="aorder__miss">' +
+      '<span class="aorder__miss-label">꽝 적립금</span>' +
+      '<input type="number" inputmode="numeric" min="0" max="' + qty + '" value="' + qty + '" data-miss-slots aria-label="꽝 구수" />' +
+      '<span>구 × 1,000P</span>' +
+      '<button class="btn btn--gold btn--xs" type="button" data-miss-award="' + esc(o.order_no) + '">꽝 적립금 지급</button>' +
+      "</div>";
+  }
+
+  /* 사장님: 꽝 적립금 지급 — 구수를 확인받고 지급합니다(한 주문 한 번). */
+  function askMissAward(btn) {
+    var s = window.APOStore;
+    if (!s || !s.awardOripaMissPoints) {
+      toast("꽝 적립금 지급을 사용할 수 없습니다.", "warn");
+      return;
+    }
+    var no = btn.getAttribute("data-miss-award");
+    var card = btn.closest(".aorder");
+    var input = card ? card.querySelector("[data-miss-slots]") : null;
+    var order = null;
+    orders.forEach(function (o) { if (o.order_no === no) order = o; });
+    var max = order ? Number(order.oripa_qty) || 0 : 0;
+    var slots = input ? Number(String(input.value).replace(/[^0-9]/g, "")) || 0 : max;
+    if (slots < 0 || slots > max) {
+      toast("꽝 구수는 0~" + max + "구 사이로 넣어 주세요.", "warn");
+      return;
+    }
+    var who = order ? (order.customer_name || "손님") : "손님";
+    var ask = no + "\n\n" + who + "님에게 꽝 적립금 " + slots + "구 × 1,000P = " + won(slots * 1000) + "을 지급할까요?\n\n" +
+      (slots === max ? "기본값(전체 " + max + "구)입니다." : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
+      "\n지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
+    if (!window.confirm(ask)) return;
+
+    btn.disabled = true;
+    s.awardOripaMissPoints(no, slots).then(function (res) {
+      toast(no + " · 꽝 적립금 " + pts(res.amount) + " 지급 완료" +
+        (res.balance ? " (보유 " + pts(res.balance) + ")" : ""), "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      btn.disabled = false;
+      toast((err && err.message) || "꽝 적립금을 지급하지 못했습니다.", "warn");
+    });
+  }
+
   /* 카드결제 표시 + 매출전표 링크 (계좌이체 주문에는 아무 것도 안 보임) */
   function cardBadge(o) {
     if (o.payment_method !== "card") return "";
@@ -728,6 +792,7 @@
 
       '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
       cardBadge(o) +
+      rewardBadge(o) +
 
       (Number(o.shipping_fee) > 0
         ? '<p class="aorder__ship">상품 <b>' +
@@ -758,6 +823,8 @@
             : "") +
           "</div>"
         : "") +
+
+      missPayoutMarkup(o) +
 
       '<dl class="aorder__info">' +
       "<dt>주문자</dt><dd>" + esc(o.customer_name) + " " + depositLine + "</dd>" +
@@ -2948,6 +3015,11 @@
       var delBtn = e.target.closest("[data-del-order]");
       if (delBtn) {
         askDeleteOrder(delBtn.getAttribute("data-del-order"));
+        return;
+      }
+      var missBtn = e.target.closest("[data-miss-award]");
+      if (missBtn) {
+        askMissAward(missBtn);
         return;
       }
       var cardBtn = e.target.closest("[data-card-cancel]");
