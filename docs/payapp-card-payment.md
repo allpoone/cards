@@ -26,7 +26,7 @@
 | `place_order(..., p_payment_method)` | 카드면 **회원등급/개별 적립률**로 적립금 계산 (서버 계산), 1,000원 미만 차단 |
 | `confirm_card_payment(...)` | Edge Function 전용. 시크릿 검증 + 금액 검증 + 멱등 + 적립금 지급 + 합배송 환급 |
 | `cancel_card_payment(...)` | 취소 웹훅 반영 (재고 복구·적립금 회수) |
-| `shop_public_settings.card_pay_enabled` | **카드결제 노출 스위치** (false면 사이트에 "준비중") |
+| `shop_public_settings.card_pay_enabled` | **카드결제 노출 스위치** (false면 주문서에 카드결제가 흐리게 `승인 대기`로 비활성 표시되고 계좌이체만 선택됩니다) |
 
 Edge Functions (모두 `verify_jwt=false`, 자체 검증):
 
@@ -47,6 +47,8 @@ Edge Functions (모두 `verify_jwt=false`, 자체 검증):
   - **정산 후**(D+3 이후)에는 `paycancel` 이 거절될 수 있습니다. 그때는 판매자 사이트(국내 IP)에서 환불 요청(`paycancelreq`)으로 처리해 주세요.
 - **카드결제 끄기/켜기**: Supabase SQL Editor에서
   `update public.shop_public_settings set card_pay_enabled = false;` (켜려면 `true`)
+  - **2026-12-02 상태: 꺼 둠**(`false`). 페이앱 심사·보증보험 승인 전이라 50만원 초과 한도 제한이 있어 승인 전까지 계좌이체만 받습니다. 승인되면 위 SQL로 `true` 한 번만 바꾸면 카드결제가 그대로 다시 켜집니다(페이앱 엣지 함수·결제 코드는 그대로 유지).
+  - 꺼져 있을 때 주문서 문구: `카드결제 심사 승인 대기 중입니다 (계좌이체만 이용 가능)` · 배지 `승인 대기`
 - **적립률**: 카드결제는 `회원 관리 → 기본 적립률`의 **등급별 카드 적립률**(브론즈~레드다이아)을 쓰고, 회원에게 개별 적립률이 있으면 그 값이 우선입니다. 계좌이체는 기존 기본 적립률 그대로입니다.
 
 ## 4. 알려진 제약
