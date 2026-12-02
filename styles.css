@@ -2593,7 +2593,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co-points__unit { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
 .co-points__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
 
-/* 주문서 쿠폰 — 가입 시 첫주문 쿠폰 2장(6만원 이상 1만원 · 전 상품 5천원) */
+/* 주문서 쿠폰 — 가입 시 첫주문 1만원 할인 / 쿠폰 없이 첫 주문 시 다음 주문 5천원 쿠폰 */
 .co-coupon {
   margin: 12px 0 0;
   padding: 12px 0 0;
