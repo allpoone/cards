@@ -781,9 +781,38 @@
     repaintCheckout();
   }
 
+  /* ── 오리파 선착순 첫 5구 보너스 ───────────────────────
+     주문 상품 중 보너스 프로그램이 걸린 오리파의 구수를 모아, 남은 선착순 구간 안에서만
+     지급 예정액을 계산합니다. (지급 자체는 서버가 입금확인 때 처리) */
+  function oripaBonusFor(lines) {
+    var s = window.APOStore;
+    if (!s || !s.bonusOf) return null;
+    var slots = 0, per = 0, remaining = 0, total = 0;
+    (lines || []).forEach(function (line) {
+      if (!line || !line.product || line.product.type !== "oripa") return;
+      var qty = Math.max(0, Number(line.qty) || (line.seats ? line.seats.length : 0) || 0);
+      if (!qty) return;
+      var b = s.bonusOf(line.product.id) || line.product.bonus || null;
+      if (!b || b.active === false) return;
+      var t = Math.max(0, Math.floor(Number(b.total_slots != null ? b.total_slots : b.total) || 0));
+      var p = Math.max(0, Math.floor(Number(b.points_per_slot != null ? b.points_per_slot : b.pointsPerSlot) || 0));
+      var rem = b.remaining != null
+        ? Math.max(0, Math.floor(Number(b.remaining) || 0))
+        : Math.max(0, t - Math.floor(Number(b.awarded_slots != null ? b.awarded_slots : b.awarded) || 0));
+      if (t <= 0 || p <= 0) return;
+      total = t;
+      per = p;
+      remaining += rem;
+      slots += qty;
+    });
+    if (!per || !slots) return null;
+    var eligible = Math.min(slots, remaining);
+    return { slots: slots, eligible: eligible, points: eligible * per, remaining: remaining, total: total, per: per };
+  }
+
   /* 정산 요약 — 상품 합계 / 배송비 / (회원) 적립금 사용 / 결제 금액 / (회원) 결제완료 시 적립
      (계좌이체·카드결제 같은 라벨 — 결제 수단에 따라 문구가 갈리지 않게 통일) */
-  function settleRowsMarkup(subtotal, quote, st) {
+  function settleRowsMarkup(subtotal, quote, st, lines) {
     var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var use = st ? Number(checkoutUsePoints) || 0 : 0;
     var disc = couponDiscount(subtotal);
@@ -820,11 +849,23 @@
       rows.push('<div class="co-summary__row co-summary__row--earn"><span>결제완료 시 적립' + earnRateTag() + '</span><b id="coEarn">' +
         pts(earnFor(st, use, disc)) + "</b></div>");
     }
+    var bonus = oripaBonusFor(lines);
+    if (bonus && bonus.points > 0) {
+      if (st) {
+        rows.push('<div class="co-summary__row co-summary__row--bonus"><span>🔥 선착순 첫 5구 보너스 <em>(' +
+          bonus.eligible + "구 × " + pts(bonus.per) + ')</em></span><b id="coBonus">+' + pts(bonus.points) + "</b></div>");
+        rows.push('<p class="co-summary__note">입금 확인되면 기본 적립과 따로 더해집니다 · 남은 선착순 ' +
+          bonus.remaining + "구 / " + bonus.total + "구</p>");
+      } else {
+        rows.push('<p class="co-summary__note">🔥 선착순 첫 5구 보너스 ' + pts(bonus.points) +
+          "는 로그인 회원에게 적립됩니다.</p>");
+      }
+    }
     return rows.join("");
   }
 
-  function settleMarkup(subtotal, quote, st) {
-    return '<div class="co-settle" id="coSettle">' + settleRowsMarkup(subtotal, quote, st) + "</div>";
+  function settleMarkup(subtotal, quote, st, lines) {
+    return '<div class="co-settle" id="coSettle">' + settleRowsMarkup(subtotal, quote, st, lines) + "</div>";
   }
 
   /* 통합 박스 안쪽 — 상품 목록 + (회원) 적립금 영역 + 정산 요약
@@ -837,7 +878,7 @@
       pointsSectionMarkup(st) +
       oripaRewardSectionMarkup(lines) +
       '<div id="coCouponSlot"></div>' +
-      settleMarkup(subtotal, quote, st)
+      settleMarkup(subtotal, quote, st, lines)
     );
   }
 
@@ -1518,7 +1559,7 @@
     /* 통합 박스에서 상품 목록·정산 요약만 다시 그립니다.
        적립금 입력칸([전액 사용] 포함)은 그대로 두어 입력값과 이벤트가 살아 있습니다. */
     if ($("coSummaryItems")) $("coSummaryItems").innerHTML = summaryItemsMarkup(lines);
-    if ($("coSettle")) $("coSettle").innerHTML = settleRowsMarkup(sub, quote, pointsOn(currentUser()) ? pointsCalcState() : null);
+    if ($("coSettle")) $("coSettle").innerHTML = settleRowsMarkup(sub, quote, pointsOn(currentUser()) ? pointsCalcState() : null, lines);
     updateCheckoutPoints();
   }
 
@@ -1763,6 +1804,7 @@
     var paid = String(order.status) === "paid" || String(order.status) === "shipped";
     var usedPt = Number(order.used_points) || 0;
     var earnedPt = Number(order.earned_points) || 0;
+    var bonusPt = Number(order.bonus_points) || 0;
 
     $("doneBody").innerHTML =
       '<div class="done">' +
@@ -1806,7 +1848,7 @@
         ? '<p class="done__coupon">🎟️ 쿠폰 할인 - ' + won(order.coupon_discount) + " 적용</p>"
         : "") +
 
-      (usedPt > 0 || earnedPt > 0
+      (usedPt > 0 || earnedPt > 0 || bonusPt > 0
         ? '<div class="done__points">' +
           (usedPt > 0
             ? "<p>적립금 " + pts(usedPt) + " 사용" + (paid ? " (전액 결제)" : " (주문 금액에서 차감)") + "</p>"
@@ -1815,6 +1857,10 @@
             ? (paid
               ? "<p><b>" + pts(earnedPt) + " 적립되었습니다.</b></p>"
               : "<p><b>입금 확인되면 " + pts(earnedPt) + " 적립</b>됩니다.</p>")
+            : "") +
+          (bonusPt > 0
+            ? "<p><b>🔥 선착순 첫 5구 보너스 " + pts(bonusPt) + "도 함께 적립되었습니다.</b> (" +
+              (Number(order.bonus_slots) || 0) + "구)</p>"
             : "") +
           "</div>"
         : "") +
@@ -2218,11 +2264,14 @@
           : "🃏 오리파 꽝 보상 AR 카드 1장") + "</p>"
         : "") +
       trackingMarkup(o) +
-      (Number(o.used_points) > 0 || Number(o.earned_points) > 0
+      (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
         ? '<div class="order-card__points">' +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
+            : "") +
+          (Number(o.bonus_points) > 0
+            ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b></span>"
             : "") +
           "</div>"
         : "") +

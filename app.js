@@ -692,6 +692,7 @@
       (p.nameEn ? '<p class="detail__name-en">' + esc(p.nameEn) + "</p>" : "") +
       '<div class="detail__price"><strong>' + won(p.price) + "</strong><span>/ " + esc(unitWord(p)) + " · KRW</span></div>" +
       "<dl>" + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>" +
+      (isOripa ? bonusBandMarkup() : "") +
       descBlocksMarkup(p.description) +
       (isOripa ? seatSectionMarkup(p) : "") +
     /* 한줄 설명(사장님 입력)은 이 자리에 그대로 표시합니다 — 샘플 note 는 더 이상 쓰지 않습니다 */
@@ -701,6 +702,45 @@
         : buyMarkup(p, isOripa)) +
       "</div></div>"
     );
+  }
+
+  /* ── 오리파 선착순 첫 5구 보너스 띠 ─────────────────────
+     DB(oripa_bonus_programs)의 남은 구간을 그대로 보여 주고, 5구가 모두 나가면 지웁니다.
+     보너스는 회원 적립금으로만 들어가므로 비회원에게는 그 문구를 함께 알려 줍니다. */
+  function bonusBandMarkup() {
+    return '<div class="bonus-band" data-bonus-band hidden></div>';
+  }
+
+  /* 보너스 원자료(상품 행 또는 번호판 응답)를 화면용으로 정리 — 없거나 끝났으면 null */
+  function normalizeBonus(b) {
+    if (!b) return null;
+    var total = Math.max(0, Math.floor(Number(b.total_slots != null ? b.total_slots : b.total) || 0));
+    var per = Math.max(0, Math.floor(Number(b.points_per_slot != null ? b.points_per_slot : b.pointsPerSlot) || 0));
+    var remaining = b.remaining != null
+      ? Math.max(0, Math.floor(Number(b.remaining) || 0))
+      : Math.max(0, total - Math.floor(Number(b.awarded_slots != null ? b.awarded_slots : b.awarded) || 0));
+    if (b.active === false || total <= 0 || per <= 0 || remaining <= 0) return null;
+    return { total: total, per: per, remaining: remaining };
+  }
+
+  function paintBonusBand(raw) {
+    var host = document.querySelector("#modalBody [data-bonus-band]");
+    if (!host) return;
+    var bonus = normalizeBonus(raw);
+    seat.bonus = bonus;
+    if (!bonus) {
+      host.hidden = true;
+      host.innerHTML = "";
+      return;
+    }
+    var member = !!(window.APOStore && APOStore.user && APOStore.user());
+    host.hidden = false;
+    host.innerHTML =
+      '<span class="bonus-band__tag">🔥 선착순</span>' +
+      '<span class="bonus-band__text">첫 <b>' + bonus.total + '구</b> 구매 시 구당 <b>' +
+      bonus.per.toLocaleString("ko-KR") + 'P</b> 보너스</span>' +
+      '<span class="bonus-band__left">남은 <b>' + bonus.remaining + '</b>구 / ' + bonus.total + '구</span>' +
+      (member ? "" : '<span class="bonus-band__note">로그인 회원에게 적립</span>');
   }
 
   /* 수량 스테퍼 (일반 상품 · 번호판이 없는 오리파) */
@@ -843,7 +883,7 @@
   var modalId = "";
 
   function resetSeat() {
-    seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
+    seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null };
   }
 
   /* 장바구니에 담아둔 이 상품의 번호 (서버 상태와 별개로 이 브라우저의 장바구니 기준) */
@@ -1085,7 +1125,18 @@
       '<span class="seat__sum-nums">' + nums + "</span>" +
       '<span class="seat__sum-total">' + (picked.length
         ? '<span class="unit-price">' + seatWon(seat.price) + " × " + picked.length + "</span> · " + seatWon(picked.length * seat.price)
-        : "0구 · " + seatWon(0)) + "</span>";
+        : "0구 · " + seatWon(0)) + "</span>" +
+      (function () {
+        /* 선착순 첫 5구 보너스 — 남은 구간까지만 계산해 보여 줍니다. */
+        var b = seat.bonus;
+        if (!b || !picked.length) return "";
+        var qty = Math.min(picked.length, b.remaining);
+        if (qty <= 0) return "";
+        return '<span class="seat__sum-bonus">🔥 선착순 보너스 <b>+' +
+          (qty * b.per).toLocaleString("ko-KR") + "P</b>" +
+          (qty < picked.length ? ' <em>(' + qty + "구 기준 · 남은 선착순 " + b.remaining + "구)</em>" : "") +
+          "</span>";
+      })();
     box.hidden = false;
 
     /* 장바구니에 이 상품이 담겨 있는지 — 담겨 있으면 0구여도 빼기로 눌러 줄 수 있게 둡니다. */
@@ -1116,6 +1167,8 @@
   /* 번호판 데이터를 화면에 적용 (없으면 기존 수량 스테퍼로 대체) */
   function applyBoard(p, board) {
     resetSeat();
+    /* 번호판을 다시 불린 뒤 기준으로 선착순 보너스 띠도 최신 잔여 구간으로 다시 그립니다. */
+    paintBonusBand((board && board.bonus) || p.bonus || null);
     var loading = document.querySelector("[data-seat-loading]");
     var total = Number(board && board.total_slots) || 0;
     var stepper = document.querySelector("#modalBody .detail__buy .qty");
@@ -1149,6 +1202,7 @@
       open: true,
       inCart: cartSeatMap(p.id),
       sync: false,
+      bonus: seat.bonus || null,
     };
     (board.seats || []).forEach(function (x) {
       if (x && x.n) seat.status[x.n] = x.s || "available";
@@ -1257,6 +1311,8 @@
     modalId = p.id;
     var body = $("modalBody");
     body.innerHTML = detailMarkup(p);
+    /* 상품 행에 실린 선착순 보너스로 먼저 띠를 그리고, 번호판 응답이 오면 그 값으로 새로 고칩니다. */
+    if (p.type === "oripa") paintBonusBand(p.bonus || null);
     var wasHidden = modal.hidden;
     modal.hidden = false;
     body.scrollTop = 0;

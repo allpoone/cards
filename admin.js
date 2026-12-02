@@ -829,11 +829,14 @@
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
 
-      (Number(o.used_points) > 0 || Number(o.earned_points) > 0
+      (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
         ? '<div class="aorder__points">' +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
+            : "") +
+          (Number(o.bonus_points) > 0
+            ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"
             : "") +
           "</div>"
         : "") +
@@ -850,6 +853,55 @@
       '<div class="aorder__actions">' + orderActions(o) + "</div>" +
       "</article>"
     );
+  }
+
+  /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문 전용) ── */
+  var DATE_TABS = { opened: 1, shipped: 1, hidden: 1 };
+  var dateRange = { preset: "all", from: "", to: "" };
+
+  /* 주문 시각(UTC ISO) → 한국 날짜 YYYY-MM-DD */
+  function kstDateKey(v) {
+    if (!v) return "";
+    var d = v instanceof Date ? v : new Date(v);
+    if (isNaN(d.getTime())) return "";
+    return new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  function kstTodayKey() { return kstDateKey(new Date()); }
+  function kstShiftDay(key, days) {
+    var d = new Date(key + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function resetDateRange() {
+    dateRange = { preset: "all", from: "", to: "" };
+  }
+  function syncDateBar() {
+    var bar = $("dateFilter");
+    if (!bar) return;
+    bar.hidden = !DATE_TABS[filter];
+    if (bar.hidden) return;
+    if ($("dateFrom")) $("dateFrom").value = dateRange.from;
+    if ($("dateTo")) $("dateTo").value = dateRange.to;
+    var qs = bar.querySelectorAll(".adate__quick .chip");
+    for (var i = 0; i < qs.length; i++) {
+      qs[i].setAttribute("aria-pressed", qs[i].getAttribute("data-range") === dateRange.preset ? "true" : "false");
+    }
+  }
+  function pickDatePreset(preset) {
+    var today = kstTodayKey();
+    if (preset === "today") dateRange = { preset: preset, from: today, to: today };
+    else if (preset === "7d") dateRange = { preset: preset, from: kstShiftDay(today, -6), to: today };
+    else if (preset === "30d") dateRange = { preset: preset, from: kstShiftDay(today, -29), to: today };
+    else dateRange = { preset: "all", from: "", to: "" };
+    renderOrders();
+  }
+  function inDateRange(o) {
+    if (!dateRange.from && !dateRange.to) return true;
+    var key = kstDateKey(o.created_at);
+    if (!key) return false;
+    if (dateRange.from && key < dateRange.from) return false;
+    if (dateRange.to && key > dateRange.to) return false;
+    return true;
   }
 
   function renderOrders() {
@@ -895,16 +947,34 @@
       if (o.admin_hidden === true) return false;
       return filter === "all" ? true : o.status === filter;
     });
+    var dated = DATE_TABS[filter] && (dateRange.from || dateRange.to);
+    if (dated) list = list.filter(inDateRange);
+
+    syncDateBar();
+    if (DATE_TABS[filter]) {
+      var cntEl = filter === "opened" ? $("cntOpened") : filter === "shipped" ? $("cntShipped") : $("cntHidden");
+      if (cntEl) cntEl.textContent = list.length;
+      var sumEl = $("dateFilterCount");
+      if (sumEl) {
+        sumEl.textContent = dated
+          ? "기간 내 " + list.length + "건 · " + (dateRange.from || "처음") + " ~ " + (dateRange.to || "오늘") + " (주문일 기준, 한국 시간)"
+          : "전체 기간 " + list.length + "건";
+      }
+    }
 
     $("orderList").innerHTML = list.map(orderCard).join("");
     $("orderEmpty").hidden = list.length !== 0;
     if (!list.length && orders.length) {
-      $("orderEmpty").querySelector("p").textContent = filter === "hidden"
-        ? "숨긴 주문이 없습니다."
-        : "이 상태의 주문이 없습니다.";
+      $("orderEmpty").querySelector("p").textContent = dated
+        ? "선택한 기간에 해당 주문이 없습니다."
+        : filter === "hidden"
+          ? "숨긴 주문이 없습니다."
+          : "이 상태의 주문이 없습니다.";
     } else if (!list.length) {
       $("orderEmpty").querySelector("p").textContent = "아직 주문이 없습니다.";
     }
+    var emptyDesc = $("orderEmptyDesc");
+    if (emptyDesc) emptyDesc.hidden = !!dated;
   }
 
   /* ── 주문 상태 변경 · 숨김 처리 ──────────────────────── */
@@ -2814,6 +2884,23 @@
       filter = chip.getAttribute("data-status");
       renderOrders();
     });
+
+    /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ── */
+    $("dateFilter").addEventListener("click", function (e) {
+      var chip = e.target.closest(".adate__quick .chip");
+      if (!chip) return;
+      pickDatePreset(chip.getAttribute("data-range"));
+    });
+    $("dateReset").addEventListener("click", function () { pickDatePreset("all"); });
+    function onManualDate() {
+      var from = $("dateFrom").value || "";
+      var to = $("dateTo").value || "";
+      if (from && to && from > to) { var tmp = from; from = to; to = tmp; }
+      dateRange = { preset: "custom", from: from, to: to };
+      renderOrders();
+    }
+    $("dateFrom").addEventListener("change", onManualDate);
+    $("dateTo").addEventListener("change", onManualDate);
 
     $("refreshBtn").addEventListener("click", function () {
       loadOrders();

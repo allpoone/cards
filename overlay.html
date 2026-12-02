@@ -404,6 +404,40 @@
     text-shadow:0 0 16px rgba(255,214,120,.6), 0 2px 0 rgba(0,0,0,.4);
   }
 
+  /* ── 선착순 첫 5구 보너스 띠 (5구 소진 시 자동 숨김) ── */
+  .promo{
+    display:flex;align-items:center;gap:1.6vw;
+    margin-bottom:1.1vh;padding:1.15vh 2.4vw;
+    border-radius:14px;
+    background:linear-gradient(120deg,rgba(255,138,76,.26),rgba(255,196,81,.16) 55%,rgba(12,14,22,.9));
+    border:1.4px solid rgba(255,170,90,.65);
+    box-shadow:0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1), 0 0 22px rgba(255,150,70,.18);
+    position:relative;overflow:hidden;
+  }
+  .promo[hidden]{display:none;}
+  .promo::after{
+    content:"";position:absolute;top:0;left:-40%;width:35%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.18),transparent);
+    transform:skewX(-14deg);animation:sheen 3.6s ease-in-out infinite;
+  }
+  .promo .p-ico{flex:none;font-size:3.2vh;line-height:1;filter:drop-shadow(0 4px 10px rgba(255,140,60,.45));}
+  .promo .p-txt{flex:1 1 auto;min-width:0;word-break:keep-all;}
+  .promo .p-l1{
+    font-size:1.75vh;font-weight:800;color:rgba(255,244,226,.82);
+    letter-spacing:-0.01em;line-height:1.2;
+  }
+  .promo .p-l2{
+    font-size:2.55vh;font-weight:900;letter-spacing:-0.03em;line-height:1.12;
+    color:#fff4e2;text-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 16px rgba(255,180,90,.45);
+  }
+  .promo .p-l2 em{font-style:normal;color:#ffd77a;-webkit-text-fill-color:#ffd77a;}
+  .promo .p-left{
+    flex:none;padding:.5vh 1.2vw;border-radius:999px;
+    border:1px solid rgba(255,214,140,.6);background:rgba(0,0,0,.32);
+    font-size:1.85vh;font-weight:900;color:#ffe9cf;font-variant-numeric:tabular-nums;
+  }
+  .promo .p-left b{color:#fff6e2;}
+
   .corner-url{
     position:fixed;right:4vw;bottom:9.2vh;
     font-size:1.5vh;font-weight:700;color:rgba(255,255,255,.38);
@@ -489,6 +523,14 @@
     </header>
 
     <footer>
+      <div class="promo" id="bonusBand" hidden>
+        <span class="p-ico">🔥</span>
+        <div class="p-txt">
+          <div class="p-l1" id="bonusL1">선착순 첫 5구 한정</div>
+          <div class="p-l2" id="bonusL2">구당 <em>3,000P</em> 보너스</div>
+        </div>
+        <span class="p-left">남은 <b id="bonusLeft">5</b> / <b id="bonusTotal">5</b>구</span>
+      </div>
       <div class="banner">
         <span class="ico">🎟️</span>
         <div class="txt">
@@ -543,7 +585,12 @@
     queue: document.getElementById("queue"),
     qList: document.getElementById("qList"),
     qEmpty: document.getElementById("qEmpty"),
-    qCount: document.getElementById("qCount")
+    qCount: document.getElementById("qCount"),
+    bonusBand: document.getElementById("bonusBand"),
+    bonusL1: document.getElementById("bonusL1"),
+    bonusL2: document.getElementById("bonusL2"),
+    bonusLeft: document.getElementById("bonusLeft"),
+    bonusTotal: document.getElementById("bonusTotal")
   };
 
   /* 주소는 어떤 해상도에서도 잘리지 않도록 폭에 맞춰 글자 크기를 줄입니다. */
@@ -758,6 +805,27 @@
     el.liveTxt.textContent = ok ? "실시간" : "연결 중";
   }
 
+  /* 선착순 첫 5구 보너스 띠 — 남은 구간을 실시간으로 채우고, 5구가 다 나가면 숨깁니다. */
+  function paintBonus(b) {
+    if (!el.bonusBand) return;
+    var total = Math.floor(Number(b && b.total_slots) || 0);
+    var per = Math.floor(Number(b && b.points_per_slot) || 0);
+    var remaining = b && b.remaining != null
+      ? Math.max(0, Math.floor(Number(b.remaining) || 0))
+      : Math.max(0, total - Math.floor(Number(b && b.awarded_slots) || 0));
+    if (!b || b.active === false || total <= 0 || per <= 0 || remaining <= 0) {
+      el.bonusBand.hidden = true;
+      return;
+    }
+    el.bonusBand.hidden = false;
+    if (el.bonusL1) setText(el.bonusL1, "선착순 첫 " + total + "구 한정");
+    if (el.bonusL2) {
+      el.bonusL2.innerHTML = "구당 <em>" + per.toLocaleString("ko-KR") + "P</em> 보너스";
+    }
+    setText(el.bonusLeft, remaining);
+    setText(el.bonusTotal, total);
+  }
+
   function refresh() {
     if (state.busy) return;
     state.busy = true;
@@ -780,6 +848,7 @@
     }).then(function (board) {
       var b = Array.isArray(board) ? board[0] : board;
       if (!b || typeof b !== "object") throw new Error("empty board");
+      paintBonus(b.bonus);
       var total = Number(b.total_slots);
       var avail = Number(b.available);
       if (isFinite(avail)) {
@@ -809,6 +878,7 @@
   if (state.demo) {
     // ?preview=1&demo=1 — 실제 주문 없이 대기열 미리보기용
     var nowMs = Date.now();
+    paintBonus({ active: true, total_slots: 5, points_per_slot: 3000, remaining: 3 });
     renderQueue([
       { name: "김*수", qty: 2, seats: [7, 25], status: "paid", created_at: new Date(nowMs - 2 * 60 * 1000).toISOString(), paid_at: new Date(nowMs - 95 * 1000).toISOString() },
       { name: "이*", qty: 1, seats: [14], status: "paid", created_at: new Date(nowMs - 6 * 60 * 1000).toISOString(), paid_at: new Date(nowMs - 4 * 60 * 1000).toISOString() },

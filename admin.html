@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612030629" />
-<link rel="stylesheet" href="admin.css?v=202612030629" />
+<link rel="stylesheet" href="styles.css?v=202612030809" />
+<link rel="stylesheet" href="admin.css?v=202612030809" />
 </head>
 <body class="admin-body">
 
@@ -143,12 +143,32 @@
             <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
             <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
             <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
-            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
             <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
             <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
+            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
             <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
             <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
           </div>
+        </div>
+
+        <!-- 개봉완료 · 발송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
+        <div class="adate" id="dateFilter" hidden>
+          <div class="adate__row">
+            <span class="adate__label">기간</span>
+            <div class="adate__quick" role="group" aria-label="기간 빠른 선택">
+              <button class="chip chip--sm" type="button" data-range="all" aria-pressed="true">전체</button>
+              <button class="chip chip--sm" type="button" data-range="today" aria-pressed="false">오늘</button>
+              <button class="chip chip--sm" type="button" data-range="7d" aria-pressed="false">7일</button>
+              <button class="chip chip--sm" type="button" data-range="30d" aria-pressed="false">30일</button>
+            </div>
+          </div>
+          <div class="adate__row adate__row--dates">
+            <input class="adate__input" type="date" id="dateFrom" aria-label="시작일" />
+            <span class="adate__tilde" aria-hidden="true">~</span>
+            <input class="adate__input" type="date" id="dateTo" aria-label="종료일" />
+            <button class="btn btn--ghost btn--sm adate__reset" type="button" id="dateReset">초기화</button>
+          </div>
+          <p class="adate__sum" id="dateFilterCount"></p>
         </div>
 
         <div class="aorder-list" id="orderList"></div>
@@ -478,8 +498,8 @@
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612030629"></script>
-<script src="store.js?v=202612030629"></script>
-<script src="admin.js?v=202612030629"></script>
+<script src="cards.js?v=202612030809"></script>
+<script src="store.js?v=202612030809"></script>
+<script src="admin.js?v=202612030809"></script>
 </body>
 </html>
