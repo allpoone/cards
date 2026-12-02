@@ -17,9 +17,71 @@
   };
 
   var TYPE = { box: "미개봉 박스", oripa: "오리파", etc: "기타" };
-  TYPE.single = "기타";   // 예전 분류 호환
   var GAME = { pokemon: "포켓몬", onepiece: "원피스", other: "기타" };
   var EDITION = { "": "해당없음", KR: "한판(KR)", JP: "일판(JP)", EN: "영판(EN)" };
+
+  /* 회원등급 5단계 (카드결제 적립률은 등급별로 다릅니다) */
+  var GRADES = [
+    { key: "bronze", label: "브론즈" },
+    { key: "silver", label: "실버" },
+    { key: "gold", label: "골드" },
+    { key: "diamond", label: "다이아" },
+    { key: "red_diamond", label: "레드다이아" },
+  ];
+  var GRADE_LABEL = { bronze: "브론즈", silver: "실버", gold: "골드", diamond: "다이아", red_diamond: "레드다이아" };
+
+  function gradeText(key) { return GRADE_LABEL[key] || "브론즈"; }
+
+  /* 1,000,000 처럼 천 단위 쉰표 — 입력칸은 숫자만 받고 화면에는 쉼표를 보여 줍니다.
+     맨 앞의 -(마이너스)는 적립금 차감처럼 음수 금액에 쓰기 위해 남겨 둡니다. */
+  function commaNum(v) {
+    var raw = String(v == null ? "" : v);
+    var neg = /^\s*-/.test(raw);
+    var d = raw.replace(/[^0-9]/g, "");
+    if (d === "") return neg ? "-" : "";
+    return (neg ? "-" : "") + String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* 화면의 쉼표·문자 섞인 금액 문자열에서 숫자만 뽑습니다. */
+  function commaValue(v) {
+    var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+    return d === "" ? 0 : Number(d);
+  }
+
+  /* [data-comma] 입력칸을 치는 동안에도 바로 쉼표를 붙입니다(카트 위치 유지). */
+  function formatCommaInput(el) {
+    if (!el || !el.value) return;
+    var before = el.value;
+    var caret = el.selectionStart == null ? before.length : el.selectionStart;
+    var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
+    var next = commaNum(before);
+    if (next === before) return;
+    el.value = next;
+    var pos = 0;
+    var seen = 0;
+    while (pos < next.length && seen < digitsBefore) {
+      if (/[0-9]/.test(next.charAt(pos))) seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* 입력칸이 아니면 무시 */ }
+  }
+
+  /* [회원 수정] 폼 안내문 */
+  var MEMBER_EDIT_HINT = "아이디를 바꾸면 그 회원은 새 아이디로 로그인해야 합니다(비밀번호는 그대로). 닉네임을 비우면 닉네임이 지워집니다.";
+  var MEMBER_EDIT_HINT_EMAIL = "카카오·이메일로 로그인하는 계정은 아이디를 바꿀 수 없습니다. 이름·닉네임·번호·등급만 고칠 수 있습니다.";
+
+  function gradeOptions(selected) {
+    var sel = GRADE_LABEL[selected] ? selected : "bronze";
+    return GRADES.map(function (g) {
+      return '<option value="' + g.key + '"' + (g.key === sel ? " selected" : "") + ">" + g.label + "</option>";
+    }).join("");
+  }
+
+  function gradeBadge(key) {
+    if (!GRADE_LABEL[key]) return "";
+    return '<span class="grade-badge" data-grade="' + esc(key) + '">' +
+      '<i aria-hidden="true">◆</i>' + esc(gradeText(key)) + "</span>";
+  }
 
   function options(defs, selected) {
     return Object.keys(defs).map(function (k) {
@@ -32,6 +94,255 @@
   var filter = "all";
   var busy = false;
 
+  /* ── 사장님 페이지 탭 ─────────────────────────────────── */
+  var adminTab = "orders";
+  var TAB_KEYS = ["orders", "products", "members", "manage", "events"];
+
+  function renderTabs() {
+    var tabs = document.querySelectorAll("[data-admin-tab]");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].setAttribute("aria-selected", tabs[i].getAttribute("data-admin-tab") === adminTab ? "true" : "false");
+    }
+    var panes = document.querySelectorAll("[data-admin-pane]");
+    for (var j = 0; j < panes.length; j++) {
+      panes[j].hidden = panes[j].getAttribute("data-admin-pane") !== adminTab;
+    }
+  }
+
+  function setAdminTab(key) {
+    adminTab = TAB_KEYS.indexOf(key) >= 0 ? key : "orders";
+    renderTabs();
+    if (adminTab === "orders") loadOrders();
+    else if (adminTab === "products") renderProducts();
+    else if (adminTab === "members") loadMembers();
+    else if (adminTab === "manage") {
+      renderSettings();
+      loadManage();
+    }
+    else if (adminTab === "events") loadEvents();
+  }
+
+  /* ── 상세 설명 블록 에디터 (products.description 에 문자열로 저장) ── */
+  var DESC_TAG = "APO_BLOCKS_V1::";
+
+  function parseDescBlocks(raw) {
+    var s = String(raw == null ? "" : raw);
+    if (s.indexOf(DESC_TAG) !== 0) {
+      return s.trim() ? [{ type: "text", text: s }] : [];
+    }
+    try {
+      var arr = JSON.parse(s.slice(DESC_TAG.length));
+      if (!Array.isArray(arr)) return [];
+      return arr.map(function (b) {
+        if (!b) return null;
+        if (b.type === "photo") return { type: "photo", url: String(b.url || "") };
+        return { type: "text", text: String(b.text || "") };
+      }).filter(Boolean);
+    } catch (e) {
+      return [{ type: "text", text: s }];
+    }
+  }
+
+  function serializeDescBlocks(scope) {
+    var host = scope ? scope.querySelector("[data-desc-editor]") : null;
+    if (!host) return undefined; /* 편집기가 없으면 기존 값을 그대로 둡니다 */
+    var blocks = [];
+    var nodes = host.querySelectorAll("[data-block]");
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute("data-block") === "photo") {
+        var u = nodes[i].querySelector("[data-block-url]");
+        var url = String(u ? u.value : "").trim();
+        if (url) blocks.push({ type: "photo", url: url });
+      } else {
+        var t = nodes[i].querySelector("[data-block-text]");
+        var txt = String(t ? t.value : "").trim();
+        if (txt) blocks.push({ type: "text", text: txt });
+      }
+    }
+    return blocks.length ? DESC_TAG + JSON.stringify(blocks) : "";
+  }
+
+  function descTools() {
+    return (
+      '<div class="desc-block__tools">' +
+      '<button class="btn btn--text btn--xs" type="button" data-desc-move="-1">▲ 위로</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-desc-move="1">▼ 아래로</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-desc-del>삭제</button>' +
+      "</div>"
+    );
+  }
+
+  function descBlockMarkup(block) {
+    if (block && block.type === "photo") {
+      var url = String(block.url || "");
+      return (
+        '<div class="desc-block" data-block="photo">' +
+        '<div class="desc-block__photo">' +
+        (url ? '<img src="' + esc(url) + '" alt="" />' : '<span class="desc-block__empty">아래에서 사진을 골라 주세요</span>') +
+        "</div>" +
+        '<div class="desc-block__pick">' +
+        '<button class="btn btn--ghost btn--xs" type="button" data-block-pick>사진 선택</button>' +
+        '<input type="file" accept="image/*" data-block-file hidden />' +
+        '<input type="text" data-block-url maxlength="500" placeholder="사진 주소 (사진을 고르면 자동 입력)" value="' + esc(url) + '" />' +
+        "</div>" +
+        descTools() +
+        "</div>"
+      );
+    }
+    return (
+      '<div class="desc-block" data-block="text">' +
+      '<textarea data-block-text maxlength="2000" rows="3" placeholder="설명 문단을 입력해 주세요">' +
+      esc((block && block.text) || "") +
+      "</textarea>" +
+      descTools() +
+      "</div>"
+    );
+  }
+
+  function descEditorMarkup(description) {
+    var blocks = parseDescBlocks(description);
+    return (
+      '<div class="pf pf--wide desc-editor" data-desc-editor>' +
+      "<span>상세 설명 <em>(글 · 사진 블록 — 손님 상세 화면에 순서대로 보입니다)</em></span>" +
+      '<div class="desc-editor__blocks" data-desc-blocks>' +
+      (blocks.length
+        ? blocks.map(descBlockMarkup).join("")
+        : '<p class="desc-editor__empty" data-desc-empty>블록이 없습니다. [+ 글 추가] 또는 [+ 사진 추가]로 설명을 만들어 주세요.</p>') +
+      "</div>" +
+      '<div class="desc-editor__actions">' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-desc-add="text">+ 글 추가</button>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-desc-add="photo">+ 사진 추가</button>' +
+      "</div>" +
+      "</div>"
+    );
+  }
+
+  function refreshDescEmpty(editor) {
+    if (!editor) return;
+    var box = editor.querySelector("[data-desc-blocks]");
+    var empty = editor.querySelector("[data-desc-empty]");
+    if (!box || !empty) return;
+    empty.hidden = box.querySelectorAll("[data-block]").length > 0;
+  }
+
+  function addDescBlock(editor, type) {
+    if (!editor) return;
+    var box = editor.querySelector("[data-desc-blocks]");
+    if (!box) return;
+    var wrap = document.createElement("div");
+    wrap.innerHTML = descBlockMarkup(type === "photo" ? { type: "photo", url: "" } : { type: "text", text: "" });
+    var node = wrap.firstChild;
+    box.appendChild(node);
+    refreshDescEmpty(editor);
+    var focusEl = node.querySelector(type === "photo" ? "[data-block-pick]" : "[data-block-text]");
+    if (type === "photo" && focusEl) focusEl.click();
+    else if (focusEl) focusEl.focus();
+  }
+
+  function moveDescBlock(editor, block, dir) {
+    if (!editor || !block || !dir) return;
+    var parent = editor.querySelector("[data-desc-blocks]");
+    if (!parent) return;
+    if (dir < 0 && block.previousElementSibling) parent.insertBefore(block, block.previousElementSibling);
+    if (dir > 0 && block.nextElementSibling) parent.insertBefore(block.nextElementSibling, block);
+  }
+
+  function renderDescPhotoPreview(block) {
+    if (!block) return;
+    var urlInput = block.querySelector("[data-block-url]");
+    var url = String(urlInput ? urlInput.value : "").trim();
+    var pic = block.querySelector(".desc-block__photo");
+    if (pic) {
+      pic.innerHTML = url
+        ? '<img src="' + esc(url) + '" alt="" />'
+        : '<span class="desc-block__empty">아래에서 사진을 골라 주세요</span>';
+    }
+  }
+
+  function uploadDescPhoto(fileInput) {
+    var s = window.APOStore;
+    var block = fileInput.closest("[data-block]");
+    if (!s || !s.uploadProductImage || !block || !fileInput.files || !fileInput.files[0]) return;
+    var file = fileInput.files[0];
+    var prow = fileInput.closest(".prow");
+    var idHint = prow ? prow.getAttribute("data-id") : "new";
+    var urlInput = block.querySelector("[data-block-url]");
+    var pickBtn = block.querySelector("[data-block-pick]");
+    if (pickBtn) { pickBtn.disabled = true; pickBtn.textContent = "올리는 중…"; }
+
+    s.uploadProductImage(file, idHint)
+      .then(function (res) {
+        if (pickBtn) { pickBtn.disabled = false; pickBtn.textContent = "사진 선택"; }
+        if (urlInput) urlInput.value = res.url;
+        renderDescPhotoPreview(block);
+        if (res.warning) toast(res.warning, "warn");
+        else toast("사진을 올렸습니다. [저장]을 누르면 상품에 적용됩니다.", "ok");
+      })
+      .catch(function (err) {
+        if (pickBtn) { pickBtn.disabled = false; pickBtn.textContent = "사진 선택"; }
+        toast((err && err.message) || "사진을 올리지 못했습니다.", "warn");
+      });
+  }
+
+  /* 오리파 총 구수 · 번호판 현황 */
+  function oripaBoxMarkup(p) {
+    var total = Number(p.totalSlots) || 0;
+    var show = p.type === "oripa";
+    return (
+      '<div class="pf pf--wide oripa-box" data-oripa-box' + (show ? "" : " hidden") + '>' +
+      '<p class="oripa-box__title">오리파 번호판</p>' +
+      '<div class="oripa-box__row">' +
+      '<label class="pf"><span>총 구수 (1~N번)</span>' +
+      '<input type="number" inputmode="numeric" min="1" max="500" data-field="total_slots" value="' +
+      (total > 0 ? total : "") + '" placeholder="예: 100" /></label>' +
+      '<p class="oripa-box__status" data-seat-status>총 구수를 입력하고 [저장]하면 1~N번 번호판이 만들어집니다. (이미 팔린·입금대기 번호는 유지)</p>' +
+      "</div>" +
+      '<div class="oripa-seats" data-seat-map hidden></div>' +
+      "</div>"
+    );
+  }
+
+  /* 번호판 현황(읽기 전용 그리드) */
+  function loadSeatMap(scope, id) {
+    var s = window.APOStore;
+    if (!s || !s.getOripaBoard || !scope || !id) return;
+    var statusEl = scope.querySelector("[data-seat-status]");
+    var mapEl = scope.querySelector("[data-seat-map]");
+    s.getOripaBoard(id).then(function (b) {
+      if (!mapEl) return;
+      if (!b || !b.ready) {
+        mapEl.hidden = true;
+        if (statusEl) statusEl.textContent = "아직 번호판이 없습니다. 총 구수를 입력하고 [저장]하면 1~N번이 만들어집니다.";
+        return;
+      }
+      var pick = {};
+      var c = { available: 0, held: 0, sold: 0 };
+      (b.seats || []).forEach(function (x) {
+        pick[x.n] = x.s || "available";
+        if (c[x.s] == null) c[x.s] = 0;
+        c[x.s]++;
+      });
+      var html = "";
+      var total = Number(b.total_slots) || 0;
+      for (var n = 1; n <= total; n++) {
+        html += '<span data-s="' + (pick[n] || "available") + '">' + n + "</span>";
+      }
+      mapEl.innerHTML = html || '<span class="oripa-seats__empty">번호판이 비어 있습니다.</span>';
+      /* 51구 이상은 미리보기가 길어지지 않게 접어서(스크롤) 보여줍니다. */
+      mapEl.classList.toggle("is-scroll", total > 50);
+      mapEl.hidden = false;
+      if (statusEl) {
+        statusEl.textContent = "총 " + total + "구 · 판매가능 " + (c.available || 0) +
+          " · 입금대기 " + (c.held || 0) + " · 팔린 번호 " + (c.sold || 0);
+      }
+    });
+  }
+
+  function toggleOripaBox(scope, isOripa) {
+    var box = scope ? scope.querySelector("[data-oripa-box]") : null;
+    if (box) box.hidden = !isOripa;
+  }
+
   /* ── 유틸 ─────────────────────────────────────────────── */
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -43,8 +354,67 @@
     return "₩" + (Number(n) || 0).toLocaleString("ko-KR");
   }
 
+  function pts(n) {
+    return (Number(n) || 0).toLocaleString("ko-KR") + "P";
+  }
+
   function digits(s) {
     return String(s == null ? "" : s).replace(/[^0-9]/g, "");
+  }
+
+  /* 적립률(%) 표기 — 2 / 2.5 / 3.25 */
+  function rateText(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return "0";
+    return String(Math.round(n * 100) / 100);
+  }
+
+  /* 상점 기본 적립률 (새 상품 폼 기본값) */
+  function shopRateText() {
+    var s = window.APOStore;
+    var r = s && s.pointRate ? Number(s.pointRate()) : 2;
+    return isFinite(r) && r >= 0 ? rateText(r) : "2";
+  }
+
+  /* 적립금 지급 ON/OFF — 상품마다 따로 정하던 적립률(%) 칸은 없앴습니다.
+     적립률은 언제나 [회원 관리] 탭의 기본 적립률(계좌이체 · 카드결제 등급별)만 따릅니다. */
+  function earnFieldMarkup(boxAttr, on) {
+    var checked = on !== false;
+    return (
+      '<div class="pf pf--wide"><span>적립금 지급 <em>(ON/OFF)</em></span>' +
+      '<div class="pf__check">' +
+      '<label class="pf__earn"><input type="checkbox" ' + (checked ? "checked " : "") + boxAttr + " />" +
+      " <span>이 상품을 살 때 적립금을 지급합니다</span></label>" +
+      "</div>" +
+      '<p class="pf__note">적립률은 [회원 관리] 탭의 기본 적립률(계좌이체 · 카드결제 등급별)을 따릅니다.</p>' +
+      "</div>"
+    );
+  }
+
+  /* 이 기능이 지금 DB에서 쓸 수 있는지 (테스트 모드에서는 항상 가능) */
+  function dbFeature(name) {
+    var s = window.APOStore;
+    if (!s) return false;
+    if (s.isDemo()) return true;
+    if (!s.dbHas) return false;
+    return !!s.dbHas(name);
+  }
+
+  /* 숨김(비공개) 체크박스 — 숨김 칸이 없는 DB(패치 전)에서는 잠금 + 안내 */
+  function hiddenFieldMarkup(attr, on) {
+    var ready = dbFeature("hidden");
+    return (
+      '<div class="pf pf--wide"><span>공개 설정</span>' +
+      '<div class="pf__check">' +
+      '<label class="pf__earn"><input type="checkbox" ' + (on ? "checked " : "") + attr +
+      (ready ? "" : " disabled") + " />" +
+      " <span>손님 화면에서 숨기기 (비공개)</span></label>" +
+      "</div>" +
+      (ready
+        ? '<p class="pf__note">체크하면 손님 사이트 목록·검색·장바구니에서 빠집니다. 이 목록에서는 계속 보입니다.</p>'
+        : '<p class="pf__note">숨김 기능은 SQL 패치(supabase-patch-product-rate.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
+      "</div>"
+    );
   }
 
   function phoneText(v) {
@@ -112,6 +482,8 @@
   }
 
   function showApp(user) {
+    var loading = $("adminLoading");
+    if (loading) loading.hidden = true;
     $("adminLock").hidden = true;
     $("adminApp").hidden = false;
     var out = $("logoutBtn");
@@ -124,6 +496,8 @@
   }
 
   function showLock(message) {
+    var loading = $("adminLoading");
+    if (loading) loading.hidden = true;
     $("adminApp").hidden = true;
     $("adminLock").hidden = false;
     $("logoutBtn").hidden = true;
@@ -265,22 +639,64 @@
 
   function orderActions(o) {
     var no = esc(o.order_no);
+    var card = o.payment_method === "card";
+    /* 숨긴 주문 탭: 다시 보이기 (숨김 해제) */
+    var unhide = o.admin_hidden === true
+      ? '<button class="btn btn--gold btn--xs" type="button" data-act="unhide" data-no="' + no + '">다시 보이기</button>'
+      : "";
+    /* 카드결제 주문은 페이앱 취소가 먼저다 (취소되면 웹훅이 재고·적립금을 되돌립니다) */
+    if (card && o.status !== "cancelled" && o.status !== "shipped") {
+      return (
+        '<button class="btn btn--danger btn--xs" type="button" data-card-cancel="' + no + '">카드결제 취소·환불</button>' +
+        (o.status === "paid"
+          ? '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>'
+          : '<span class="aorder__done">카드 결제 대기</span>')
+      );
+    }
+    /* 실수로 잘못 누르지 않도록 위험한 [취소]는 왼쪽, 주 액션은 오른쪽 끝에 둡니다. */
     if (o.status === "pending_payment") {
       return (
-        '<button class="btn btn--gold btn--xs" type="button" data-act="paid" data-no="' + no + '">입금확인 완료</button>' +
-        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">미입금 취소(재고복구)</button>'
+        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">미입금 취소(재고복구)</button>' +
+        '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="paid" data-no="' + no + '">입금확인 완료</button>'
       );
     }
     if (o.status === "paid") {
       return (
-        '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>' +
-        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>'
+        '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>' +
+        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>'
       );
     }
     if (o.status === "shipped") {
-      return '<span class="aorder__done">발송 처리 완료</span>';
+      return (
+        unhide +
+        '<span class="aorder__done">발송 처리 완료</span>' +
+        '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">송장 수정</button>' +
+        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>'
+      );
     }
-    return '<span class="aorder__done">취소된 주문 — 재고 복구됨</span>';
+    return (
+      unhide +
+      '<button class="btn btn--ghost btn--xs" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>' +
+      '<button class="btn btn--danger btn--xs aorder__primary" type="button" data-del-order="' + no + '">완전 삭제</button>'
+    );
+  }
+
+  /* 카드결제 표시 + 매출전표 링크 (계좌이체 주문에는 아무 것도 안 보임) */
+  function cardBadge(o) {
+    if (o.payment_method !== "card") return "";
+    var payName = { 1: "신용카드", 15: "카카오페이", 16: "네이버페이", 25: "토스페이" }[Number(o.payapp_pay_type)] || "카드";
+    return '<p class="aorder__card">💳 ' + esc(payName) +
+      (o.payapp_mul_no ? ' · 요청번호 ' + esc(String(o.payapp_mul_no)) : "") +
+      (o.payapp_csturl
+        ? ' <a href="' + esc(o.payapp_csturl) + '" target="_blank" rel="noopener noreferrer">매출전표</a>'
+        : "") +
+      "</p>";
+  }
+
+  function seatTagOf(it) {
+    var v = it && (it.seat_numbers || it.seats);
+    if (!Array.isArray(v) || !v.length) return "";
+    return "(" + v.map(function (n) { return "#" + Number(n); }).join(", ") + ")";
   }
 
   function orderCard(o) {
@@ -298,15 +714,47 @@
       '<span class="aorder__time">' + esc(stamp(o.created_at)) + "</span>" +
       "</div>" +
       statusPill(o.status) +
+      (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서만 숨겨진 주문">숨김</span>' : "") +
       "</header>" +
 
       '<ul class="aorder__items">' +
       (o.items || []).map(function (it) {
-        return "<li><span>" + esc(it.product_name) + ' <em>×' + it.qty + "</em></span><b>" + won(it.line_total) + "</b></li>";
+        var tag = seatTagOf(it);
+        return "<li><span>" + esc(it.product_name) +
+          (tag ? ' <em class="seat-nums">' + esc(tag) + "</em>" : "") +
+          ' <em>×' + it.qty + "</em></span><b>" + won(it.line_total) + "</b></li>";
       }).join("") +
       "</ul>" +
 
-      '<div class="aorder__total"><span>총 입금액</span><strong>' + won(o.total_amount) + "</strong></div>" +
+      '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
+      cardBadge(o) +
+
+      (Number(o.shipping_fee) > 0
+        ? '<p class="aorder__ship">상품 <b>' +
+          won(Number(o.subtotal_amount) || (Number(o.total_amount) - Number(o.shipping_fee))) +
+          " + 배송비 <b>" + won(o.shipping_fee) + "</b>" +
+          (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 적립금 환급</em>' : "") + "</p>"
+        : "") +
+
+      (Number(o.coupon_discount) > 0
+        ? '<p class="aorder__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b>" +
+          (o.coupon_id ? " · " + esc(o.coupon_id === "second_order_5000" ? "5,000원 쿠폰" : "첫 주문 1만 원 쿠폰") : "") +
+          "</p>"
+        : "") +
+
+      (o.status === "shipped" && (o.shipping_company || o.tracking_no)
+        ? '<p class="aorder__track">택배 ' + (o.shipping_company ? esc(o.shipping_company) : "-") +
+          " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
+        : "") +
+
+      (Number(o.used_points) > 0 || Number(o.earned_points) > 0
+        ? '<div class="aorder__points">' +
+          (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
+          (Number(o.earned_points) > 0
+            ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
+            : "") +
+          "</div>"
+        : "") +
 
       '<dl class="aorder__info">' +
       "<dt>주문자</dt><dd>" + esc(o.customer_name) + " " + depositLine + "</dd>" +
@@ -321,22 +769,34 @@
   }
 
   function renderOrders() {
+    /* 매출 요약은 숨긴 주문까지 전체 주문 기준 — 숨긴 발송완료 매출도 빠지지 않습니다. */
     var counts = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
+    var sums = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
+    var hiddenCounts = { pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
     var revenue = 0;
     orders.forEach(function (o) {
-      if (counts[o.status] != null) counts[o.status]++;
+      if (counts[o.status] != null) {
+        sums[o.status] += Number(o.total_amount) || 0;
+        if (o.admin_hidden === true) hiddenCounts[o.status]++;
+        else counts[o.status]++;
+      }
       if (o.status === "paid" || o.status === "shipped") revenue += Number(o.total_amount) || 0;
     });
+    var hiddenTotal = hiddenCounts.pending_payment + hiddenCounts.paid + hiddenCounts.shipped + hiddenCounts.cancelled;
 
     $("statPending").textContent = counts.pending_payment;
     $("statPaid").textContent = counts.paid;
     $("statShipped").textContent = counts.shipped;
     $("statRevenue").textContent = won(revenue);
-    $("cntAll").textContent = orders.length;
+    if ($("statPendingAmt")) $("statPendingAmt").textContent = won(sums.pending_payment);
+    if ($("statPaidAmt")) $("statPaidAmt").textContent = won(sums.paid);
+    if ($("statShippedAmt")) $("statShippedAmt").textContent = won(sums.shipped);
+    $("cntAll").textContent = counts.pending_payment + counts.paid + counts.shipped + counts.cancelled;
     $("cntPending").textContent = counts.pending_payment;
     $("cntPaid").textContent = counts.paid;
     $("cntShipped").textContent = counts.shipped;
     $("cntCancelled").textContent = counts.cancelled;
+    if ($("cntHidden")) $("cntHidden").textContent = hiddenTotal;
 
     var chips = document.querySelectorAll("#orderFilter .chip");
     for (var i = 0; i < chips.length; i++) {
@@ -344,28 +804,196 @@
     }
 
     var list = orders.filter(function (o) {
+      if (filter === "hidden") return o.admin_hidden === true;
+      if (o.admin_hidden === true) return false;
       return filter === "all" ? true : o.status === filter;
     });
 
     $("orderList").innerHTML = list.map(orderCard).join("");
     $("orderEmpty").hidden = list.length !== 0;
     if (!list.length && orders.length) {
-      $("orderEmpty").querySelector("p").textContent = "이 상태의 주문이 없습니다.";
+      $("orderEmpty").querySelector("p").textContent = filter === "hidden"
+        ? "숨긴 주문이 없습니다."
+        : "이 상태의 주문이 없습니다.";
     } else if (!list.length) {
       $("orderEmpty").querySelector("p").textContent = "아직 주문이 없습니다.";
     }
   }
 
-  /* ── 주문 상태 변경 ───────────────────────────────────── */
+  /* ── 주문 상태 변경 · 숨김 처리 ──────────────────────── */
+  /* 취소 주문은 삭제, 취소·발송완료 주문은 목록에서만 숨김 */
+  function askDeleteOrder(orderNo) {
+    var s = window.APOStore;
+    if (!s || !s.deleteOrder) {
+      toast("주문 정리를 사용할 수 없습니다.", "warn");
+      return;
+    }
+    var ask = "취소된 주문을 완전히 삭제할까요?\n삭제하면 되돌릴 수 없고, 주문 안의 상품 기록도 사라지며 손님의 주문 내역에서도 지워집니다.";
+    if (!window.confirm(orderNo + "\n\n" + ask)) return;
+
+    s.deleteOrder(orderNo).then(function (res) {
+      var action = (res && res.action) || "deleted";
+      toast(orderNo + " · " + (action === "hidden" ? "주문 목록에서 숨겼습니다." : "주문을 삭제했습니다."), "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      toast((err && err.message) || "주문을 정리하지 못했습니다.", "warn");
+    });
+  }
+
+  /* ── 카드결제 취소 (페이앱 paycancel) ────────────────── */
+  function askCardCancel(orderNo) {
+    var s = window.APOStore;
+    if (!s || !s.payappCancel) {
+      toast("카드결제 취소를 사용할 수 없습니다.", "warn");
+      return;
+    }
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    var paid = target && target.status === "paid";
+    var ask = paid
+      ? "카드 결제를 취소하고 환불할까요?\n승인 취소 후 카드사 기준 3~5영업일 안에 취소가 반영됩니다. 주문은 취소로 바뀌고 재고·적립금은 자동으로 되돌아갑니다."
+      : "아직 결제되지 않은 카드 요청을 취소할까요?\n주문이 취소되고 재고가 복구됩니다.";
+    if (!window.confirm(orderNo + "\n\n" + ask)) return;
+
+    toast(orderNo + " · 카드결제를 취소하는 중…");
+    s.payappCancel(orderNo, paid ? "관리자 카드결제 취소" : "미결제 요청 취소")
+      .then(function () {
+        toast(orderNo + " · 페이앱 취소를 접수했습니다. 잠시 후 상태가 바뀝니다.", "ok");
+        setTimeout(function () { loadOrders(); }, 2500);
+      })
+      .catch(function (err) {
+        toast((err && err.message) || "카드결제 취소에 실패했습니다.", "warn");
+      });
+  }
+
+  function toggleOrderHidden(orderNo, hidden) {
+    var s = window.APOStore;
+    if (!s || !s.setOrderHidden) {
+      toast("주문 숨기기를 사용할 수 없습니다.", "warn");
+      return;
+    }
+    var ask = hidden
+      ? "사장님 주문 목록에서만 숨길까요?\n(손님의 주문 내역에는 그대로 남습니다.)"
+      : "숨김을 해제해 다시 보이게 할까요?";
+    if (!window.confirm(orderNo + "\n\n" + ask)) return;
+
+    s.setOrderHidden(orderNo, hidden).then(function () {
+      toast(orderNo + " · " + (hidden ? "주문 목록에서 숨겼습니다." : "다시 보이게 했습니다."), "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      toast((err && err.message) || "주문을 처리하지 못했습니다.", "warn");
+    });
+  }
+
+  /* ── 발송완료: 택배사 · 송장번호 입력 창 ────────────── */
+  var shipNo = "";
+  var shipBusy = false;
+
+  function openShipModal(orderNo) {
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    if (!target) return;
+
+    shipNo = orderNo;
+    var sel = $("shipCompanyInput");
+    var custom = $("shipCompanyCustom");
+    var wrap = $("shipCompanyCustomWrap");
+    var tr = $("shipTrackingInput");
+    var known = ["CJ대한통운", "우체국택배", "한진택배", "롯데택배", "로젠택배",
+      "CU편의점택배", "GS25편의점택배", "경동택배", "대신택배", "합동택배"];
+    var company = String(target.shipping_company || "").trim();
+    if (sel) {
+      if (company && known.indexOf(company) < 0) { sel.value = "__custom"; if (custom) custom.value = company; }
+      else sel.value = company;
+    }
+    if (wrap) wrap.hidden = !(sel && sel.value === "__custom");
+    if (tr) tr.value = String(target.tracking_no || "");
+
+    var desc = $("shipModalDesc");
+    if (desc) {
+      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") +
+        " 님 주문을 [발송완료]로 바꿉니다. 택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. " +
+        "보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.";
+    }
+
+    shipBusy = false;
+    var btn = $("shipSubmitBtn");
+    setBusy(btn, false);
+    var modal = $("shipModal");
+    if (modal) modal.hidden = false;
+    document.body.classList.add("modal-open");
+  }
+
+  function closeShipModal() {
+    var modal = $("shipModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    shipNo = "";
+    shipBusy = false;
+  }
+
+  function submitShip() {
+    var s = window.APOStore;
+    if (!s || !shipNo || shipBusy) return;
+
+    var sel = $("shipCompanyInput");
+    var custom = $("shipCompanyCustom");
+    var tr = $("shipTrackingInput");
+    var company = sel ? String(sel.value || "") : "";
+    if (company === "__custom") company = custom ? String(custom.value || "").trim() : "";
+    var tracking = tr ? String(tr.value || "").trim() : "";
+
+    if (!company && tracking) {
+      toast("택배사를 먼저 골라 주세요. 송장번호만 있으면 배송 조회가 열리지 않습니다.", "warn");
+      if (sel) sel.focus();
+      return;
+    }
+    if (company && !tracking) {
+      toast("송장번호를 넣어 주세요. (송장번호 없이 발송완료만 하려면 택배사를 [선택 안 함]으로 두세요)", "warn");
+      if (tr) tr.focus();
+      return;
+    }
+    if (tracking && !/^[0-9A-Za-z-]{4,24}$/.test(tracking)) {
+      toast("송장번호는 숫자·영문·- 로 4~24자리까지 입력할 수 있습니다.", "warn");
+      if (tr) tr.focus();
+      return;
+    }
+
+    var no = shipNo;
+    shipBusy = true;
+    var btn = $("shipSubmitBtn");
+    setBusy(btn, true, "처리 중…");
+
+    s.setOrderStatus(no, "shipped", { company: company, tracking: tracking })
+      .then(function () {
+        shipBusy = false;
+        setBusy(btn, false);
+        closeShipModal();
+        toast(no + " · 발송완료 처리했습니다." + (tracking ? " (" + company + " " + tracking + ")" : ""), "ok");
+        return loadOrders();
+      })
+      .catch(function (err) {
+        shipBusy = false;
+        setBusy(btn, false);
+        var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
+        var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
+          ? "택배사·송장번호를 저장하려면 SQL 패치(supabase-patch-shipping-2.sql)가 필요합니다. 지금은 택배사·송장번호를 비우고 [발송완료]만 할 수 있습니다."
+          : ((err && err.message) || "발송완료로 바꾸지 못했습니다.");
+        toast(msg, "warn");
+      });
+  }
+
   function changeStatus(orderNo, status) {
     var s = window.APOStore;
     if (!s) return;
     var target = null;
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
 
+    /* 발송완료는 택배사·송장번호를 넣는 창을 거칩니다(빈칸 완료 가능). */
+    if (status === "shipped") { openShipModal(orderNo); return; }
+
     var ask = {
       paid: "입금이 확인되었습니까? 상태를 [입금완료]로 바꿉니다.",
-      shipped: "발송을 마쳤습니까? 상태를 [발송완료]로 바꿉니다.",
       cancelled: "주문을 취소할까요?\n차감된 재고가 자동으로 복구되고, 0이었던 상품은 다시 판매 상태가 됩니다.",
     }[status];
     if (ask && !window.confirm(ask)) return;
@@ -396,7 +1024,7 @@
   function rowMeta(p) {
     var s = window.APOStore;
     return [
-      TYPE[p.type] || p.type,
+      TYPE[p.type] || (p.type === "single" ? "기타" : p.type),
       GAME[p.game] || p.game,
       p.edition ? (EDITION[p.edition] || p.edition) : null,
       won(p.price) + " / " + (s ? s.unitOf(p) : "개"),
@@ -404,18 +1032,36 @@
     ].filter(Boolean).join(" · ");
   }
 
+  function earnBadgeMarkup(p) {
+    if (!p || p.earnPoints === false) return "";
+    var t = shopRateText();
+    if (Number(t) <= 0) return "";
+    return '<span class="prow__earn" title="입금 확인 시 적립">적립 ' + esc(t) + "%</span>";
+  }
+
+  function hiddenBadgeMarkup(p) {
+    if (!p || p.hidden !== true) return "";
+    return '<span class="prow__hide" title="손님 화면에서 숨김">숨김</span>';
+  }
+
   function productRow(p) {
     var st = stockState(p);
     var fid = "photo-" + p.id;
     return (
-      '<article class="prow" data-id="' + esc(p.id) + '">' +
+      '<article class="prow" data-id="' + esc(p.id) + '"' + (p.hidden === true ? ' data-hidden="true"' : "") + ">" +
       '<div class="prow__top">' +
       '<div class="prow__thumb" data-id="' + esc(p.id) + '">' + thumbMarkup(p) + "</div>" +
       '<div class="prow__meta">' +
       '<b class="prow__title" data-title>' + esc(p.name) + "</b>" +
       '<span class="prow__sub" data-sub>' + esc(rowMeta(p)) + "</span>" +
+      earnBadgeMarkup(p) +
+      hiddenBadgeMarkup(p) +
       "</div>" +
       '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
+      (p.hidden === true
+        ? '<button class="btn btn--gold btn--xs" type="button" data-quick-unhide style="margin-left:auto;">숨김 해제</button>' +
+          '<button class="btn btn--danger btn--xs" type="button" data-quick-delete>삭제</button>'
+        : '<button class="btn btn--ghost btn--xs" type="button" data-quick-hide style="margin-left:auto;">숨김</button>') +
       '<button class="btn btn--ghost btn--xs" type="button" data-edit-toggle>수정</button>' +
       "</div>" +
 
@@ -423,31 +1069,33 @@
       '<div class="prow__grid">' +
       '<label class="pf pf--wide"><span>상품명</span>' +
       '<input type="text" data-field="name" maxlength="60" value="' + esc(p.name) + '" /></label>' +
-      '<label class="pf"><span>종목</span>' +
-      '<select data-field="game">' + options(GAME, p.game) + "</select></label>" +
-      '<label class="pf"><span>유형</span>' +
-      '<select data-field="type">' + options(TYPE, p.type) + "</select></label>" +
-      '<label class="pf"><span>판본</span>' +
-      '<select data-field="edition">' + options(EDITION, p.edition || "") + "</select></label>" +
-      '<label class="pf"><span>가격(원)</span>' +
-      '<input type="number" inputmode="numeric" min="0" data-field="price" value="' + p.price + '" /></label>' +
-      '<label class="pf"><span>재고</span>' +
-      '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
-      '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
-      '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
-      "</div>" +
-
-      '<div class="pf pf--wide">' +
-      "<span>사진</span>" +
+      '<div class="pf pf--wide"><span>대표 사진 <em>(썸네일/메인)</em></span>' +
       '<div class="pf__photo">' +
       '<input type="file" accept="image/*" id="' + esc(fid) + '" data-photo-input="' + esc(p.id) + '" hidden />' +
       '<label class="btn btn--ghost btn--xs" for="' + esc(fid) + '">사진 선택</label>' +
       '<input type="text" data-field="image_url" value="' + esc(p.imageUrl || "") + '" placeholder="사진 주소 (사진을 고르면 자동 입력)" />' +
       '<span class="pf__busy" hidden>올리는 중…</span>' +
-      "</div>" +
+      '</div>' +
       '<span class="pf__preview" data-preview' + (p.image ? "" : " hidden") + ">" +
       (p.image ? '<img src="' + esc(p.image) + '" alt="" />' : "") +
       "</span>" +
+      "</div>" +
+      '<label class="pf"><span>종목</span>' +
+      '<select data-field="game">' + options(GAME, p.game) + "</select></label>" +
+      '<label class="pf"><span>유형</span>' +
+      '<select data-field="type">' + options(TYPE, p.type === "single" ? "etc" : p.type) + "</select></label>" +
+      '<label class="pf"><span>판본</span>' +
+      '<select data-field="edition">' + options(EDITION, p.edition || "") + "</select></label>" +
+      '<label class="pf"><span>가격(원)</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-field="price" value="' + esc(commaNum(p.price)) + '" /></label>' +
+      '<label class="pf"><span>재고</span>' +
+      '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
+      earnFieldMarkup('data-earn-toggle data-field="earn_points"', p.earnPoints !== false) +
+      hiddenFieldMarkup('data-field="is_hidden"', p.hidden === true) +
+      '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
+      '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
+      descEditorMarkup(p.description || "") +
+      oripaBoxMarkup(p) +
       "</div>" +
 
       '<div class="prow__actions">' +
@@ -460,16 +1108,66 @@
     );
   }
 
+  /* ── 상품 관리 필터 (종목 · 유형) ─────────────────────── */
+  var productGameFilter = "all";
+  var productTypeFilter = "all";
+
+  function typeKeyOf(p) {
+    return p.type === "single" ? "etc" : (p.type || "box");
+  }
+
   function renderProducts() {
     var s = window.APOStore;
     if (!s) return;
     var host = $("stockList");
     if (!host) return;
-    var list = s.products();
+    var all = s.allProducts ? s.allProducts() : s.products();
+
+    /* 건수: 종목·유형 칩은 공개 상품 기준, 숨긴 상품 칩은 숨김 상품 기준 */
+    var gCounts = { pokemon: 0, onepiece: 0, other: 0 };
+    var tCounts = { box: 0, oripa: 0, etc: 0 };
+    var hiddenN = 0;
+    all.forEach(function (p) {
+      if (p.hidden === true) { hiddenN++; return; }
+      if (gCounts[p.game] != null) gCounts[p.game]++;
+      if (tCounts[typeKeyOf(p)] != null) tCounts[typeKeyOf(p)]++;
+    });
+    var visibleN = gCounts.pokemon + gCounts.onepiece + gCounts.other;
+
+    var setN = function (id, n) { var el = $(id); if (el) el.textContent = n; };
+    setN("pgAll", visibleN);
+    setN("pgPokemon", gCounts.pokemon);
+    setN("pgOnepiece", gCounts.onepiece);
+    setN("pgOther", gCounts.other);
+    setN("ptAll", visibleN);
+    setN("ptBox", tCounts.box);
+    setN("ptOripa", tCounts.oripa);
+    setN("ptEtc", tCounts.etc);
+    setN("ptHidden", hiddenN);
+
+    var markChips = function (sel, attr, val) {
+      var chips = document.querySelectorAll(sel + " .chip");
+      for (var i = 0; i < chips.length; i++) {
+        chips[i].setAttribute("aria-pressed", chips[i].getAttribute(attr) === val ? "true" : "false");
+      }
+    };
+    markChips("#productGameFilter", "data-pgame", productGameFilter);
+    markChips("#productTypeFilter", "data-ptype", productTypeFilter);
+
+    var list = all.filter(function (p) {
+      if (productTypeFilter === "hidden") {
+        if (p.hidden !== true) return false;
+      } else {
+        if (p.hidden === true) return false;
+        if (productTypeFilter !== "all" && typeKeyOf(p) !== productTypeFilter) return false;
+      }
+      if (productGameFilter !== "all" && p.game !== productGameFilter) return false;
+      return true;
+    });
 
     host.innerHTML = list.length
       ? list.map(productRow).join("")
-      : '<p class="admin-empty__desc">등록된 상품이 없습니다. [+ 새 상품 추가]로 첫 상품을 등록해 보세요.</p>';
+      : '<p class="admin-empty__desc">이 필터에 맞는 상품이 없습니다.</p>';
   }
 
   /* ── 새 상품 추가 ─────────────────────────────────────── */
@@ -483,6 +1181,15 @@
       '<div class="np__grid">' +
       '<label class="pf pf--wide"><span>상품명 <em>*</em></span>' +
       '<input type="text" id="npName" maxlength="60" placeholder="예: 테라스탈 페스티벌 ex 박스" /></label>' +
+      '<div class="pf pf--wide"><span>대표 사진 <em>(썸네일/메인 · 선택)</em></span>' +
+      '<div class="pf__photo">' +
+      '<input type="file" accept="image/*" id="npPhoto" data-photo-input="new" hidden />' +
+      '<label class="btn btn--ghost btn--xs" for="npPhoto">사진 선택</label>' +
+      '<input type="text" id="npImageUrl" placeholder="사진 주소 (사진을 고르면 자동 입력)" />' +
+      '<span class="pf__busy" id="npBusy" hidden>올리는 중…</span>' +
+      '</div>' +
+      '<span class="pf__preview" id="npPreview" hidden><img alt="" /></span>' +
+      "</div>" +
       '<label class="pf"><span>종목</span>' +
       '<select id="npGame">' + options(GAME, "pokemon") + "</select></label>" +
       '<label class="pf"><span>유형</span>' +
@@ -490,21 +1197,15 @@
       '<label class="pf"><span>판본</span>' +
       '<select id="npEdition">' + options(EDITION, "") + "</select></label>" +
       '<label class="pf"><span>가격(원) <em>*</em></span>' +
-      '<input type="number" id="npPrice" inputmode="numeric" min="0" placeholder="320000" /></label>' +
+      '<input type="text" id="npPrice" inputmode="numeric" autocomplete="off" data-comma value="" placeholder="금액" /></label>' +
       '<label class="pf"><span>재고 <em>*</em></span>' +
       '<input type="number" id="npStock" inputmode="numeric" min="0" max="99999" value="1" /></label>' +
+      earnFieldMarkup('id="npEarn" data-earn-toggle', true) +
+      hiddenFieldMarkup('id="npHidden" data-field="is_hidden"', false) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" id="npSubtitle" maxlength="80" placeholder="예: SV8a / 슈링크 O" /></label>' +
-      "</div>" +
-      '<div class="pf pf--wide">' +
-      "<span>사진 <em>(선택)</em></span>" +
-      '<div class="pf__photo">' +
-      '<input type="file" accept="image/*" id="npPhoto" data-photo-input="new" hidden />' +
-      '<label class="btn btn--ghost btn--xs" for="npPhoto">사진 선택</label>' +
-      '<input type="text" id="npImageUrl" placeholder="사진 주소 (사진을 고르면 자동 입력)" />' +
-      '<span class="pf__busy" id="npBusy" hidden>올리는 중…</span>' +
-      "</div>" +
-      '<span class="pf__preview" id="npPreview" hidden><img alt="" /></span>' +
+      descEditorMarkup("") +
+      oripaBoxMarkup({ type: "box", totalSlots: 0, lineup: [] }) +
       "</div>" +
       '<div class="np__actions">' +
       '<button class="btn btn--gold btn--sm" type="button" id="npSave">이 상품 추가</button>' +
@@ -538,15 +1239,21 @@
   function saveNewProduct() {
     var s = window.APOStore;
     if (!s) return;
+    var host = $("newProductForm");
+    var type = $("npType").value;
     var data = {
       name: ($("npName").value || "").trim(),
-      type: $("npType").value,
+      type: type,
       game: $("npGame").value,
       edition: $("npEdition").value || null,
-      price: Number($("npPrice").value) || 0,
+      price: commaValue($("npPrice").value),
       stock: Number($("npStock").value) || 0,
       subtitle: ($("npSubtitle").value || "").trim(),
       image_url: ($("npImageUrl").value || "").trim(),
+      earn_points: $("npEarn") ? !!$("npEarn").checked : true,
+      /* 상품별 적립률은 쓰지 않습니다 — 상점 기본 적립률만 따릅니다. */
+      point_rate: null,
+      is_hidden: $("npHidden") ? !!$("npHidden").checked : false,
     };
 
     if (!data.name) {
@@ -560,16 +1267,39 @@
       return;
     }
 
+    var isOripa = type === "oripa";
+    var slotsEl = host ? host.querySelector('[data-field="total_slots"]') : null;
+    var slots = slotsEl ? Math.floor(Number(slotsEl.value) || 0) : 0;
+    if (isOripa && slotsEl && (slots < 1 || slots > 500)) {
+      toast("오리파는 총 구수를 1 ~ 500 사이로 입력해 주세요.", "warn");
+      if (slotsEl) slotsEl.focus();
+      return;
+    }
+    data.description = serializeDescBlocks(host);
+
     setBusy($("npSave"), true, "저장 중…");
     s.saveProduct(data)
+      .then(function (p) {
+        /* 오리파: 새 상품 생성 후에도 총 구수(1~N번 번호판)를 반드시 동기화합니다. */
+        if (isOripa && slots > 0 && p && p.id) {
+          return s.syncOripaSeats(p.id, slots).then(function () { return p; });
+        }
+        return p;
+      })
       .then(function (p) {
         setBusy($("npSave"), false);
         closeNewProduct();
         renderProducts();
-        toast((p ? p.name : "상품") + "을(를) 추가했습니다. 손님 사이트에 바로 보입니다.", "ok");
+        toast(
+          (p ? p.name : "상품") + "을(를) 추가했습니다. " +
+            (isOripa && slots > 0 ? "번호판 1~" + slots + "번이 준비되었습니다. " : "") +
+            (data.is_hidden ? "숨김 상태라 손님 화면에는 보이지 않습니다." : "손님 사이트에 바로 보입니다."),
+          "ok"
+        );
       })
       .catch(function (err) {
         setBusy($("npSave"), false);
+        renderProducts();
         toast((err && err.message) || "상품을 추가하지 못했습니다.", "warn");
       });
   }
@@ -596,10 +1326,19 @@
       type: String(v("type") || ""),
       game: String(v("game") || ""),
       edition: String(v("edition") || ""),
-      price: Number(v("price")) || 0,
+      price: commaValue(v("price")),
       stock: Number(v("stock")) || 0,
       subtitle: String(v("subtitle") || "").trim(),
       image_url: String(v("image_url") || "").trim(),
+      earn_points: (function () {
+        var box = row.querySelector('[data-field="earn_points"]');
+        return box ? !!box.checked : true;
+      })(),
+      point_rate: null,
+      is_hidden: (function () {
+        var box = row.querySelector('[data-field="is_hidden"]');
+        return box ? !!box.checked : false;
+      })(),
     };
   }
 
@@ -613,10 +1352,16 @@
       return;
     }
 
-    var btn = row.querySelector("[data-product-save]");
-    setBusy(btn, true, "저장 중…");
-
-    s.saveProduct({
+    /* 오리파: 총 구수 */
+    var isOripa = values.type === "oripa";
+    var slotsEl = row.querySelector('[data-field="total_slots"]');
+    var slots = slotsEl ? Math.floor(Number(slotsEl.value) || 0) : 0;
+    if (isOripa && slotsEl && (slots < 1 || slots > 500)) {
+      toast("총 구수는 1 ~ 500 사이로 입력해 주세요.", "warn");
+      if (slotsEl) slotsEl.focus();
+      return;
+    }
+    var payload = {
       id: id,
       name: values.name,
       type: values.type || undefined,
@@ -626,15 +1371,60 @@
       stock: values.stock,
       subtitle: values.subtitle,
       image_url: values.image_url,
-    })
+      earn_points: values.earn_points,
+      point_rate: values.point_rate,
+      is_hidden: values.is_hidden,
+    };
+    var desc = serializeDescBlocks(row);
+    if (desc !== undefined) payload.description = desc;
+
+    var btn = row.querySelector("[data-product-save]");
+    setBusy(btn, true, "저장 중…");
+
+    /* 오리파: 상품 저장 후 총 구수(1~N번 번호판)까지 반드시 동기화합니다. */
+    var saving = s.saveProduct(payload);
+    if (isOripa && slots > 0 && id) {
+      saving = saving.then(function (p) {
+        return s.syncOripaSeats(id, slots).then(function () { return p; });
+      });
+    }
+
+    saving
       .then(function (p) {
         setBusy(btn, false);
         renderProducts();
-        toast((p ? p.name : "상품") + " 저장했습니다.", "ok");
+        toast(
+          (p ? p.name : "상품") + " 저장했습니다. " +
+            (isOripa && slots > 0 ? "총 구수 " + slots + "구(1~" + slots + "번)도 저장했습니다. " : "") +
+            (values.is_hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
+          "ok"
+        );
       })
       .catch(function (err) {
         setBusy(btn, false);
+        renderProducts();
         toast((err && err.message) || "저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function quickToggleHide(row, willHide) {
+    var s = window.APOStore;
+    if (!s) return;
+    var id = row.getAttribute("data-id");
+    var titleEl = row.querySelector("[data-title]");
+    var name = titleEl ? titleEl.textContent : id;
+
+    var btn = row.querySelector(willHide ? "[data-quick-hide]" : "[data-quick-unhide]");
+    if (btn) btn.disabled = true;
+
+    s.saveProduct({ id: id, is_hidden: willHide })
+      .then(function () {
+        renderProducts();
+        toast(name + " 상품을 " + (willHide ? "숨김 처리했습니다." : "숨김 해제(공개)했습니다."), "ok");
+      })
+      .catch(function (err) {
+        if (btn) btn.disabled = false;
+        toast((err && err.message) || "상태를 변경하지 못했습니다.", "warn");
       });
   }
 
@@ -646,12 +1436,12 @@
     var titleEl = row.querySelector("[data-title]");
     if (titleEl) name = titleEl.textContent;
 
-    if (!window.confirm("[" + name + "] 상품을 삭제할까요?\n삭제하면 손님 사이트 목록에서 사라집니다.")) return;
+    if (!window.confirm("[" + name + "] 상품을 목록에서 완전히 삭제할까요?\n기존 주문 내역과 영수증 기록(상품명·금액·수량)은 그대로 남습니다.")) return;
 
     s.deleteProduct(id)
       .then(function () {
         renderProducts();
-        toast("상품을 삭제했습니다.", "ok");
+        toast("상품을 삭제했습니다. 기존 주문 내역은 그대로 남습니다.", "ok");
       })
       .catch(function (err) {
         toast((err && err.message) || "삭제하지 못했습니다.", "warn");
@@ -722,11 +1512,268 @@
 
     var msg = "";
     if (demo) msg = "DB 연동 전 테스트 모드에서는 이 설정을 바꿀 수 없습니다.";
-    else if (!ready) msg = "설정 표가 아직 없습니다. Supabase SQL Editor 에서 supabase-upgrade-v2.sql 을 한 번 실행해 주세요.";
+    else if (!ready) msg = "설정 표가 아직 없습니다. Supabase SQL Editor 에서 supabase-upgrade-v3.sql 을 한 번 실행해 주세요.";
     if (hint) {
       hint.textContent = msg;
       hint.hidden = !msg;
     }
+
+    /* 기본 적립률(%) */
+    var rateInput = $("pointRateInput");
+    var rateSave = $("pointRateSave");
+    var rateHint = $("pointRateHint");
+    if (rateInput) {
+      var rate = s.pointRate ? s.pointRate() : 0;
+      if (document.activeElement !== rateInput) rateInput.value = String(rate);
+      rateInput.disabled = demo || !ready;
+      if (rateSave) rateSave.disabled = demo || !ready;
+      var rmsg = "";
+      if (demo) rmsg = "DB 연동 전 테스트 모드에서는 적립률을 바꿀 수 없습니다.";
+      else if (!ready) rmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
+      else rmsg = "지금 설정: " + rate + "% · 49,900원 계좌입금 주문 시 " +
+        (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, rate)) : "-") + " 적립";
+      if (rateHint) { rateHint.textContent = rmsg; rateHint.hidden = !rmsg; }
+    }
+
+    /* 카드결제 기본 적립률(%) */
+    var cardInput = $("cardPointRateInput");
+    var cardSave = $("cardPointRateSave");
+    var cardHint = $("cardPointRateHint");
+    var cardReady = !!(s.cardRateReady && s.cardRateReady());
+    if (cardInput) {
+      var cRate = s.cardPointRate ? s.cardPointRate() : 1;
+      if (document.activeElement !== cardInput) cardInput.value = String(cRate);
+      cardInput.disabled = demo || !ready || !cardReady;
+      if (cardSave) cardSave.disabled = demo || !ready || !cardReady;
+      var cmsg = "";
+      if (demo) cmsg = "DB 연동 전 테스트 모드에서는 적립률을 바꿀 수 없습니다.";
+      else if (!ready) cmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
+      else if (!cardReady) cmsg = "카드결제 적립률은 SQL 패치(supabase-patch-card-point-rate.sql)를 실행한 뒤에 저장할 수 있습니다. 지금은 기본 1%로 계산됩니다.";
+      else cmsg = "지금 설정: " + cRate + "% · 49,900원 카드결제 시 " +
+        (s.calcEarnPoints ? pts(s.calcEarnPoints(49900, cRate)) : "-") + " 적립";
+      if (cardHint) { cardHint.textContent = cmsg; cardHint.hidden = !cmsg; }
+    }
+
+    /* 배송비 — 기본 택배비 · 무료배송 기준 금액 */
+    var feeInput = $("shipFeeInput");
+    var thInput = $("freeShipInput");
+    var shipSave = $("shipSaveBtn");
+    var shipHint = $("shipHint");
+    var shipReady = !!(s.shippingReady && s.shippingReady());
+    var feeNow = shipReady && s.shippingFee ? s.shippingFee() : 4000;
+    var thNow = shipReady && s.freeShipping ? s.freeShipping() : 100000;
+    if (feeInput) {
+      if (document.activeElement !== feeInput) feeInput.value = commaNum(feeNow);
+      feeInput.disabled = demo || !ready || !shipReady;
+    }
+    if (thInput) {
+      if (document.activeElement !== thInput) thInput.value = commaNum(thNow);
+      thInput.disabled = demo || !ready || !shipReady;
+    }
+    if (shipSave) shipSave.disabled = demo || !ready || !shipReady;
+    var smsg = "";
+    if (demo) smsg = "DB 연동 전 테스트 모드에서는 배송비를 바꿀 수 없습니다.";
+    else if (!ready) smsg = "설정 표가 아직 없습니다. Supabase SQL Editor 에서 supabase-upgrade-v3.sql 을 한 번 실행해 주세요.";
+    else if (!shipReady) smsg = "배송비 설정은 SQL 패치(supabase-patch-shipping-1~4.sql)를 실행한 뒤에 저장할 수 있습니다. 지금은 예전처럼 배송비 없이(무료) 계산됩니다.";
+    else smsg = "지금 설정: 기본 택배비 " + won(feeNow) + " · 일반 상품 " + won(thNow) + " 이상 무료배송 (오리파 상품만 담으면 금액과 상관없이 무료)";
+    if (shipHint) { shipHint.textContent = smsg; shipHint.hidden = !smsg; }
+
+    /* 카드결제 등급별 기본 적립률(%) + 자동등업 기준금액 — 5단계 한 번에 저장 */
+    var gradeBox = $("cardGradeBox");
+    var gradeSave = $("cardGradeSave");
+    var gradeHint = $("cardGradeHint");
+    var baseRow = $("cardBaseRow");
+    var gradeReady = !!(s.gradeReady && s.gradeReady());
+    var thReady = !!(s.thresholdsReady && s.thresholdsReady());
+    var gradeRates = s.cardGradeRates ? s.cardGradeRates() : null;
+    var thValues = s.gradeThresholds ? s.gradeThresholds() : null;
+    if (gradeBox) gradeBox.hidden = !gradeReady;
+    /* 패치 전에는 예전 '카드결제 기본 적립률' 한 칸을 그대로 쓸 수 있게 남깁니다. */
+    if (baseRow) baseRow.hidden = gradeReady;
+    var gradeInputs = document.querySelectorAll("[data-grade-input]");
+    for (var gi = 0; gi < gradeInputs.length; gi++) {
+      var gKey = gradeInputs[gi].getAttribute("data-grade-input");
+      if (gradeRates && gradeRates[gKey] != null && document.activeElement !== gradeInputs[gi]) {
+        gradeInputs[gi].value = rateText(gradeRates[gKey]);
+      }
+      gradeInputs[gi].disabled = demo || !ready || !gradeReady;
+    }
+    var thInputs = document.querySelectorAll("[data-grade-threshold]");
+    for (var ti = 0; ti < thInputs.length; ti++) {
+      var thKey = thInputs[ti].getAttribute("data-grade-threshold");
+      if (thValues && document.activeElement !== thInputs[ti]) {
+        thInputs[ti].value = commaNum(thValues[thKey] || 0);
+      }
+      thInputs[ti].disabled = demo || !ready || !gradeReady || !thReady;
+    }
+    if (gradeSave) gradeSave.disabled = demo || !ready || !gradeReady;
+    var gmsg = "";
+    if (demo) gmsg = "DB 연동 전 테스트 모드에서는 등급별 적립률을 바꿀 수 없습니다.";
+    else if (!ready) gmsg = "적립률 설정은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다.";
+    else if (!gradeReady) {
+      gmsg = "회원등급별 카드결제 적립률은 SQL 패치(supabase-patch-member-grades.sql)를 실행한 뒤에 저장할 수 있습니다. " +
+        " 지금은 카드결제 기본 적립률(" + (s.cardPointRate ? s.cardPointRate() : 1) + "%)이 적용됩니다.";
+    } else if (gradeRates) {
+      gmsg = "지금 설정: " + GRADES.map(function (g) {
+        return g.label + " " + rateText(gradeRates[g.key]) + "%";
+      }).join(" · ");
+      if (!thReady) {
+        gmsg += " / 자동등업: SQL 패치(supabase-patch-auto-grade.sql)를 실행한 뒤에 설정할 수 있습니다";
+      } else if (thValues) {
+        var pairs = GRADES.filter(function (g) { return g.key !== "bronze" && Number(thValues[g.key]) > 0; })
+          .map(function (g) { return g.label + " " + won(thValues[g.key]) + " 이상"; });
+        gmsg += " / 자동등업: " + (pairs.length ? pairs.join(" · ") : "설정 안 함 (기준 금액 0원)");
+      }
+    }
+    if (gradeHint) { gradeHint.textContent = gmsg; gradeHint.hidden = !gmsg; }
+  }
+
+  function savePointRate() {
+    var s = window.APOStore;
+    if (!s || !s.setPointRate) return;
+    var input = $("pointRateInput");
+    var v = Number(input ? input.value : NaN);
+    if (!isFinite(v) || v < 0 || v > 50) {
+      toast("적립률은 0 ~ 50 사이로 입력해 주세요.", "warn");
+      if (input) input.focus();
+      return;
+    }
+    var btn = $("pointRateSave");
+    setBusy(btn, true, "저장 중…");
+    s.setPointRate(v)
+      .then(function (rate) {
+        setBusy(btn, false);
+        renderSettings();
+        toast("기본 적립률을 " + rate + "% 로 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        toast((err && err.message) || "적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function saveCardPointRate() {
+    var s = window.APOStore;
+    if (!s || !s.setCardPointRate) return;
+    var input = $("cardPointRateInput");
+    var v = Number(input ? input.value : NaN);
+    if (!isFinite(v) || v < 0 || v > 50) {
+      toast("적립률은 0 ~ 50 사이로 입력해 주세요.", "warn");
+      if (input) input.focus();
+      return;
+    }
+    var btn = $("cardPointRateSave");
+    setBusy(btn, true, "저장 중…");
+    s.setCardPointRate(v)
+      .then(function (rate) {
+        setBusy(btn, false);
+        renderSettings();
+        toast("카드결제 기본 적립률을 " + rate + "% 로 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        toast((err && err.message) || "카드결제 적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function saveCardGradeRates() {
+    var s = window.APOStore;
+    if (!s || !s.setCardGradeRates) return;
+    var rates = {};
+    var inputs = document.querySelectorAll("[data-grade-input]");
+    for (var i = 0; i < inputs.length; i++) {
+      var key = inputs[i].getAttribute("data-grade-input");
+      var raw = String(inputs[i].value == null ? "" : inputs[i].value).trim();
+      var v = Number(raw);
+      if (raw === "" || !isFinite(v) || v < 0 || v > 50) {
+        toast(gradeText(key) + " 적립률을 0 ~ 50 사이로 입력해 주세요.", "warn");
+        inputs[i].focus();
+        return;
+      }
+      rates[key] = v;
+    }
+
+    var thReady = !!(s.thresholdsReady && s.thresholdsReady());
+    var thresholds = {};
+    var thInputs = document.querySelectorAll("[data-grade-threshold]");
+    for (var j = 0; j < thInputs.length; j++) {
+      var tKey = thInputs[j].getAttribute("data-grade-threshold");
+      var tRaw = String(thInputs[j].value == null ? "" : thInputs[j].value).replace(/[^0-9]/g, "");
+      var t = tRaw === "" ? 0 : Number(tRaw);
+      if (!isFinite(t) || t < 0 || t > 1000000000) {
+        toast(gradeText(tKey) + " 자동등업 기준 금액을 확인해 주세요.", "warn");
+        thInputs[j].focus();
+        return;
+      }
+      thresholds[tKey] = t;
+    }
+
+    var btn = $("cardGradeSave");
+    setBusy(btn, true, "저장 중…");
+    var task = (s.setGradeSettings && thReady)
+      ? s.setGradeSettings(rates, thresholds)
+      : s.setCardGradeRates(rates);
+    task
+      .then(function (out) {
+        setBusy(btn, false);
+        renderSettings();
+        refreshManageAll();
+        var line = GRADES.map(function (g) { return g.label + " " + rates[g.key] + "%"; }).join(" · ");
+        var extra = "";
+        if (out && out.thresholds) {
+          var pairs = GRADES.filter(function (g) { return g.key !== "bronze" && Number(out.thresholds[g.key]) > 0; })
+            .map(function (g) { return g.label + " " + won(out.thresholds[g.key]) + " 이상"; });
+          extra = " / 자동등업 " + (pairs.length ? pairs.join(" · ") : "설정 안 함");
+        }
+        toast("등급별 적립률을 저장했습니다. (" + line + ")" + extra, "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        toast((err && err.message) || "등급별 적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function saveShippingSettings() {
+    var s = window.APOStore;
+    if (!s || !s.setShippingSettings) return;
+    var feeInput = $("shipFeeInput");
+    var thInput = $("freeShipInput");
+    var feeRaw = String(feeInput ? feeInput.value : "").replace(/[^0-9]/g, "");
+    var thRaw = String(thInput ? thInput.value : "").replace(/[^0-9]/g, "");
+    var fee = feeRaw === "" ? NaN : Number(feeRaw);
+    var th = thRaw === "" ? NaN : Number(thRaw);
+    if (!isFinite(fee) || fee < 0 || fee > 1000000) {
+      toast("기본 택배비는 0 ~ 1,000,000원 사이로 입력해 주세요.", "warn");
+      if (feeInput) feeInput.focus();
+      return;
+    }
+    if (!isFinite(th) || th < 0 || th > 100000000) {
+      toast("무료배송 기준 금액을 다시 확인해 주세요.", "warn");
+      if (thInput) thInput.focus();
+      return;
+    }
+    if (th > 0 && th <= fee) {
+      if (!window.confirm("무료배송 기준(" + won(th) + ")이 기본 택배비(" + won(fee) + ")보다 크지 않습니다.\n그대로 저장할까요?")) return;
+    }
+
+    var btn = $("shipSaveBtn");
+    setBusy(btn, true, "저장 중…");
+    s.setShippingSettings(fee, th)
+      .then(function (out) {
+        setBusy(btn, false);
+        renderSettings();
+        toast("배송비 설정을 저장했습니다. (기본 " + won(out.fee) + " · " + won(out.threshold) + " 이상 무료)", "ok");
+      })
+      .catch(function (err) {
+        setBusy(btn, false);
+        renderSettings();
+        var msg = (err && err.code === "NEED_UPGRADE")
+          ? "배송비 설정은 SQL 패치(supabase-patch-shipping-1~4.sql)를 실행한 뒤에 저장할 수 있습니다."
+          : ((err && err.message) || "배송비 설정을 저장하지 못했습니다.");
+        toast(msg, "warn");
+      });
   }
 
   function toggleRequireLogin() {
@@ -748,6 +1795,807 @@
       .catch(function (err) {
         renderSettings();
         toast((err && err.message) || "설정을 바꾸지 못했습니다.", "warn");
+      });
+  }
+
+  /* ── 회원 적립금 관리 ──────────────────────────────── */
+  var memberQuery = "";
+  var memberBusy = false;
+
+  function memberRow(m) {
+    var sub = [
+      m.name && m.username ? m.name : "",
+      m.phone ? phoneText(m.phone) : "",
+      m.joined_at ? stamp(m.joined_at) + " 가입" : "",
+    ].filter(Boolean).join(" · ");
+
+    return (
+      '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' + esc(m.username || m.name || "") + '">' +
+      '<div class="memprow__top">' +
+      '<div class="memprow__who">' +
+      '<b>' + esc(m.username || m.name || "회원") + "</b>" +
+      '<span>' + esc(sub || "-") + "</span>" +
+      "</div>" +
+      '<div class="memprow__bal"><span>보유</span><b data-balance>' + pts(m.balance) + "</b></div>" +
+      '<button class="btn btn--ghost btn--xs" type="button" data-point-history>내역 보기</button>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-point-toggle>적립금 조정</button>' +
+      "</div>" +
+      '<div class="memprow__edit" hidden>' +
+      '<div class="memprow__fields">' +
+      '<label class="pf"><span>지급(+) / 차감(-) P</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-pt-amount placeholder="예: 1,000 / -500" /></label>' +
+      '<label class="pf pf--wide"><span>사유 <em>(선택)</em></span>' +
+      '<input type="text" maxlength="60" data-pt-memo placeholder="예: 이벤트 적립" /></label>' +
+      "</div>" +
+      '<div class="memprow__actions">' +
+      '<button class="btn btn--gold btn--sm" type="button" data-pt-apply>적용</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-point-toggle>닫기</button>' +
+      "</div>" +
+      "</div>" +
+      '<div class="memprow__hist" data-pt-hist hidden></div>' +
+      "</article>"
+    );
+  }
+
+  /* ── 회원별 적립금 내역 (적립 · 사용 · 환불 · 관리자 조정) ── */
+  var POINT_KIND = {
+    earn: { label: "적립", cls: "earn" },
+    use: { label: "사용", cls: "use" },
+    refund: { label: "환불", cls: "refund" },
+    admin: { label: "관리자 조정", cls: "admin" },
+    shipping_refund: { label: "배송비 환급", cls: "refund" },
+    signup: { label: "가입 축하", cls: "earn" },
+  };
+
+  function pointHistoryRow(t) {
+    var k = POINT_KIND[t.kind] || { label: t.kind || "기타", cls: "" };
+    var amt = Number(t.amount) || 0;
+    var meta = [t.order_no ? esc(t.order_no) : "", t.note ? esc(t.note) : ""]
+      .filter(Boolean).join(" · ");
+    return (
+      '<li class="phist__row">' +
+      '<span class="phist__when">' + esc(t.created_at ? stamp(t.created_at) : "-") + "</span>" +
+      '<span class="phist__kind phist__kind--' + esc(k.cls) + '">' + esc(k.label) + "</span>" +
+      '<b class="phist__amt' + (amt > 0 ? " is-plus" : (amt !== 0 ? " is-minus" : "")) + '">' +
+      (amt > 0 ? "+" : "") + esc(pts(amt)) + "</b>" +
+      '<span class="phist__meta">' + (meta || "-") + "</span>" +
+      "</li>"
+    );
+  }
+
+  function loadMemberHistory(row) {
+    var s = window.APOStore;
+    var box = row.querySelector("[data-pt-hist]");
+    if (!box) return;
+    if (!box.hidden) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    if (!s || !s.getMemberPointHistory) {
+      box.innerHTML = '<p class="phist__note">DB 패치 필요 — supabase-patch-point-history.sql 을 실행한 뒤 다시 눌러 주세요.</p>';
+      return;
+    }
+    if (s.isDemo && s.isDemo()) {
+      box.innerHTML = '<p class="phist__note">DB 연동 후에 볼 수 있습니다.</p>';
+      return;
+    }
+    box.innerHTML = '<p class="phist__note">내역을 불러오는 중…</p>';
+    s.getMemberPointHistory(row.getAttribute("data-user"))
+      .then(function (list) {
+        if (!list || !list.length) {
+          box.innerHTML = '<p class="phist__note">아직 적립금 내역이 없습니다.</p>';
+          return;
+        }
+        box.innerHTML = '<ul class="phist">' + list.map(pointHistoryRow).join("") + "</ul>";
+      })
+      .catch(function (err) {
+        box.innerHTML = '<p class="phist__note">' +
+          (err && err.code === "NEED_UPGRADE"
+            ? "DB 패치 필요 — supabase-patch-point-history.sql 을 실행한 뒤 다시 눌러 주세요."
+            : esc((err && err.message) || "내역을 불러오지 못했습니다.")) + "</p>";
+      });
+  }
+
+  function renderMembers(list) {
+    var host = $("memberList");
+    var empty = $("memberEmpty");
+    if (!host) return;
+    if (!list || !list.length) {
+      host.innerHTML = "";
+      if (empty) {
+        empty.textContent = memberQuery
+          ? "‘" + memberQuery + "’ 와 맞는 회원이 없습니다."
+          : "아직 가입한 회원이 없습니다.";
+        empty.hidden = false;
+      }
+      return;
+    }
+    if (empty) empty.hidden = true;
+    host.innerHTML = list.map(memberRow).join("");
+  }
+
+  function loadMembers() {
+    var s = window.APOStore;
+    if (!s || !s.listMemberPoints) return Promise.resolve([]);
+    if (s.isDemo()) { renderMembers([]); return Promise.resolve([]); }
+    var empty = $("memberEmpty");
+    if (empty) empty.hidden = true;
+    return s.listMemberPoints(memberQuery)
+      .then(function (list) { renderMembers(list); return list; })
+      .catch(function (err) {
+        renderMembers([]);
+        var empty2 = $("memberEmpty");
+        if (empty2) {
+          empty2.textContent = (err && err.code === "NEED_UPGRADE")
+            ? "회원 적립금은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다."
+            : ((err && err.message) || "회원 목록을 불러오지 못했습니다.");
+          empty2.hidden = false;
+        }
+        return [];
+      });
+  }
+
+  function applyMemberPoints(row) {
+    var s = window.APOStore;
+    if (!s || !s.adjustPoints || memberBusy) return;
+    var userId = row.getAttribute("data-user");
+    var name = row.getAttribute("data-name") || "회원";
+    var amountEl = row.querySelector("[data-pt-amount]");
+    var memoEl = row.querySelector("[data-pt-memo]");
+    var amount = Math.trunc(Number(String(amountEl ? amountEl.value : "").replace(/[^0-9-]/g, "")) || 0);
+    if (!amount) {
+      toast("지급(+) 또는 차감(-)할 적립금을 입력해 주세요.", "warn");
+      if (amountEl) amountEl.focus();
+      return;
+    }
+
+    var label = amount > 0 ? pts(amount) + " 지급" : pts(-amount) + " 차감";
+    if (!window.confirm("[" + name + "] 님에게 " + label + "할까요?")) return;
+
+    var btn = row.querySelector("[data-pt-apply]");
+    memberBusy = true;
+    setBusy(btn, true, "적용 중…");
+    s.adjustPoints(userId, amount, memoEl ? memoEl.value : "")
+      .then(function (res) {
+        memberBusy = false;
+        setBusy(btn, false);
+        var bal = row.querySelector("[data-balance]");
+        if (bal) bal.textContent = pts(res.balance);
+        if (amountEl) amountEl.value = "";
+        if (memoEl) memoEl.value = "";
+        toast(name + " 님 " + label + " 완료 · 보유 " + pts(res.balance), "ok");
+      })
+      .catch(function (err) {
+        memberBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "적립금을 적용하지 못했습니다.", "warn");
+      });
+  }
+
+  /* ── 회원 관리 (차단 번호 · 차단 카카오 · 번호 변경 · 계정 삭제) ── */
+  var manageQuery = "";
+  var manageBusy = false;
+  var manageMembers = [];
+  var blockedPhones = [];
+  var blockedKakao = [];
+
+  function isBlockedPhone(d) {
+    var n = digits(d);
+    if (!n) return false;
+    for (var i = 0; i < blockedPhones.length; i++) {
+      if (digits(blockedPhones[i].phone_digits) === n) return true;
+    }
+    return false;
+  }
+
+  function blockRowHtml(phone, reason, when) {
+    return (
+      '<li class="blockrow" data-phone="' + esc(digits(phone)) + '">' +
+      '<div class="blockrow__main">' +
+      '<b>' + esc(phoneText(phone)) + "</b>" +
+      (reason ? "<span>" + esc(reason) + "</span>" : "") +
+      "</div>" +
+      (when ? '<span class="blockrow__when">' + esc(stamp(when)) + "</span>" : "") +
+      '<button class="btn btn--ghost btn--xs" type="button" data-unblock-phone>차단 해제</button>' +
+      "</li>"
+    );
+  }
+
+  function kakaoRowHtml(k) {
+    var sub = [k.label ? esc(k.label) : "", k.reason ? esc(k.reason) : ""]
+      .filter(Boolean).join(" · ");
+    return (
+      '<li class="blockrow" data-kakao="' + esc(k.kakao_id) + '">' +
+      '<div class="blockrow__main">' +
+      '<b>카카오 계정</b>' +
+      (sub ? "<span>" + sub + "</span>" : "") +
+      '<span class="blockrow__id">ID ' + esc(k.kakao_id) + "</span>" +
+      "</div>" +
+      (k.created_at ? '<span class="blockrow__when">' + esc(stamp(k.created_at)) + "</span>" : "") +
+      '<button class="btn btn--ghost btn--xs" type="button" data-unblock-kakao>차단 해제</button>' +
+      "</li>"
+    );
+  }
+
+  function renderBlockedPhones() {
+    var host = $("blockList");
+    var empty = $("blockEmpty");
+    if (!host) return;
+    if (!blockedPhones.length) {
+      host.innerHTML = "";
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    host.innerHTML = blockedPhones.map(function (b) {
+      return blockRowHtml(b.phone_digits, b.reason, b.created_at);
+    }).join("");
+  }
+
+  function renderBlockedKakao() {
+    var host = $("kakaoList");
+    var empty = $("kakaoEmpty");
+    if (!host) return;
+    if (!blockedKakao.length) {
+      host.innerHTML = "";
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    host.innerHTML = blockedKakao.map(kakaoRowHtml).join("");
+  }
+
+  function blockHint(msg) {
+    var el = $("blockHint");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+
+  function loadBlockedPhones() {
+    var s = window.APOStore;
+    if (!s || !s.listBlockedPhones) return Promise.resolve(blockedPhones);
+    if (s.isDemo()) {
+      blockedPhones = [];
+      renderBlockedPhones();
+      return Promise.resolve(blockedPhones);
+    }
+    return s.listBlockedPhones()
+      .then(function (list) {
+        blockedPhones = list || [];
+        blockHint("");
+        renderBlockedPhones();
+        return blockedPhones;
+      })
+      .catch(function (err) {
+        blockedPhones = [];
+        renderBlockedPhones();
+        blockHint(err && err.code === "NEED_UPGRADE"
+          ? "차단 기능은 DB 패치(supabase-patch-block-member.sql · -2.sql)를 실행한 뒤에 쓸 수 있습니다."
+          : ((err && err.message) || "차단 목록을 불러오지 못했습니다."));
+        return blockedPhones;
+      });
+  }
+
+  function loadBlockedKakao() {
+    var s = window.APOStore;
+    if (!s || !s.listBlockedKakao) return Promise.resolve(blockedKakao);
+    if (s.isDemo()) {
+      blockedKakao = [];
+      renderBlockedKakao();
+      return Promise.resolve(blockedKakao);
+    }
+    return s.listBlockedKakao()
+      .then(function (list) {
+        blockedKakao = list || [];
+        renderBlockedKakao();
+        return blockedKakao;
+      })
+      .catch(function () {
+        blockedKakao = [];
+        renderBlockedKakao();
+        return blockedKakao;
+      });
+  }
+
+  function manageRow(m) {
+    var s = window.APOStore || {};
+    var d = digits(m.phone);
+    var blocked = isBlockedPhone(d);
+    var grade = String(m.member_grade || "");
+    var gradeReady = !!(s.gradeReady && s.gradeReady());
+    var indiv = m.card_point_rate != null && isFinite(Number(m.card_point_rate));
+    var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
+    var sub = [
+      m.nickname ? "닉네임 " + m.nickname : "",
+      m.username ? "아이디 " + m.username : "",
+      d ? phoneText(d) : "번호 없음",
+      m.joined_at ? stamp(m.joined_at) + " 가입" : "",
+    ].filter(Boolean).join(" · ");
+
+    return (
+      '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' +
+      esc(m.name || m.username || "회원") + '" data-name-real="' + esc(m.name || "") +
+      '" data-nickname="' + esc(m.nickname || "") + '" data-username="' + esc(m.username || "") +
+      '" data-phone="' + esc(d) + '" data-grade="' +
+      esc(grade) + '" data-card-rate="' + esc(indiv ? String(m.card_point_rate) : "") + '">' +
+      '<div class="memprow__top">' +
+      '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
+      '<span>' + esc(sub) + "</span></div>" +
+      (gradeReady && grade ? gradeBadge(grade) : "") +
+      (blocked ? '<span class="tag tag--danger">차단된 번호</span>' : "") +
+      "</div>" +
+      '<div class="memprow__grade">' +
+      '<div class="memprow__pick"><span class="memprow__label">회원등급</span>' +
+      '<select data-grade-select aria-label="회원등급"' + (gradeReady ? "" : " disabled") + ">" +
+      gradeOptions(gradeReady ? grade : "bronze") + "</select></div>" +
+      '<button class="btn btn--ghost btn--sm" type="button" data-grade-save' +
+      (gradeReady ? "" : " disabled") + ">변경</button>" +
+      "</div>" +
+      '<div class="memprow__cardrate">' +
+      '<div class="memprow__pick"><span class="memprow__label">카드결제 개별 적립률(%)' +
+      (indiv ? ' <em class="memprow__tag">개별 적용</em>' : "") + "</span>" +
+      '<span class="rate-edit">' +
+      '<input type="number" inputmode="decimal" min="0" max="50" step="0.1" data-card-rate value="' +
+      (indiv ? esc(String(m.card_point_rate)) : "") + '" placeholder="자동" aria-label="카드결제 개별 적립률(%)"' +
+      (gradeReady ? "" : " disabled") + " />" +
+      '<span class="rate-edit__unit">%</span>' +
+      '<button class="btn btn--gold btn--sm" type="button" data-card-rate-save' +
+      (gradeReady ? "" : " disabled") + ">저장</button>" +
+      "</span></div>" +
+      '<span class="memprow__rate-hint">' +
+      (gradeReady ? "비우면 " + fallbackRate + "% 적용" : "SQL 패치 후 쓸 수 있습니다") +
+      "</span>" +
+      "</div>" +
+      '<p class="memprow__note">계좌이체는 기존 적립률 그대로 적용 · <b>카드결제만</b> 등급/개별 적립률 적용</p>' +
+      '<div class="memprow__manage">' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-member-edit>회원 수정</button>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-phone-block>' +
+      (blocked ? "차단됨 · 해제" : "번호 차단") + "</button>" +
+      '<button class="btn btn--danger btn--xs" type="button" data-member-delete>계정 삭제</button>' +
+      "</div>" +
+      '<div class="memprow__edit" hidden>' +
+      '<div class="memprow__fields">' +
+      '<label class="pf"><span>이름</span>' +
+      '<input type="text" data-edit-name maxlength="30" autocomplete="off" value="' +
+      esc(m.name || "") + '" placeholder="이름" /></label>' +
+      '<label class="pf"><span>닉네임</span>' +
+      '<input type="text" data-edit-nickname maxlength="12" autocomplete="off" value="' +
+      esc(m.nickname || "") + '" placeholder="닉네임" /></label>' +
+      '<label class="pf"><span>아이디</span>' +
+      '<input type="text" data-edit-username maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
+      esc(m.username || "") + '" placeholder="아이디" /></label>' +
+      '<label class="pf"><span>휴대폰 번호</span>' +
+      '<input type="tel" inputmode="numeric" maxlength="13" data-edit-phone value="' +
+      esc(phoneText(d)) + '" placeholder="010-0000-0000" /></label>' +
+      '<label class="pf"><span>회원등급</span>' +
+      '<select data-edit-grade' + (gradeReady ? "" : " disabled") + ">" +
+      gradeOptions(gradeReady ? grade : "bronze") + "</select></label>" +
+      "</div>" +
+      '<p class="memprow__edit-hint" data-edit-hint>' +
+      MEMBER_EDIT_HINT +
+      "</p>" +
+      '<div class="memprow__actions">' +
+      '<button class="btn btn--gold btn--sm" type="button" data-member-save>저장</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-member-edit>닫기</button>' +
+      "</div>" +
+      "</div>" +
+      "</article>"
+    );
+  }
+
+  function renderManage(list) {
+    var host = $("manageList");
+    var empty = $("manageEmpty");
+    if (!host) return;
+    if (!list || !list.length) {
+      host.innerHTML = "";
+      if (empty) {
+        empty.textContent = manageQuery
+          ? "‘" + manageQuery + "’ 와 맞는 회원이 없습니다."
+          : "아직 가입한 회원이 없습니다.";
+        empty.hidden = false;
+      }
+      return;
+    }
+    if (empty) empty.hidden = true;
+    host.innerHTML = list.map(manageRow).join("");
+  }
+
+  function loadManage() {
+    var s = window.APOStore;
+    if (!s || !s.listMemberPoints) return Promise.resolve();
+    if (s.isDemo()) {
+      manageMembers = [];
+      renderManage([]);
+      loadBlockedPhones();
+      loadBlockedKakao();
+      return Promise.resolve();
+    }
+    /* 차단 목록을 먼저 받아야 각 회원 카드에 [차단됨 · 해제] 를 맞게 그립니다. */
+    return Promise.all([loadBlockedPhones(), loadBlockedKakao()]).then(function () {
+      return s.listMemberPoints(manageQuery)
+        .then(function (list) {
+          manageMembers = list || [];
+          renderManage(manageMembers);
+          return manageMembers;
+        })
+        .catch(function (err) {
+          manageMembers = [];
+          renderManage([]);
+          var empty = $("manageEmpty");
+          if (empty) {
+            empty.textContent = (err && err.code === "NEED_UPGRADE")
+              ? "회원 관리는 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다."
+              : ((err && err.message) || "회원 목록을 불러오지 못했습니다.");
+            empty.hidden = false;
+          }
+          return [];
+        });
+    });
+  }
+
+  function refreshManageAll() {
+    return loadManage().then(function () {
+      return Promise.all([loadBlockedPhones(), loadBlockedKakao()]);
+    });
+  }
+
+  function blockPhoneFromPanel() {
+    var s = window.APOStore;
+    if (!s || !s.blockPhone || manageBusy) return;
+    var phone = digits(($("blockPhoneInput") || {}).value || "");
+    var reason = (($("blockReasonInput") || {}).value || "").trim();
+    if (!phone) {
+      toast("차단할 휴대폰 번호를 입력해 주세요.", "warn");
+      var el = $("blockPhoneInput");
+      if (el) el.focus();
+      return;
+    }
+    if (phone.length < 9 || phone.length > 11) {
+      toast("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)", "warn");
+      return;
+    }
+    if (isBlockedPhone(phone)) {
+      toast("이미 차단된 번호입니다.", "info");
+      return;
+    }
+
+    var btn = $("blockPhoneBtn");
+    manageBusy = true;
+    setBusy(btn, true, "차단 중…");
+    s.blockPhone(phone, reason)
+      .then(function () {
+        manageBusy = false;
+        setBusy(btn, false);
+        if ($("blockPhoneInput")) $("blockPhoneInput").value = "";
+        if ($("blockReasonInput")) $("blockReasonInput").value = "";
+        toast(phoneText(phone) + " 번호를 차단했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "번호를 차단하지 못했습니다.", "warn");
+      });
+  }
+
+  function unblockPhone(phone) {
+    var s = window.APOStore;
+    if (!s || !s.unblockPhone || manageBusy) return;
+    if (!phone) return;
+    if (!window.confirm(phoneText(phone) + " 번호의 차단을 해제할까요?\n해제하면 이 번호로 다시 가입·주문할 수 있습니다.")) return;
+    manageBusy = true;
+    s.unblockPhone(phone)
+      .then(function () {
+        manageBusy = false;
+        toast(phoneText(phone) + " 번호 차단을 해제했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        toast((err && err.message) || "차단을 해제하지 못했습니다.", "warn");
+      });
+  }
+
+  function unblockKakao(kakaoId) {
+    var s = window.APOStore;
+    if (!s || !s.unblockKakao || manageBusy) return;
+    if (!kakaoId) return;
+    if (!window.confirm("이 카카오 계정의 차단을 해제할까요?\n해제하면 이 카카오 계정으로 다시 로그인할 수 있습니다.")) return;
+    manageBusy = true;
+    s.unblockKakao(kakaoId)
+      .then(function () {
+        manageBusy = false;
+        toast("카카오 계정 차단을 해제했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        toast((err && err.message) || "차단을 해제하지 못했습니다.", "warn");
+      });
+  }
+
+  function togglePhoneBlock(row) {
+    var s = window.APOStore;
+    if (!s || manageBusy) return;
+    var d = digits(row.getAttribute("data-phone"));
+    var name = row.getAttribute("data-name") || "회원";
+    if (!d) {
+      toast("이 회원은 등록된 휴대폰 번호가 없습니다.", "warn");
+      return;
+    }
+    if (isBlockedPhone(d)) {
+      unblockPhone(d);
+      return;
+    }
+    if (!s.blockPhone) return;
+    if (!window.confirm("[" + name + "] 회원의 휴대폰 번호(" + phoneText(d) + ")를 차단할까요?\n차단하면 이 번호로 주문·회원가입이 모두 막힙니다.")) return;
+    manageBusy = true;
+    s.blockPhone(d, "회원 관리에서 차단")
+      .then(function () {
+        manageBusy = false;
+        toast(name + " 회원의 번호를 차단했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        toast((err && err.message) || "번호를 차단하지 못했습니다.", "warn");
+      });
+  }
+
+  /* [회원 수정] — 이름·닉네임·아이디·휴대폰 번호·회원등급을 한 번에 저장 */
+  function memberEditInputs(row) {
+    return {
+      name: row.querySelector("[data-edit-name]"),
+      nickname: row.querySelector("[data-edit-nickname]"),
+      username: row.querySelector("[data-edit-username]"),
+      phone: row.querySelector("[data-edit-phone]"),
+      grade: row.querySelector("[data-edit-grade]"),
+    };
+  }
+
+  function openMemberEdit(row) {
+    var box = row.querySelector(".memprow__edit");
+    if (!box) return;
+    var open = box.hidden;
+    box.hidden = !open;
+    if (!open) return;
+
+    var f = memberEditInputs(row);
+    if (f.name) f.name.focus();
+
+    /* 패치 후에는 서버에서 최신 값과 로그인 방식을 다시 받아 옵니다. */
+    var s = window.APOStore;
+    if (!s || !s.getMemberEditInfo || manageBusy) return;
+    var userId = row.getAttribute("data-user");
+    if (!userId) return;
+    s.getMemberEditInfo(userId)
+      .then(function (info) {
+        if (!info || box.hidden) return;
+        var fill = function (el, cur, next) {
+          if (!el || next == null) return;
+          var now = String(el.value == null ? "" : el.value).trim();
+          if (now !== String(cur == null ? "" : cur).trim()) return;
+          el.value = next;
+        };
+        fill(f.name, row.getAttribute("data-name-real") || "", info.name);
+        fill(f.nickname, row.getAttribute("data-nickname") || "", info.nickname);
+        fill(f.username, row.getAttribute("data-username") || "", info.username);
+        fill(f.phone, digits(row.getAttribute("data-phone")), info.phone ? phoneText(info.phone) : "");
+        if (f.grade && info.member_grade && String(f.grade.value) === String(row.getAttribute("data-grade") || "bronze")) {
+          f.grade.value = info.member_grade;
+        }
+        var hint = box.querySelector("[data-edit-hint]");
+        if (hint && info.login_type === "email") {
+          hint.textContent = MEMBER_EDIT_HINT_EMAIL;
+          if (f.username) {
+            f.username.disabled = true;
+            f.username.title = "카카오·이메일 계정은 아이디를 바꿀 수 없습니다.";
+          }
+        }
+      })
+      .catch(function () { /* 패치 전이거나 조회 실패 — 카드에 있는 값으로 그대로 쓴다 */ });
+  }
+
+  function saveMemberEdit(row) {
+    var s = window.APOStore;
+    if (!s || manageBusy) return;
+    var userId = row.getAttribute("data-user");
+    var name = row.getAttribute("data-name") || "회원";
+    var f = memberEditInputs(row);
+
+    var cur = {
+      name: String(row.getAttribute("data-name-real") || "").trim(),
+      nickname: String(row.getAttribute("data-nickname") || "").trim(),
+      username: String(row.getAttribute("data-username") || "").trim().toLowerCase(),
+      phone: digits(row.getAttribute("data-phone")),
+      grade: String(row.getAttribute("data-grade") || "bronze"),
+    };
+    var next = {
+      name: String(f.name && f.name.value ? f.name.value : "").trim(),
+      nickname: String(f.nickname && f.nickname.value ? f.nickname.value : "").trim(),
+      username: String(f.username && f.username.value ? f.username.value : "").trim().toLowerCase(),
+      phone: digits(f.phone ? f.phone.value : ""),
+      grade: String(f.grade && f.grade.value ? f.grade.value : cur.grade),
+    };
+
+    if (next.name && next.name.length > 30) {
+      toast("이름은 30자까지 입력할 수 있습니다.", "warn");
+      if (f.name) f.name.focus();
+      return;
+    }
+    if (next.nickname) {
+      var nickBad = s.nicknameProblem ? s.nicknameProblem(next.nickname) : "";
+      if (nickBad) {
+        toast(nickBad, "warn");
+        if (f.nickname) f.nickname.focus();
+        return;
+      }
+    }
+    if (next.username && !/^[a-z0-9_-]{4,20}$/.test(next.username)) {
+      toast("아이디는 영문 소문자·숫자·_·- 4~20자로 입력해 주세요.", "warn");
+      if (f.username) f.username.focus();
+      return;
+    }
+    if (next.phone && !/^01[016789][0-9]{7,8}$/.test(next.phone)) {
+      toast("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)", "warn");
+      if (f.phone) f.phone.focus();
+      return;
+    }
+
+    var patch = { };
+    var labels = [];
+    if (next.name && next.name !== cur.name) {
+      patch.name = next.name;
+      labels.push("이름 " + next.name);
+    }
+    if (next.nickname !== cur.nickname) {
+      patch.nickname = next.nickname;
+      labels.push(next.nickname ? "닉네임 " + next.nickname : "닉네임 지움");
+    }
+    if (next.username && next.username !== cur.username) {
+      patch.username = next.username;
+      labels.push("아이디 " + next.username + "(새 아이디로 로그인)");
+    }
+    if (next.phone && next.phone !== cur.phone) {
+      patch.phone = next.phone;
+      labels.push("번호 " + (cur.phone ? phoneText(cur.phone) : "(없음)") + " → " + phoneText(next.phone));
+    }
+    if (next.grade && next.grade !== cur.grade) {
+      patch.grade = next.grade;
+      labels.push("등급 " + gradeText(cur.grade) + " → " + gradeText(next.grade));
+    }
+
+    if (!labels.length) {
+      toast("바뀐 내용이 없습니다.", "info");
+      return;
+    }
+    if (!window.confirm("[" + name + "] 회원 정보를 이렇게 바꿀까요?\n\n· " + labels.join("\n· "))) return;
+
+    var btn = row.querySelector("[data-member-save]");
+    manageBusy = true;
+    setBusy(btn, true, "저장 중…");
+    var task = s.updateMemberProfile
+      ? s.updateMemberProfile(userId, patch)
+      : Promise.reject(new Error("회원 정보를 저장할 수 없습니다."));
+    task
+      .then(function (res) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast(name + " 회원 정보를 저장했습니다. (" + labels.join(" · ") + ")", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "회원 정보를 바꾸지 못했습니다.", "warn");
+      });
+  }
+
+  /* 회원등급 변경 */
+  function saveMemberGrade(row) {
+    var s = window.APOStore;
+    if (!s || !s.setMemberGrade || manageBusy) return;
+    var sel = row.querySelector("[data-grade-select]");
+    var next = sel ? String(sel.value || "") : "";
+    var cur = row.getAttribute("data-grade") || "";
+    var name = row.getAttribute("data-name") || "회원";
+    if (!GRADE_LABEL[next]) return;
+    if (next === cur) {
+      toast("지금 등급과 같습니다.", "info");
+      return;
+    }
+
+    var btn = row.querySelector("[data-grade-save]");
+    manageBusy = true;
+    setBusy(btn, true, "변경 중…");
+    s.setMemberGrade(row.getAttribute("data-user"), next)
+      .then(function (res) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast(name + " 회원 등급을 " + gradeText((res && res.member_grade) || next) + "(으)로 바꿨습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "회원 등급을 바꾸지 못했습니다.", "warn");
+      });
+  }
+
+  /* 회원별 카드결제 적립률 저장 (비우면 등급 기본률로 되돌림) */
+  function saveMemberCardRate(row) {
+    var s = window.APOStore;
+    if (!s || !s.setMemberCardRate || manageBusy) return;
+    var input = row.querySelector("[data-card-rate]");
+    var name = row.getAttribute("data-name") || "회원";
+    var raw = String(input && input.value != null ? input.value : "").trim();
+    var next = null;
+    if (raw !== "") {
+      var n = Number(raw);
+      if (!isFinite(n) || n < 0 || n > 50) {
+        toast("적립률은 0 ~ 50 사이로 입력해 주세요.", "warn");
+        if (input) input.focus();
+        return;
+      }
+      next = Math.round(n * 100) / 100;
+    }
+    var curRaw = row.getAttribute("data-card-rate") || "";
+    var cur = curRaw === "" ? null : Number(curRaw);
+    if ((next === null && cur === null) || (next !== null && cur !== null && next === cur)) {
+      toast("지금 설정과 같습니다.", "info");
+      return;
+    }
+
+    var btn = row.querySelector("[data-card-rate-save]");
+    manageBusy = true;
+    setBusy(btn, true, "저장 중…");
+    s.setMemberCardRate(row.getAttribute("data-user"), next)
+      .then(function (res) {
+        manageBusy = false;
+        setBusy(btn, false);
+        var saved = res ? res.card_point_rate : next;
+        toast(saved == null
+          ? name + " 회원은 개별 적립률을 해제하고 등급 기본률을 적용합니다."
+          : name + " 회원의 카드결제 적립률을 " + saved + "% 로 저장했습니다.", "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "적립률을 저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function deleteMember(row) {
+    var s = window.APOStore;
+    if (!s || !s.deleteMember || manageBusy) return;
+    var userId = row.getAttribute("data-user");
+    var name = row.getAttribute("data-name") || "회원";
+    var d = digits(row.getAttribute("data-phone"));
+    var label = d ? phoneText(d) : "등록된 번호 없음";
+
+    var msg = "[" + name + "] 회원 계정을 삭제하고 휴대폰 번호(" + label + ")도 자동으로 차단할까요?\n" +
+      "\n· 로그인 계정과 적립금이 삭제됩니다. 주문 기록은 그대로 남습니다." +
+      "\n· 카카오로 로그인한 회원이면 카카오 계정도 함께 차단됩니다." +
+      (d ? "" : "\n· 등록된 번호가 없어 번호 차단은 건너뜁니다.");
+    if (!window.confirm(msg)) return;
+
+    manageBusy = true;
+    s.deleteMember(userId, true, "회원 관리에서 계정 삭제")
+      .then(function (res) {
+        manageBusy = false;
+        var extra = [];
+        if (res && res.phone_digits) extra.push("번호 " + phoneText(res.phone_digits) + " 차단");
+        if (res && res.kakao_blocked) extra.push("카카오 계정 차단");
+        toast(name + " 계정을 삭제했습니다." + (extra.length ? " (" + extra.join(" · ") + ")" : ""), "ok");
+        return refreshManageAll();
+      })
+      .catch(function (err) {
+        manageBusy = false;
+        toast((err && err.message) || "계정을 삭제하지 못했습니다.", "warn");
       });
   }
 
@@ -828,6 +2676,14 @@
 
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
+    /* ── 탭 (주문 관리 · 상품 관리 · 회원 적립금 · 입금 로그) ── */
+    document.addEventListener("click", function (e) {
+      var tab = e.target.closest("[data-admin-tab]");
+      if (!tab) return;
+      e.preventDefault();
+      setAdminTab(tab.getAttribute("data-admin-tab"));
+    });
+
     /* ── 이메일 + 비밀번호 로그인 ── */
     $("loginForm").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -881,8 +2737,154 @@
       toast("상품을 다시 불러왔습니다.", "ok");
     });
 
+    /* ── 기본 적립률 저장 ── */
+    $("pointRateSave").addEventListener("click", savePointRate);
+    $("pointRateInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); savePointRate(); }
+    });
+    if ($("cardPointRateSave")) {
+      $("cardPointRateSave").addEventListener("click", saveCardPointRate);
+      $("cardPointRateInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); saveCardPointRate(); }
+      });
+    }
+    if ($("cardGradeSave")) {
+      $("cardGradeSave").addEventListener("click", saveCardGradeRates);
+    }
+
+    /* ── 회원 적립금 ── */
+    $("memberReloadBtn").addEventListener("click", function () {
+      loadMembers().then(function () { toast("회원 적립금을 다시 불러왔습니다.", "ok"); });
+    });
+    $("memberSearchBtn").addEventListener("click", function () {
+      memberQuery = ($("memberSearch").value || "").trim();
+      loadMembers();
+    });
+    $("memberSearch").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      memberQuery = ($("memberSearch").value || "").trim();
+      loadMembers();
+    });
+    $("memberList").addEventListener("click", function (e) {
+      var row = e.target.closest(".memprow");
+      if (!row) return;
+      if (e.target.closest("[data-point-toggle]")) {
+        var box = row.querySelector(".memprow__edit");
+        var open = box.hidden;
+        box.hidden = !open;
+        if (open) {
+          var amt = box.querySelector("[data-pt-amount]");
+          if (amt) amt.focus();
+        }
+        return;
+      }
+      if (e.target.closest("[data-pt-apply]")) { applyMemberPoints(row); return; }
+      if (e.target.closest("[data-point-history]")) { loadMemberHistory(row); return; }
+    });
+    $("memberList").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      var input = e.target.closest("[data-pt-amount], [data-pt-memo]");
+      if (!input) return;
+      e.preventDefault();
+      var row = input.closest(".memprow");
+      if (row) applyMemberPoints(row);
+    });
+
+    /* ── 회원 관리 (차단 번호 · 차단 카카오 · 번호 변경 · 계정 삭제) ── */
+    $("blockPhoneBtn").addEventListener("click", blockPhoneFromPanel);
+    $("blockPhoneInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); blockPhoneFromPanel(); }
+    });
+    $("blockReloadBtn").addEventListener("click", function () {
+      refreshManageAll().then(function () { toast("차단 목록과 회원 목록을 다시 불러왔습니다.", "ok"); });
+    });
+    $("kakaoReloadBtn").addEventListener("click", function () {
+      loadBlockedKakao().then(function () { toast("차단된 카카오 계정을 다시 불러왔습니다.", "ok"); });
+    });
+    $("manageReloadBtn").addEventListener("click", function () {
+      refreshManageAll().then(function () { toast("회원 목록을 다시 불러왔습니다.", "ok"); });
+    });
+    $("manageSearchBtn").addEventListener("click", function () {
+      manageQuery = ($("manageSearch").value || "").trim();
+      loadManage();
+    });
+    $("manageSearch").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      manageQuery = ($("manageSearch").value || "").trim();
+      loadManage();
+    });
+    $("blockList").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-unblock-phone]");
+      if (!btn) return;
+      var row = btn.closest(".blockrow");
+      if (row) unblockPhone(row.getAttribute("data-phone"));
+    });
+    $("kakaoList").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-unblock-kakao]");
+      if (!btn) return;
+      var row = btn.closest(".blockrow");
+      if (row) unblockKakao(row.getAttribute("data-kakao"));
+    });
+    $("manageList").addEventListener("click", function (e) {
+      var row = e.target.closest(".memprow");
+      if (!row) return;
+      if (e.target.closest("[data-member-edit]")) { openMemberEdit(row); return; }
+      if (e.target.closest("[data-member-save]")) { saveMemberEdit(row); return; }
+      if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }
+      if (e.target.closest("[data-grade-save]")) { saveMemberGrade(row); return; }
+      if (e.target.closest("[data-card-rate-save]")) { saveMemberCardRate(row); return; }
+      if (e.target.closest("[data-member-delete]")) { deleteMember(row); return; }
+    });
+    $("manageList").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      var input = e.target.closest("[data-edit-name], [data-edit-nickname], [data-edit-username], [data-edit-phone], [data-card-rate]");
+      if (!input) return;
+      e.preventDefault();
+      var row = input.closest(".memprow");
+      if (!row) return;
+      if (input.hasAttribute("data-card-rate")) saveMemberCardRate(row);
+      else saveMemberEdit(row);
+    });
+
     /* ── 주문 설정 토글 ── */
     $("requireLoginSwitch").addEventListener("click", toggleRequireLogin);
+
+    /* ── 배송비 설정 저장 ── */
+    if ($("shipSaveBtn")) $("shipSaveBtn").addEventListener("click", saveShippingSettings);
+    if ($("freeShipInput")) $("freeShipInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveShippingSettings(); }
+    });
+
+    /* 금액 입력칸([data-comma])은 치는 즉시 천 단위 쉬표 */
+    document.addEventListener("input", function (e) {
+      var el = e.target;
+      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+    });
+    document.addEventListener("blur", function (e) {
+      var el = e.target;
+      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+    }, true);
+
+    /* ── 발송완료: 택배사 · 송장번호 창 ── */
+    if ($("shipForm")) $("shipForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitShip();
+    });
+    if ($("shipCompanyInput")) $("shipCompanyInput").addEventListener("change", function () {
+      var customMode = this.value === "__custom";
+      var wrap = $("shipCompanyCustomWrap");
+      if (wrap) wrap.hidden = !customMode;
+      if (customMode && $("shipCompanyCustom")) $("shipCompanyCustom").focus();
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close-ship]")) closeShipModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      var modal = $("shipModal");
+      if (e.key === "Escape" && modal && !modal.hidden) closeShipModal();
+    });
 
     /* ── 새 상품 추가 ── */
     $("newProductBtn").addEventListener("click", openNewProduct);
@@ -903,9 +2905,18 @@
         if (open) {
           var first = box.querySelector('[data-field="name"]');
           if (first) first.focus();
+          /* 오리파만: 번호판 현황 불러오기 */
+          var typeSel = box.querySelector('[data-field="type"]');
+          if (!typeSel || typeSel.value === "oripa") {
+            if (typeSel) typeSel.value = typeSel.value || "oripa";
+            loadSeatMap(box, row.getAttribute("data-id"));
+          }
         }
         return;
       }
+      if (e.target.closest("[data-quick-unhide]")) { quickToggleHide(row, false); return; }
+      if (e.target.closest("[data-quick-hide]")) { quickToggleHide(row, true); return; }
+      if (e.target.closest("[data-quick-delete]")) { deleteProductRow(row); return; }
       if (e.target.closest("[data-product-save]")) { saveProductRow(row); return; }
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
     });
@@ -917,10 +2928,87 @@
       handlePhoto(input);
     });
 
+
+    /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
+    document.addEventListener("change", function (e) {
+      var sel = e.target.closest('[data-field="type"], #npType');
+      if (!sel) return;
+      var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
+      toggleOripaBox(scope, sel.value === "oripa");
+      if (sel.value === "oripa" && scope !== document) {
+        var id = scope.getAttribute ? scope.getAttribute("data-id") : "";
+        if (id) loadSeatMap(scope, id);
+      }
+    });
+
     $("orderList").addEventListener("click", function (e) {
+      var delBtn = e.target.closest("[data-del-order]");
+      if (delBtn) {
+        askDeleteOrder(delBtn.getAttribute("data-del-order"));
+        return;
+      }
+      var cardBtn = e.target.closest("[data-card-cancel]");
+      if (cardBtn) {
+        askCardCancel(cardBtn.getAttribute("data-card-cancel"));
+        return;
+      }
       var btn = e.target.closest("[data-act]");
       if (!btn) return;
-      changeStatus(btn.getAttribute("data-no"), btn.getAttribute("data-act"));
+      var act = btn.getAttribute("data-act");
+      var no = btn.getAttribute("data-no");
+      if (act === "hide") { toggleOrderHidden(no, true); return; }
+      if (act === "unhide") { toggleOrderHidden(no, false); return; }
+      changeStatus(no, act);
+    });
+
+    /* ── 상품 필터 칩 (종목 · 유형) ── */
+    $("productGameFilter").addEventListener("click", function (e) {
+      var chip = e.target.closest("[data-pgame]");
+      if (!chip) return;
+      productGameFilter = chip.getAttribute("data-pgame") || "all";
+      renderProducts();
+    });
+    $("productTypeFilter").addEventListener("click", function (e) {
+      var chip = e.target.closest("[data-ptype]");
+      if (!chip) return;
+      productTypeFilter = chip.getAttribute("data-ptype") || "all";
+      renderProducts();
+    });
+
+    /* ── 상세 설명 블록 에디터 (추가 · 이동 · 삭제 · 사진) ── */
+    document.addEventListener("click", function (e) {
+      var add = e.target.closest("[data-desc-add]");
+      if (add) {
+        addDescBlock(add.closest("[data-desc-editor]"), add.getAttribute("data-desc-add"));
+        return;
+      }
+      var editor = e.target.closest("[data-desc-editor]");
+      if (!editor) return;
+      var pick = e.target.closest("[data-block-pick]");
+      if (pick) {
+        var blk = pick.closest("[data-block]");
+        var fileIn = blk ? blk.querySelector("[data-block-file]") : null;
+        if (fileIn) fileIn.click();
+        return;
+      }
+      var move = e.target.closest("[data-desc-move]");
+      if (move) {
+        moveDescBlock(editor, move.closest("[data-block]"), Number(move.getAttribute("data-desc-move")) || 0);
+        return;
+      }
+      if (e.target.closest("[data-desc-del]")) {
+        var delBlock = e.target.closest("[data-block]");
+        if (delBlock && delBlock.parentNode) {
+          delBlock.parentNode.removeChild(delBlock);
+          refreshDescEmpty(editor);
+        }
+      }
+    });
+    document.addEventListener("change", function (e) {
+      var fileIn = e.target.closest("[data-block-file]");
+      if (fileIn) { uploadDescPhoto(fileIn); return; }
+      var urlIn = e.target.closest("[data-block-url]");
+      if (urlIn) renderDescPhotoPreview(urlIn.closest("[data-block]"));
     });
 
     $("stockList").addEventListener("keydown", function (e) {
@@ -934,6 +3022,7 @@
 
     window.addEventListener("apo:products", renderProducts);
     window.addEventListener("apo:settings", renderSettings);
+    window.addEventListener("apo:points", loadMembers);
 
     /* 다른 탭(손님 화면)에서 주문이 들어오면 자동 반영 */
     window.addEventListener("storage", function (e) {
@@ -946,15 +3035,23 @@
 
   /* ── 시작 ─────────────────────────────────────────────── */
   function loadAll() {
+    renderTabs();
     loadOrders();
     renderProducts();
     renderSettings();
     loadEvents();
+    loadMembers();
   }
 
   function boot() {
     var s = window.APOStore;
-    if (!s) return;
+    if (!s) {
+      var loading = $("adminLoading");
+      if (loading) loading.hidden = true;
+      var lock = $("adminLock");
+      if (lock) lock.hidden = false;
+      return;
+    }
     s.init().then(function () {
       renderModeBanner();
       wire();

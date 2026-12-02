@@ -51,9 +51,11 @@
   var dbRowById = {};
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
-  var dbColumns = "none";  // "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, ready: false };  // 사장님 공개 설정
+  var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 0, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 60000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
   var readyPromise = null;
+  var pointsCache = null;   // { balance, rate, transactions, at }
+  var pointsPromise = null;
 
   var IMAGE_BUCKET = "product-images";
 
@@ -187,6 +189,24 @@
     return { c1: "#150d33", c2: "#7c3aed", accent: "#d5c8ff", glyph: glyph };
   }
 
+  /* DB에 어느 칸까지 있는지 — dbColumns 값에 따라 쓸 수 있는 기능을 정합니다. */
+  var DB_FEATURES = {
+    oripa:       { earn: true,  rate: true,  hidden: true,  slots: true },
+    oripa_slots: { earn: true,  rate: true,  hidden: true,  slots: true },
+    hidden:      { earn: true,  rate: true,  hidden: true,  slots: false },
+    point_rate: { earn: true,  rate: true,  hidden: false, slots: false },
+    points:     { earn: true,  rate: false, hidden: false, slots: false },
+    full:       { earn: false, rate: false, hidden: false, slots: false },
+    v1:         { earn: false, rate: false, hidden: false, slots: false },
+    min:        { earn: false, rate: false, hidden: false, slots: false },
+    none:       { earn: false, rate: false, hidden: false, slots: false },
+  };
+
+  function dbHas(feature) {
+    var f = DB_FEATURES[dbColumns];
+    return !!(f && f[feature]);
+  }
+
   /* 상품 한 건의 원본(카드 디자인 + DB 최신값) */
   function descriptor(id) {
     var base = findBase(id);
@@ -207,9 +227,13 @@
       if (typeof row.price === "number") out.price = row.price;
       out.dbStock = row.stock;
       out.dbStatus = row.status;
-      if (row.subtitle) { out.series = row.subtitle; out.subtitle = row.subtitle; }
+      if (row.subtitle) { out.subtitle = row.subtitle; }   /* 한줄 설명은 시리즈와 섞지 않고 그대로 보여줍니다 */
       if (row.image_url) out.image = row.image_url;
       out.imageUrl = row.image_url || "";
+      out.description = row.description || "";
+      out.earnPoints = row.earn_points !== false;
+      out.totalSlots = row.total_slots || 0;
+      if (row.lineup && row.lineup.length) out.lineup = row.lineup;
     }
 
     if (!out.type) out.type = "box";
@@ -253,9 +277,25 @@
     out.stock = stock;
     out.status = status;
     out.soldOut = stock <= 0;
+    out.earnPoints = row
+      ? row.earn_points !== false
+      : (local.earn_points === undefined ? (d.earnPoints !== false) : local.earn_points !== false);
+    /* 상품별 적립률(%) — DB 값이 없으면 null(상점 기본 적립률) */
+    var pr = row ? row.point_rate : (local.point_rate === undefined ? d.pointRate : local.point_rate);
+    out.pointRate = (pr == null || pr === "" || !isFinite(Number(pr))) ? null : Number(pr);
+    /* 숨김(비공개) — 손님 화면에서는 빼고, 사장님 페이지에서는 그대로 보입니다. */
+    out.hidden = row
+      ? row.is_hidden === true
+      : (local.is_hidden === undefined ? d.hidden === true : !!local.is_hidden);
     /* 기존 화면 함수들이 쓰는 잔여 수량 필드도 같이 맞춰 줍니다. */
-    if (out.type === "oripa") out.remainingUnits = stock;
-    else out.remaining = stock;
+    if (out.type === "oripa") {
+      out.remainingUnits = stock;
+      /* 번호판 총 구수(1~N)가 설정된 상품은 그 값을 총 구수로 씁니다. */
+      var slots = row ? (row.total_slots || 0) : Math.max(0, Math.floor(Number(local.total_slots) || 0));
+      if (slots > 0) out.totalUnits = slots;
+    } else {
+      out.remaining = stock;
+    }
     return out;
   }
 
@@ -286,10 +326,12 @@
     return ids;
   }
 
-  function products() {
+  /* 손님에게 보여줄 상품 (숨김 상품은 빠집니다). includeHidden=true 면 사장님용 전체 목록 */
+  function products(includeHidden) {
     return productIds()
       .map(function (id) { return view(descriptor(id)); })
-      .filter(Boolean);
+      .filter(Boolean)
+      .filter(function (p) { return includeHidden ? true : p.hidden !== true; });
   }
 
   function getProduct(id) {
@@ -305,12 +347,34 @@
   }
 
   /* ── 장바구니 ─────────────────────────────────────────── */
+  function seatList(v) {
+    if (!Array.isArray(v)) return null;
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < v.length; i++) {
+      var n = Math.floor(Number(v[i]) || 0);
+      if (n <= 0 || seen[n]) continue;
+      seen[n] = true;
+      out.push(n);
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out.length ? out : null;
+  }
+
+  function seatText(seats) {
+    if (!seats || !seats.length) return "";
+    return seats.map(function (n) { return "#" + n; }).join(", ");
+  }
+
   function rawCart() {
     var list = readJson(LS_CART, []);
     if (!Array.isArray(list)) return [];
     return list
       .filter(function (x) { return x && typeof x.id === "string"; })
-      .map(function (x) { return { id: x.id, qty: clampInt(x.qty, 1, 999) }; });
+      .map(function (x) {
+        var seats = seatList(x.seats);
+        return { id: x.id, qty: clampInt(x.qty, 1, 999), seats: seats };
+      });
   }
 
   function saveCart(list) {
@@ -325,11 +389,17 @@
     var changed = false;
     list.forEach(function (line) {
       var p = getProduct(line.id);
-      if (!p) { changed = true; return; }
+      if (!p || p.hidden) { changed = true; return; }
+      /* 번호를 고른 오리파 줄은 번호 개수가 곪 수량입니다. */
+      if (line.seats && line.seats.length) {
+        if (line.qty !== line.seats.length) changed = true;
+        next.push({ id: line.id, qty: line.seats.length, seats: line.seats });
+        return;
+      }
       var qty = Math.min(line.qty, p.stock);
       if (qty <= 0) { changed = true; return; }
       if (qty !== line.qty) changed = true;
-      next.push({ id: line.id, qty: qty });
+      next.push({ id: line.id, qty: qty, seats: null });
     });
     if (changed) saveCart(next);
     return next;
@@ -342,6 +412,7 @@
         product: p,
         id: line.id,
         qty: line.qty,
+        seats: line.seats || null,
         unitPrice: Number(p.price) || 0,
         lineTotal: (Number(p.price) || 0) * line.qty,
       };
@@ -356,16 +427,51 @@
     return cartLines().reduce(function (n, l) { return n + l.lineTotal; }, 0);
   }
 
-  function addToCart(id, qty) {
+  function addToCart(id, qty, seats) {
     var p = getProduct(id);
     if (!p) return { ok: false, reason: "not_found", message: "상품을 찾을 수 없습니다." };
+    if (p.hidden) return { ok: false, reason: "hidden", message: "현재 판매 중이지 않은 상품입니다." };
     if (p.soldOut) return { ok: false, reason: "soldout", message: "품절된 상품입니다." };
 
-    var add = clampInt(qty, 1, p.stock);
     var list = syncCart();
     var line = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) line = list[i];
 
+    /* 번호를 고른 오리파 — 고른 번호 개수가 곪 수량 */
+    var pick = seatList(seats);
+    if (pick) {
+      var merged = seatList((line && line.seats ? line.seats : []).concat(pick));
+      if (merged.length > p.stock) {
+        return {
+          ok: false,
+          reason: "stock",
+          message: "남은 " + p.stock + unitOf(p) + "까지만 선택할 수 있습니다.",
+        };
+      }
+      if (line) {
+        line.seats = merged;
+        line.qty = merged.length;
+      } else {
+        list.push({ id: id, qty: merged.length, seats: merged });
+      }
+      saveCart(list);
+      return {
+        ok: true,
+        qty: merged.length,
+        seats: merged,
+        message: p.name + " " + merged.length + unitOf(p) + "(" + seatText(merged) + ")를 장바구니에 담았습니다.",
+      };
+    }
+
+    if (line && line.seats && line.seats.length) {
+      return {
+        ok: false,
+        reason: "seats",
+        message: p.name + "은(는) 번호를 고른 상태입니다. 번호판에서 선택을 바꿔 주세요.",
+      };
+    }
+
+    var add = clampInt(qty, 1, p.stock);
     var already = line ? line.qty : 0;
     if (already >= p.stock) {
       return {
@@ -378,7 +484,7 @@
     var clamped = already + add > p.stock;
 
     if (line) line.qty = nextQty;
-    else list.push({ id: id, qty: nextQty });
+    else list.push({ id: id, qty: nextQty, seats: null });
 
     saveCart(list);
     return {
@@ -391,6 +497,78 @@
     };
   }
 
+  /* 번호 선택 바꾸기 (오리파) — 바꾼 번호가 곪 수량 */
+  function setSeats(id, seats) {
+    var p = getProduct(id);
+    if (!p) return { ok: false, message: "상품을 찾을 수 없습니다." };
+    var list = syncCart();
+    var line = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) line = list[i];
+    if (!line) return { ok: false, message: "장바구니에 없는 상품입니다." };
+
+    var next = seatList(seats);
+    if (!next) {
+      removeFromCart(id);
+      return { ok: true, qty: 0, removed: true, message: "선택을 비우고 장바구니에서 뻐습니다." };
+    }
+    if (next.length > p.stock) {
+      return { ok: false, message: "남은 " + p.stock + unitOf(p) + "까지만 선택할 수 있습니다." };
+    }
+    line.seats = next;
+    line.qty = next.length;
+    saveCart(list);
+    return { ok: true, qty: next.length, seats: next };
+  }
+
+  /* 번호판에서 [장바구니 담기] — 장바구니의 이 상품 번호를 지금 고른 번호로 '덮어쓰기'.
+     · 추가 합산이 아니라 지금 고른 그대로 맞춥니다(해제한 번호는 장바구니에서 빠짐).
+     · 하나도 안 골랐으면 장바구니에서 이 상품 줄을 뺍니다. */
+  function setOripaCartSeats(id, seats) {
+    var p = getProduct(id);
+    if (!p) return { ok: false, reason: "not_found", message: "상품을 찾을 수 없습니다." };
+    if (p.hidden) return { ok: false, reason: "hidden", message: "현재 판매 중이지 않은 상품입니다." };
+    if (p.soldOut) return { ok: false, reason: "soldout", message: "품절된 상품입니다." };
+
+    var list = syncCart();
+    var at = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) at = i;
+
+    var next = seatList(seats);
+    if (!next) {
+      if (at < 0) return { ok: false, reason: "empty", message: "번호를 먼저 선택해 주세요." };
+      list.splice(at, 1);
+      saveCart(list);
+      return { ok: true, qty: 0, removed: true, message: p.name + "을(를) 장바구니에서 뺐습니다." };
+    }
+    if (next.length > p.stock) {
+      return {
+        ok: false,
+        reason: "stock",
+        message: "남은 " + p.stock + unitOf(p) + "까지만 선택할 수 있습니다.",
+      };
+    }
+
+    var was = at >= 0 && list[at].seats ? list[at].seats : null;
+    if (at >= 0) {
+      list[at].seats = next;
+      list[at].qty = next.length;
+    } else {
+      list.push({ id: id, qty: next.length, seats: next });
+    }
+    saveCart(list);
+
+    var same = was && was.length === next.length && was.every(function (n, k) { return n === next[k]; });
+    return {
+      ok: true,
+      qty: next.length,
+      seats: next,
+      unchanged: !!same,
+      message: same
+        ? p.name + " " + next.length + unitOf(p) + "는 이미 장바구니에 있습니다."
+        : p.name + " " + next.length + unitOf(p) + "(" + seatText(next) + ")를 장바구니에 담았습니다.",
+    };
+  }
+
   function setQty(id, qty) {
     var p = getProduct(id);
     if (!p) return { ok: false, message: "상품을 찾을 수 없습니다." };
@@ -398,6 +576,9 @@
     var line = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) line = list[i];
     if (!line) return { ok: false, message: "장바구니에 없는 상품입니다." };
+    if (line.seats && line.seats.length) {
+      return { ok: false, message: "번호를 고른 오리파는 번호판에서 양을 바꿀 수 있습니다." };
+    }
 
     var want = clampInt(qty, 0, p.stock);
     if (want <= 0) {
@@ -417,6 +598,128 @@
 
   function clearCart() {
     saveCart([]);
+  }
+
+  /* ── 바로구매 (장바구니와 상관없이 고른 1건만 주문) ────────
+     · checkoutMode = "direct" 이면 주문서·주문은 directLines 만 봅니다.
+     · directLines 는 화면 안에서만 유지됩니다(새로고침하면 사라지고 장바구니는 그대로). */
+  var checkoutMode = "cart";       /* "cart" | "direct" */
+  var directLines = null;          /* [{ id, qty, seats }] */
+
+  function setCheckoutMode(mode) {
+    if (mode === "cart") clearDirect();
+    else if (mode === "direct") checkoutMode = "direct";
+    return checkoutMode;
+  }
+
+  function clearDirect() {
+    directLines = null;
+    checkoutMode = "cart";
+  }
+
+  /* [바로구매] — 장바구니에 담지 않고, 고른 그 상품 1건만 주문서로 넘깁니다. */
+  function startDirectBuy(id, qty, seats) {
+    var p = getProduct(id);
+    if (!p) return { ok: false, reason: "not_found", message: "상품을 찾을 수 없습니다." };
+    if (p.hidden) return { ok: false, reason: "hidden", message: "현재 판매 중이지 않은 상품입니다." };
+    if (p.soldOut) return { ok: false, reason: "soldout", message: "품절된 상품입니다." };
+
+    var pick = seatList(seats);
+    if (pick) {
+      if (pick.length > p.stock) {
+        return {
+          ok: false,
+          reason: "stock",
+          message: "남은 " + p.stock + unitOf(p) + "까지만 구매할 수 있습니다.",
+        };
+      }
+      directLines = [{ id: id, qty: pick.length, seats: pick }];
+      checkoutMode = "direct";
+      return { ok: true, qty: pick.length, seats: pick, message: p.name + " " + pick.length + unitOf(p) + " 바로 구매" };
+    }
+
+    var q = clampInt(qty, 1, 999);
+    if (q > p.stock) {
+      return {
+        ok: false,
+        reason: "stock",
+        message: "남은 " + p.stock + unitOf(p) + "까지만 구매할 수 있습니다.",
+      };
+    }
+    directLines = [{ id: id, qty: q, seats: null }];
+    checkoutMode = "direct";
+    return { ok: true, qty: q, message: p.name + " " + q + unitOf(p) + " 바로 구매" };
+  }
+
+  /* 바로구매 줄을 장바구니 줄과 같은 모양으로 만듭니다. */
+  function directCheckoutLines() {
+    if (!directLines || !directLines.length) return [];
+    return directLines.map(function (d) {
+      var p = getProduct(d.id);
+      if (!p || p.hidden) return null;
+      var seats = d.seats ? seatList(d.seats) : null;
+      var qty = seats ? seats.length : clampInt(d.qty, 1, 999);
+      return {
+        product: p,
+        id: d.id,
+        qty: qty,
+        seats: seats,
+        unitPrice: Number(p.price) || 0,
+        lineTotal: (Number(p.price) || 0) * qty,
+      };
+    }).filter(function (l) { return !!l; });
+  }
+
+  /* 주문서가 계산하고 주문할 줄 — 바로구매 중이면 그 1건, 아니면 장바구니. */
+  function checkoutLines() {
+    if (checkoutMode === "direct") return directCheckoutLines();
+    return cartLines();
+  }
+
+  function checkoutTotal() {
+    return checkoutLines().reduce(function (n, l) { return n + l.lineTotal; }, 0);
+  }
+
+  function checkoutIsDirect() {
+    return checkoutMode === "direct" && directCheckoutLines().length > 0;
+  }
+
+  /* 바로구매로 주문을 마친 뒤 장바구니 정리
+     · 일반 상품: 장바구니에 있던 그 상품 줄만 뺍니다 (다른 상품은 그대로).
+     · 오리파: 장바구니에 담겨 있던 번호 중 방금 산 번호만 뺍니다 (남은 번호가 없으면 줄 제거). */
+  function pruneCartAfterDirect(lines) {
+    var bought = {};
+    (lines || []).forEach(function (l) { if (l && l.id) bought[l.id] = l; });
+    if (!Object.keys(bought).length) return;
+
+    var next = [];
+    var changed = false;
+    syncCart().forEach(function (line) {
+      var hit = bought[line.id];
+      if (!hit) { next.push(line); return; }
+
+      var seats = hit.seats && hit.seats.length ? hit.seats : null;
+      if (seats && line.seats && line.seats.length) {
+        var rest = line.seats.filter(function (n) { return seats.indexOf(n) === -1; });
+        if (!rest.length) { changed = true; return; }
+        if (rest.length !== line.seats.length) changed = true;
+        next.push({ id: line.id, qty: rest.length, seats: rest });
+        return;
+      }
+      /* 일반 상품(또는 번호가 없는 줄): 그 상품 줄만 뺍니다. */
+      changed = true;
+    });
+    if (changed) saveCart(next);
+  }
+
+  /* 주문 성공 뒤 장바구니 처리 — 장바구니 주문만 통째로 비웁니다. */
+  function finishCheckout(lines) {
+    if (checkoutMode !== "direct") {
+      clearCart();
+      return;
+    }
+    pruneCartAfterDirect(lines);
+    clearDirect();
   }
 
   /* ── 주문번호 ─────────────────────────────────────────── */
@@ -464,8 +767,8 @@
     emit("orders");
   }
 
-  function localPlaceOrder(form) {
-    var lines = cartLines();
+  function localPlaceOrder(form, lines) {
+    lines = lines || cartLines();
     if (!lines.length) {
       var err0 = new Error("장바구니가 비어 있습니다.");
       err0.code = "EMPTY_CART";
@@ -474,6 +777,16 @@
     /* 주문 시점 재고를 한 번 더 확인 (원자적 차감) */
     for (var i = 0; i < lines.length; i++) {
       var cur = getProduct(lines[i].id);
+      if (lines[i].seats && lines[i].seats.length) {
+        var marks = localSeatMarks(lines[i].id).marks;
+        var taken = lines[i].seats.filter(function (n) { return marks[n]; });
+        if (taken.length) {
+          var e0 = new Error("이미 선택된 번호가 있습니다: #" + taken.join(", #"));
+          e0.code = "SEAT_TAKEN";
+          throw e0;
+        }
+        continue;
+      }
       if (!cur || cur.stock < lines[i].qty) {
         var err = new Error(
           (cur ? cur.name : "상품") + "의 남은 재고가 " +
@@ -497,6 +810,8 @@
         unit: unitOf(l.product),
         unit_price: l.unitPrice,
         qty: l.qty,
+        seats: l.seats || null,
+        seat_numbers: l.seats || null,
         line_total: l.lineTotal,
       };
     });
@@ -538,7 +853,7 @@
     orders.unshift(order);
     saveOrders(orders);
 
-    clearCart();
+    finishCheckout(lines);
     emit("products");
     return order;
   }
@@ -594,6 +909,10 @@
       client.auth.onAuthStateChange(function (event, session) {
         if (event === "SIGNED_OUT") rememberSession(null);
         else if (session) rememberSession(session);
+        /* 사용자가 바뀌었을 수 있으니 적립금·프로필 캐시는 버립니다. */
+        pointsCache = null;
+        pointsPromise = null;
+        profileCache = null;
         emit("auth");
       });
     } catch (e) {
@@ -633,16 +952,22 @@
   }
 
   var PRODUCT_FIELDS = {
-    full: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order",
-    v1:   "id, name, type, game, price, stock, status",
-    min:  "id, name, price, stock, status",
+    oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_lineup(tier, name, qty)",
+    oripa_slots: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
+    hidden:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden",
+    point_rate: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate",
+    points: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points",
+    full:   "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order",
+    v1:     "id, name, type, game, price, stock, status",
+    min:    "id, name, price, stock, status",
   };
 
   function normalizeRow(r) {
     return {
       id: String(r.id),
       name: r.name || "",
-      type: r.type || "box",
+      /* 예전 'single' 분류는 'etc'(기타)로 보여 줍니다. (업그레이드 SQL이 DB도 바꿉니다) */
+      type: (r.type === "single" ? "etc" : r.type) || "box",
       game: r.game || "pokemon",
       edition: r.edition || "",
       price: Number(r.price) || 0,
@@ -651,6 +976,21 @@
       subtitle: r.subtitle || "",
       image_url: r.image_url || "",
       sort_order: Number(r.sort_order) || 0,
+      /* 적립금 컬럼이 아직 없는 DB에서는 모든 상품 적립 대상으로 봅니다. */
+      earn_points: r.earn_points === false ? false : true,
+      /* 상품별 적립률(%). NULL 이면 상점 기본 적립률을 씁니다. */
+      point_rate: (function () {
+        var v = r.point_rate;
+        if (v == null) return null;
+        var n = Number(v);
+        return isFinite(n) ? n : null;
+      })(),
+      /* 숨김(비공개) — is_hidden 칸이 없는 DB에서는 모두 공개로 봅니다. */
+      is_hidden: r.is_hidden === true,
+      /* 오리파 총 구수(번호판 1~N) — total_slots 칸이 없는 DB에서는 0 */
+      total_slots: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+      /* 사장님이 저장한 당첨 라인업 (oripa_lineup 표) */
+      lineup: Array.isArray(r.oripa_lineup) ? r.oripa_lineup : [],
     };
   }
 
@@ -671,10 +1011,10 @@
     });
   }
 
-  /* 새 열(subtitle·image_url)이 아직 없는 DB에서도 동작하도록 단계적으로 줄여 조회합니다. */
+  /* 새 열(subtitle·image_url·적립률·숨김)이 아직 없는 DB에서도 동작하도록 단계적으로 줄여 조회합니다. */
   function fetchDbProducts() {
     return connectDb().then(function (c) {
-      var order = ["full", "v1", "min"];
+      var order = ["oripa", "oripa_slots", "hidden", "point_rate", "points", "full", "v1", "min"];
       function attempt(i) {
         return c.from("products").select(PRODUCT_FIELDS[order[i]]).then(function (res) {
           if (res.error) {
@@ -686,33 +1026,340 @@
           return dbRows.length;
         });
       }
-      return attempt(0);
+      return attempt(0).then(function () { return fetchDescriptions(c); });
     });
   }
 
-  /* 사장님 공개 설정 (비로그인 주문 허용 여부). 표가 없으면 게스트 주문 허용으로 봅니다. */
+  /* 상세 설명(글·사진 블록) 칸 — description 열이 없는 DB에서는 조용히 건너뜁니다. */
+  function fetchDescriptions(c) {
+    return c.from("products").select("id, description").then(function (res) {
+      if (res.error || !Array.isArray(res.data)) return;
+      var map = {};
+      res.data.forEach(function (r) {
+        if (r && r.id) map[r.id] = r.description || "";
+      });
+      dbRows.forEach(function (row) {
+        row.description = map[row.id] || "";
+      });
+    });
+  }
+
+  /* 사장님 공개 설정 (비로그인 주문 허용 여부 · 기본 적립률). 표가 없으면 게스트 주문 허용·2%로 봅니다. */
+  /* ── 회원등급 · 카드결제 등급별 적립률 ──────────────────
+     · 계좌이체는 기존 기본 적립률(point_rate) 그대로입니다.
+     · 카드결제만 회원등급별 기본 적립률(card_grade_rates)을 쓰고,
+       회원에게 개별 적립률(card_point_rate)이 있으면 그 값이 먼저 적용됩니다.
+     · SQL 패치(supabase-patch-member-grades.sql) 전이면 등급 기능은
+       조용히 꺼지고 기존 카드결제 기본 적립률(card_point_rate)로 계산합니다. */
+  var GRADE_KEYS = ["bronze", "silver", "gold", "diamond", "red_diamond"];
+  var DEFAULT_GRADE_RATES = { bronze: 0.5, silver: 1, gold: 1.5, diamond: 2, red_diamond: 3 };
+  /* 자동등업 기준 금액(원) — 0 이면 그 등급은 자동등업에 쓰지 않습니다. 브론즈는 항상 0(기본). */
+  var DEFAULT_GRADE_THRESHOLDS = { bronze: 0, silver: 0, gold: 0, diamond: 0, red_diamond: 0 };
+
+  function isGradeKey(g) {
+    return GRADE_KEYS.indexOf(String(g || "")) >= 0;
+  }
+
+  function normalizeGradeRates(raw) {
+    var src = raw;
+    if (typeof src === "string") {
+      try { src = JSON.parse(src); } catch (e) { src = null; }
+    }
+    var out = {};
+    GRADE_KEYS.forEach(function (k) {
+      var v = src && typeof src === "object" ? Number(src[k]) : NaN;
+      out[k] = (isFinite(v) && v >= 0 && v <= 50) ? v : DEFAULT_GRADE_RATES[k];
+    });
+    return out;
+  }
+
+  function normalizeGradeThresholds(raw) {
+    var src = raw;
+    if (typeof src === "string") {
+      try { src = JSON.parse(src); } catch (e) { src = null; }
+    }
+    var out = {};
+    GRADE_KEYS.forEach(function (k) {
+      var v = src && typeof src === "object" ? Number(src[k]) : NaN;
+      out[k] = (isFinite(v) && v >= 0) ? Math.round(v) : DEFAULT_GRADE_THRESHOLDS[k];
+    });
+    out.bronze = 0;
+    return out;
+  }
+
   function fetchSettings() {
     if (mode === "demo" && !wantDb) {
       settings.ready = false;
       settings.requireLogin = false;
+      settings.pointRate = 2;
+      settings.cardPointRate = 1;
+      settings.pointsReady = false;
+      settings.cardRateReady = false;
+      settings.cardGradeRates = normalizeGradeRates(null);
+      settings.gradeThresholds = normalizeGradeThresholds(null);
+      settings.gradeRatesReady = false;
+      settings.thresholdsReady = false;
+      settings.shippingFee = 0;
+      settings.shippingReady = false;
+      settings.couponReady = false;
+      settings.couponEnabled = false;
       return Promise.resolve(false);
     }
+    /* 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록 자동등업 기준 → 등급별 적립률 →
+       카드결제 → 기존 적립률 → 기본 칸 순서로 단계적으로 줄입니다. */
+    var COLUMN_SETS = [
+      "*",
+      "shipping_fee, free_shipping_threshold, require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds, card_pay_enabled",
+      "shipping_fee, free_shipping_threshold, require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
+      "require_login_to_order, point_rate, card_point_rate, card_grade_rates, grade_thresholds",
+      "require_login_to_order, point_rate, card_point_rate, card_grade_rates",
+      "require_login_to_order, point_rate, card_point_rate",
+      "require_login_to_order, point_rate",
+      "require_login_to_order",
+    ];
     return connectDb()
       .then(function (c) {
-        return c.from("shop_public_settings").select("require_login_to_order").eq("id", 1);
+        function attempt(i) {
+          return c.from("shop_public_settings").select(COLUMN_SETS[i]).eq("id", 1)
+            .then(function (r) {
+              if (!r.error || i + 1 >= COLUMN_SETS.length) return { res: r, level: i };
+              return attempt(i + 1);
+            });
+        }
+        return attempt(0);
       })
-      .then(function (res) {
+      .then(function (out) {
+        var res = out.res;
         if (res.error) throw new Error(res.error.message || "설정을 불러오지 못했습니다.");
-        var row = (res.data || [])[0];
+        var row = (res.data || [])[0] || null;
         settings.ready = !!row;
         settings.requireLogin = !!(row && row.require_login_to_order);
+        settings.pointRate = row && row.point_rate != null ? Number(row.point_rate) : 2;
+        if (!isFinite(settings.pointRate)) settings.pointRate = 2;
+        /* 적립금 기능이 DB에 준비됐는지 (point_rate 열이 실제로 있을 때만) */
+        settings.pointsReady = !!(row && row.point_rate != null);
+        /* 카드결제 적립률은 SQL 패치(card_point_rate 열) 전이면 기본 1%로 조용히 대체 */
+        settings.cardPointRate = row && row.card_point_rate != null ? Number(row.card_point_rate) : 1;
+        if (!isFinite(settings.cardPointRate)) settings.cardPointRate = 1;
+        settings.cardRateReady = !!(row && row.card_point_rate != null);
+        /* 회원등급별 카드결제 적립률 — 패치 전이면 기본값만 들고 기능은 꺼 둡니다. */
+        settings.cardGradeRates = normalizeGradeRates(row && row.card_grade_rates);
+        settings.gradeRatesReady = !!(row && row.card_grade_rates);
+        /* 자동등업 기준 금액 — grade_thresholds 열이 있을 때만 켭니다. */
+        settings.gradeThresholds = normalizeGradeThresholds(row && row.grade_thresholds);
+        settings.thresholdsReady = !!(row && row.grade_thresholds);
+        /* 페이앱 카드결제 사용 여부 — DB 스위치(card_pay_enabled)가 켜져 있을 때만 손님에게 노출 */
+        settings.cardPayReady = !!(row && row.card_pay_enabled != null);
+        settings.cardPayEnabled = !!(row && row.card_pay_enabled === true);
+        /* 배송비 — shipping_fee 열이 있을 때만 켭니다. 패치 전 DB는 예전처럼 무료배송 */
+        settings.shippingReady = !!(row && row.shipping_fee != null);
+        settings.shippingFee = settings.shippingReady ? clampInt(row.shipping_fee, 0, 1000000) : 0;
+        settings.freeThreshold = row && row.free_shipping_threshold != null
+          ? clampInt(row.free_shipping_threshold, 0, 100000000)
+          : 100000;
+        /* 가입 즉시 적립금은 없앴습니다 — signup_bonus 는 항상 0 입니다. */
+        settings.signupBonus = row && row.signup_bonus != null
+          ? clampInt(row.signup_bonus, 0, 10000000)
+          : 0;
+        /* 첫 주문 쿠폰 — coupon_enabled 열이 있을 때만 켭니다. */
+        settings.couponReady = !!(row && row.coupon_enabled != null);
+        settings.couponEnabled = !!(row && row.coupon_enabled === true);
+        settings.couponDiscount = row && row.coupon_discount != null
+          ? clampInt(row.coupon_discount, 0, 100000000) : 10000;
+        settings.couponMinSubtotal = row && row.coupon_min_subtotal != null
+          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 60000;
+        settings.couponNextDiscount = row && row.coupon_next_discount != null
+          ? clampInt(row.coupon_next_discount, 0, 100000000) : 5000;
+        settings.couponNextMinSubtotal = row && row.coupon_next_min_subtotal != null
+          ? clampInt(row.coupon_next_min_subtotal, 0, 100000000) : 0;
         return settings.ready;
       })
       .catch(function (err) {
         settings.ready = false;
         settings.requireLogin = false;
+        settings.pointsReady = false;
+        settings.cardPointRate = 1;
+        settings.cardRateReady = false;
+        settings.cardGradeRates = normalizeGradeRates(null);
+        settings.gradeThresholds = normalizeGradeThresholds(null);
+        settings.gradeRatesReady = false;
+        settings.thresholdsReady = false;
+        settings.shippingFee = 0;
+        settings.shippingReady = false;
+        settings.couponReady = false;
+        settings.couponEnabled = false;
         if (window.console && console.warn) console.warn("[ALL PO ONE] 설정 조회 실패:", err);
         return false;
+      });
+  }
+
+  /* ── 배송비 · 합배송 ──────────────────────────────────────
+     · 오리파 상품만 담으면 금액과 상관없이 배송비 0원
+     · 일반 상품(미개봉 박스·낱팩 등)은 무료배송 기준 금액 이상이면 0원
+     · 기준 미만이어도 이미 입금완료(paid)된 미발송 일반상품 주문이 있으면 합배송 0원
+     · 그 합계가 나중에 기준을 넘으면 앞서 낸 배송비를 적립금으로 돌려줍니다(서버 처리)
+     서버(place_order)와 같은 규칙이고, 화면 표시용으로만 먼저 계산합니다. */
+  var shipInfo = { loaded: false, at: 0, hasPaid: false, regularTotal: 0, loading: null };
+
+  function shippingReady() {
+    return !!settings.shippingReady && mode === "db";
+  }
+
+  function shippingFee() {
+    if (!shippingReady()) return 0;
+    return clampInt(settings.shippingFee, 0, 1000000);
+  }
+
+  function freeShipping() {
+    return Math.max(0, clampInt(settings.freeThreshold, 0, 100000000));
+  }
+
+  /* 100000 → "10만원" 처럼 짧게 */
+  function manWon(n) {
+    var v = Math.max(0, Math.round(Number(n) || 0));
+    if (v >= 10000 && v % 10000 === 0) return (v / 10000) + "만원";
+    return won(v);
+  }
+
+  function shippingQuote(lines) {
+    var list = lines || checkoutLines();
+    var subtotal = 0, regular = 0, hasRegular = false, hasOripa = false;
+    (list || []).forEach(function (l) {
+      var p = l && l.product;
+      if (!p) return;
+      var lt = Number(l.lineTotal) || 0;
+      subtotal += lt;
+      if (p.type === "oripa") hasOripa = true;
+      else { hasRegular = true; regular += lt; }
+    });
+
+    var fee = shippingFee();
+    var threshold = freeShipping();
+    var q = {
+      ready: shippingReady(),
+      subtotal: subtotal,
+      regular: regular,
+      hasRegular: hasRegular,
+      hasOripa: hasOripa,
+      threshold: threshold,
+      fee: 0,
+      total: subtotal,
+      label: "",
+      reason: "",
+      bundle: false,
+    };
+
+    if (!q.ready) { q.reason = "off"; q.label = "무료배송"; return q; }
+    if (!list || !list.length) { q.reason = "empty"; return q; }
+    if (!hasRegular) { q.reason = "oripa"; q.label = "오리파 무료"; return q; }
+    if (threshold >= 1 && regular >= threshold) {
+      q.reason = "threshold";
+      q.label = manWon(threshold) + " 이상 무료";
+      return q;
+    }
+    if (shipInfo.hasPaid) {
+      q.bundle = true;
+      q.reason = "bundle";
+      q.label = "합배송 무료";
+      return q;
+    }
+
+    q.fee = fee;
+    q.total = subtotal + fee;
+    q.reason = fee ? "charged" : "free";
+    q.label = fee ? "기본 배송비" : "무료배송";
+    return q;
+  }
+
+  function shippingFresh() {
+    return !!shipInfo.loaded && (Date.now() - shipInfo.at) < 30000;
+  }
+
+  /* 주문 하나의 일반 상품 금액 (패치 전 주문은 상품 종류로 추정) */
+  function orderRegularAmount(o) {
+    if (!o) return { has: false, amount: 0 };
+    if (o.has_regular === true) {
+      return { has: true, amount: Number(o.regular_amount) || 0 };
+    }
+    var sum = 0, has = false;
+    (o.items || []).forEach(function (it) {
+      var p = getProduct(it && it.product_id);
+      if (p && p.type === "oripa") return;
+      has = true;
+      sum += Number(it && it.line_total) || 0;
+    });
+    return { has: has, amount: sum };
+  }
+
+  /* 로그인 회원의 합배송 가능 여부 (입금완료·미발송 일반상품 주문 유무) */
+  function refreshShippingInfo(force) {
+    var user = currentUser();
+    if (mode !== "db" || !user || !shippingReady()) {
+      shipInfo.loaded = true;
+      shipInfo.at = Date.now();
+      shipInfo.hasPaid = false;
+      shipInfo.regularTotal = 0;
+      return Promise.resolve(shipInfo);
+    }
+    if (!force && shippingFresh()) return Promise.resolve(shipInfo);
+    if (shipInfo.loading) return shipInfo.loading;
+
+    shipInfo.loading = rpc("my_shipping_info", {})
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        shipInfo.hasPaid = !!(raw && raw.has_paid_unshipped_regular);
+        shipInfo.regularTotal = Number(raw && raw.regular_total) || 0;
+      })
+      .catch(function () {
+        /* 패치 전 DB: 내 주문 목록에서 직접 계산 */
+        return myOrders().then(function (list) {
+          var has = false, sum = 0;
+          (list || []).forEach(function (o) {
+            if (!o || o.status !== "paid") return;
+            var info = orderRegularAmount(o);
+            if (!info.has) return;
+            has = true;
+            sum += info.amount;
+          });
+          shipInfo.hasPaid = has;
+          shipInfo.regularTotal = sum;
+        }).catch(function () {
+          shipInfo.hasPaid = false;
+          shipInfo.regularTotal = 0;
+        });
+      })
+      .then(function () {
+        shipInfo.loaded = true;
+        shipInfo.at = Date.now();
+        shipInfo.loading = null;
+        emit("shipping");
+        return shipInfo;
+      });
+
+    return shipInfo.loading;
+  }
+
+  /* 사장님: 기본 배송비 · 무료배송 기준 금액 저장 */
+  function setShippingSettings(fee, threshold) {
+    if (mode !== "db") {
+      var e0 = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    var f = clampInt(fee, 0, 1000000);
+    var t = clampInt(threshold, 0, 100000000);
+    return rpc("admin_set_shipping_settings", { p_fee: f, p_threshold: t, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.shippingFee = raw && raw.shipping_fee != null ? Number(raw.shipping_fee) : f;
+        settings.freeThreshold = raw && raw.free_shipping_threshold != null ? Number(raw.free_shipping_threshold) : t;
+        settings.shippingReady = true;
+        emit("settings");
+        return { fee: settings.shippingFee, threshold: settings.freeThreshold };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
       });
   }
 
@@ -724,12 +1371,14 @@
         unit_price: Number(it.unit_price) || 0,
         qty: Number(it.qty) || 0,
         line_total: Number(it.line_total) || (Number(it.unit_price) || 0) * (Number(it.qty) || 0),
+        seat_numbers: Array.isArray(it.seat_numbers) && it.seat_numbers.length ? it.seat_numbers.map(Number) : null,
       };
     });
     return {
       order_no: o.order_no,
       status: o.status,
       mode: "db",
+      admin_hidden: o.admin_hidden === true,
       user_id: o.user_id || null,
       is_member: o.user_id ? true : !!o.is_member,
       created_at: o.created_at,
@@ -739,6 +1388,18 @@
       cancelled_at: o.cancelled_at,
       expires_at: o.expires_at || null,
       total_amount: Number(o.total_amount) || 0,
+      subtotal_amount: Number(o.subtotal_amount) || ((Number(o.total_amount) || 0) + (Number(o.used_points) || 0)),
+      shipping_fee: Number(o.shipping_fee) || 0,
+      shipping_company: o.shipping_company ? String(o.shipping_company) : "",
+      tracking_no: o.tracking_no ? String(o.tracking_no) : "",
+      shipping_refunded: !!o.shipping_refunded,
+      has_regular: !!o.has_regular,
+      regular_amount: Number(o.regular_amount) || 0,
+      used_points: Number(o.used_points) || 0,
+      earned_points: Number(o.earned_points) || 0,
+      points_awarded: !!o.points_awarded,
+      coupon_id: o.coupon_id ? String(o.coupon_id) : "",
+      coupon_discount: Number(o.coupon_discount) || 0,
       customer_name: o.customer_name,
       depositor_name: o.depositor_name,
       phone: o.phone,
@@ -746,22 +1407,27 @@
       address: o.address,
       address_detail: o.address_detail,
       memo: o.memo,
+      payment_method: o.payment_method === "card" ? "card" : "bank",
+      payapp_mul_no: o.payapp_mul_no == null ? null : Number(o.payapp_mul_no),
+      payapp_pay_type: o.payapp_pay_type == null ? null : Number(o.payapp_pay_type),
+      payapp_csturl: o.payapp_csturl ? String(o.payapp_csturl) : "",
+      card_paid_at: o.card_paid_at || null,
       items: items,
     };
   }
 
   /* ── 주문 넣기 ────────────────────────────────────────── */
   function placeOrder(form) {
-    var lines = cartLines();
+    var lines = checkoutLines();
     if (!lines.length) {
-      var e = new Error("장바구니가 비어 있습니다.");
+      var e = new Error(checkoutMode === "direct" ? "주문할 상품이 없습니다." : "장바구니가 비어 있습니다.");
       e.code = "EMPTY_CART";
       return Promise.reject(e);
     }
 
     if (mode !== "db") {
       try {
-        return Promise.resolve(localPlaceOrder(form));
+        return Promise.resolve(localPlaceOrder(form, lines));
       } catch (err) {
         return Promise.reject(err);
       }
@@ -776,18 +1442,141 @@
       address_detail: form.address_detail || "",
       memo: form.memo || "",
     };
-    var items = lines.map(function (l) { return { product_id: l.id, qty: l.qty }; });
+    var items = lines.map(function (l) {
+      return {
+        product_id: l.id,
+        qty: l.qty,
+        /* 번호판이 없는 일반 상품은 null 대신 빈 배열 [] 을 보냅니다.
+           (null 을 보내면 서버가 'null'::jsonb 를 풀다가
+            cannot extract elements from a scalar 오류가 납니다) */
+        seat_numbers: Array.isArray(l.seats) && l.seats.length ? l.seats : [],
+      };
+    });
+    var usePoints = clampInt(form.usePoints, 0, 100000000);
+    var payMethod = form.paymentMethod === "card" && cardPayEnabled() ? "card" : "bank";
+    var couponId = form.couponId ? String(form.couponId) : "";
 
-    return rpc("place_order", { p_customer: payload, p_items: items }).then(function (data) {
+    function done(data) {
       var raw = Array.isArray(data) ? data[0] : data;
       var order = normalizeDbOrder(raw && raw.order ? raw.order : raw);
-      clearCart();
+      finishCheckout(lines);
+      pointsPromise = null;
+      pointsCache = null;
       return fetchDbProducts().then(function () {
         emit("products");
         emit("orders");
+        emit("points");
         return order;
       });
+    }
+
+    function call(args) {
+      return rpc("place_order", args).then(done);
+    }
+
+    /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
+    var args = { p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod };
+    if (couponId) args.p_coupon_id = couponId;
+    return call(args)
+      .catch(function (err) {
+        if (usePoints === 0 && !couponId && rpcMissing(err)) {
+          return call({ p_customer: payload, p_items: items });
+        }
+        throw err;
+      });
+  }
+
+  /* ── 페이앱 카드결제 ─────────────────────────────────── */
+  /* DB 스위치(shop_public_settings.card_pay_enabled)가 켜져 있을 때만 카드결제를 노출합니다. */
+  function cardPayEnabled() {
+    return mode === "db" && !!settings.cardPayEnabled;
+  }
+
+  function functionsUrl(path) {
+    var base = String(settings.dbUrl || dbUrl || "").replace(/\/+$/, "");
+    return base + "/functions/v1/" + path;
+  }
+
+  /* 주문 1건의 페이앱 결제창 주소를 받아옵니다. (금액은 서버가 DB 값으로 정합니다) */
+  function payappPay(orderNo, phone) {
+    if (mode !== "db") {
+      var e0 = new Error("DB 연동 후에 사용할 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    return window.fetch(functionsUrl("payapp-pay"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_no: String(orderNo || ""), phone: digits(phone) }),
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var b = null;
+        try { b = JSON.parse(t); } catch (e) { b = null; }
+        if (!r.ok || !b || !b.ok || !b.payurl) {
+          var e = new Error((b && b.error) || "결제창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          e.code = "PAYAPP";
+          throw e;
+        }
+        return b;
+      });
     });
+  }
+
+  /* 관리자 카드결제 취소 (페이앱 paycancel → 취소되면 웹훅이 DB를 되돌립니다) */
+  function payappCancel(orderNo, memo) {
+    return connectDb()
+      .then(function (c) { return c.auth.getSession(); })
+      .then(function (res) {
+        var tok = res && res.data && res.data.session ? res.data.session.access_token : "";
+        if (!tok) {
+          var e = new Error("사장님 로그인이 필요합니다.");
+          e.code = "NOT_LOGGED_IN";
+          throw e;
+        }
+        return window.fetch(functionsUrl("payapp-cancel"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+          body: JSON.stringify({ order_no: String(orderNo || ""), memo: String(memo || "") }),
+        });
+      })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var b = null;
+          try { b = JSON.parse(t); } catch (e) { b = null; }
+          if (!r.ok || !b || !b.ok) {
+            var e = new Error((b && b.error) || "카드결제 취소에 실패했습니다.");
+            e.code = "PAYAPP";
+            throw e;
+          }
+          return b;
+        });
+      });
+  }
+
+  /* 회원에게 지금 적용되는 적립률(%) — 계좌는 기본 적립률, 카드는 등급/개별 적립률 */
+  function myEarnRate(method) {
+    if (method !== "card") return pointRate();
+    var p = profileCache;
+    return memberCardRate(p ? { card_point_rate: p.card_point_rate, member_grade: p.member_grade } : null);
+  }
+
+  /* 카드 적립률로 줄별 예상 적립금 계산 (서버 place_order/order_core 와 같은 방식) */
+  function calcEarnForLinesAt(lines, total, usePoints, rateFn) {
+    var t = Math.min(100000000, Math.max(0, Math.round(Number(total) || 0)));
+    if (!t) return 0;
+    var rate = typeof rateFn === "function" ? rateFn() : Number(rateFn) || 0;
+    var raw = 0;
+    (lines || []).forEach(function (l) {
+      if (!l || !l.product) return;
+      if (l.product.earnPoints === false) return;
+      raw += (Number(l.lineTotal) || 0) * rate / 100;
+    });
+    var left = Math.max(0, t - Math.round(Number(usePoints) || 0));
+    raw = raw * left / t;
+    raw = Math.round(raw * 1e6) / 1e6;
+    var step1 = Math.round(raw / 10) * 10;
+    var step2 = Math.round(step1 / 100) * 100;
+    return Math.max(0, Math.round(step2));
   }
 
   /* ── 주문 조회 (손님) ─────────────────────────────────── */
@@ -830,7 +1619,7 @@
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
   var STATUS_ORDER = ["pending_payment", "paid", "shipped", "cancelled"];
 
-  function localSetStatus(orderNo, status) {
+  function localSetStatus(orderNo, status, shipping) {
     var orders = readOrders();
     var target = null;
     for (var i = 0; i < orders.length; i++) {
@@ -873,25 +1662,28 @@
     if (status === "shipped") {
       target.paid_at = target.paid_at || now;
       target.shipped_at = target.shipped_at || now;
+      if (shipping) {
+        if (shipping.company) target.shipping_company = String(shipping.company);
+        if (shipping.tracking) target.tracking_no = String(shipping.tracking);
+      }
     }
     saveOrders(orders);
     return target;
   }
 
-  function setOrderStatus(orderNo, status) {
+  function setOrderStatus(orderNo, status, shipping) {
+    var company = shipping && shipping.company ? String(shipping.company).trim() : "";
+    var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
+
     if (mode !== "db") {
       try {
-        return Promise.resolve(localSetStatus(orderNo, status));
+        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }));
       } catch (err) {
         return Promise.reject(err);
       }
     }
-    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
-    return rpc("update_order_status", {
-      p_order_no: orderNo,
-      p_status: status,
-      p_pin: null,
-    }).then(function (data) {
+
+    function done(data) {
       var raw = Array.isArray(data) ? data[0] : data;
       var order = normalizeDbOrder(raw && raw.order ? raw.order : raw);
       return fetchDbProducts().then(function () {
@@ -899,6 +1691,21 @@
         emit("orders");
         return order;
       });
+    }
+
+    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
+    return rpc("update_order_status", {
+      p_order_no: orderNo,
+      p_status: status,
+      p_pin: null,
+      p_shipping_company: company || null,
+      p_tracking_no: tracking || null,
+    }).then(done).catch(function (err) {
+      /* 송장번호 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
+      if (rpcMissing(err) && !company && !tracking) {
+        return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
+      }
+      throw err;
     });
   }
 
@@ -946,6 +1753,16 @@
     var stock = clampInt(data.stock, 0, 99999);
     var subtitle = String(data.subtitle == null ? (prev.subtitle || "") : data.subtitle).trim();
     var image = String(data.image_url == null ? (prev.image_url || "") : data.image_url).trim();
+    var description = data.description == null ? (prev.description || "") : String(data.description);
+    var earnPoints = data.earn_points === undefined ? (prev.earn_points !== false) : !!data.earn_points;
+    var prevHidden = prev.is_hidden === undefined
+      ? (productState[id] ? productState[id].is_hidden : undefined)
+      : prev.is_hidden;
+    var hidden = data.is_hidden === undefined ? (prevHidden === true) : !!data.is_hidden;
+    var pointRate = data.point_rate === undefined
+      ? (prev.point_rate == null ? null : Number(prev.point_rate))
+      : (data.point_rate == null || data.point_rate === "" ? null : Number(data.point_rate));
+    if (pointRate != null && !isFinite(pointRate)) pointRate = null;
     var status = statusFromStock(stock, prev.status || (base && base.status) || "available");
 
     if (!name) {
@@ -956,7 +1773,7 @@
 
     if (base && !prev.id) {
       /* cards.js 상품: 로컬 수정값만 덮어쓰기 */
-      productState[id] = { name: name, price: price, stock: stock, status: status };
+      productState[id] = { name: name, price: price, stock: stock, status: status, earn_points: earnPoints, point_rate: pointRate, is_hidden: hidden };
     } else {
       var row = {
         id: id,
@@ -971,6 +1788,10 @@
         status: status,
         subtitle: subtitle,
         image_url: image,
+        description: description,
+        earn_points: earnPoints,
+        point_rate: pointRate,
+        is_hidden: hidden,
         sort_order: prev.sort_order || (1000 + extraProducts.length * 10),
       };
       var found = false;
@@ -1013,8 +1834,8 @@
 
   function upgradeNeeded() {
     var e = new Error(
-      "새 기능(상품 추가·사진·회원 주문)은 DB 업그레이드가 필요합니다. " +
-      "Supabase SQL Editor 에서 supabase-upgrade-v2.sql 을 한 번 실행해 주세요."
+      "새 기능(적립금·상품 추가·사진·회원 주문)은 DB 업그레이드가 필요합니다. " +
+      "Supabase SQL Editor 에서 supabase-upgrade-v3.sql 을 한 번 실행해 주세요."
     );
     e.code = "NEED_UPGRADE";
     return e;
@@ -1048,19 +1869,61 @@
       p_pin: null,
     };
 
+    /* 적립금 칸(earn_points)·적립률 칸(point_rate)·숨김 칸(is_hidden)이 실제로 있는 DB에서만 보냅니다.
+       업그레이드 전 DB에서는 예전 그대로 상품 저장이 됩니다. */
+    var hasEarn = dbHas("earn");
+    var hasRate = dbHas("rate");
+    var hasHidden = dbHas("hidden");
+
+    if (hasEarn) {
+      payload.p_earn_points = data.earn_points === undefined
+        ? (prev ? prev.earn_points !== false : true)
+        : !!data.earn_points;
+    }
+
+    if (hasRate) {
+      var rawRate = data.point_rate === undefined
+        ? (prev ? prev.point_rate : null)
+        : data.point_rate;
+      var rate = (rawRate == null || rawRate === "") ? null : Number(rawRate);
+      if (rate != null && (!isFinite(rate) || rate < 0 || rate > 50)) {
+        var bad = new Error("상품 적립률은 0 ~ 50 사이로 입력해 주세요.");
+        bad.code = "BAD_INPUT";
+        return Promise.reject(bad);
+      }
+      payload.p_point_rate = rate == null ? null : Math.round(rate * 100) / 100;
+    }
+
+    if (hasHidden) {
+      payload.p_is_hidden = data.is_hidden === undefined
+        ? (prev ? prev.is_hidden === true : false)
+        : !!data.is_hidden;
+    }
+
     function done(res) {
       var row = res || {};
-      return fetchDbProducts().then(function () {
-        emit("products");
-        return getProduct(row.id || id);
+      var pid = row.id || id;
+      /* 상세 설명(블록)은 같은 products 표의 description 칸에 별도 RPC로 저장합니다. */
+      var descJob = (data.description !== undefined && pid)
+        ? setProductDescription(pid, String(data.description || ""))
+        : Promise.resolve(null);
+      return descJob.then(function () {
+        return fetchDbProducts().then(function () {
+          emit("products");
+          return getProduct(pid);
+        });
       });
     }
 
     /* 이름·가격·재고만 바뀌었으면 좁은 RPC(admin_update_product)를 씁니다. */
-    var onlyBasic = prev &&
+    var onlyBasic = data.description === undefined &&
+      prev &&
       payload.p_type === prev.type && payload.p_game === prev.game &&
       (payload.p_edition || "") === (prev.edition || "") &&
-      payload.p_subtitle === prev.subtitle && payload.p_image_url === prev.image_url;
+      payload.p_subtitle === prev.subtitle && payload.p_image_url === prev.image_url &&
+      (!hasEarn || payload.p_earn_points === (prev.earn_points !== false)) &&
+      (!hasRate || payload.p_point_rate === (prev.point_rate == null ? null : Number(prev.point_rate))) &&
+      (!hasHidden || payload.p_is_hidden === (prev.is_hidden === true));
 
     if (onlyBasic) {
       return rpc("admin_update_product", {
@@ -1104,6 +1967,122 @@
 
   function setStock(id, stock) {
     return saveProduct({ id: id, name: (getProduct(id) || {}).name, price: (getProduct(id) || {}).price, stock: stock });
+  }
+
+  /* ── 관리자: 주문 삭제 (취소 · 발송완료 주문만) ─────────── */
+  function deleteOrder(orderNo) {
+    var no = String(orderNo == null ? "" : orderNo).trim();
+    if (!no) return Promise.reject(new Error("주문번호가 없습니다."));
+
+    if (mode !== "db") {
+      var list = readOrders();
+      var kept = list.filter(function (o) { return o.order_no !== no; });
+      if (kept.length === list.length) {
+        var e0 = new Error("주문을 찾을 수 없습니다.");
+        e0.code = "NOT_FOUND";
+        return Promise.reject(e0);
+      }
+      saveOrders(kept);
+      return Promise.resolve({ action: "deleted", order_no: no });
+    }
+
+    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다.
+       취소 주문은 삭제, 발송완료 주문은 admin_hidden = true 로 목록에서만 숨깁니다. */
+    return rpc("admin_delete_order", { p_order_no: no, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        emit("orders");
+        return raw || { action: "deleted", order_no: no };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e1 = new Error(
+            "주문 정리(삭제·숨기기)는 DB 패치가 필요합니다. " +
+            "Supabase SQL Editor 에서 supabase-patch-delete-order.sql 을 한 번 실행해 주세요."
+          );
+          e1.code = "NEED_UPGRADE";
+          throw e1;
+        }
+        if (err && err.code === "22023") throw err;
+        throw err;
+      });
+  }
+
+  /* ── 관리자: 주문 숨김 / 다시 보이기 (취소 · 발송완료 주문만) ── */
+  function setOrderHidden(orderNo, hidden) {
+    var no = String(orderNo == null ? "" : orderNo).trim();
+    if (!no) return Promise.reject(new Error("주문번호가 없습니다."));
+
+    if (mode !== "db") {
+      var list = readOrders();
+      var touched = null;
+      list.forEach(function (o) {
+        if (o.order_no === no) {
+          o.admin_hidden = hidden === true;
+          touched = o;
+        }
+      });
+      if (!touched) {
+        var e0 = new Error("주문을 찾을 수 없습니다.");
+        e0.code = "NOT_FOUND";
+        return Promise.reject(e0);
+      }
+      saveOrders(list);
+      return Promise.resolve({ order_no: no, admin_hidden: hidden === true });
+    }
+
+    /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
+    return rpc("admin_set_order_hidden", { p_order_no: no, p_hidden: hidden === true, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        emit("orders");
+        return raw || { order_no: no, admin_hidden: hidden === true };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e1 = new Error(
+            "주문 숨기기는 DB 패치가 필요합니다. " +
+            "Supabase SQL Editor 에서 supabase-patch-hide-orders.sql 을 한 번 실행해 주세요."
+          );
+          e1.code = "NEED_UPGRADE";
+          throw e1;
+        }
+        throw err;
+      });
+  }
+
+  /* ── 관리자: 상품 상세 설명(글·사진 블록) 저장 ────────── */
+  function setProductDescription(pid, description) {
+    var id = String(pid == null ? "" : pid).trim();
+    if (!id) return Promise.reject(new Error("상품 ID가 없습니다."));
+
+    if (mode !== "db") {
+      var row = extraById[id];
+      if (row) {
+        row.description = String(description || "");
+        saveProductState();
+        emit("products");
+      }
+      return Promise.resolve({ id: id });
+    }
+
+    return rpc("admin_set_product_description", {
+      p_product_id: id,
+      p_description: String(description || ""),
+      p_pin: null,
+    }).then(function () {
+      return { id: id };
+    }).catch(function (err) {
+      if (rpcMissing(err)) {
+        var e1 = new Error(
+          "상세 설명(블록) 저장은 DB 패치가 필요합니다. " +
+          "Supabase SQL Editor 에서 supabase-patch-hide-orders.sql 을 한 번 실행해 주세요."
+        );
+        e1.code = "NEED_UPGRADE";
+        throw e1;
+      }
+      throw err;
+    });
   }
 
   /* ── 관리자: 사진 올리기 (Supabase Storage) ──────────── */
@@ -1210,6 +2189,163 @@
   }
 
   /* ============================================================
+     오리파 번호판 (1~N번) — 번호 조회 · 총 구수 동기화 · 라인업
+     ------------------------------------------------------------
+     · DB 모드: get_oripa_board / sync_oripa_tickets / admin_save_oripa_lineup RPC
+     · 테스트 모드: 이 브라우저 주문 기록으로 번호 상태를 만듭니다.
+     · 패치 SQL 전 DB: ready=false → 화면은 기존 수량 스테퍼로 대체됩니다.
+     ============================================================ */
+  function localSeatTotal(id) {
+    var p = getProduct(id);
+    if (!p) return 0;
+    var local = productState[id] || {};
+    var t = Math.floor(Number(local.total_slots) || 0);
+    if (t > 0) return t;
+    return Math.max(0, Math.floor(Number(p.totalUnits) || 0));
+  }
+
+  /* 테스트 모드: 주문 기록으로 번호 상태(입금대기=held, 입금완료·발송=sold)를 만듭니다. */
+  function localSeatMarks(id) {
+    var marks = {};
+    var total = localSeatTotal(id);
+    var now = Date.now();
+    readOrders().forEach(function (o) {
+      if (o.status === "cancelled") return;
+      if (o.status === "pending_payment" && expiresAtOf(o) <= now) return;
+      (o.items || []).forEach(function (it) {
+        if (it.product_id !== id) return;
+        var seats = seatList(it.seat_numbers || it.seats);
+        if (!seats) return;
+        var st = o.status === "pending_payment" ? "held" : "sold";
+        seats.forEach(function (n) { marks[n] = st; });
+      });
+    });
+    return { total: total, marks: marks, ready: total > 0 };
+  }
+
+  function localLineup(id) {
+    var local = productState[id] || {};
+    if (Array.isArray(local.lineup) && local.lineup.length) return local.lineup;
+    var base = findBase(id) || extraById[id] || null;
+    return (base && base.prizes) || [];
+  }
+
+  function localBoard(id) {
+    var info = localSeatMarks(id);
+    var seats = [];
+    for (var n = 1; n <= info.total; n++) seats.push({ n: n, s: info.marks[n] || "available" });
+    return {
+      product_id: id,
+      total_slots: info.total,
+      seats: seats,
+      lineup: localLineup(id),
+      ready: info.total > 0,
+    };
+  }
+
+  /* 번호판 상태 (손님·사장님 공용) */
+  function getOripaBoard(id) {
+    var pid = String(id || "");
+    if (!pid) return Promise.resolve({ ready: false, total_slots: 0, seats: [], lineup: [] });
+    if (mode !== "db") return Promise.resolve(localBoard(pid));
+    return rpc("get_oripa_board", { p_product_id: pid })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        if (!raw) return { product_id: pid, ready: false, total_slots: 0, seats: [], lineup: [] };
+        return {
+          product_id: pid,
+          total_slots: Number(raw.total_slots) || 0,
+          seats: (raw.seats || []).map(function (x) {
+            return { n: Number(x.n), s: String(x.s || "available") };
+          }),
+          lineup: raw.lineup || [],
+          available: Number(raw.available) || 0,
+          held: Number(raw.held) || 0,
+          sold: Number(raw.sold) || 0,
+          ready: (Number(raw.total_slots) || 0) > 0,
+        };
+      })
+      .catch(function (err) {
+        if (window.console && console.warn) {
+          console.warn("[ALL PO ONE] 번호판을 불러오지 못했습니다(패치 전 DB일 수 있습니다):", err);
+        }
+        return { product_id: pid, ready: false, total_slots: 0, seats: [], lineup: [] };
+      });
+  }
+
+  function seatPatchNeeded() {
+    var e = new Error(
+      "오리파 번호판은 DB 패치가 필요합니다. Supabase SQL Editor 에서 " +
+      "supabase-patch-oripa-seats.sql 과 supabase-patch-oripa-seats-2.sql 을 한 번 실행해 주세요."
+    );
+    e.code = "NEED_UPGRADE";
+    return e;
+  }
+
+  /* 사장님: 총 구수 저장 → 1~N번 번호 생성·동기화 (이미 팔린·입금대기 번호는 유지) */
+  function syncOripaSeats(id, total) {
+    var pid = String(id || "");
+    var want = clampInt(total, 0, 500);
+
+    if (mode !== "db") {
+      var info = localSeatMarks(pid);
+      var taken = Object.keys(info.marks).length;
+      var st = productState[pid] || {};
+      var next = { stock: Math.max(0, want - taken), total_slots: want };
+      if (st.status) next.status = st.status;
+      if (st.deleted) next.deleted = st.deleted;
+      productState[pid] = next;
+      saveProductState();
+      emit("products");
+      return Promise.resolve({ total_slots: want, available: next.stock, seats: want });
+    }
+
+    return rpc("sync_oripa_tickets", { p_product_id: pid, p_total_slots: want })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return fetchDbProducts().then(function () {
+          emit("products");
+          return raw || { total_slots: want };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw seatPatchNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 당첨 라인업 5등급 저장 */
+  function saveOripaLineup(id, items) {
+    var pid = String(id || "");
+    var rows = (items || []).map(function (x) {
+      return {
+        tier: String(x.tier || ""),
+        name: String(x.name == null ? "" : x.name).trim(),
+        qty: Math.max(0, Math.floor(Number(x.qty) || 0)),
+      };
+    }).filter(function (x) { return x.tier && x.name; });
+
+    if (mode !== "db") {
+      var st = productState[pid] || {};
+      st.lineup = rows;
+      productState[pid] = st;
+      saveProductState();
+      emit("products");
+      return Promise.resolve({ lineup: rows });
+    }
+
+    return rpc("admin_save_oripa_lineup", { p_product_id: pid, p_items: rows })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return raw || { lineup: rows };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw seatPatchNeeded();
+        throw err;
+      });
+  }
+
+  /* ============================================================
      관리자 인증 — Supabase Auth (이메일 + 비밀번호)
      ------------------------------------------------------------
      · DB 모드: supabase.auth.signInWithPassword / signOut
@@ -1267,26 +2403,33 @@
     return isAdminUser(currentUser());
   }
 
-  /* 로그인 오류를 화면에 보여줄 한국어 문장으로 바꿉니다. */
-  function authMessage(err) {
+  /* 로그인 오류를 화면에 보여줄 한국어 문장으로 바꿉니다.
+     accountWord: 손님은 "아이디", 사장님(admin.html)은 "이메일" */
+  function authMessage(err, accountWord) {
+    var word = accountWord || "아이디";
     var raw = String((err && (err.message || err.msg || err.error_description)) || "");
     var code = String((err && err.code) || "");
     var status = Number(err && err.status) || 0;
     if (/email not confirmed/i.test(raw)) {
+      if (word === "아이디") {
+        return "아이디 가입 계정은 이메일 인증이 꺼져 있어야 로그인할 수 있습니다. 사장님께 오픈톡으로 문의해 주세요.";
+      }
       return "이메일 인증이 완료되지 않은 계정입니다. 받은 메일의 인증 링크를 먼저 눌러 주세요.";
     }
     if (/invalid login credentials|invalid_credentials|invalid_grant/i.test(raw) ||
         code === "invalid_credentials") {
-      return "이메일 또는 비밀번호가 맞지 않습니다.";
+      return word + " 또는 비밀번호가 맞지 않습니다.";
     }
     if (/too many requests|rate limit|over_email_send_rate_limit/i.test(raw) || status === 429) {
       return "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.";
     }
     if (/user not found/i.test(raw)) {
-      return "등록되지 않은 관리자 이메일입니다.";
+      return "등록되지 않은 " + word + "입니다.";
     }
     if (/already registered|already been registered|user already exists/i.test(raw)) {
-      return "이미 가입된 이메일입니다. [로그인] 탭에서 로그인해 주세요.";
+      return word === "이메일"
+        ? "이미 가입된 이메일입니다. [로그인] 탭에서 로그인해 주세요."
+        : "이미 가입된 아이디입니다. [로그인] 탭에서 로그인해 주세요.";
     }
     if (/password should be at least|weak password|password.*too short/i.test(raw)) {
       return "비밀번호가 너무 짧습니다. 6자 이상으로 입력해 주세요.";
@@ -1320,7 +2463,7 @@
       })
       .then(function (res) {
         if (res && res.error) {
-          var e = new Error(authMessage(res.error));
+          var e = new Error(authMessage(res.error, "이메일"));
           e.code = res.error.code || res.error.status || "AUTH";
           throw e;
         }
@@ -1366,10 +2509,39 @@
     return e;
   }
 
-  function signInUser(email, password) {
-    var mail = String(email == null ? "" : email).trim();
+  /* ── 아이디 로그인 규칙 ───────────────────────────────────
+     손님은 이메일 없이 아이디만 씁니다. 내부적으로
+     <아이디>@member.allpoone.local 을 Supabase Auth 이메일로 씁니다.
+     입력값에 @ 가 있으면(사장님 관리자 이메일 등) 변환 없이 그대로 씁니다. */
+  var MEMBER_DOMAIN = "member.allpoone.local";
+
+  function loginEmail(raw) {
+    var v = String(raw == null ? "" : raw).trim();
+    if (!v) return "";
+    if (v.indexOf("@") >= 0) return v;
+    return v.toLowerCase() + "@" + MEMBER_DOMAIN;
+  }
+
+  function isMemberEmail(mail) {
+    return new RegExp("@" + MEMBER_DOMAIN.replace(/\./g, "\\.") + "$", "i").test(String(mail || ""));
+  }
+
+  /* 화면에 보여줄 아이디 — 내부 이메일(@member.allpoone.local)은 숨깁니다. */
+  function displayId(user) {
+    var u = user || currentUser();
+    if (!u) return "";
+    var meta = u.user_metadata || {};
+    if (meta.username) return String(meta.username);
+    var mail = String(u.email || "");
+    if (isMemberEmail(mail)) return mail.split("@")[0];
+    return "";
+  }
+
+  function signInUser(login, password) {
+    var raw = String(login == null ? "" : login).trim();
+    var mail = loginEmail(raw);
     var pw = String(password == null ? "" : password);
-    if (!mail) return Promise.reject(new Error("이메일을 입력해 주세요."));
+    if (!raw) return Promise.reject(new Error("아이디를 입력해 주세요."));
     if (!pw) return Promise.reject(new Error("비밀번호를 입력해 주세요."));
     if (mode !== "db") return Promise.reject(demoAuthError());
 
@@ -1381,22 +2553,42 @@
         var user = (res && res.data && res.data.user) || sessionUser(session);
         if (!session) throw new Error("로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         rememberSession(session);
+        pointsCache = null;
+        pointsPromise = null;
+        profileCache = null;
         emit("auth");
         return { session: session, user: user };
       });
   }
 
-  function signUpUser(email, password, meta) {
-    var mail = String(email == null ? "" : email).trim();
+  function signUpUser(login, password, meta) {
+    var raw = String(login == null ? "" : login).trim();
     var pw = String(password == null ? "" : password);
     var info = meta || {};
-    if (!mail) return Promise.reject(new Error("이메일을 입력해 주세요."));
+    if (!raw) return Promise.reject(new Error("아이디를 입력해 주세요."));
     if (!pw || pw.length < 6) return Promise.reject(new Error("비밀번호는 6자 이상으로 입력해 주세요."));
     if (mode !== "db") return Promise.reject(demoAuthError());
 
+    /* 아이디(아이디만) 또는 이메일(기존 방식) 둘 다 받습니다. */
+    var isEmail = raw.indexOf("@") >= 0;
+    var username = isEmail ? "" : raw.toLowerCase();
+    if (!isEmail && !/^[a-z0-9_-]{4,20}$/.test(username)) {
+      return Promise.reject(new Error("아이디는 영문 소문자·숫자·_·- 4~20자로 입력해 주세요."));
+    }
+    var mail = loginEmail(raw);
+
     var data = {};
+    if (username) data.username = username;
     if (info.name) data.name = String(info.name).trim();
     if (info.phone) data.phone = digits(info.phone);
+    /* 닉네임 — 가입 즉시 profiles 에 들어가도록 apo_nickname 으로 넘깁니다.
+       (카카오가 넣는 nickname 메타데이터와 섞이지 않게 다른 키를 씁니다) */
+    var nick = String(info.nickname == null ? "" : info.nickname).trim();
+    if (nick) {
+      var nickBad = nicknameProblem(nick);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+      data.apo_nickname = nick;
+    }
 
     return connectDb()
       .then(function (c) {
@@ -1416,18 +2608,84 @@
             alreadyRegistered: !!exists,
             user: user,
             message: exists
-              ? "이미 가입된 이메일입니다. [로그인] 탭에서 로그인해 주세요."
-              : "가입한 이메일로 인증 링크를 보냈습니다. 메일함에서 인증 링크를 눌러 주세요.",
+              ? "이미 가입된 아이디입니다. [로그인] 탭에서 로그인해 주세요."
+              : (isMemberEmail(mail)
+                  ? "아이디 회원가입을 사용하려면 관리자 설정(Supabase 이메일 인증 끄기)이 필요합니다. 사장님께 오픈톡으로 알려 주세요."
+                  : "가입한 이메일로 인증 링크를 보냈습니다. 메일함에서 인증 링크를 눌러 주세요."),
           };
         }
 
         rememberSession(session);
+        pointsCache = null;
+        pointsPromise = null;
+        profileCache = null;
         emit("auth");
         return { needsConfirm: false, session: session, user: user || sessionUser(session) };
       });
   }
 
+  /* 가입 전 휴대폰 번호 중복 확인 — 서버 함수 check_phone_available(p_phone).
+     함수가 아직 없으면(404/PGRST202) 막지 않고 그냥 통과합니다. */
+  function checkPhoneAvailable(phone) {
+    var p = digits(phone);
+    if (!p) return Promise.resolve({ ok: true, checked: false });
+    if (mode !== "db") return Promise.resolve({ ok: true, checked: false });
+
+    return connectDb()
+      .then(function (c) { return c.rpc("check_phone_available", { p_phone: p }); })
+      .then(function (res) {
+        if (res && res.error) throw res.error;
+        var v = res ? res.data : null;
+        if (Array.isArray(v)) v = v.length ? v[0] : null;
+        if (v && typeof v === "object") v = v.check_phone_available;
+        return { ok: v !== false, checked: true };
+      })
+      .catch(function (err) {
+        if (window.console && console.warn) {
+          console.warn("[ALL PO ONE] 휴대폰 중복 확인을 건너뜁니다:", (err && (err.code || err.message)) || err);
+        }
+        return { ok: true, checked: false };
+      });
+  }
+
+  /* 가입 전 닉네임 중복 확인 — 서버 함수 check_nickname_available(p_nickname).
+     중복 여부(boolean)만 돌려주므로 개인정보는 노출되지 않습니다.
+     함수가 아직 없으면(패치 전) 막지 않고 그냥 통과합니다. */
+  function nicknameProblem(nickname) {
+    var v = String(nickname == null ? "" : nickname).trim();
+    if (!v) return "닉네임을 입력해 주세요.";
+    if (/\s/.test(v)) return "닉네임에는 공백을 쓸 수 없습니다.";
+    if (v.length < 2 || v.length > 12) return "닉네임은 2~12자로 입력해 주세요.";
+    return "";
+  }
+
+  function checkNicknameAvailable(nickname) {
+    var v = String(nickname == null ? "" : nickname).trim();
+    var bad = nicknameProblem(v);
+    if (bad) return Promise.resolve({ ok: false, checked: true, reason: "format", message: bad });
+    if (mode !== "db") return Promise.resolve({ ok: true, checked: false });
+
+    return connectDb()
+      .then(function (c) { return c.rpc("check_nickname_available", { p_nickname: v }); })
+      .then(function (res) {
+        if (res && res.error) throw res.error;
+        var got = res ? res.data : null;
+        if (Array.isArray(got)) got = got.length ? got[0] : null;
+        if (got && typeof got === "object") got = got.check_nickname_available;
+        return { ok: got !== false, checked: true };
+      })
+      .catch(function (err) {
+        if (window.console && console.warn) {
+          console.warn("[ALL PO ONE] 닉네임 중복 확인을 건너뜁니다:", (err && (err.code || err.message)) || err);
+        }
+        return { ok: true, checked: false };
+      });
+  }
+
   function signOutUser() {
+    pointsCache = null;
+    pointsPromise = null;
+    profileCache = null;
     if (mode !== "db") {
       rememberSession(null);
       emit("auth");
@@ -1449,12 +2707,75 @@
     return (u && u.user_metadata) || {};
   }
 
+  /* ── 회원 프로필 (이름·휴대폰) ─────────────────────────────
+     DB 패치(supabase-patch-member-profile.sql) 이후부터는 profiles 가 기준값입니다.
+     패치 전이거나 오류면 null 을 돌려주고 화면은 예전처럼 메타데이터를 씁니다. */
+  var profileCache = null;
+
+  function myProfile(force) {
+    if (mode !== "db" || !currentUser()) return Promise.resolve(null);
+    if (profileCache && !force) return Promise.resolve(profileCache);
+    return rpc("my_profile", {})
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : (data || {});
+        profileCache = {
+          name: String(raw.name || ""),
+          phone: digits(raw.phone),
+          /* 닉네임은 패치(supabase-patch-nickname.sql) 전 응답에는 없습니다 → 빈 값 */
+          nickname: String(raw.nickname || "").trim(),
+          nickname_ready: Object.prototype.hasOwnProperty.call(raw, "nickname"),
+          needs_phone: !digits(raw.phone),
+          blocked: !!raw.blocked,
+          block_reason: String(raw.block_reason || ""),
+          member_grade: String(raw.member_grade || "bronze"),
+          card_point_rate: raw.card_point_rate == null ? null : Number(raw.card_point_rate),
+        };
+        return profileCache;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) return null;
+        throw err;
+      });
+  }
+
+  function profileReady() {
+    return !!profileCache;
+  }
+
+  /* 화면에 보여줄 닉네임 — 계정 메타데이터(apo_nickname) 우선, 없으면 프로필 값.
+     카카오가 자동으로 넣는 메타데이터 'nickname' 과 섞이지 않도록 apo_nickname 을 씁니다. */
+  function nickname(user) {
+    var u = user || currentUser();
+    if (!u) return "";
+    var meta = u.user_metadata || {};
+    var m = String(meta.apo_nickname || "").trim();
+    if (m) return m;
+    if (profileCache && String(profileCache.nickname || "").trim()) return profileCache.nickname.trim();
+    return "";
+  }
+
+  /* 카카오 로그인 — Supabase Auth 의 kakao 제공자로 넘깁니다. */
+  function signInWithKakao() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var back = window.location.origin + window.location.pathname;
+    return connectDb()
+      .then(function (c) {
+        return c.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: back } });
+      })
+      .then(function (res) {
+        if (res && res.error) throw new Error(authMessage(res.error));
+        return { redirecting: true };
+      });
+  }
+
   /* 주문 완료 시 최근 배송지를 계정에 저장 → 다음 주문 때 자동 채움 */
   function saveShipping(form) {
     if (mode !== "db" || !currentUser()) return Promise.resolve(false);
+    /* 가입할 때 등록한 휴대폰 번호는 덮어쓰지 않습니다. */
+    var savedPhone = digits((userMeta() || {}).phone);
     var data = {
       name: String(form.name || "").trim(),
-      phone: digits(form.phone),
+      phone: savedPhone || digits(form.phone),
       shipping: {
         postcode: String(form.postcode || "").trim(),
         address: String(form.address || "").trim(),
@@ -1471,6 +2792,203 @@
       .catch(function (err) {
         if (window.console && console.warn) console.warn("[ALL PO ONE] 배송지 저장 실패:", err);
         return false;
+      });
+  }
+
+  /* 마이페이지: 이름 · 휴대폰 번호 · 비밀번호 변경
+     Supabase Auth 의 updateUser 로 실제 계정(user_metadata / 비밀번호)을 바꿉니다. */
+  function profileMessage(err) {
+    var raw = String((err && (err.message || err.msg || err.error_description)) || "");
+    var code = String((err && err.code) || "");
+    if (code === "23505" || /duplicate key/i.test(raw)) {
+      return "이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.";
+    }
+    if (/이미 사용 중인 닉네임/.test(raw)) return raw;
+    if (/should be different|same as the old/i.test(raw)) {
+      return "새 비밀번호가 지금 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.";
+    }
+    if (/at least 6 characters|password.*(short|length)/i.test(raw)) {
+      return "비밀번호는 6자 이상으로 입력해 주세요.";
+    }
+    if (/rate limit|too many/i.test(raw) || code === "over_email_send_rate_limit" || code === "over_request_rate_limit") {
+      return "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+    }
+    if (/phone|user_metadata|invalid.*data/i.test(raw)) {
+      return "저장하지 못했습니다. 입력한 내용을 확인해 주세요.";
+    }
+    return raw || "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  }
+
+  function updateProfile(info) {
+    var u = currentUser();
+    if (!u) {
+      var noUser = new Error("로그인 후 이용해 주세요.");
+      noUser.code = "NOT_LOGGED_IN";
+      return Promise.reject(noUser);
+    }
+    if (mode !== "db") return Promise.reject(demoAuthError());
+
+    var input = info || {};
+    var data = {};
+    if (input.name !== undefined) data.name = String(input.name || "").trim();
+    /* 번호는 등록 후에는 바꿀 수 없습니다(서버 update_my_profile 이 막습니다).
+       아직 번호가 없는 회원(카카오 첫 로그인 등)이 처음 등록할 때만 전달됩니다. */
+    var phoneInput = input.phone !== undefined ? digits(input.phone) : "";
+    if (phoneInput) data.phone = phoneInput;
+    /* 닉네임 — 비우면 바꾸지 않습니다(기존 값 유지). */
+    var nickInput = input.nickname !== undefined ? String(input.nickname || "").trim() : "";
+    if (nickInput) {
+      var nickBad = nicknameProblem(nickInput);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+      data.apo_nickname = nickInput;
+    }
+    var pw = input.password ? String(input.password) : "";
+
+    var payload = { data: data };
+    if (pw) payload.password = pw;
+
+    /* 프로필 행 저장 — 닉네임 패치 전(함수가 2개 인자)이면 닉네임만 빼고 다시 시도합니다. */
+    var applyDb = function () {
+      if (data.name === undefined && !phoneInput && !nickInput && !pw) return Promise.resolve(null);
+      var args = {
+        p_name: data.name !== undefined ? data.name : null,
+        p_phone: phoneInput || null,
+      };
+      if (nickInput) args.p_nickname = nickInput;
+      return rpc("update_my_profile", args).catch(function (err) {
+        if (!rpcMissing(err)) throw err;
+        if (!nickInput) return null;
+        return rpc("update_my_profile", {
+          p_name: data.name !== undefined ? data.name : null,
+          p_phone: phoneInput || null,
+        }).catch(function (err2) {
+          if (rpcMissing(err2)) return null;
+          throw err2;
+        });
+      });
+    };
+
+    return applyDb()
+      .then(function () {
+        if (!Object.keys(payload).length) return currentUser();
+        return connectDb()
+          .then(function (c) { return c.auth.updateUser(payload); })
+          .then(function (res) {
+            if (res && res.error) throw new Error(profileMessage(res.error));
+            var user = res && res.data && res.data.user;
+            /* 헤더·주문서가 바로 새 값을 쓰도록 세션 캐시도 갱신합니다. */
+            if (user) {
+              if (sessionCache) {
+                sessionCache.user = user;
+                rememberSession(sessionCache);
+              } else {
+                rememberSession({ user: user });
+              }
+            }
+            return user || currentUser();
+          });
+      })
+      .then(function (user) {
+        profileCache = null;
+        emit("auth");
+        return user || currentUser();
+      });
+  }
+
+  /* 최초 1회 휴대폰 번호 등록 (카카오 로그인 직후 프로필 완성).
+     이름은 항상, 번호는 아직 등록 전일 때만 받습니다. */
+  function saveMyProfile(name, phone, nicknameInput) {
+    var u = currentUser();
+    if (!u) return Promise.reject(new Error("로그인 후 이용해 주세요."));
+    if (mode !== "db") return Promise.reject(demoAuthError());
+
+    var n = String(name || "").trim();
+    var p = digits(phone);
+    var nick = String(nicknameInput == null ? "" : nicknameInput).trim();
+    if (!n) return Promise.reject(new Error("이름을 입력해 주세요."));
+    if (!p || !/^01[016789][0-9]{7,8}$/.test(p)) {
+      return Promise.reject(new Error("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)"));
+    }
+    if (nick) {
+      var nickBad = nicknameProblem(nick);
+      if (nickBad) return Promise.reject(new Error(nickBad));
+    }
+
+    var wasNew = !(digits((userMeta() || {}).phone));
+
+    var args = { p_name: n, p_phone: wasNew ? p : null };
+    if (nick) args.p_nickname = nick;
+
+    return rpc("update_my_profile", args)
+      .catch(function (err) {
+        if (!rpcMissing(err) || !nick) throw err;
+        return rpc("update_my_profile", { p_name: n, p_phone: wasNew ? p : null });
+      })
+      .then(function (res) {
+        var raw = Array.isArray(res) ? res[0] : (res || {});
+        if (raw.blocked) {
+          var be = new Error(raw.block_reason || "이용이 제한된 카카오 계정입니다. 오픈톡으로 문의해 주세요.");
+          be.code = "BLOCKED";
+          throw be;
+        }
+        var savedNick = String(raw.nickname || nick || "").trim();
+        profileCache = {
+          name: String(raw.name || n),
+          phone: digits(raw.phone) || p,
+          nickname: savedNick,
+          nickname_ready: true,
+          needs_phone: !digits(raw.phone),
+          blocked: false,
+          block_reason: "",
+        };
+        var metaNext = { name: n, phone: digits(raw.phone) || p };
+        if (savedNick) metaNext.apo_nickname = savedNick;
+        return connectDb()
+          .then(function (c) {
+            return c.auth.updateUser({ data: metaNext });
+          })
+          .then(function (r2) {
+            if (r2 && r2.error) return null;
+            var user = r2 && r2.data && r2.data.user;
+            if (user) {
+              if (sessionCache) {
+                sessionCache.user = user;
+                rememberSession(sessionCache);
+              } else {
+                rememberSession({ user: user });
+              }
+            }
+            return null;
+          })
+          .catch(function () { return null; })
+          .then(function () {
+            profileCache = null;
+            emit("auth");
+            return { name: n, phone: digits(raw.phone) || p };
+          });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          /* DB 패치 전 — 일단 메타데이터에만 저장합니다. */
+          return connectDb()
+            .then(function (c) { return c.auth.updateUser({ data: { name: n, phone: p } }); })
+            .then(function (r2) {
+              if (r2 && r2.error) throw new Error(profileMessage(r2.error));
+              var user = r2 && r2.data && r2.data.user;
+              if (user) {
+                if (sessionCache) {
+                  sessionCache.user = user;
+                  rememberSession(sessionCache);
+                } else {
+                  rememberSession({ user: user });
+                }
+              }
+              profileCache = null;
+              emit("auth");
+              return { name: n, phone: p };
+            });
+        }
+        throw err;
       });
   }
 
@@ -1492,8 +3010,10 @@
       });
   }
 
-  /* ── 주문 취소 · 10분 만료 ───────────────────────────────── */
+  /* ── 주문 취소 · 미결제 만료 ───────────────────────────────── */
+  /* 계좌이체는 10분, 카드결제는 결제창을 떠난 뒤 빨리 정리하도록 2분입니다. */
   var TTL_MS = 10 * 60 * 1000;
+  var TTL_CARD_MS = 2 * 60 * 1000;
 
   function expiresAtOf(order) {
     if (!order) return 0;
@@ -1502,7 +3022,8 @@
       if (!isNaN(t)) return t;
     }
     var c = Date.parse(order.created_at || "");
-    return isNaN(c) ? 0 : c + TTL_MS;
+    var ttl = String(order.payment_method || "") === "card" ? TTL_CARD_MS : TTL_MS;
+    return isNaN(c) ? 0 : c + ttl;
   }
 
   /* 지난 미입금 주문을 지금 정리합니다. (사이트·주문·조회를 열 때 호출) */
@@ -1563,6 +3084,43 @@
     return localSetStatus(orderNo, "cancelled");
   }
 
+  /* 결제창에서 뒤로 돌아온 미결제 카드 주문을 즉시 취소합니다. (재고·적립금 복구)
+     서버가 카드 주문 · 입금대기 · 연락처 일치를 확인한 뒤에만 취소합니다. */
+  function cancelPendingCardOrder(orderNo, phone) {
+    var no = String(orderNo || "").trim().toUpperCase();
+    if (!no) return Promise.reject(new Error("주문번호를 확인해 주세요."));
+
+    if (mode !== "db") {
+      try {
+        var out = localCancelOrder(no);
+        syncCart();
+        emit("products");
+        emit("orders");
+        return Promise.resolve(out);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+
+    return rpc("cancel_pending_card_order", { p_order_no: no, p_phone: digits(phone) })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        var res = { status: String((raw && raw.status) || "") };
+        if (res.status === "cancelled") {
+          return fetchDbProducts().then(function () {
+            emit("products");
+            emit("orders");
+            return res;
+          });
+        }
+        return res;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
   /* 손님 직접 취소 (입금대기만). 비회원은 주문자명 + 연락처로 본인 확인. */
   function cancelMyOrder(orderNo, name, phone) {
     var no = String(orderNo || "").trim();
@@ -1593,6 +3151,707 @@
           emit("orders");
           return order;
         });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* ── 적립금(포인트) 계산 · 조회 ─────────────────────────
+     서버(private.calc_earn_points)와 똑같은 2단계 반올림:
+     1의 자리 반올림 → 다시 10의 자리 반올림(100원 단위)
+     예) 49,900 × 2% = 998 → 1,000 → 1,000P
+         846 → 850 → 900 / 844 → 840 → 800 */
+  function calcEarnPoints(amount, rate) {
+    var amt = Math.max(0, Math.round(Number(amount) || 0));
+    var r = Math.max(0, Number(rate) || 0);
+    if (!amt || !r) return 0;
+    /* 부동소수점 오차 정리 (예: 846.0000000001) */
+    var raw = Math.round((amt * r / 100) * 1e6) / 1e6;
+    var step1 = Math.round(raw / 10) * 10;
+    var step2 = Math.round(step1 / 100) * 100;
+    return Math.max(0, Math.round(step2));
+  }
+
+  /* 계좌입금 기본 적립률(%) */
+  function pointRate() {
+    var r = Number(settings.pointRate);
+    return isFinite(r) && r >= 0 ? r : 0;
+  }
+
+  /* 카드결제 기본 적립률(%) — card_point_rate 열이 없는 DB에서도 1%로 안전하게 돌려줍니다. */
+  function cardPointRate() {
+    var r = Number(settings.cardPointRate);
+    return isFinite(r) && r >= 0 ? r : 1;
+  }
+
+  /* 카드결제 적립률 칸이 DB에 준비됐는지 (SQL 패치 실행 여부) */
+  function cardRateReady() {
+    return !!settings.cardRateReady;
+  }
+
+  /* 상품 하나에 적용되는 적립률(%)
+     · 적립 OFF 상품 = 0
+     · 그 외에는 상점 기본 적립률만 따릅니다(상품마다 다른 적립률은 쓰지 않음) */
+  function productRate(p) {
+    if (!p || p.earnPoints === false) return 0;
+    return pointRate();
+  }
+
+  /* 장바구니 줄들로 계산한 예상 적립금 (서버 place_order 와 같은 방식)
+     상품별 (줄 금액 × 적립률) 합 → 적립금 사용 시 실결제 비율 → 2단계 반올림 */
+  function calcEarnForLines(lines, total, usePoints) {
+    var t = Math.min(100000000, Math.max(0, Math.round(Number(total) || 0)));
+    if (!t) return 0;
+    var raw = 0;
+    (lines || []).forEach(function (l) {
+      if (!l || !l.product) return;
+      var r = productRate(l.product);
+      if (!r) return;
+      raw += (Number(l.lineTotal) || 0) * r / 100;
+    });
+    var left = Math.max(0, t - Math.round(Number(usePoints) || 0));
+    raw = raw * left / t;
+    raw = Math.round(raw * 1e6) / 1e6;
+    var step1 = Math.round(raw / 10) * 10;
+    var step2 = Math.round(step1 / 100) * 100;
+    return Math.max(0, Math.round(step2));
+  }
+
+  /* DB에 적립금 기능(point_rate 열)이 준비됐는지 */
+  function pointsReady() {
+    return !!settings.pointsReady && mode === "db";
+  }
+
+  function normalizePointTx(t) {
+    return {
+      id: t.id,
+      amount: Number(t.amount) || 0,
+      kind: t.kind || "admin",
+      order_no: t.order_no || "",
+      memo: t.memo || "",
+      created_at: t.created_at,
+    };
+  }
+
+  /* 로그인 회원의 보유 적립금 + 최근 내역 (30초 캐시) */
+  function myPoints(force) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!currentUser()) {
+      var e = new Error("로그인 후 이용해 주세요.");
+      e.code = "NOT_LOGGED_IN";
+      return Promise.reject(e);
+    }
+    if (!force && pointsCache && Date.now() - pointsCache.at < 30000) {
+      return Promise.resolve(pointsCache);
+    }
+    if (pointsPromise) return pointsPromise;
+
+    pointsPromise = rpc("my_points", { p_limit: 30 })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        var out = {
+          balance: Number(raw && raw.balance) || 0,
+          rate: raw && raw.rate != null ? Number(raw.rate) : pointRate(),
+          transactions: ((raw && raw.transactions) || []).map(normalizePointTx),
+          at: Date.now(),
+        };
+        pointsCache = out;
+        pointsPromise = null;
+        return out;
+      })
+      .catch(function (err) {
+        pointsPromise = null;
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+    return pointsPromise;
+  }
+
+  /* 마지막으로 받아 둔 적립금 (없으면 null) */
+  function cachedPoints() {
+    return pointsCache;
+  }
+
+  /* ── 쿠폰 ───────────────────────────────────────────────
+     첫 주문 10,000원 할인 쿠폰(6만 원 이상) · 첫 주문을 쿠폰 없이 마치면
+     다음 주문용 5,000원 할인 쿠폰이 발급됩니다. 목록·상태는 DB(my_coupons)가 정합니다. */
+  function myCoupons(subtotal) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!currentUser()) {
+      var e = new Error("로그인 후 이용해 주세요.");
+      e.code = "NOT_LOGGED_IN";
+      return Promise.reject(e);
+    }
+    var sub = Math.max(0, Math.round(Number(subtotal) || 0));
+    return rpc("my_coupons", { p_subtotal: sub })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        var list = (raw && raw.coupons) || [];
+        return list.map(function (c) {
+          return {
+            id: String(c.id || ""),
+            kind: String(c.kind || ""),
+            title: String(c.title || ""),
+            discount: Number(c.discount_amount) || 0,
+            min: Number(c.min_subtotal) || 0,
+            usable: c.usable === true,
+            reason: String(c.reason || ""),
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  function couponReady() {
+    return !!settings.couponReady && mode === "db";
+  }
+
+  function setPointRate(rate) {
+    if (mode !== "db") {
+      var e = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_set_point_rate", { p_rate: Number(rate), p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.pointRate = Number(raw && raw.point_rate);
+        if (!isFinite(settings.pointRate)) settings.pointRate = Number(rate) || 0;
+        pointsCache = null;
+        emit("settings");
+        return settings.pointRate;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  function setCardPointRate(rate) {
+    if (mode !== "db") {
+      var e = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_set_card_point_rate", { p_rate: Number(rate), p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.cardPointRate = Number(raw && raw.card_point_rate);
+        if (!isFinite(settings.cardPointRate)) settings.cardPointRate = Number(rate) || 0;
+        settings.cardRateReady = true;
+        pointsCache = null;
+        emit("settings");
+        return settings.cardPointRate;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e = new Error("카드결제 적립률 저장은 Supabase SQL Editor 에서 supabase-patch-card-point-rate.sql 을 한 번 실행한 뒤에 쓸 수 있습니다.");
+          e.code = "NEED_UPGRADE";
+          throw e;
+        }
+        throw err;
+      });
+  }
+
+  /* ── 카드결제 등급별 기본 적립률 (브론즈·실버·골드·다이아·레드다이아) ── */
+  function gradeReady() {
+    return !!settings.gradeRatesReady;
+  }
+
+  /* 자동등업 기준 금액(원)을 저장할 수 있는지 (grade_thresholds 열 존재) */
+  function thresholdsReady() {
+    return !!settings.thresholdsReady;
+  }
+
+  function gradeThresholds() {
+    return normalizeGradeThresholds(settings.gradeThresholds);
+  }
+
+  function cardGradeRates() {
+    return normalizeGradeRates(settings.cardGradeRates);
+  }
+
+  function cardGradeRate(grade) {
+    var all = cardGradeRates();
+    var key = isGradeKey(grade) ? String(grade) : "bronze";
+    return all[key];
+  }
+
+  /* 회원 한 명에게 지금 적용되는 카드결제 적립률(%)
+     · 개별 적립률이 있으면 그 값
+     · 없으면 등급 기본률 (패치 전이면 예전 카드결제 기본 적립률) */
+  function memberCardRate(member) {
+    if (member && member.card_point_rate != null && isFinite(Number(member.card_point_rate))) {
+      return Number(member.card_point_rate);
+    }
+    if (gradeReady()) return cardGradeRate(member && member.member_grade);
+    return cardPointRate();
+  }
+
+  function setCardGradeRates(rates) {
+    if (mode !== "db") {
+      var e0 = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    var src = rates || {};
+    var clean = {};
+    for (var i = 0; i < GRADE_KEYS.length; i++) {
+      var k = GRADE_KEYS[i];
+      var n = Number(src[k]);
+      if (src[k] === "" || src[k] == null || !isFinite(n) || n < 0 || n > 50) {
+        var bad = new Error("등급별 적립률 5개를 0 ~ 50 사이 숫자로 입력해 주세요.");
+        bad.code = "BAD_INPUT";
+        return Promise.reject(bad);
+      }
+      clean[k] = Math.round(n * 100) / 100;
+    }
+
+    return rpc("admin_set_card_grade_rates", { p_rates: clean, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.cardGradeRates = normalizeGradeRates(raw && raw.card_grade_rates ? raw.card_grade_rates : clean);
+        settings.gradeRatesReady = true;
+        pointsCache = null;
+        emit("settings");
+        return settings.cardGradeRates;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e1 = new Error(
+            "등급별 카드결제 적립률은 Supabase SQL Editor 에서 " +
+            "supabase-patch-member-grades.sql 을 한 번 실행한 뒤에 저장할 수 있습니다."
+          );
+          e1.code = "NEED_UPGRADE";
+          throw e1;
+        }
+        throw err;
+      });
+  }
+
+  function gradePatchNeeded() {
+    var e = new Error(
+      "회원등급은 DB 패치가 필요합니다. Supabase SQL Editor 에서 " +
+      "supabase-patch-member-grades.sql 을 한 번 실행해 주세요."
+    );
+    e.code = "NEED_UPGRADE";
+    return e;
+  }
+
+  /* 사장님: 등급별 적립률(%) + 자동등업 기준금액(원)을 한 번에 저장 */
+  function setGradeSettings(rates, thresholds) {
+    if (mode !== "db") {
+      var e0 = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
+      e0.code = "DEMO";
+      return Promise.reject(e0);
+    }
+    var src = rates || {};
+    var thSrc = thresholds || {};
+    var clean = {};
+    var cleanTh = {};
+    for (var i = 0; i < GRADE_KEYS.length; i++) {
+      var k = GRADE_KEYS[i];
+      var n = Number(src[k]);
+      if (src[k] === "" || src[k] == null || !isFinite(n) || n < 0 || n > 50) {
+        var bad = new Error("등급별 적립률 5개를 0 ~ 50 사이 숫자로 입력해 주세요.");
+        bad.code = "BAD_INPUT";
+        return Promise.reject(bad);
+      }
+      clean[k] = Math.round(n * 100) / 100;
+      var tRaw = String(thSrc[k] == null ? "" : thSrc[k]).replace(/[^0-9]/g, "");
+      var t = tRaw === "" ? 0 : Number(tRaw);
+      if (!isFinite(t) || t < 0 || t > 1000000000) {
+        var bad2 = new Error("자동등업 기준 금액은 0원 ~ 10억원 사이로 입력해 주세요.");
+        bad2.code = "BAD_INPUT";
+        return Promise.reject(bad2);
+      }
+      cleanTh[k] = k === "bronze" ? 0 : Math.round(t);
+    }
+
+    return rpc("admin_set_grade_settings", { p_rates: clean, p_thresholds: cleanTh, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.cardGradeRates = normalizeGradeRates(raw && raw.card_grade_rates ? raw.card_grade_rates : clean);
+        settings.gradeThresholds = normalizeGradeThresholds(raw && raw.grade_thresholds ? raw.grade_thresholds : cleanTh);
+        settings.gradeRatesReady = true;
+        settings.thresholdsReady = true;
+        pointsCache = null;
+        emit("settings");
+        return { rates: settings.cardGradeRates, thresholds: settings.gradeThresholds };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e1 = new Error(
+            "등급별 적립률·자동등업 설정은 Supabase SQL Editor 에서 " +
+            "supabase-patch-auto-grade.sql 을 한 번 실행한 뒤에 저장할 수 있습니다."
+          );
+          e1.code = "NEED_UPGRADE";
+          throw e1;
+        }
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 등급 변경 (브론즈·실버·골드·다이아·레드다이아) */
+  function setMemberGrade(userId, grade) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 골라 주세요."));
+    var g = String(grade || "");
+    if (!isGradeKey(g)) return Promise.reject(new Error("회원등급을 골라 주세요."));
+
+    return rpc("admin_set_member_grade", { p_user_id: userId, p_grade: g, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.gradeRatesReady = true;
+        return {
+          user_id: userId,
+          member_grade: String((raw && raw.member_grade) || g),
+          card_point_rate: raw && raw.card_point_rate != null ? Number(raw.card_point_rate) : null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw gradePatchNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 카드결제 개별 적립률 저장/해제 (null 이면 등급 기본률로 되돌립니다) */
+  function setMemberCardRate(userId, rate) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 골라 주세요."));
+
+    var v = null;
+    if (rate !== null && rate !== undefined && String(rate).trim() !== "") {
+      var n = Number(rate);
+      if (!isFinite(n) || n < 0 || n > 50) {
+        return Promise.reject(new Error("적립률은 0 ~ 50 사이로 입력해 주세요."));
+      }
+      v = Math.round(n * 100) / 100;
+    }
+
+    return rpc("admin_set_member_card_rate", { p_user_id: userId, p_rate: v, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        settings.gradeRatesReady = true;
+        return {
+          user_id: userId,
+          card_point_rate: raw && raw.card_point_rate != null ? Number(raw.card_point_rate) : null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw gradePatchNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 목록 + 보유 적립금 */
+  function listMemberPoints(query) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_list_member_points", {
+      p_query: query ? String(query).trim() : null,
+      p_limit: 200,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(function (m) {
+          return {
+            user_id: m.user_id,
+            username: m.username || "",
+            name: m.name || "",
+            nickname: m.nickname == null ? "" : String(m.nickname),
+            phone: m.phone || "",
+            balance: Number(m.balance) || 0,
+            joined_at: m.joined_at,
+            /* 등급·개별 적립률 — 패치 전 응답에는 없으므로 빈 값으로 둡니다. */
+            member_grade: m.member_grade == null ? "" : String(m.member_grade),
+            card_point_rate: (m.card_point_rate == null || !isFinite(Number(m.card_point_rate)))
+              ? null
+              : Number(m.card_point_rate),
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 특정 회원에게 적립금 지급(+)/차감(-) */
+  function adjustPoints(userId, amount, memo) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_adjust_points", {
+      p_user_id: userId,
+      p_amount: Math.trunc(Number(amount) || 0),
+      p_memo: memo ? String(memo).trim() : null,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return { balance: Number(raw && raw.balance) || 0, amount: Number(raw && raw.amount) || 0 };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 특정 회원의 적립금 내역(최근 100건) */
+  function getMemberPointHistory(userId) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 선택해 주세요."));
+    return rpc("admin_member_point_history", { p_user_id: userId, p_pin: null })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(function (t) {
+          return {
+            id: t.id,
+            amount: Number(t.amount) || 0,
+            kind: t.kind || "",
+            order_no: t.order_no || "",
+            note: t.note || "",
+            created_at: t.created_at,
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 차단된 휴대폰 번호 목록 */
+  function listBlockedPhones() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_list_blocked_phones", { p_pin: null })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(function (b) {
+          return {
+            phone_digits: String(b.phone_digits || ""),
+            reason: b.reason || "",
+            created_at: b.created_at,
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 휴대폰 번호 차단 */
+  function blockPhone(phone, reason) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var p = digits(phone);
+    if (!p) return Promise.reject(new Error("차단할 휴대폰 번호를 입력해 주세요."));
+    return rpc("admin_block_phone", {
+      p_phone: p,
+      p_reason: reason ? String(reason).trim() : null,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          phone_digits: String((raw && raw.phone_digits) || p),
+          reason: (raw && raw.reason) || "",
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 휴대폰 번호 차단 해제 */
+  function unblockPhone(phone) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var p = digits(phone);
+    if (!p) return Promise.reject(new Error("해제할 휴대폰 번호를 입력해 주세요."));
+    return rpc("admin_unblock_phone", { p_phone: p, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return { phone_digits: String((raw && raw.phone_digits) || p) };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 차단된 카카오 계정 목록 */
+  function listBlockedKakao() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_list_blocked_kakao", { p_pin: null })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(function (b) {
+          return {
+            kakao_id: String(b.kakao_id || ""),
+            label: b.label || "",
+            reason: b.reason || "",
+            created_at: b.created_at,
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 카카오 계정 차단 해제 */
+  function unblockKakao(kakaoId) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var id = String(kakaoId || "").trim();
+    if (!id) return Promise.reject(new Error("해제할 카카오 계정을 골라 주세요."));
+    return rpc("admin_unblock_kakao", { p_kakao_id: id, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return { kakao_id: String((raw && raw.kakao_id) || id) };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 휴대폰 번호 변경 (오픈톡 문의로 요청한 경우) */
+  function updateMemberPhone(userId, phone) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 선택해 주세요."));
+    var p = digits(phone);
+    if (!p) return Promise.reject(new Error("새 휴대폰 번호를 입력해 주세요."));
+    return rpc("admin_update_member_phone", {
+      p_user_id: userId,
+      p_new_phone: p,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          user_id: userId,
+          phone: String((raw && raw.phone) || p),
+          old_phone: String((raw && raw.old_phone) || ""),
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 정보(이름·닉네임·아이디·번호·등급) 한 번에 수정 */
+  function updateMemberProfile(userId, fields) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 선택해 주세요."));
+    var f = fields || {};
+    var args = {
+      p_user_id: userId,
+      p_name: f.name == null ? null : String(f.name),
+      p_nickname: f.nickname == null ? null : String(f.nickname),
+      p_username: f.username == null ? null : String(f.username),
+      p_phone: f.phone == null ? null : digits(f.phone),
+      p_grade: f.grade == null ? null : String(f.grade),
+      p_pin: null,
+    };
+    return rpc("admin_update_member_profile", args)
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          user_id: userId,
+          name: String((raw && raw.name) || ""),
+          nickname: String((raw && raw.nickname) || ""),
+          username: String((raw && raw.username) || ""),
+          phone: String((raw && raw.phone) || ""),
+          login_type: String((raw && raw.login_type) || ""),
+          member_grade: String((raw && raw.member_grade) || ""),
+          id_changed: !!(raw && raw.id_changed),
+        };
+      })
+      .catch(function (err) {
+        if (!rpcMissing(err)) throw err;
+        /* 패치 전 — 번호·등급만 바뀤 경우는 기존 함수로 처리합니다. */
+        if (args.p_name || args.p_nickname !== null || args.p_username) {
+          var e = new Error(
+            "이름·닉네임·아이디 수정은 Supabase SQL Editor 에서 " +
+            "supabase-patch-admin-edit-member.sql (1부·2부) 를 실행한 뒤에 쓸 수 있습니다."
+          );
+          e.code = "NEED_UPGRADE";
+          throw e;
+        }
+        var out = { user_id: userId, partial: true };
+        var chain = Promise.resolve();
+        if (args.p_phone) {
+          chain = chain.then(function () {
+            return updateMemberPhone(userId, args.p_phone).then(function (r) {
+              out.phone = String((r && r.phone) || args.p_phone);
+            });
+          });
+        }
+        if (args.p_grade) {
+          chain = chain.then(function () {
+            return setMemberGrade(userId, args.p_grade).then(function (r) {
+              out.member_grade = String((r && r.member_grade) || args.p_grade);
+            });
+          });
+        }
+        return chain.then(function () { return out; });
+      });
+  }
+
+  /* 사장님: 회원 수정 폼을 열 때 현재 값(이름·닉네임·아이디·번호·등급·로그인 방식) */
+  function getMemberEditInfo(userId) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 선택해 주세요."));
+    return rpc("admin_member_edit_info", { p_user_id: userId, p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        if (!raw) throw new Error("회원 정보를 불러오지 못했습니다.");
+        return {
+          user_id: userId,
+          name: String(raw.name || ""),
+          nickname: String(raw.nickname || ""),
+          username: String(raw.username || ""),
+          phone: String(raw.phone || ""),
+          member_grade: String(raw.member_grade || "bronze"),
+          login_type: String(raw.login_type || ""),
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          var e = new Error("NEED_UPGRADE");
+          e.code = "NEED_UPGRADE";
+          throw e;
+        }
+        throw err;
+      });
+  }
+
+  /* 사장님: 회원 계정 삭제 (기본: 휴대폰 번호·카카오 계정 자동 차단) */
+  function deleteMember(userId, alsoBlockPhone, reason) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("삭제할 회원을 골라 주세요."));
+    return rpc("admin_delete_member", {
+      p_user_id: userId,
+      p_also_block_phone: alsoBlockPhone !== false,
+      p_reason: reason ? String(reason).trim() : null,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          user_id: userId,
+          name: String((raw && raw.name) || ""),
+          phone_digits: String((raw && raw.phone_digits) || ""),
+          blocked: !!(raw && raw.blocked),
+          kakao_blocked: Number((raw && raw.kakao_blocked) || 0),
+        };
       })
       .catch(function (err) {
         if (rpcMissing(err)) throw upgradeNeeded();
@@ -1704,44 +3963,140 @@
     configured: wantDb,
 
     products: products,
+    allProducts: function () { return products(true); },
     getProduct: getProduct,
     unitOf: unitOf,
     won: won,
 
     cart: cartLines,
+    getCart: cartLines,
     cartCount: cartCount,
     cartTotal: cartTotal,
     addToCart: addToCart,
     setQty: setQty,
+    setSeats: setSeats,
+    setOripaCartSeats: setOripaCartSeats,
+    seatText: seatText,
     removeFromCart: removeFromCart,
     clearCart: clearCart,
 
+    /* 바로구매 (장바구니와 별개 주문) */
+    startDirectBuy: startDirectBuy,
+    checkoutLines: checkoutLines,
+    checkoutTotal: checkoutTotal,
+    checkoutIsDirect: checkoutIsDirect,
+    checkoutMode: function () { return checkoutMode; },
+    setCheckoutMode: setCheckoutMode,
+    clearDirect: clearDirect,
+
+    /* 오리파 번호판 */
+    getOripaBoard: getOripaBoard,
+    syncOripaSeats: syncOripaSeats,
+    saveOripaLineup: saveOripaLineup,
+
     placeOrder: placeOrder,
+    payappPay: payappPay,
+    payappCancel: payappCancel,
+    cardPayEnabled: cardPayEnabled,
+    myEarnRate: myEarnRate,
+    calcEarnForLinesAt: calcEarnForLinesAt,
     lookupOrders: lookupOrders,
     listOrders: listOrders,
     setOrderStatus: setOrderStatus,
     setStock: setStock,
     saveProduct: saveProduct,
+    setProductDescription: setProductDescription,
     deleteProduct: deleteProduct,
+    deleteOrder: deleteOrder,
+    setOrderHidden: setOrderHidden,
     uploadProductImage: uploadProductImage,
     listDepositEvents: listDepositEvents,
     dbColumns: function () { return dbColumns; },
+    dbHas: dbHas,
 
     /* 사장님 설정 · 손님 회원 */
     requireLogin: requireLogin,
     settingsReady: settingsReady,
     setRequireLogin: setRequireLogin,
+
+    /* 배송비 · 합배송 */
+    shippingReady: shippingReady,
+    shippingFee: shippingFee,
+    signupBonusPoints: function () { return settings.signupBonus; },
+
+    /* 쿠폰 (첫 주문 1만 원 할인 / 쿠폰 없이 첫 주문 시 5천 원 쿠폰) */
+    couponReady: couponReady,
+    couponEnabled: function () { return !!(settings.couponReady && settings.couponEnabled); },
+    couponDiscount: function () { return Number(settings.couponDiscount) || 0; },
+    couponMinSubtotal: function () { return Number(settings.couponMinSubtotal) || 0; },
+    couponNextDiscount: function () { return Number(settings.couponNextDiscount) || 0; },
+    couponNextMinSubtotal: function () { return Number(settings.couponNextMinSubtotal) || 0; },
+    myCoupons: myCoupons,
+    freeShipping: freeShipping,
+    shippingQuote: shippingQuote,
+    shippingFresh: shippingFresh,
+    refreshShippingInfo: refreshShippingInfo,
+    setShippingSettings: setShippingSettings,
+    manWon: manWon,
+
+    /* 적립금 */
+    pointRate: pointRate,
+    cardPointRate: cardPointRate,
+    cardRateReady: cardRateReady,
+    gradeReady: gradeReady,
+    thresholdsReady: thresholdsReady,
+    cardGradeRates: cardGradeRates,
+    gradeThresholds: gradeThresholds,
+    cardGradeRate: cardGradeRate,
+    memberCardRate: memberCardRate,
+    setCardGradeRates: setCardGradeRates,
+    setGradeSettings: setGradeSettings,
+    setMemberGrade: setMemberGrade,
+    setMemberCardRate: setMemberCardRate,
+    productRate: productRate,
+    calcEarnForLines: calcEarnForLines,
+    pointsReady: pointsReady,
+    calcEarnPoints: calcEarnPoints,
+    myPoints: myPoints,
+    cachedPoints: cachedPoints,
+    setPointRate: setPointRate,
+    setCardPointRate: setCardPointRate,
+    listMemberPoints: listMemberPoints,
+    adjustPoints: adjustPoints,
+    getMemberPointHistory: getMemberPointHistory,
+    listBlockedPhones: listBlockedPhones,
+    blockPhone: blockPhone,
+    unblockPhone: unblockPhone,
+    listBlockedKakao: listBlockedKakao,
+    unblockKakao: unblockKakao,
+    updateMemberPhone: updateMemberPhone,
+    updateMemberProfile: updateMemberProfile,
+    getMemberEditInfo: getMemberEditInfo,
+    deleteMember: deleteMember,
+    myProfile: myProfile,
+    profileReady: profileReady,
+    saveMyProfile: saveMyProfile,
+    signInWithKakao: signInWithKakao,
     user: currentUser,
     userMeta: userMeta,
+    displayId: displayId,
+    isMemberEmail: isMemberEmail,
     signInUser: signInUser,
     signUpUser: signUpUser,
+    checkPhoneAvailable: checkPhoneAvailable,
+    checkNicknameAvailable: checkNicknameAvailable,
+    nickname: nickname,
+    nicknameProblem: nicknameProblem,
     signOutUser: signOutUser,
     saveShipping: saveShipping,
+    updateProfile: updateProfile,
     myOrders: myOrders,
     cancelMyOrder: cancelMyOrder,
+    cancelPendingCardOrder: cancelPendingCardOrder,
     expireNow: expireNow,
     expiresAtOf: expiresAtOf,
     TTL_MS: TTL_MS,
+    TTL_CARD_MS: TTL_CARD_MS,
 
     /* 관리자 인증 (Supabase Auth) */
     signIn: signIn,

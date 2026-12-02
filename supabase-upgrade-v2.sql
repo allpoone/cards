@@ -16,7 +16,10 @@ alter table public.products add column if not exists subtitle  text;
 alter table public.products add column if not exists image_url text;
 alter table public.products add column if not exists edition   text;
 
+-- 예전 'single'(싱글·기타) 분류는 'etc'(기타)로 먼저 옮깁니다.
 alter table public.products drop constraint if exists products_type_check;
+update public.products set type = 'etc' where type = 'single';
+
 alter table public.products
   add constraint products_type_check check (type in ('box', 'oripa', 'etc'));
 alter table public.products drop constraint if exists products_game_check;
@@ -25,9 +28,6 @@ alter table public.products
 alter table public.products drop constraint if exists products_edition_check;
 alter table public.products
   add constraint products_edition_check check (edition is null or edition in ('KR', 'JP', 'EN'));
-
--- 예전 'single'(싱글·기타) 분류는 'etc'(기타)로 옮깁니다.
-update public.products set type = 'etc' where type = 'single';
 
 -- 2) 공개 설정 (비로그인 주문 허용 여부)
 create table if not exists public.shop_public_settings (
@@ -456,6 +456,23 @@ grant execute on function public.admin_upsert_product(text, text, text, text, in
 grant execute on function public.admin_update_product(text, text, integer, integer, text) to anon, authenticated;
 grant execute on function public.admin_delete_product(text, text) to anon, authenticated;
 grant execute on function public.admin_set_require_login(boolean, text) to anon, authenticated;
+
+-- 14-1) 손님 휴대폰 번호 중복 확인 (회원가입 전 중복 가입 차단)
+create or replace function public.check_phone_available(p_phone text)
+returns boolean
+language sql
+security definer
+set search_path = public, auth
+as $$
+  select not exists (
+    select 1
+      from auth.users u
+     where regexp_replace(coalesce(u.raw_user_meta_data ->> 'phone', ''), '\D', '', 'g')
+         = regexp_replace(coalesce(p_phone, ''), '\D', '', 'g')
+       and regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') <> ''
+  );
+$$;
+grant execute on function public.check_phone_available(text) to anon, authenticated;
 
 -- 15) 상품 사진 저장소 (공개 읽기, 관리자만 올리기)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

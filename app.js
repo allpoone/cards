@@ -28,6 +28,102 @@
 
   var SHRINK = { O: "슈링크 O", X: "슈링크 X", CARTON: "카톤" };
 
+  /* ── 당첨 라인업 5등급 ────────────────────────────────── */
+  var TIERS = [
+    { key: "dia", label: "다이아", cls: "prize--dia" },
+    { key: "gold", label: "골드", cls: "prize--gold" },
+    { key: "silver", label: "실버", cls: "prize--silver" },
+    { key: "bronze", label: "브론즈", cls: "prize--bronze" },
+    { key: "last", label: "라스트원상", cls: "prize--last" },
+  ];
+  var TIER_BY_KEY = {};
+  var TIER_ORDER = {};
+  TIERS.forEach(function (t, i) { TIER_BY_KEY[t.key] = t; TIER_ORDER[t.key] = i; });
+
+  /* 예전 라벨(메인 어타리 / 어타리)도 5등급으로 옮겨 줍니다. */
+  function tierKeyOf(item) {
+    if (item && item.tier && TIER_BY_KEY[item.tier]) return item.tier;
+    var s = String((item && item.label) || "");
+    if (/다이아|메인/.test(s)) return "dia";
+    if (/실버/.test(s)) return "silver";
+    if (/브론즈/.test(s)) return "bronze";
+    if (/라스트/.test(s)) return "last";
+    if (/골드|어타리/.test(s)) return "gold";
+    return "gold";
+  }
+
+  /* 상품의 라인업을 5등급 순서로 정리 */
+  function lineupOf(p) {
+    var raw = (p && p.lineup && p.lineup.length ? p.lineup : (p && p.prizes)) || [];
+    var rows = [];
+    raw.forEach(function (x) {
+      if (!x || !x.name) return;
+      var key = tierKeyOf(x);
+      rows.push({
+        key: key,
+        label: (TIER_BY_KEY[key] || {}).label || "",
+        name: String(x.name),
+        qty: (x.qty == null || x.qty === "") ? null : Number(x.qty) || 0,
+      });
+    });
+    rows.sort(function (a, b) { return (TIER_ORDER[a.key] || 0) - (TIER_ORDER[b.key] || 0); });
+    return rows;
+  }
+
+  function lineupMarkup(rows, note) {
+    if (!rows || !rows.length) return "";
+    return (
+      '<div class="lineup">' +
+      '<h3 class="lineup__title">당첨 라인업</h3>' +
+      '<ul class="lineup__list">' +
+      rows.map(function (x) {
+        var cls = (TIER_BY_KEY[x.key] || {}).cls || "prize--gold";
+        return '<li class="prize ' + cls + '">' +
+          '<span class="prize__rank">' + esc(x.label) + "</span>" +
+          '<span class="prize__name">' + esc(x.name) + "</span>" +
+          (x.qty === null ? "" : '<span class="prize__qty">' + x.qty + "</span>") +
+          "</li>";
+      }).join("") +
+      "</ul>" +
+      (note ? '<p class="lineup__note">' + esc(note) + "</p>" : "") +
+      "</div>"
+    );
+  }
+
+  /* 상세 설명 (글 · 사진 블록 — 사장님이 순서대로 저장한 값) */
+  function parseDescBlocks(raw) {
+    var TAG = "APO_BLOCKS_V1::";
+    var s = String(raw == null ? "" : raw);
+    if (s.indexOf(TAG) !== 0) {
+      return s.trim() ? [{ type: "text", text: s }] : [];
+    }
+    try {
+      var arr = JSON.parse(s.slice(TAG.length));
+      if (!Array.isArray(arr)) return [];
+      return arr.map(function (b) {
+        if (!b) return null;
+        if (b.type === "photo") return { type: "photo", url: String(b.url || "") };
+        return { type: "text", text: String(b.text || "") };
+      }).filter(Boolean);
+    } catch (e) {
+      return [{ type: "text", text: s }];
+    }
+  }
+
+  function descBlocksMarkup(raw) {
+    var blocks = parseDescBlocks(raw);
+    if (!blocks.length) return "";
+    var html = "";
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].type === "photo") {
+        if (blocks[i].url) html += '<img class="detail__desc-img" src="' + esc(blocks[i].url) + '" alt="" loading="lazy" />';
+      } else {
+        html += '<p class="detail__desc-p">' + esc(blocks[i].text) + "</p>";
+      }
+    }
+    return html ? '<div class="detail__desc">' + html + "</div>" : "";
+  }
+
   /* 판본(edition) 줄은 [미개봉 박스]를 골랐을 때만 보입니다. */
   var filterDefs = {
     game: [
@@ -54,6 +150,153 @@
   var $ = function (id) { return document.getElementById(id); };
   var grid, emptyState, searchInput, searchClear, resultCount, lastFocused = null;
 
+  /* ============================================================
+     화면 히스토리 — 휴대폰 뒤로가기 지원
+     상품 상세(#product=ID) · 마이페이지(#mypage)는 전체 화면 페이지,
+     장바구니 · 주문서 · 로그인 · 주문완료 · 주문조회는 창입니다.
+     뒤로가기를 누르면 사이트 밖으로 나가지 않고 지금 열린 화면만 닫힙니다.
+     shop.js 도 window.APONav 를 함께 사용합니다.
+     ============================================================ */
+  var Nav = (function () {
+    var baseUrl = location.pathname + location.search;
+    var regs = {};
+
+    function ours(st) { return !!(st && st.apo === 1 && st.view); }
+    function current() { return ours(history.state) ? history.state : null; }
+
+    function hashFor(view, id) {
+      if (view === "product") return "#product=" + encodeURIComponent(id || "");
+      return "#" + view;
+    }
+
+    function save(mode, view, id, extra) {
+      var st = { apo: 1, view: view };
+      var k;
+      if (id) st.id = id;
+      if (extra) {
+        for (k in extra) {
+          if (Object.prototype.hasOwnProperty.call(extra, k)) st[k] = extra[k];
+        }
+      }
+      try {
+        if (mode === "replace") history.replaceState(st, "", hashFor(view, id));
+        else history.pushState(st, "", hashFor(view, id));
+      } catch (e) { /* 히스토리를 쓸 수 없는 환경 — 화면만 동작합니다. */ }
+    }
+
+    function reset() {
+      try { history.replaceState(null, "", baseUrl); } catch (e) { /* 무시 */ }
+    }
+
+    function register(view, handlers) {
+      if (view && handlers) regs[view] = handlers;
+    }
+
+    function isOpen(view) {
+      return !!(regs[view] && regs[view].isOpen && regs[view].isOpen());
+    }
+
+    function hide(view) {
+      if (regs[view] && regs[view].hide) regs[view].hide();
+    }
+
+    function refreshLock() {
+      var any = false, v;
+      for (v in regs) {
+        if (Object.prototype.hasOwnProperty.call(regs, v) && isOpen(v)) any = true;
+      }
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle("modal-open", any);
+      }
+    }
+
+    /* 화면 열기
+       mode: "push"(기본 — 한 칸 추가) · "replace"(지금 칸을 갈아끼움)
+             · "fresh"(처음으로 되돌리고 새 칸 — 주문 완료처럼 흐름이 끝난 화면) */
+    function show(view, id, mode) {
+      if (!view) return;
+      if (mode === "fresh") { reset(); save("push", view, id); return; }
+      if (mode === "replace") { save("replace", view, id); return; }
+      var st = current();
+      if (!st) { save("push", view, id); return; }
+      if (st.view === view && String(st.id || "") === String(id || "")) {
+        save("replace", view, id, st.base ? { base: true } : null);
+        return;
+      }
+      /* 지금 칸의 창이 이미 닫혀 있으면 다음 화면으로 갈아끼우는 중입니다. */
+      if (st.view !== view && !isOpen(st.view)) { save("replace", view, id); return; }
+      save("push", view, id);
+    }
+
+    /* 지금 칸의 이름표만 바꿉니다 (마이페이지 탭 전환 등) — 히스토리는 늘지 않습니다. */
+    function relabel(view, extra) {
+      var st = current();
+      if (!st || st.view !== view) return;
+      var next = { apo: 1, view: view }, k;
+      if (st.id) next.id = st.id;
+      if (st.base) next.base = true;
+      if (extra) {
+        for (k in extra) {
+          if (Object.prototype.hasOwnProperty.call(extra, k)) next[k] = extra[k];
+        }
+      }
+      try { history.replaceState(next, "", location.hash || hashFor(view, st.id)); } catch (e) { /* 무시 */ }
+    }
+
+    /* 사용자가 화면을 닫을 때 — 화면을 먼저 숨기고 지금 칸을 깨끗한 메인으로 되돌립니다.
+       (history.back 을 쓰지 않아 뒤이어 열리는 다른 화면과 겹치지 않습니다.
+        폰 뒤로가기는 popstate → apply 로 처리됩니다.) */
+    function close(view) {
+      var st = current();
+      hide(view);
+      if (st && st.view === view) {
+        /* 바로구매 주문서를 닫아도 뒤에 열려 있는 상품 상세는 그 자리에 남깁니다. */
+        if (view === "checkout" && isOpen("product")) {
+          save("replace", "product", (regs.product && regs.product.id) ? regs.product.id() : "");
+        } else {
+          reset();
+        }
+      }
+    }
+
+    /* 공유 링크(#product=…, #mypage)로 바로 들어왔을 때의 첫 칸 */
+    function seed(view, id) {
+      try {
+        history.replaceState({ apo: 1, view: view, id: id || "", base: true }, "", hashFor(view, id));
+      } catch (e) { /* 무시 */ }
+    }
+
+    /* 지금 히스토리에 맞춰 모든 화면을 다시 맞춥니다 */
+    function apply(st) {
+      var view = (st && st.view) || "", v;
+      for (v in regs) {
+        if (!Object.prototype.hasOwnProperty.call(regs, v)) continue;
+        if (v === view) {
+          if (!isOpen(v)) regs[v].show((st && st.id) || "", st || {});
+        } else if (isOpen(v)) {
+          regs[v].hide();
+        }
+      }
+      refreshLock();
+    }
+
+    window.addEventListener("popstate", function () { apply(current()); });
+
+    return {
+      register: register,
+      show: show,
+      close: close,
+      relabel: relabel,
+      seed: seed,
+      apply: apply,
+      hide: hide,
+      isOpen: isOpen,
+      refreshLock: refreshLock,
+      current: current,
+    };
+  })();
+  window.APONav = Nav;
+
   /* ── 유틸 ─────────────────────────────────────────────── */
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -63,6 +306,42 @@
 
   function won(n) {
     return "₩" + (Number(n) || 0).toLocaleString("ko-KR");
+  }
+
+  /* ── 적립금 배지 ─────────────────────────────────────── */
+  function pointRate() {
+    var s = window.APOStore;
+    return s && s.pointRate ? s.pointRate() : 0;
+  }
+
+  /* DB 에 적립금 설정이 준비된 뒤에만 배지를 보입니다. */
+  function pointsReady() {
+    var s = window.APOStore;
+    return !!(s && s.pointsReady && s.pointsReady());
+  }
+
+  /* 이 상품에 적용되는 적립률(%) — 상품 설정이 없으면 상점 기본 적립률 */
+  function earnRateOf(p) {
+    var s = window.APOStore;
+    if (!p || p.earnPoints === false) return 0;
+    if (s && s.productRate) return s.productRate(p);
+    return pointRate();
+  }
+
+  /* 이 상품을 1개(1구) 살 때 적립 예정 포인트. 적립 제외 상품은 0 */
+  function earnPointsOf(p) {
+    var s = window.APOStore;
+    if (!p || p.earnPoints === false || !s || !s.calcEarnPoints) return 0;
+    return s.calcEarnPoints(p.price, earnRateOf(p));
+  }
+
+  function earnBadgeMarkup(p) {
+    if (!pointsReady() || p.earnPoints === false) return "";
+    var rate = earnRateOf(p);
+    if (rate <= 0) return "";
+    var pnt = earnPointsOf(p);
+    return '<span class="earn-badge" title="입금 확인 시 적립">🎁 ' +
+      (pnt > 0 ? (pnt.toLocaleString("ko-KR") + "P 적립") : (rate + "% 적립")) + "</span>";
   }
 
   function kakaoUrl() {
@@ -119,11 +398,8 @@
   }
 
   function mainPrize(p) {
-    if (!p.prizes || !p.prizes.length) return null;
-    for (var i = 0; i < p.prizes.length; i++) {
-      if (p.prizes[i].label.indexOf("메인") === 0) return p.prizes[i];
-    }
-    return p.prizes[0];
+    var rows = lineupOf(p);
+    return rows.length ? rows[0] : null;
   }
 
   function copyText(text) {
@@ -208,8 +484,8 @@
       '<span class="art__holo"></span>' +
       '<span class="art__sheen"></span>' +
       '<span class="art__frame"></span>' +
-      '<span class="art__glyph" aria-hidden="true">' + esc(p.glyph || "📦") + "</span>" +
-      '<span class="art__label">' + esc(p.name) + "</span>" +
+      /* 사진이 없는 카드에만 이름을 아트 안에 크게 — 사진 카드는 사진 위에 이름을 겹치지 않습니다 */
+      (p.image ? "" : '<span class="art__label">' + esc(p.name) + "</span>") +
       '<span class="art__tags">' +
       '<span class="art__game" data-game="' + esc(p.game) + '">' + esc(GAME_LABEL[p.game] || "") + "</span>" +
       (p.sample ? '<span class="art__sample">SAMPLE</span>' : "") +
@@ -271,47 +547,45 @@
 
   /* ── 카드 렌더 ────────────────────────────────────────── */
   function cardMarkup(p, index) {
-    var st = STATUS[p.status] || STATUS.available;
-    var sold = p.status === "soldout";
-    var isOripa = p.type === "oripa";
+    /* DB 에서는 완판 상품 상태가 sold(또는 soldout)로 들어옵니다. */
+    var sold = p.status === "soldout" || p.status === "sold";
+    var statusKey = sold ? "soldout" : p.status;
+    var st = STATUS[statusKey] || STATUS.available;
     var mp = mainPrize(p);
 
+    /* 카드 하단은 [장바구니 담기] + [구매하기] 두 개만 — 나머지는 카드/제목을 누르면 상세 모달에서 */
     var cartBtn = sold
-      ? '<button class="btn btn--gold btn--cart" type="button" disabled>품절 · 담기 불가</button>'
-      : '<button class="btn btn--gold btn--cart" type="button" data-action="cart">' +
-        '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 4h2.2l2.3 11.2h10.3L20.5 7H6.2M9.5 19.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM17.5 19.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>' +
-        "장바구니 담기</button>";
+      ? '<button class="btn btn--ghost btn--cart" type="button" disabled>담기 불가</button>'
+      : '<button class="btn btn--ghost btn--cart" type="button" data-action="cart">장바구니 담기</button>';
 
-    var actions = cartBtn +
-      (isOripa
-        ? '<button class="btn btn--ghost" type="button" data-action="detail">당첨 라인업</button>' +
-          (sold
-            ? '<button class="btn btn--kakao" type="button" disabled>완판</button>'
-            : '<button class="btn btn--kakao" type="button" data-action="inquire">오픈톡 참여 문의</button>')
-        : '<button class="btn btn--ghost" type="button" data-action="detail">상세</button>' +
-          (sold
-            ? '<button class="btn btn--kakao" type="button" disabled>완판</button>'
-            : '<button class="btn btn--kakao" type="button" data-action="inquire">오픈톡 문의</button>'));
+    var buyBtn = sold
+      ? '<button class="btn btn--gold btn--buy" type="button" disabled>품절</button>'
+      : '<button class="btn btn--gold btn--buy" type="button" data-action="buy">구매하기</button>';
+
+    var actions = cartBtn + buyBtn;
 
     return (
-      '<article class="card" data-status="' + esc(p.status) + '" data-type="' + esc(p.type) +
+      '<article class="card" data-status="' + esc(statusKey) + '" data-sold="' + (sold ? "true" : "false") +
+      '" data-type="' + esc(p.type) +
       '" data-id="' + esc(p.id) + '" style="animation-delay:' + Math.min(index * 45, 360) + 'ms">' +
       '<div class="card__media">' +
       artMarkup(p) +
       '<span class="type-badge" data-type="' + esc(p.type) + '">' + esc(typeOf(p).label) + "</span>" +
-      '<span class="status-badge" data-status="' + esc(p.status) + '">' + esc(st.label) + "</span>" +
+      '<span class="status-badge" data-status="' + esc(statusKey) + '">' + esc(st.label) + "</span>" +
+      (sold ? '<div class="card__sold" aria-hidden="true"><b>SOLD OUT</b></div>' : "") +
       "</div>" +
       '<div class="card__body">' +
       '<h3 class="card__name">' + esc(p.name) + "</h3>" +
       '<p class="card__set">' + esc(p.series || "") + (p.setCode ? " · " + esc(p.setCode) : "") + "</p>" +
       '<p class="card__spec">' + esc(specText(p)) + "</p>" +
-      (isOripa && mp
+      (p.type === "oripa" && mp
         ? '<p class="card__prize">🏆 <b>' + esc(mp.label) + "</b> " + esc(mp.name) + "</p>"
         : "") +
       '<div class="card__price-row">' +
       '<span class="card__price">' + won(p.price) + "</span>" +
       '<span class="card__unit">/ ' + esc(unitWord(p)) + "</span>" +
       "</div>" +
+      earnBadgeMarkup(p) +
       '<div class="card__actions">' + actions + "</div>" +
       "</div>" +
       "</article>"
@@ -340,25 +614,20 @@
     emptyState.hidden = list.length !== 0;
     resultCount.innerHTML = '<b>' + list.length + "</b> / " + productList().length + "개";
     searchClear.hidden = !state.q;
-    syncGameBadges();
-  }
-
-  /* 헤더 종목 버튼 상태 동기화 */
-  function syncGameBadges() {
-    var badges = document.querySelectorAll("[data-game-filter]");
-    for (var i = 0; i < badges.length; i++) {
-      var g = badges[i].getAttribute("data-game-filter");
-      badges[i].setAttribute("aria-pressed", state.game === g ? "true" : "false");
-    }
   }
 
   function updateStats() {
+    var total = $("statTotal");
+    var avail = $("statAvailable");
+    var oripa = $("statOripa");
+    /* 히어로 통계 박스가 없는 화면에서는 아무것도 하지 않습니다. */
+    if (!total || !avail || !oripa) return;
     var list = productList();
-    $("statTotal").textContent = list.length;
-    $("statAvailable").textContent = list.filter(function (p) {
+    total.textContent = list.length;
+    avail.textContent = list.filter(function (p) {
       return p.status === "available" || p.status === "low";
     }).length;
-    $("statOripa").textContent = list.filter(function (p) { return p.type === "oripa"; }).length;
+    oripa.textContent = list.filter(function (p) { return p.type === "oripa"; }).length;
   }
 
   /* ── 상세 모달 ────────────────────────────────────────── */
@@ -369,7 +638,8 @@
 
     rows.push(["종목", p.game === "onepiece" ? "원피스 카드 게임" : "포켓몬 카드"]);
     rows.push(["구분", typeOf(p).label]);
-    rows.push(["시리즈", (p.series || "-") + (p.setCode ? " (" + p.setCode + ")" : "")]);
+    /* 시리즈는 실제 시리즈명이 있을 때만 표시 (한줄 설명을 시리즈에 섞지 않습니다) */
+    if (p.series) rows.push(["시리즈", p.series + (p.setCode ? " (" + p.setCode + ")" : "")]);
     if (editionOf(p)) rows.push(["판본", langOf(p)]);
 
     if (isOripa) {
@@ -384,22 +654,17 @@
     rows.push(["상태", '<span class="status-badge" data-status="' + esc(p.status) +
       '" style="position:static;display:inline-flex">' + esc(st.label) + "</span>"]);
 
-    var lineup = "";
-    if (isOripa && p.prizes && p.prizes.length) {
-      lineup =
-        '<div class="lineup">' +
-        '<h3 class="lineup__title">당첨 라인업</h3>' +
-        '<ul class="lineup__list">' +
-        p.prizes.map(function (x) {
-          var main = x.label.indexOf("메인") === 0;
-          return '<li class="lineup__item' + (main ? " is-main" : "") + '">' +
-            '<span class="lineup__label">' + esc(x.label) + "</span>" +
-            '<span class="lineup__name">' + esc(x.name) + "</span></li>";
-        }).join("") +
-        "</ul>" +
-        (p.lineupNote ? '<p class="lineup__note">' + esc(p.lineupNote) + "</p>" : "") +
-        "</div>";
+    /* 적립금 */
+    if (pointsReady() && p.earnPoints === false) {
+      rows.push(["적립금", '<span class="detail__earn is-off">적립 제외 상품</span>']);
+    } else if (pointsReady() && earnRateOf(p) > 0) {
+      var pnt = earnPointsOf(p);
+      rows.push(["적립금", '<span class="detail__earn">' + esc(unitWord(p)) + "당 " +
+        (pnt > 0 ? pnt.toLocaleString("ko-KR") + "P" : "-") +
+        " <em>(" + earnRateOf(p) + "% · 입금 확인 시)" + "</em></span>"]);
     }
+
+    var lineup = "";
 
     return (
       '<div class="detail">' +
@@ -408,7 +673,6 @@
       (p.image
         ? '<img class="art__img" src="' + esc(p.image) + '" alt="' + esc(p.name) + ' 사진" />'
         : '<span class="art__noise"></span><span class="art__holo" style="opacity:.7"></span><span class="art__frame"></span>') +
-      '<span class="art__glyph" aria-hidden="true">' + esc(p.glyph || "📦") + "</span>" +
       "</div></div>" +
       '<div class="detail__info">' +
       '<div class="detail__kind">' +
@@ -421,52 +685,542 @@
       (p.nameEn ? '<p class="detail__name-en">' + esc(p.nameEn) + "</p>" : "") +
       '<div class="detail__price"><strong>' + won(p.price) + "</strong><span>/ " + esc(unitWord(p)) + " · KRW</span></div>" +
       "<dl>" + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>" +
-      lineup +
-      (p.note ? '<p class="detail__note">' + esc(p.note) + "</p>" : "") +
+      descBlocksMarkup(p.description) +
+      (isOripa ? seatSectionMarkup(p) : "") +
+    /* 한줄 설명(사장님 입력)은 이 자리에 그대로 표시합니다 — 샘플 note 는 더 이상 쓰지 않습니다 */
+    (p.subtitle ? '<p class="detail__note">' + esc(p.subtitle) + "</p>" : "") +
       (p.soldOut
         ? '<p class="detail__sold">품절된 상품입니다. 재입고는 오픈톡으로 문의해 주세요.</p>'
-        : '<div class="detail__buy">' +
-          '<div class="qty" role="group" aria-label="수량">' +
-          '<button class="qty__btn" type="button" data-detail-step="-1" aria-label="수량 줄이기">−</button>' +
-          '<input class="qty__input" id="detailQty" type="number" inputmode="numeric" min="1" max="' +
-          p.stock + '" value="1" aria-label="수량" />' +
-          '<button class="qty__btn" type="button" data-detail-step="1" aria-label="수량 늘리기">+</button>' +
-          "</div>" +
-          '<div class="detail__buy-actions">' +
-          '<button class="btn btn--ghost btn--buy" type="button" data-cart-add="' + esc(p.id) + '">장바구니 담기</button>' +
-          '<button class="btn btn--gold btn--buy" type="button" data-buy-now="' + esc(p.id) + '">바로구매</button>' +
-          "</div>" +
-          '<span class="detail__stock">남은 수량 ' + p.stock + esc(unitWord(p)) + "</span>" +
-          "</div>") +
+        : buyMarkup(p, isOripa)) +
       "</div></div>"
     );
   }
 
-  function openModal(p) {
-    var modal = $("detailModal");
-    $("modalBody").innerHTML = detailMarkup(p);
-    modal.hidden = false;
-    document.body.classList.add("modal-open");
-    lastFocused = document.activeElement;
-    var closeBtn = modal.querySelector(".modal__close");
-    if (closeBtn) closeBtn.focus();
-    if (history.replaceState) history.replaceState(null, "", "#" + p.id);
+  /* 수량 스테퍼 (일반 상품 · 번호판이 없는 오리파) */
+  function stepperMarkup(p, hidden) {
+    return (
+      '<div class="qty" role="group" aria-label="수량"' + (hidden ? " hidden" : "") + ">" +
+      '<button class="qty__btn" type="button" data-detail-step="-1" aria-label="수량 줄이기">−</button>' +
+      '<input class="qty__input" id="detailQty" type="number" inputmode="numeric" min="1" max="' +
+      p.stock + '" value="1" aria-label="수량" />' +
+      '<button class="qty__btn" type="button" data-detail-step="1" aria-label="수량 늘리기">+</button>' +
+      "</div>"
+    );
   }
 
-  function closeModal() {
+  /* ── 선택 수량 기준 금액 (상품 금액 · 배송비 · 예상 결제 금액) ── */
+  function detailBuyLine(p, qty) {
+    var n = Math.max(1, Number(qty) || 1);
+    return { product: p, qty: n, lineTotal: (Number(p.price) || 0) * n };
+  }
+
+  /* 배송비 줄 — 배지가 먼저, 금액이 오른쪽 끝 (주문서·장바구니와 같은 규칙)
+     무료일 때는 금액 대신 사유 배지만 둘다 */
+  function shipFeeRowHtml(quote) {
+    if (!quote || !quote.ready) {
+      return '<span class="ship-cell"><span class="buy-sum__tbd">주문서에서 확인</span></span>';
+    }
+    var fee = Number(quote.fee) || 0;
+    var label = quote.label ? String(quote.label) : "";
+    if (fee > 0) {
+      return (
+        '<span class="ship-cell">' +
+        (label ? '<em class="ship-tag">' + esc(label) + "</em>" : "") +
+        "<b>" + won(fee) + "</b>" +
+        "</span>"
+      );
+    }
+    if (label && label !== "무료배송") {
+      return '<span class="ship-cell"><em class="ship-tag">' + esc(label) + "</em></span>";
+    }
+    return '<span class="ship-cell"><b>무료</b></span>';
+  }
+
+  function buySummaryFields(p, qty) {
+    var s = window.APOStore;
+    var n = Math.max(1, Number(qty) || 1);
+    var line = detailBuyLine(p, n);
+    var subtotal = line.lineTotal;
+    var quote = s && s.shippingQuote ? s.shippingQuote([line]) : null;
+    var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
+    var total = subtotal + fee;
+    var earn = s && s.calcEarnForLines ? Number(s.calcEarnForLines([line], total, 0)) || 0 : 0;
+    var out = "";
+
+    out += '<div class="buy-sum__row"><span>상품 금액 <span class="unit-price">(' + won(p.price) + " × " + n + ")</span></span><b>" + won(subtotal) + "</b></div>";
+    out += '<div class="buy-sum__row buy-sum__row--ship"><span>배송비</span>' + shipFeeRowHtml(quote) + "</div>";
+
+    if (quote && quote.ready) {
+      if (quote.bundle) {
+        out += '<p class="buy-sum__note">아직 보내지 않은 주문과 함께 보내드려 배송비가 무료입니다.</p>';
+      } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1) {
+        out += '<p class="buy-sum__note">' + won(Math.max(0, quote.threshold - quote.regular)) +
+          " 더 담으면 무료배송이에요.</p>";
+      }
+    }
+
+    out += '<div class="buy-sum__row buy-sum__row--total"><span>예상 결제 금액</span><strong>' + won(total) + "</strong></div>";
+    if (earn > 0) {
+      out += '<p class="buy-sum__earn">입금 확인 시 <b>' + earn.toLocaleString("ko-KR") + "P</b> 적립</p>";
+    }
+    return out;
+  }
+
+  function buySummaryMarkup(p, qty) {
+    return '<div class="buy-sum" id="detailBuySum" data-qty="' + (Number(qty) || 1) + '">' + buySummaryFields(p, qty) + "</div>";
+  }
+
+  /* 수량이 바뀌면 금액만 다시 계산 (입력 중 커서가 튀지 않게 이 칸만 교체) */
+  function updateBuySummary(p) {
+    var host = $("detailBuySum");
+    if (!host) return;
+    var input = $("detailQty");
+    var n = input ? Math.max(1, Math.min(Number(input.max) || 999, Number(input.value) || 1)) : 1;
+    host.setAttribute("data-qty", String(n));
+    host.innerHTML = buySummaryFields(p, n);
+  }
+
+  function buyMarkup(p, isOripa) {
+    /* 오리파는 번호판을 불러온 뒤에야 누를 수 있게 두고, 번호판이 채워지면 풀립니다.
+       (불러오기 전에 차례 되면 번호 없는 바로구매가 만들어지지 않게) */
+    var wait = isOripa ? " disabled" : "";
+    return (
+      '<div class="detail__buy' + (isOripa ? "" : " detail__buy--qty") + '">' +
+      stepperMarkup(p, isOripa) +
+      '<div class="detail__buy-actions">' +
+      '<button class="btn btn--ghost btn--buy" type="button" data-cart-add="' + esc(p.id) + '"' + wait + '>장바구니 담기</button>' +
+      '<button class="btn btn--gold btn--buy' + (isOripa ? " seat__buy" : "") + '" type="button" data-buy-now="' + esc(p.id) + '"' + wait + '>바로구매' +
+      (isOripa ? "<span data-seat-buy-label>번호를 선택해 주세요</span>" : "") +
+      "</button>" +
+      "</div>" +
+      '<span class="detail__stock">남은 수량 ' + p.stock + esc(unitWord(p)) + "</span>" +
+      (isOripa ? "" : buySummaryMarkup(p, 1)) +
+      (isOripa
+        ? '<p class="seat__note" data-seat-buy-note hidden>선택한 번호는 주문 후 10분간 잠기고, 입금이 확인되지 않으면 다시 열립니다.</p>'
+        : "") +
+      "</div>"
+    );
+  }
+
+  /* 번호 선택판 (오리파) — 실제 번호 상태는 불러온 뒤 채웁니다. */
+  function seatSectionMarkup(p) {
+    return (
+      '<section class="seat" data-seat="' + esc(p.id) + '">' +
+      '<div class="seat__head">' +
+      '<h3 class="seat__title">번호 선택</h3>' +
+      '<p class="seat__meta" data-seat-meta>불러오는 중…</p>' +
+      "</div>" +
+      '<p class="seat__loading" data-seat-loading>번호를 불러오는 중…</p>' +
+      '<div class="seat__grid" data-seat-grid hidden></div>' +
+      /* 번호판 바로 아래 — 50개씩 넘겨 보기(51구 이상일 때만) + 전체 선택 · 전체 해제 */
+      '<div class="seat__pager" data-seat-pager hidden></div>' +
+      '<div class="seat__tools">' +
+      '<button class="seat__all" type="button" data-seat-all hidden disabled>전체 선택</button>' +
+      "</div>" +
+      '<ul class="seat__legend" data-seat-legend hidden>' +
+      '<li><span class="seat__dot seat__dot--on"></span>선택 가능</li>' +
+      '<li><span class="seat__dot seat__dot--picked"></span>내가 선택</li>' +
+      '<li><span class="seat__dot seat__dot--off"></span>팔림</li>' +
+      '<li><span class="seat__dot seat__dot--off seat__dot--lock"></span>입금대기</li>' +
+      "</ul>" +
+      '<div class="seat__sum" data-seat-sum hidden></div>' +
+      "</section>"
+    );
+  }
+
+  /* ── 번호 선택 상태 ───────────────────────────────────── */
+  var SEAT_PAGE_SIZE = 50;   /* 한 페이지에 보여줄 번호 개수 */
+  var seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
+  var modalId = "";
+
+  function resetSeat() {
+    seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
+  }
+
+  /* 장바구니에 담아둔 이 상품의 번호 (서버 상태와 별개로 이 브라우저의 장바구니 기준) */
+  function cartSeatMap(pid) {
+    var map = {};
+    if (!window.APOStore || !pid) return map;
+    var read = APOStore.getCart || APOStore.cart;
+    var lines = read ? read() : null;
+    for (var i = 0; i < (lines || []).length; i++) {
+      var line = lines[i];
+      if (!line || line.id !== pid || !line.seats || !line.seats.length) continue;
+      for (var j = 0; j < line.seats.length; j++) {
+        var n = Math.floor(Number(line.seats[j]) || 0);
+        if (n > 0) map[n] = true;
+      }
+    }
+    return map;
+  }
+
+  /* 번호 맵에 담긴 번호가 하나라도 있는지 */
+  function hasCartSeats(map) {
+    for (var k in map) if (map[k]) return true;
+    return false;
+  }
+
+  /* 장바구니가 바뀌면(추가·삭제·주문 완료 자동 정리) 열려 있는 번호판에 즉시 반영 */
+  function refreshCartSeats() {
+    if (!seat.open || !seat.id) return;
+    seat.inCart = cartSeatMap(seat.id);
+    /* 장바구니에 이 상품 번호가 담긴 순간부터는 번호판 클릭이 장바구니에 바로 반영됩니다. */
+    if (hasCartSeats(seat.inCart)) seat.sync = true;
+    paintSeatGrid();
+    paintSeatSum();
+  }
+
+  /* ── 실시간 자동 동기화 ────────────────────────────────
+     autoSync(seat.sync)가 켜져 있으면 번호를 고르고 푸는 즉시 장바구니를 그 상태로 맞춥니다.
+     (장바구니에 이 상품을 한 번이라도 담은 상세 화면에서만 켜지고, 이 화면을 닫기 전까지
+      0개가 되어도 꺼지지 않습니다. 그래야 마지막 번호까지 뺐다가 다시 누르면 또 담깁니다.) */
+  function seatSyncCart(before) {
+    if (!seat.sync || !seat.id) return true;
+    if (!window.APOStore || !APOStore.setOripaCartSeats) return false;
+    var res = APOStore.setOripaCartSeats(seat.id, seat.picked.slice());
+    seat.inCart = cartSeatMap(seat.id);
+    if (!res.ok && res.reason !== "empty") {
+      /* 재고·판매 상태가 바뀌어 장바구니에 못 넣었으면 화면도 원래대로 되돌립니다. */
+      if (before) seat.picked = before.slice();
+      toast(res.message, "warn");
+      return false;
+    }
+    return true;
+  }
+
+  function seatCounts() {
+    var avail = 0, held = 0, sold = 0;
+    for (var n = 1; n <= seat.total; n++) {
+      var s = seat.status[n] || "available";
+      if (s === "held") held++;
+      else if (s === "sold") sold++;
+      else avail++;
+    }
+    return { avail: avail, held: held, sold: sold };
+  }
+
+  /* 50개씩 페이지 나누기 */
+  function seatPageCount() {
+    return Math.max(1, Math.ceil((seat.total || 0) / SEAT_PAGE_SIZE));
+  }
+
+  function seatPageRange(idx) {
+    var from = idx * SEAT_PAGE_SIZE + 1;
+    var to = Math.min(seat.total || 0, (idx + 1) * SEAT_PAGE_SIZE);
+    return { from: from, to: Math.max(from, to) };
+  }
+
+  /* 그 페이지에서 아직 고를 수 있는 구수 (내가 고른 번호는 제외) */
+  function seatPageRemain(idx) {
+    var r = seatPageRange(idx);
+    var mine = {};
+    seat.picked.forEach(function (n) { mine[n] = true; });
+    var n = 0;
+    for (var i = r.from; i <= r.to; i++) {
+      if ((seat.status[i] || "available") === "available" && mine[i] !== true) n++;
+    }
+    return n;
+  }
+
+  function seatPageHasPick(idx) {
+    var r = seatPageRange(idx);
+    for (var i = 0; i < seat.picked.length; i++) {
+      if (seat.picked[i] >= r.from && seat.picked[i] <= r.to) return true;
+    }
+    return false;
+  }
+
+  /* 그 페이지에 장바구니에 담아둔 번호가 있는지 */
+  function seatPageHasCart(idx) {
+    var r = seatPageRange(idx);
+    for (var k in seat.inCart) {
+      if (!seat.inCart[k]) continue;
+      var n = Number(k);
+      if (n >= r.from && n <= r.to) return true;
+    }
+    return false;
+  }
+
+  /* 전체 선택 대상: 지금 고를 수 있는 모든 번호 (장바구니 번호 포함) */
+  function seatAllTargets() {
+    var out = [];
+    for (var n = 1; n <= seat.total; n++) {
+      if ((seat.status[n] || "available") !== "available") continue;
+      out.push(n);
+    }
+    return out;
+  }
+
+  /* 번호판을 열 때 처음부터 선택해 둘 번호 = 장바구니에 담아둔 이 상품의 번호 중
+     지금도 고를 수 있는(available) 번호. 팔렸거나 입금대기 중이면 뺍니다. */
+  function seatInitialPicks() {
+    var out = [];
+    for (var k in seat.inCart) {
+      if (!seat.inCart[k]) continue;
+      var n = Math.floor(Number(k) || 0);
+      if (n <= 0 || n > seat.total) continue;
+      if ((seat.status[n] || "available") !== "available") continue;
+      out.push(n);
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+
+  function seatAllIsOn(targets) {
+    if (!targets.length) return false;
+    var picked = {};
+    seat.picked.forEach(function (n) { picked[n] = true; });
+    for (var i = 0; i < targets.length; i++) if (picked[targets[i]] !== true) return false;
+    return true;
+  }
+
+  /* 버튼 문구: 다 골랐으면 '전체 해제', 아니면 '전체 선택' */
+  function paintSeatAll() {
+    var btn = document.querySelector("[data-seat-all]");
+    if (!btn) return;
+    if (!seat.total) {
+      btn.hidden = true;
+      btn.disabled = true;
+      return;
+    }
+    var targets = seatAllTargets();
+    var on = seatAllIsOn(targets);
+    btn.hidden = false;
+    btn.disabled = targets.length === 0;
+    btn.textContent = on ? "전체 해제" : "전체 선택";
+    btn.classList.toggle("is-all-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  /* 페이지 바 (51구 이상일 때만) */
+  function paintSeatPager() {
+    var box = document.querySelector("[data-seat-pager]");
+    if (!box) return;
+    var pages = seatPageCount();
+    if (pages <= 1) {
+      box.innerHTML = "";
+      box.hidden = true;
+      return;
+    }
+    var html =
+      '<button class="seat__pgbtn" type="button" data-seat-page="' + (seat.page - 1) + '"' +
+      ' aria-label="이전 50개"' + (seat.page <= 0 ? " disabled" : "") + ">◀</button>" +
+      '<div class="seat__pgrange">';
+    for (var i = 0; i < pages; i++) {
+      var r = seatPageRange(i);
+      var on = i === seat.page;
+      html +=
+        '<button class="seat__pgchip' + (on ? " is-on" : "") +
+        (seatPageHasPick(i) ? " is-pick" : "") +
+        (seatPageHasCart(i) ? " is-cart" : "") + '" type="button" data-seat-page="' + i + '"' +
+        ' aria-pressed="' + (on ? "true" : "false") + '">' +
+        r.from + "~" + r.to +
+        '<span class="seat__pgchip-left">(' + seatPageRemain(i) + ")</span></button>";
+    }
+    html += "</div>" +
+      '<button class="seat__pgbtn" type="button" data-seat-page="' + (seat.page + 1) + '"' +
+      ' aria-label="다음 50개"' + (seat.page >= pages - 1 ? " disabled" : "") + ">▶</button>";
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+
+  function paintSeatGrid() {
+    var host = document.querySelector("[data-seat-grid]");
+    if (!host) return;
+    var pages = seatPageCount();
+    if (seat.page > pages - 1) seat.page = pages - 1;
+    if (seat.page < 0) seat.page = 0;
+    var picked = {};
+    seat.picked.forEach(function (n) { picked[n] = true; });
+    var range = seatPageRange(seat.page);
+    var html = "";
+    for (var n = range.from; n <= range.to; n++) {
+      var st = seat.status[n] || "available";
+      if (st === "available") {
+        var on = picked[n] === true;
+        var inCart = !on && seat.inCart[n] === true;
+        html +=
+          '<button class="seat__btn' + (on ? " is-picked" : "") + (inCart ? " is-in-cart" : "") +
+          '" type="button" data-seat-num="' + n + '"' +
+          ' aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + n + "번" +
+          (on ? " 선택됨" : inCart ? " 장바구니에 담김" : "") + '">' + n + "</button>";
+      } else {
+        var lock = st === "held";
+        html +=
+          '<button class="seat__btn is-off' + (lock ? " is-lock" : "") + '" type="button" data-seat-num="' + n +
+          '" disabled aria-label="' + n + "번 " + (lock ? "입금대기" : "팔림") + '">' + n + "</button>";
+      }
+    }
+    host.innerHTML = html;
+    host.hidden = false;
+    paintSeatPager();
+    paintSeatAll();
+    var legend = document.querySelector("[data-seat-legend]");
+    if (legend) legend.hidden = false;
+  }
+
+  function seatWon(n) {
+    return "₩" + (Number(n) || 0).toLocaleString("ko-KR");
+  }
+
+  function paintSeatSum() {
+    var box = document.querySelector("[data-seat-sum]");
+    if (!box) return;
+    var picked = seat.picked.slice().sort(function (a, b) { return a - b; });
+    var nums = picked.length
+      ? picked.slice(0, 12).map(function (n) { return "<b>#" + n + "</b>"; }).join("") +
+        (picked.length > 12 ? '<span class="seat__sum-more">외 ' + (picked.length - 12) + "구</span>" : "")
+      : '<span class="seat__sum-none">번호를 선택해 주세요</span>';
+    box.innerHTML =
+      '<span class="seat__sum-label">선택 번호</span>' +
+      '<span class="seat__sum-nums">' + nums + "</span>" +
+      '<span class="seat__sum-total">' + (picked.length
+        ? '<span class="unit-price">' + seatWon(seat.price) + " × " + picked.length + "</span> · " + seatWon(picked.length * seat.price)
+        : "0구 · " + seatWon(0)) + "</span>";
+    box.hidden = false;
+
+    /* 장바구니에 이 상품이 담겨 있는지 — 담겨 있으면 0구여도 빼기로 눌러 줄 수 있게 둡니다. */
+    var inCart = hasCartSeats(seat.inCart);
+
+    var counts = seatCounts();
+    var meta = document.querySelector("[data-seat-meta]");
+    if (meta) {
+      meta.innerHTML = "총 <b>" + seat.total + "구</b> · 잔여 <b class=\"seat__meta-left\">" +
+        Math.max(0, counts.avail - picked.length) + "구</b>";
+    }
+
+    var label = document.querySelector("[data-seat-buy-label]");
+    if (label) {
+      label.textContent = picked.length
+        ? seatWon(seat.price) + " × " + picked.length + " · " + seatWon(picked.length * seat.price)
+        : "번호를 선택해 주세요";
+    }
+    var buyBtn = document.querySelector("#modalBody [data-buy-now]");
+    var cartBtn = document.querySelector("#modalBody [data-cart-add]");
+    if (buyBtn) buyBtn.disabled = picked.length === 0;
+    if (cartBtn) {
+      cartBtn.disabled = picked.length === 0 && !inCart;
+      cartBtn.textContent = picked.length === 0 && inCart ? "장바구니에서 빼기" : "장바구니 담기";
+    }
+  }
+
+  /* 번호판 데이터를 화면에 적용 (없으면 기존 수량 스테퍼로 대체) */
+  function applyBoard(p, board) {
+    resetSeat();
+    var loading = document.querySelector("[data-seat-loading]");
+    var total = Number(board && board.total_slots) || 0;
+    var stepper = document.querySelector("#modalBody .detail__buy .qty");
+    var buyBtn = document.querySelector("#modalBody [data-buy-now]");
+
+    if (!total) {
+      var sec = document.querySelector("[data-seat]");
+      if (sec) sec.hidden = true;
+      if (stepper) stepper.hidden = false;
+      if (buyBtn) {
+        buyBtn.classList.remove("seat__buy");
+        buyBtn.disabled = false;
+        var sub = buyBtn.querySelector("[data-seat-buy-label]");
+        if (sub) sub.parentNode.removeChild(sub);
+      }
+      var cartNoSeat = document.querySelector("#modalBody [data-cart-add]");
+      if (cartNoSeat) {
+        cartNoSeat.disabled = false;
+        cartNoSeat.textContent = "장바구니 담기";
+      }
+      return;
+    }
+
+    seat = {
+      id: p.id,
+      total: total,
+      price: Number(p.price) || 0,
+      status: {},
+      picked: [],
+      page: 0,
+      open: true,
+      inCart: cartSeatMap(p.id),
+      sync: false,
+    };
+    (board.seats || []).forEach(function (x) {
+      if (x && x.n) seat.status[x.n] = x.s || "available";
+    });
+    /* 장바구니에 담아둔 번호는 열자마자 선택된 상태로 — 상세를 다시 열어도 금액이 바로 뜨게. */
+    seat.picked = seatInitialPicks();
+    /* 장바구니에 이 상품 번호가 1개 이상 들어 있으면 이 화면은 실시간 동기화 모드로 시작합니다. */
+    seat.sync = hasCartSeats(seat.inCart);
+    if (loading) loading.hidden = true;
+    if (stepper) stepper.hidden = true;
+    var note = document.querySelector("[data-seat-buy-note]");
+    if (note) note.hidden = false;
+    paintSeatGrid();
+    paintSeatSum();
+  }
+
+  function pickedSeats(pid) {
+    if (!seat.open || seat.id !== pid || seat.total <= 0) return null;
+    return seat.picked.slice().sort(function (a, b) { return a - b; });
+  }
+
+  function openModal(p, silent) {
     var modal = $("detailModal");
-    if (modal.hidden) return;
+    if (!modal) return;
+    resetSeat();
+    modalId = p.id;
+    var body = $("modalBody");
+    body.innerHTML = detailMarkup(p);
+    var wasHidden = modal.hidden;
+    modal.hidden = false;
+    body.scrollTop = 0;
+    if (wasHidden) lastFocused = document.activeElement;
+    var headTitle = $("detailPageTitle");
+    if (headTitle) headTitle.textContent = p.name;
+    document.title = p.name + " · " + ((SITE_CONFIG && SITE_CONFIG.shopName) || "ALL PO ONE");
+    Nav.refreshLock();
+    if (wasHidden) {
+      var backBtn = modal.querySelector(".pagehead__back") || modal.querySelector(".modal__close");
+      if (backBtn) { try { backBtn.focus({ preventScroll: true }); } catch (e) { try { backBtn.focus(); } catch (e2) {} } }
+    }
+    if (!silent) Nav.show("product", p.id);
+
+    /* 오리파: 1~N번 번호 상태를 불러와 번호 선택판을 채웁니다. */
+    if (p.type === "oripa" && window.APOStore && APOStore.getOripaBoard) {
+      APOStore.getOripaBoard(p.id).then(function (board) {
+        if (modalId !== p.id || modal.hidden) return;
+        var live = findProduct(p.id) || p;
+        applyBoard(live, board || {});
+      });
+    }
+  }
+
+  /* 화면만 숨기기 (히스토리는 손대지 않음 — 다음 화면으로 갈아끼울 때) */
+  function hideDetail() {
+    var modal = $("detailModal");
+    if (!modal || modal.hidden) return;
     modal.hidden = true;
     $("modalBody").innerHTML = "";
-    document.body.classList.remove("modal-open");
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
-    if (lastFocused && lastFocused.focus) lastFocused.focus();
+    resetSeat();
+    modalId = "";
+    var c = SITE_CONFIG || {};
+    document.title = c.pageTitle || ((c.shopName || "ALL PO ONE") + (c.tagline ? " — " + c.tagline : ""));
+    Nav.refreshLock();
+    if (lastFocused && lastFocused.focus) {
+      try { lastFocused.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
+    }
+    lastFocused = null;
+  }
+
+  /* 사용자가 닫기 — 뒤로가기 한 칸으로 정리 */
+  function closeModal() {
+    var modal = $("detailModal");
+    if (!modal || modal.hidden) return;
+    Nav.close("product");
   }
 
   function findProduct(id) {
     if (window.APOStore) {
       var live = APOStore.getProduct(id);
-      if (live) return live;
+      /* 숨김(비공개) 상품은 손님 화면에서 열지 않습니다. */
+      if (live) return live.hidden ? null : live;
     }
     for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i];
     return null;
@@ -505,20 +1259,7 @@
       });
     });
 
-    /* 헤더 종목 버튼: 누르면 해당 종목만, 다시 누르면 전체 */
-    var badges = document.querySelectorAll("[data-game-filter]");
-    for (var i = 0; i < badges.length; i++) {
-      badges[i].addEventListener("click", function () {
-        var g = this.getAttribute("data-game-filter");
-        state.game = state.game === g ? "all" : g;
-        buildChips();
-        render();
-        var target = $("products");
-        if (target && target.scrollIntoView) {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
-    }
+    /* 헤더 종목 버튼은 상단 필터 바와 겹쳐서 없앴습니다 (필터는 아래 칩으로만) */
 
     var t = null;
     searchInput.addEventListener("input", function () {
@@ -553,6 +1294,12 @@
       var btn = e.target.closest("[data-action]");
       if (btn) {
         var action = btn.getAttribute("data-action");
+        /* 오리파는 번호를 골라야 하므로 상세(번호판)로 안내 */
+        if ((action === "cart" || action === "buy") && p.type === "oripa") {
+          e.stopPropagation();
+          openModal(p);
+          return;
+        }
         if (action === "detail") { openModal(p); return; }
         if (action === "cart") {
           e.stopPropagation();
@@ -564,6 +1311,12 @@
           return;
         }
         if (action === "inquire") { e.stopPropagation(); inquire(p); return; }
+        if (action === "buy") {
+          e.stopPropagation();
+          /* 수량을 고르고 금액을 확인할 수 있도록 상품 상세(구매 창)로 먼저 들어갑니다. */
+          openModal(p);
+          return;
+        }
       }
       if (!e.target.closest("button")) openModal(p);
     });
@@ -576,7 +1329,94 @@
       art.style.setProperty("--my", ((e.clientY - r.top) / r.height) * 100 + "%");
     });
 
+    /* 수량을 직접 입력해도 금액이 바로 따라갑니다 */
+    $("modalBody").addEventListener("input", function (e) {
+      if (!e.target || e.target.id !== "detailQty") return;
+      var p = findProduct(modalId);
+      if (p) updateBuySummary(p);
+    });
+
     $("modalBody").addEventListener("click", function (e) {
+      /* ── 번호판 전체 선택 · 전체 해제 ── */
+      var allBtn = e.target.closest("[data-seat-all]");
+      if (allBtn) {
+        if (allBtn.disabled) return;
+        var targets = seatAllTargets();
+        if (!targets.length) return;
+        var allBefore = seat.picked.slice();
+        var allToast = "";
+        if (seatAllIsOn(targets)) {
+          seat.picked = [];
+          allToast = "선택을 모두 해제했습니다.";
+        } else {
+          seat.picked = targets.slice();
+          allToast = targets.length + "구를 모두 선택했습니다.";
+        }
+        /* 장바구니에 담아둔 오리파면 전체 선택·전체 해제도 장바구니에 바로 반영 (토스트는 한 번만) */
+        if (seat.sync) {
+          if (seatSyncCart(allBefore)) toast(allToast, "ok");
+        } else {
+          toast(allToast, "ok");
+        }
+        paintSeatGrid();
+        paintSeatSum();
+        return;
+      }
+
+      /* ── 번호 선택판 ── */
+      var seatBtn = e.target.closest("[data-seat-num]");
+      if (seatBtn) {
+        if (seatBtn.disabled) return;
+        var num = Number(seatBtn.getAttribute("data-seat-num"));
+        var at = seat.picked.indexOf(num);
+        var pickBefore = seat.sync ? seat.picked.slice() : null;
+        if (at >= 0) {
+          seat.picked.splice(at, 1);
+        } else {
+          var counts = seatCounts();
+          if (seat.picked.length >= counts.avail) {
+            toast("남은 " + counts.avail + "구까지만 선택할 수 있습니다.", "warn");
+            return;
+          }
+          seat.picked.push(num);
+        }
+        /* 장바구니에 담아둔 오리파 — 클릭 즉시 장바구니·헤더 뱃지까지 조용히 반영하고,
+           해제한 번호는 청록(장바구니) 잔상 없이 바로 '선택 가능'으로 돌아갑니다. */
+        if (seat.sync) {
+          seatSyncCart(pickBefore);
+          paintSeatGrid();
+          paintSeatSum();
+          return;
+        }
+        var on = seat.picked.indexOf(num) >= 0;
+        seatBtn.classList.toggle("is-picked", on);
+        /* 장바구니에 있는 번호를 잠깐 해제한 상태는 청록(🛒) 표시로 남겨 둡니다. */
+        seatBtn.classList.toggle("is-in-cart", !on && seat.inCart[num] === true);
+        seatBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        seatBtn.setAttribute("aria-label", num + "번" + (on ? " 선택됨" : seat.inCart[num] ? " 장바구니에 담김" : ""));
+        paintSeatSum();
+        paintSeatPager();
+        return;
+      }
+
+      /* ── 50개씩 페이지 이동 ── */
+      var pageBtn = e.target.closest("[data-seat-page]");
+      if (pageBtn) {
+        if (pageBtn.disabled) return;
+        var want = Number(pageBtn.getAttribute("data-seat-page"));
+        var last = seatPageCount() - 1;
+        if (!isFinite(want)) return;
+        want = Math.min(last, Math.max(0, want));
+        if (want === seat.page) return;
+        seat.page = want;
+        paintSeatGrid();
+        var host = document.querySelector("[data-seat-grid]");
+        if (host) {
+          try { host.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (err) { /* 무시 */ }
+        }
+        return;
+      }
+
       var stepBtn = e.target.closest("[data-detail-step]");
       if (stepBtn) {
         var input = $("detailQty");
@@ -584,6 +1424,8 @@
           var max = Number(input.max) || 1;
           var v = (Number(input.value) || 1) + Number(stepBtn.getAttribute("data-detail-step"));
           input.value = Math.min(max, Math.max(1, v));
+          var sp = findProduct(modalId);
+          if (sp) updateBuySummary(sp);
         }
         return;
       }
@@ -593,6 +1435,21 @@
         var pid = addBtn.getAttribute("data-cart-add");
         var qtyEl = $("detailQty");
         var q = qtyEl ? Math.max(1, Number(qtyEl.value) || 1) : 1;
+        var picks = pickedSeats(pid);
+        /* 오리파 — 장바구니의 이 상품 번호를 지금 고른 번호 그대로 맞춥니다.
+           (고른 걸 더하지 않고 덮어쓰기 · 다 해제했으면 장바구니에서 빼기) */
+        if (picks) {
+          var sync = window.APOStore && APOStore.setOripaCartSeats
+            ? APOStore.setOripaCartSeats(pid, picks)
+            : { ok: false, message: "장바구니를 사용할 수 없습니다." };
+          toast(sync.message, sync.ok ? "ok" : "warn");
+          if (!sync.ok) return;
+          /* 이 상세 화면에서는 이제부터 번호 클릭이 장바구니에 바로 반영됩니다. */
+          seat.sync = true;
+          closeModal();
+          if (window.APOShop) APOShop.openCart();
+          return;
+        }
         var res = window.APOStore
           ? APOStore.addToCart(pid, q)
           : { ok: false, message: "장바구니를 사용할 수 없습니다." };
@@ -611,18 +1468,22 @@
         var buyId = buyBtn.getAttribute("data-buy-now");
         var qEl = $("detailQty");
         var buyQty = qEl ? Math.max(1, Number(qEl.value) || 1) : 1;
-        var buyRes = window.APOStore
-          ? APOStore.addToCart(buyId, buyQty)
+        var buyPicks = pickedSeats(buyId);
+        if (buyPicks && !buyPicks.length) {
+          toast("번호를 먼저 선택해 주세요.", "warn");
+          return;
+        }
+        var buyRes = window.APOStore && APOStore.startDirectBuy
+          ? (buyPicks ? APOStore.startDirectBuy(buyId, buyPicks.length, buyPicks) : APOStore.startDirectBuy(buyId, buyQty))
           : { ok: false, message: "장바구니를 사용할 수 없습니다." };
         if (!buyRes.ok) {
           toast(buyRes.message, "warn");
           if (buyRes.reason === "stock" || buyRes.reason === "soldout") render();
           return;
         }
-        closeModal();
-        /* 주문서로 바로 (로그인 필수 설정이면 openCheckout 이 로그인 모달을 띄웁니다) */
-        if (window.APOShop && APOShop.openCheckout) APOShop.openCheckout();
-        else if (window.APOShop) APOShop.openCart();
+        /* 상품 상세는 그대로 두고 주문서만 그 위에 엽니다 — 주문서를 닫으면 이 화면으로 돌아옵니다. */
+        if (window.APOShop && APOShop.openCheckout) APOShop.openCheckout("direct");
+        else closeModal();
         return;
       }
 
@@ -655,8 +1516,15 @@
         closeModal();
       }
     });
+
+    /* 장바구니가 바뀌면 열려 있는 번호판의 '장바구니' 표시를 바로 맞춥니다. */
+    window.addEventListener("apo:cart", refreshCartSeats);
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeModal();
+      if (e.key !== "Escape") return;
+      /* 주문서가 그 위에 떠 있으면 주문서가 먼저 닫힙니다 (상품 상세는 남김) */
+      var co = $("checkoutModal");
+      if (co && !co.hidden) return;
+      closeModal();
     });
 
     var controls = document.querySelector(".controls");
@@ -672,15 +1540,43 @@
   /* ── 초기 렌더 ────────────────────────────────────────── */
   function applyConfig() {
     var c = SITE_CONFIG;
-    document.title = c.shopName + " — " + (c.tagline || "");
+    document.title = c.pageTitle || (c.shopName + " — " + (c.tagline || ""));
     $("shopName").textContent = c.shopName;
     $("shopNameKo").textContent = c.shopNameKo || "";
     $("intro").textContent = c.intro || "";
     $("guideTitle").textContent = c.guideTitle || "진행 안내";
-    $("guideIntro").textContent = c.guideIntro || "";
+    $("guideIntro").innerHTML = String(c.guideIntro || "")
+      .split(/<br\s*\/?>/i)
+      .map(esc)
+      .join("<br>");
     $("guideNotice").textContent = c.guideNotice || "";
     $("footerShop").textContent = c.shopName;
     $("footerNote").textContent = c.footerNote || "";
+
+    /* 사업자 정보(전자상거래법 표시사항) */
+    var bizEl = $("footerBiz");
+    if (bizEl) {
+      var biz = c.business;
+      if (biz && (biz.name || biz.regNo)) {
+        var bizLine1 = [];
+        if (biz.name) bizLine1.push("상호 " + biz.name);
+        if (biz.ceo) bizLine1.push("대표자 " + biz.ceo);
+        if (biz.regNo) bizLine1.push("사업자등록번호 " + biz.regNo);
+        if (biz.mailOrderNo) bizLine1.push("통신판매업 신고 " + biz.mailOrderNo);
+        var bizLine2 = [];
+        if (biz.address) bizLine2.push("사업장 " + biz.address);
+        var bizLine3 = [];
+        if (biz.tel) bizLine3.push("Tel " + biz.tel);
+        if (biz.email) bizLine3.push(biz.email);
+        var bizLines = [bizLine1.join(" · ")];
+        if (bizLine2.length) bizLines.push(bizLine2.join(" · "));
+        if (bizLine3.length) bizLines.push(bizLine3.join(" · "));
+        bizEl.innerHTML = bizLines.map(esc).join("<br>");
+        bizEl.hidden = false;
+      } else {
+        bizEl.hidden = true;
+      }
+    }
 
     $("guideGrid").innerHTML = (c.guideItems || [])
       .map(function (g) {
@@ -743,9 +1639,31 @@
       render();
       wire();
 
-      if (location.hash && location.hash.length > 1) {
-        var p = findProduct(location.hash.slice(1));
-        if (p) setTimeout(function () { openModal(p); }, 120);
+      /* 히스토리 등록 — 상품 상세는 app.js 가 담당 */
+      Nav.register("product", {
+        isOpen: function () { var m = $("detailModal"); return !!m && !m.hidden; },
+        id: function () { return modalId; },
+        show: function (id) {
+          var p = findProduct(id);
+          if (p) openModal(p, true);
+        },
+        hide: hideDetail,
+      });
+
+      /* 공유 링크로 바로 열기 — #product=… (옛 링크 #상품ID 도 지원) */
+      var mh = location.hash.match(/^#product=([^&]+)$/);
+      var pid = "";
+      if (mh) {
+        pid = decodeURIComponent(mh[1]);
+      } else {
+        var legacy = location.hash.replace(/^#/, "");
+        if (legacy && !/^(mypage|top|products|guide)$/.test(legacy) && findProduct(legacy)) pid = legacy;
+      }
+      if (pid) {
+        var p0 = findProduct(pid);
+        Nav.seed("product", pid);
+        if (p0) setTimeout(function () { openModal(p0, true); }, 120);
+        else history.replaceState(null, "", location.pathname + location.search);
       }
     });
 
@@ -760,7 +1678,7 @@
     window.APO = {
       render: function () { updateStats(); buildChips(); render(); },
       toast: toast,
-      openDetail: openModal,
+      openDetail: function (p) { openModal(p, false); },
       closeDetail: closeModal,
       productList: productList,
       unitWord: unitWord,

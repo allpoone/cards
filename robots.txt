@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /cards/
+Disallow: /cards/admin.html
+
+# 관리자 페이지는 검색 결과에 노출하지 않습니다.
+User-agent: Yeti
+Allow: /cards/
+Disallow: /cards/admin.html
+
+Sitemap: https://allpoone.github.io/cards/sitemap.xml
