@@ -604,7 +604,7 @@
   /* ── 쿠폰 ──────────────────────────────────────────────
      DB(my_coupons)가 내려준 '사용 가능한 쿠폰'만 그립니다.
      · 빨간 알림등 — 쿠폰을 1장이라도 들고 있으면 한눈에 보이게
-     · 6만 원 미만이면 그 쿠폰은 고를 수 없게 두고 얼마 더 담아야 하는지 안내 */
+     · 6만원 미만이면 1만원 쿠폰은 고를 수 없게 두고, 5천원 쿠폰은 바로 쓸 수 있게 */
   function couponDiscount(subtotal) {
     var sub = Math.max(0, Number(subtotal) || 0);
     if (!checkoutCouponId) return 0;
@@ -634,7 +634,9 @@
       opts.push('<option value="' + esc(c.id) + '"' + (c.usable ? "" : " disabled") + ">" + esc(label) + "</option>");
     });
     var hint = usable.length
-      ? "쿠폰을 고르면 결제 금액에서 바로 할인됩니다."
+      ? (usable.length > 1
+          ? "쿠폰은 한 장만 사용할 수 있어요. 고르면 결제 금액에서 바로 할인됩니다."
+          : "쿠폰을 고르면 결제 금액에서 바로 할인됩니다.")
       : "상품을 " + won(Math.min.apply(null, list.map(function (c) { return c.min; }))) + " 이상 담으면 쿠폰을 쓸 수 있어요.";
     return (
       '<div class="co-coupon" id="coCoupon">' +
@@ -2474,7 +2476,8 @@
 
   /* ── 첫 주문 쿠폰 안내 ────────────────────────────────
      제목 바로 아래 · [로그인 | 회원가입] 토글 위에 골드 박스로 넣습니다.
-     가입 즉시 적립금은 없어졌고(2026-12-02), 대신 첫 주문 쿠폰을 안내합니다.
+     가입 즉시 적립금은 없고(2026-12-02), 대신 가입하면 첫주문 쿠폰 2장이 들어옵니다.
+     (6만원 이상 1만원 할인 / 전 상품 5천원 할인 — 첫 주문에 1장만 사용)
      금액·기준은 DB 설정(shop_public_settings.coupon_*)을 따릅니다. */
   var SIGNUP_BONUS = 0;
 
@@ -2498,12 +2501,12 @@
     var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) || 0 : 60000;
     var next = s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000;
     if (!(disc > 0)) return "";
-    return '<p class="auth__bonus">🎟️ 첫 주문 <b>' + disc.toLocaleString("ko-KR") + '원 할인 쿠폰</b><br />' +
-      '<span>' + min.toLocaleString("ko-KR") + '원 이상 주문 시 · 첫 주문 1회</span>' +
-      (next > 0
-        ? '<br /><em>쿠폰 없이 첫 주문하면 다음 주문 ' + next.toLocaleString("ko-KR") + '원 쿠폰을 드려요</em>'
-        : "") +
-      "</p>";
+    var detail = [];
+    if (min > 0) detail.push(won(min) + "원 이상 " + won(disc) + "원 할인");
+    else detail.push(won(disc) + "원 할인");
+    if (next > 0) detail.push("전 상품 " + won(next) + "원 할인");
+    return '<p class="auth__bonus">🎟️ 회원가입 후 첫 주문 <b>최소 5천원 · 최대 1만원 할인!</b><br />' +
+      '<span>가입하면 첫주문 쿠폰 2장이 바로 들어옵니다 — ' + detail.join(" · ") + "</span></p>";
   }
 
   function authPaneMarkup() {

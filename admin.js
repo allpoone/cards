@@ -738,7 +738,10 @@
 
       (Number(o.coupon_discount) > 0
         ? '<p class="aorder__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b>" +
-          (o.coupon_id ? " · " + esc(o.coupon_id === "second_order_5000" ? "5,000원 쿠폰" : "첫 주문 1만 원 쿠폰") : "") +
+          (o.coupon_id ? " · " + esc(o.coupon_id === "first_order_10000" ? "첫주문 6만원 이상 1만원 할인"
+            : o.coupon_id === "first_order_5000" ? "첫주문 전 상품 5천원 할인"
+            : o.coupon_id === "second_order_5000" ? "5,000원 쿠폰"
+            : o.coupon_id) : "") +
           "</p>"
         : "") +
 
