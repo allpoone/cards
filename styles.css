@@ -2286,6 +2286,8 @@ body.auth-pending #headerUser { visibility: hidden; }
   word-break: keep-all;
 }
 .auth__bonus b { color: var(--gold); font-weight: 850; }
+.auth__bonus span { font-weight: 600; color: var(--text-dim); }
+.auth__bonus em { display: inline-block; margin-top: 2px; font-style: normal; font-size: 0.94em; font-weight: 600; color: var(--text-faint); }
 .auth__notice {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -2589,6 +2591,75 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co-points__row input:disabled { opacity: 0.55; }
 .co-points__unit { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
 .co-points__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+
+/* 주문서 쿠폰 — 첫 주문 1만 원 할인 / 쿠폰 없이 첫 주문 시 5천 원 쿠폰 */
+.co-coupon {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.co-coupon--loading { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-faint); }
+.co-coupon__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.co-coupon__label { font-size: 0.78rem; color: var(--text-dim); font-weight: 700; }
+/* 사용 가능한 쿠폰이 있다는 빨간 알림등 */
+.co-coupon__alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  background: #e5342f;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 3px rgba(229, 52, 47, 0.16);
+}
+.co-coupon__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: coCouponPulse 1.35s ease-in-out infinite;
+}
+@keyframes coCouponPulse {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5); }
+  50% { opacity: 0.55; transform: scale(0.82); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0); }
+}
+.co-coupon__select { margin-top: 8px; }
+.co-coupon select {
+  width: 100%;
+  padding: 11px 38px 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background-color: rgba(0, 0, 0, 0.32);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e3c07a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.co-coupon select:focus {
+  outline: none;
+  border-color: rgba(227, 192, 122, 0.7);
+  box-shadow: 0 0 0 3px rgba(227, 192, 122, 0.14);
+}
+.co-coupon select option { background: #12141a; color: var(--text); }
+.co-coupon select option:disabled { color: var(--text-faint); }
+.co-coupon__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+/* 정산 요약의 쿠폰 할인 줄 — 빨간 계열로 눈에 띄게 */
+.co-summary__row--coupon b { color: #ff8f8a; font-weight: 800; }
+.done__coupon { margin: 4px 0 0; font-size: 0.74rem; color: #ff8f8a; }
+.order-card__coupon { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-faint); }
+.order-card__coupon b { color: #ff8f8a; font-weight: 750; }
+.aorder__coupon { margin: 6px 0 0; font-size: 0.74rem; color: var(--text-faint); }
+.aorder__coupon b { color: #ff8f8a; font-weight: 750; }
 
 /* 주문 완료 · 내 주문 적립금 줄 */
 .done__points {

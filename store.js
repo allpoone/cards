@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 5000 };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 0, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 60000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1101,6 +1101,8 @@
       settings.thresholdsReady = false;
       settings.shippingFee = 0;
       settings.shippingReady = false;
+      settings.couponReady = false;
+      settings.couponEnabled = false;
       return Promise.resolve(false);
     }
     /* 열이 아직 없는 DB(업그레이드 전)에서도 동작하도록 자동등업 기준 → 등급별 적립률 →
@@ -1155,10 +1157,21 @@
         settings.freeThreshold = row && row.free_shipping_threshold != null
           ? clampInt(row.free_shipping_threshold, 0, 100000000)
           : 100000;
-        /* 신규 가입 축하 적립금 — signup_bonus 열이 없으면 5,000P로 안내합니다. */
+        /* 가입 즉시 적립금은 없앴습니다 — signup_bonus 는 항상 0 입니다. */
         settings.signupBonus = row && row.signup_bonus != null
           ? clampInt(row.signup_bonus, 0, 10000000)
-          : 5000;
+          : 0;
+        /* 첫 주문 쿠폰 — coupon_enabled 열이 있을 때만 켭니다. */
+        settings.couponReady = !!(row && row.coupon_enabled != null);
+        settings.couponEnabled = !!(row && row.coupon_enabled === true);
+        settings.couponDiscount = row && row.coupon_discount != null
+          ? clampInt(row.coupon_discount, 0, 100000000) : 10000;
+        settings.couponMinSubtotal = row && row.coupon_min_subtotal != null
+          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 60000;
+        settings.couponNextDiscount = row && row.coupon_next_discount != null
+          ? clampInt(row.coupon_next_discount, 0, 100000000) : 5000;
+        settings.couponNextMinSubtotal = row && row.coupon_next_min_subtotal != null
+          ? clampInt(row.coupon_next_min_subtotal, 0, 100000000) : 0;
         return settings.ready;
       })
       .catch(function (err) {
@@ -1173,6 +1186,8 @@
         settings.thresholdsReady = false;
         settings.shippingFee = 0;
         settings.shippingReady = false;
+        settings.couponReady = false;
+        settings.couponEnabled = false;
         if (window.console && console.warn) console.warn("[ALL PO ONE] 설정 조회 실패:", err);
         return false;
       });
@@ -1383,6 +1398,8 @@
       used_points: Number(o.used_points) || 0,
       earned_points: Number(o.earned_points) || 0,
       points_awarded: !!o.points_awarded,
+      coupon_id: o.coupon_id ? String(o.coupon_id) : "",
+      coupon_discount: Number(o.coupon_discount) || 0,
       customer_name: o.customer_name,
       depositor_name: o.depositor_name,
       phone: o.phone,
@@ -1437,6 +1454,7 @@
     });
     var usePoints = clampInt(form.usePoints, 0, 100000000);
     var payMethod = form.paymentMethod === "card" && cardPayEnabled() ? "card" : "bank";
+    var couponId = form.couponId ? String(form.couponId) : "";
 
     function done(data) {
       var raw = Array.isArray(data) ? data[0] : data;
@@ -1457,9 +1475,11 @@
     }
 
     /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
-    return call({ p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod })
+    var args = { p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod };
+    if (couponId) args.p_coupon_id = couponId;
+    return call(args)
       .catch(function (err) {
-        if (usePoints === 0 && rpcMissing(err)) {
+        if (usePoints === 0 && !couponId && rpcMissing(err)) {
           return call({ p_customer: payload, p_items: items });
         }
         throw err;
@@ -3254,6 +3274,43 @@
     return pointsCache;
   }
 
+  /* ── 쿠폰 ───────────────────────────────────────────────
+     첫 주문 10,000원 할인 쿠폰(6만 원 이상) · 첫 주문을 쿠폰 없이 마치면
+     다음 주문용 5,000원 할인 쿠폰이 발급됩니다. 목록·상태는 DB(my_coupons)가 정합니다. */
+  function myCoupons(subtotal) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!currentUser()) {
+      var e = new Error("로그인 후 이용해 주세요.");
+      e.code = "NOT_LOGGED_IN";
+      return Promise.reject(e);
+    }
+    var sub = Math.max(0, Math.round(Number(subtotal) || 0));
+    return rpc("my_coupons", { p_subtotal: sub })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        var list = (raw && raw.coupons) || [];
+        return list.map(function (c) {
+          return {
+            id: String(c.id || ""),
+            kind: String(c.kind || ""),
+            title: String(c.title || ""),
+            discount: Number(c.discount_amount) || 0,
+            min: Number(c.min_subtotal) || 0,
+            usable: c.usable === true,
+            reason: String(c.reason || ""),
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  function couponReady() {
+    return !!settings.couponReady && mode === "db";
+  }
+
   function setPointRate(rate) {
     if (mode !== "db") {
       var e = new Error("이 설정은 DB 연동 후에 바꿀 수 있습니다.");
@@ -3966,6 +4023,15 @@
     shippingReady: shippingReady,
     shippingFee: shippingFee,
     signupBonusPoints: function () { return settings.signupBonus; },
+
+    /* 쿠폰 (첫 주문 1만 원 할인 / 쿠폰 없이 첫 주문 시 5천 원 쿠폰) */
+    couponReady: couponReady,
+    couponEnabled: function () { return !!(settings.couponReady && settings.couponEnabled); },
+    couponDiscount: function () { return Number(settings.couponDiscount) || 0; },
+    couponMinSubtotal: function () { return Number(settings.couponMinSubtotal) || 0; },
+    couponNextDiscount: function () { return Number(settings.couponNextDiscount) || 0; },
+    couponNextMinSubtotal: function () { return Number(settings.couponNextMinSubtotal) || 0; },
+    myCoupons: myCoupons,
     freeShipping: freeShipping,
     shippingQuote: shippingQuote,
     shippingFresh: shippingFresh,

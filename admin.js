@@ -736,6 +736,12 @@
           (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 적립금 환급</em>' : "") + "</p>"
         : "") +
 
+      (Number(o.coupon_discount) > 0
+        ? '<p class="aorder__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b>" +
+          (o.coupon_id ? " · " + esc(o.coupon_id === "second_order_5000" ? "5,000원 쿠폰" : "첫 주문 1만 원 쿠폰") : "") +
+          "</p>"
+        : "") +
+
       (o.status === "shipped" && (o.shipping_company || o.tracking_no)
         ? '<p class="aorder__track">택배 ' + (o.shipping_company ? esc(o.shipping_company) : "-") +
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"

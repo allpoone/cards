@@ -26,7 +26,8 @@
 | `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
 | `supabase-payapp-*.sql` | **페이앱 카드결제** DB 패치(주문 결제수단·결제요청번호·확정/취소 RPC). 구조와 운영은 `docs/payapp-card-payment.md` |
 | `supabase-patch-card-2min-abandon.sql` | **카드 주문 2분 자동취소 + 결제창 뒤로가기 즉시취소** — `expire_unpaid_orders`(카드 2분·계좌 10분), `cancel_pending_card_order` (한 번 [Run], 2026-11-30 이미 적용됨) |
-| `supabase-patch-signup-bonus.sql` | **신규 가입 축하 적립금 5,000P** — `auth.users` INSERT 트리거 + `point_transactions.kind='signup'` + `shop_public_settings.signup_bonus` (한 번 [Run], 2026-11-30 이미 적용됨) |
+| `supabase-patch-signup-bonus.sql` | ~~신규 가입 축하 적립금 5,000P~~ — **2026-12-02 폐지** (`supabase-patch-first-order-coupon.sql` 이 트리거를 제거합니다. 기록용으로만 남깁니다) |
+| `supabase-patch-first-order-coupon.sql` | **첫 주문 할인 쿠폰** — 가입 5,000P 폐지, 첫 주문 10,000원 할인 쿠폰(6만 원 이상) / 쿠폰 없이 첫 주문하면 다음 주문 5,000원 쿠폰 자동 발급. `user_coupons` 테이블 · `my_coupons` · `place_order`(5번째 인자 `p_coupon_id`) · `order_json` (한 번 [Run], 2026-12-02 적용됨) |
 | `supabase-patch-shipping-1.sql` | **배송비·합배송·송장 ①** — 설정/주문 열 추가, `order_json` (배송비·택배사·송장 포함), 합배송 배송비 적립금 환급 함수 |
 | `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
 | `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
@@ -337,6 +338,21 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
   - 회원: 주문서에 이름·연락처·최근 배송지가 자동 입력되고, **[마이페이지]** 에서 주문 내역을 바로 봅니다.
   - 비회원: 이름·연락처·주소를 직접 입력하고, 주문번호 또는 이름 + 연락처로 조회합니다.
 - **[로그인 필수]** 를 켜면 비회원은 주문할 수 없습니다.
+
+#### 첫 주문 할인 쿠폰 (2026-12-02)
+
+- 가입 즉시 지급하던 **5,000P 적립금은 없앴습니다.** (`auth.users` 트리거 제거 · `signup_bonus = 0`)
+- 대신 **첫 주문 전 회원에게 `첫 주문 10,000원 할인 쿠폰` 1장**이 자동으로 들어갑니다. (주문서를 열 때 `my_coupons` 가 발급)
+  - 사용 조건: **상품 합계 6만 원 이상**, **첫 주문 1회**. 회원 1인당 1장
+  - 주문서 1단계 `쿠폰` 칸에서 고르면 정산 요약에 `쿠폰 할인 - ₩10,000` 이 생기고 결제 금액이 바로 줄어듭니다.
+  - 쿠폰을 보유한 회원에게는 쿠폰 칸 라벨 옆에 **빨간 알림등(● N장)** 이 보입니다.
+- **첫 주문을 쿠폰 없이 완료하면**(예: 1구 2만 원 구매) — 1만 원 쿠폰은 소멸하고, **다음 주문용 `5,000원 할인 쿠폰` 1장**이 자동 발급됩니다. (최소 주문 금액 없음)
+- 첫 주문이 입금확인되면(쓴 쿠폰이든 아니든) 첫 주문 쿠폰은 끝입니다. 두 번째 주문부터 다시 쓰지 못합니다.
+- 결제 전에 주문이 취소(미입금 자동취소 포함)되면 **쿠폰은 다시 살아납니다.**
+- 적립금은 **쿠폰 할인과 적립금 사용을 뺀 실결제 상품 금액** 기준으로 쌓이고, 적립금 사용 한도도 `상품 합계 − 쿠폰 할인 + 배송비` 입니다.
+- 금액·기준 바꾸기: `shop_public_settings` 의 `coupon_enabled`(켬/끔) · `coupon_discount`·`coupon_min_subtotal`(첫 주문 쿠폰) · `coupon_next_discount`·`coupon_next_min_subtotal`(쿠폰 없이 첫 주문한 회원에게 줄 쿠폰).
+- 쿠폰함은 `public.user_coupons` (본인 것만 SELECT, 쓰기·발급은 서버 함수만), 주문에는 `orders.coupon_id`·`orders.coupon_discount` 가 남습니다.
+- 사장님 페이지 주문 카드에도 **🎟️ 쿠폰 할인** 줄이 표시됩니다.
 
 #### 마이페이지 (헤더 오른쪽 아이콘)
 

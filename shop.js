@@ -601,11 +601,108 @@
     );
   }
 
+  /* ── 쿠폰 ──────────────────────────────────────────────
+     DB(my_coupons)가 내려준 '사용 가능한 쿠폰'만 그립니다.
+     · 빨간 알림등 — 쿠폰을 1장이라도 들고 있으면 한눈에 보이게
+     · 6만 원 미만이면 그 쿠폰은 고를 수 없게 두고 얼마 더 담아야 하는지 안내 */
+  function couponDiscount(subtotal) {
+    var sub = Math.max(0, Number(subtotal) || 0);
+    if (!checkoutCouponId) return 0;
+    for (var i = 0; i < checkoutCoupons.length; i++) {
+      var c = checkoutCoupons[i];
+      if (c.id === checkoutCouponId) {
+        if (!c.usable) return 0;
+        return Math.min(Number(c.discount) || 0, sub);
+      }
+    }
+    return 0;
+  }
+
+  function couponAlertMarkup() {
+    if (!checkoutCoupons.length) return "";
+    return '<span class="co-coupon__alert" aria-label="사용 가능한 쿠폰 ' + checkoutCoupons.length + '장">' +
+      '<i class="co-coupon__dot" aria-hidden="true"></i>' + checkoutCoupons.length + "장</span>";
+  }
+
+  function couponSectionMarkup() {
+    var list = checkoutCoupons || [];
+    if (!list.length) return "";
+    var usable = list.filter(function (c) { return c.usable; });
+    var opts = ['<option value="">쿠폰을 선택해 주세요</option>'];
+    list.forEach(function (c) {
+      var label = c.title + (c.usable ? "" : " — " + won(c.min) + " 이상 주문 시");
+      opts.push('<option value="' + esc(c.id) + '"' + (c.usable ? "" : " disabled") + ">" + esc(label) + "</option>");
+    });
+    var hint = usable.length
+      ? "쿠폰을 고르면 결제 금액에서 바로 할인됩니다."
+      : "상품을 " + won(Math.min.apply(null, list.map(function (c) { return c.min; }))) + " 이상 담으면 쿠폰을 쓸 수 있어요.";
+    return (
+      '<div class="co-coupon" id="coCoupon">' +
+      '<div class="co-coupon__head">' +
+      '<span class="co-coupon__label">쿠폰</span>' +
+      couponAlertMarkup() +
+      "</div>" +
+      '<div class="co-coupon__select">' +
+      '<select id="coCouponSelect" aria-label="사용할 쿠폰">' + opts.join("") + "</select>" +
+      "</div>" +
+      '<p class="co-coupon__hint" id="coCouponHint">' + esc(hint) + "</p>" +
+      "</div>"
+    );
+  }
+
+  /* 쿠폰함을 서버에서 받아 옵니다 (주문 금액 기준으로 쓸 수 있는지까지). */
+  function fillCheckoutCoupon() {
+    var s = store();
+    var slot = $("coCouponSlot");
+    if (!s || !slot || !s.myCoupons) return;
+    var sub = s.checkoutTotal ? s.checkoutTotal() : 0;
+    slot.innerHTML = '<div class="co-coupon co-coupon--loading"><span class="co-coupon__label">쿠폰</span> 확인 중…</div>';
+    s.myCoupons(sub)
+      .then(function (list) {
+        checkoutCoupons = list || [];
+        var box = $("coCouponSlot");
+        if (!box) return;
+        box.innerHTML = couponSectionMarkup();
+        var sel = $("coCouponSelect");
+        if (sel) sel.addEventListener("change", applyCouponChoice);
+      })
+      .catch(function () {
+        checkoutCoupons = [];
+        var box = $("coCouponSlot");
+        if (box) box.innerHTML = "";
+      });
+  }
+
+  /* 쿠폰 선택을 바꾸면 정산 금액만 다시 그립니다. */
+  function applyCouponChoice() {
+    var sel = $("coCouponSelect");
+    var id = sel ? String(sel.value || "") : "";
+    var picked = null;
+    for (var i = 0; i < checkoutCoupons.length; i++) {
+      if (checkoutCoupons[i].id === id) picked = checkoutCoupons[i];
+    }
+    if (id && (!picked || !picked.usable)) {
+      checkoutCouponId = "";
+      if (sel) sel.value = "";
+      picked = null;
+    } else {
+      checkoutCouponId = id;
+    }
+    var hint = $("coCouponHint");
+    if (hint) {
+      hint.textContent = picked
+        ? "쿠폰 " + won(picked.discount) + " 할인을 적용했습니다."
+        : "쿠폰을 고르면 결제 금액에서 바로 할인됩니다.";
+    }
+    repaintCheckout();
+  }
+
   /* 정산 요약 — 상품 합계 / 배송비 / (회원) 적립금 사용 / 결제 금액 / (회원) 결제완료 시 적립
      (계좌이체·카드결제 같은 라벨 — 결제 수단에 따라 문구가 갈리지 않게 통일) */
   function settleRowsMarkup(subtotal, quote, st) {
     var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var use = st ? Number(checkoutUsePoints) || 0 : 0;
+    var disc = couponDiscount(subtotal);
     var rows = [
       '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
     ];
@@ -624,14 +721,17 @@
         rows.push('<p class="co-summary__note">일반 상품 ' + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
       }
     }
+    if (disc > 0) {
+      rows.push('<div class="co-summary__row co-summary__row--coupon"><span>쿠폰 할인</span><b id="coCouponAmt">- ' + won(disc) + "</b></div>");
+    }
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--use"><span>적립금 사용</span><b id="coUsed">- ' + won(use) + "</b></div>");
     }
     rows.push('<div class="co-summary__total"><span>결제 금액</span><strong id="coFinal">' +
-      won(Math.max(0, subtotal + fee - use)) + "</strong></div>");
+      won(Math.max(0, subtotal - disc + fee - use)) + "</strong></div>");
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--earn"><span>결제완료 시 적립' + earnRateTag() + '</span><b id="coEarn">' +
-        pts(earnFor(st, use)) + "</b></div>");
+        pts(earnFor(st, use, disc)) + "</b></div>");
     }
     return rows.join("");
   }
@@ -648,6 +748,7 @@
     return (
       '<div id="coSummaryItems">' + summaryItemsMarkup(lines) + "</div>" +
       pointsSectionMarkup(st) +
+      '<div id="coCouponSlot"></div>' +
       settleMarkup(subtotal, quote, st)
     );
   }
@@ -658,6 +759,10 @@
 
   /* ── 적립금 (주문서 계산) ─────────────────────────────── */
   var checkoutUsePoints = 0;
+
+  /* 쿠폰 — 주문서에서 고른 쿠폰 id 와, 서버가 내려준 사용 가능한 쿠폰 목록 */
+  var checkoutCouponId = "";
+  var checkoutCoupons = [];
 
   /* 주문서 단계 — 1: 주문서·배송지 확인, 2: 결제 */
   var checkoutStep = 1;
@@ -699,15 +804,18 @@
     };
   }
 
-  /* 실결제 금액 기준 적립 예정 포인트 (상품별 적립률 · 서버와 같은 방식) */
-  function earnFor(state, use) {
+  /* 실결제 금액 기준 적립 예정 포인트 (상품별 적립률 · 서버와 같은 방식)
+     서버는 '쿠폰 할인 + 적립금 사용'을 뺀 상품 금액에 적립률을 곱합니다.
+     calcEarnForLinesAt 은 세 번째 숫자만큼 빼고 계산하므로 둘을 합쳐서 넘깁니다. */
+  function earnFor(state, use, discount) {
     var s = store();
     if (!s || !state || state.total <= 0) return 0;
     var method = payMethodNow();
+    var spent = Math.round(Number(use) || 0) + Math.round(Number(discount) || 0);
     if (s.calcEarnForLinesAt) {
-      return s.calcEarnForLinesAt(state.lines, state.total, use, function () { return s.myEarnRate(method); });
+      return s.calcEarnForLinesAt(state.lines, state.total, spent, function () { return s.myEarnRate(method); });
     }
-    if (s.calcEarnForLines) return s.calcEarnForLines(state.lines, state.total, use);
+    if (s.calcEarnForLines) return s.calcEarnForLines(state.lines, state.total, spent);
     return 0;
   }
 
@@ -783,7 +891,8 @@
     if (!st) return;
     var input = $("coUsePoints");
     var hint = $("coPointsHint");
-    var payLimit = st.total + (Number(st.fee) || 0);
+    var disc = couponDiscount(st.total);
+    var payLimit = Math.max(0, st.total - disc) + (Number(st.fee) || 0);
     var maxUse = Math.min(st.balance == null ? 0 : st.balance, payLimit);
     var use = input ? Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0) : 0;
 
@@ -802,9 +911,10 @@
     }
     checkoutUsePoints = use;
 
-    var finalPay = Math.max(0, st.total + (Number(st.fee) || 0) - use);
-    var earn = earnFor(st, use);
+    var finalPay = Math.max(0, st.total - disc + (Number(st.fee) || 0) - use);
+    var earn = earnFor(st, use, disc);
     if ($("coUsed")) $("coUsed").textContent = "- " + won(use);
+    if ($("coCouponAmt")) $("coCouponAmt").textContent = "- " + won(disc);
     if ($("coFinal")) $("coFinal").textContent = won(finalPay);
     if ($("coEarn")) $("coEarn").textContent = pts(earn);
     var submit = $("checkoutSubmit");
@@ -824,9 +934,10 @@
     if (note) {
       var parts = ["상품 " + won(st.total)];
       if (st.fee) parts.push("배송비 " + won(st.fee));
+      if (disc > 0) parts.push("쿠폰 -" + won(disc));
       if (use > 0) parts.push("적립금 -" + won(use));
       note.textContent = parts.join(" · ");
-      note.hidden = !(st.fee || use > 0);
+      note.hidden = !(st.fee || use > 0 || disc > 0);
     }
   }
 
@@ -954,6 +1065,8 @@
 
     checkoutUsePoints = 0;
     checkoutStep = 1;
+    checkoutCouponId = "";
+    checkoutCoupons = [];
 
     $("checkoutBody").innerHTML =
       '<div class="co">' +
@@ -1164,6 +1277,7 @@
       });
     }
     if (user) fillCheckoutPoints();
+    if (user && s.couponReady && s.couponReady()) fillCheckoutCoupon();
     /* 합배송 여부를 서버에 한 번 물어 보고, 늦게 도착하면 금액만 다시 그립니다. */
     if (user && s.shippingReady && s.shippingReady() && s.refreshShippingInfo && !s.shippingFresh()) {
       s.refreshShippingInfo(true).then(function () { repaintCheckout(); }).catch(function () { /* 무시 */ });
@@ -1242,6 +1356,7 @@
       address_detail: ($("coAddressDetail") ? $("coAddressDetail").value : "").trim(),
       memo: readCheckoutMemo(),
       usePoints: checkoutUsePoints || 0,
+      couponId: checkoutCouponId || "",
     };
     var meta = currentUser() && s && s.userMeta ? s.userMeta() : {};
     if (meta && meta.name && meta.phone) {
@@ -1554,6 +1669,9 @@
       "</div>" +
       (Number(order.shipping_fee) > 0
         ? '<p class="done__ship">상품 ' + won(order.subtotal_amount) + " + 배송비 " + won(order.shipping_fee) + "</p>"
+        : "") +
+      (Number(order.coupon_discount) > 0
+        ? '<p class="done__coupon">🎟️ 쿠폰 할인 - ' + won(order.coupon_discount) + " 적용</p>"
         : "") +
 
       (usedPt > 0 || earnedPt > 0
@@ -1957,6 +2075,9 @@
           " + 배송비 " + won(o.shipping_fee) +
           (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 ' + pts(o.shipping_fee) + " 환급</em>" : "") + "</p>"
         : "") +
+      (Number(o.coupon_discount) > 0
+        ? '<p class="order-card__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b></p>"
+        : "") +
       trackingMarkup(o) +
       (Number(o.used_points) > 0 || Number(o.earned_points) > 0
         ? '<div class="order-card__points">' +
@@ -2351,10 +2472,11 @@
       });
   }
 
-  /* ── 신규 가입 축하 적립금 안내 ────────────────────────
-     제목 바로 아래 · [로그인 | 회원가입] 토글 위에 곰드 박스로 넣습니다.
-     금액은 DB 설정(shop_public_settings.signup_bonus)을 읽고, 없으면 5,000P 입니다. */
-  var SIGNUP_BONUS = 5000;
+  /* ── 첫 주문 쿠폰 안내 ────────────────────────────────
+     제목 바로 아래 · [로그인 | 회원가입] 토글 위에 골드 박스로 넣습니다.
+     가입 즉시 적립금은 없어졌고(2026-12-02), 대신 첫 주문 쿠폰을 안내합니다.
+     금액·기준은 DB 설정(shop_public_settings.coupon_*)을 따릅니다. */
+  var SIGNUP_BONUS = 0;
 
   function signupBonusPoints() {
     var s = store();
@@ -2366,10 +2488,22 @@
   }
 
   function signupBonusMarkup() {
-    var p = signupBonusPoints();
-    if (p <= 0) return "";
-    var n = p.toLocaleString("ko-KR");
-    return '<p class="auth__bonus">🎁 신규 회원가입 시 적립금 <b>' + n + '원</b>(' + n + 'P)<br /><b>즉시 지급!</b></p>';
+    var s = store();
+    /* 설정이 아직 안 왔으면 기본값(첫 주문 쿠폰 있음)으로 안내하고,
+       설정이 왔으면 DB 스위치(coupon_enabled)를 그대로 따릅니다. */
+    var loaded = !!(s && s.settingsReady && s.settingsReady());
+    var enabled = loaded ? !!(s && s.couponEnabled && s.couponEnabled()) : true;
+    if (!enabled) return "";
+    var disc = s && s.couponDiscount ? Number(s.couponDiscount()) || 0 : 10000;
+    var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) || 0 : 60000;
+    var next = s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000;
+    if (!(disc > 0)) return "";
+    return '<p class="auth__bonus">🎟️ 첫 주문 <b>' + disc.toLocaleString("ko-KR") + '원 할인 쿠폰</b><br />' +
+      '<span>' + min.toLocaleString("ko-KR") + '원 이상 주문 시 · 첫 주문 1회</span>' +
+      (next > 0
+        ? '<br /><em>쿠폰 없이 첫 주문하면 다음 주문 ' + next.toLocaleString("ko-KR") + '원 쿠폰을 드려요</em>'
+        : "") +
+      "</p>";
   }
 
   function authPaneMarkup() {
