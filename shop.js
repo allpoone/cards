@@ -711,7 +711,7 @@
     return pick !== "ar_card" && pick !== "points_1000";
   }
 
-  /* 선택 영역을 빨갘 표시하고 화면 가운데로 옮기며 첫 보기 버튼에 포커스 */
+  /* 선택 영역을 빨간 표시하고 화면 가운데로 옮기며 첫 보기 버튼에 포커스 */
   function flagOripaReward() {
     var box = $("coOripa");
     var err = $("coOripaErr");
@@ -796,7 +796,7 @@
         '<div class="co-summary__row co-summary__row--ship"><span>배송비</span>' + shipCellMarkup(quote, fee) + "</div>"
       );
       if (pending) {
-        rows.push('<p class="co-summary__note">오리파 꽹 보상을 선택하면 배송비가 정해집니다 — AR 카드 4,000원(10만원 이상 무료) 또는 적립금 0원.</p>');
+        rows.push('<p class="co-summary__note">오리파 꽝 보상을 선택하면 배송비가 정해집니다 — AR 카드 4,000원(10만원 이상 무료) 또는 적립금 0원.</p>');
       } else if (quote.bundle) {
         rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
       } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1) {
@@ -1023,7 +1023,7 @@
       var pendingReward = !!(st.quote && st.quote.pending);
       var parts = ["상품 " + won(st.total)];
       if (st.fee) parts.push("배송비 " + won(st.fee));
-      if (pendingReward) parts.push("배송비는 꽹 보상 선택 후 확정");
+      if (pendingReward) parts.push("배송비는 꽝 보상 선택 후 확정");
       if (disc > 0) parts.push("쿠폰 -" + won(disc));
       if (use > 0) parts.push("적립금 -" + won(use));
       note.textContent = parts.join(" · ");
