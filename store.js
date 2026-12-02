@@ -1425,6 +1425,8 @@
       miss_points: Number(o.miss_points) || 0,
       miss_points_awarded: !!o.miss_points_awarded,
       miss_points_awarded_at: o.miss_points_awarded_at || null,
+      oripa_opened: !!o.oripa_opened,
+      oripa_opened_at: o.oripa_opened_at || null,
       used_points: Number(o.used_points) || 0,
       earned_points: Number(o.earned_points) || 0,
       points_awarded: !!o.points_awarded,
@@ -1654,7 +1656,7 @@
   }
 
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
-  var STATUS_ORDER = ["pending_payment", "paid", "shipped", "cancelled"];
+  var STATUS_ORDER = ["pending_payment", "paid", "opened", "preparing", "shipped", "cancelled"];
 
   function localSetStatus(orderNo, status, shipping) {
     var orders = readOrders();
@@ -1696,8 +1698,14 @@
     target.status = status;
     target.updated_at = now;
     if (status === "paid") target.paid_at = target.paid_at || now;
-    if (status === "shipped") {
+    if (status === "opened" || status === "preparing" || status === "shipped") {
       target.paid_at = target.paid_at || now;
+      if (Number(target.oripa_qty) > 0) {
+        target.oripa_opened = true;
+        target.oripa_opened_at = target.oripa_opened_at || now;
+      }
+    }
+    if (status === "shipped") {
       target.shipped_at = target.shipped_at || now;
       if (shipping) {
         if (shipping.company) target.shipping_company = String(shipping.company);

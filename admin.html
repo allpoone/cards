@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612030154" />
-<link rel="stylesheet" href="admin.css?v=202612030154" />
+<link rel="stylesheet" href="styles.css?v=202612030200" />
+<link rel="stylesheet" href="admin.css?v=202612030200" />
 </head>
 <body class="admin-body">
 
@@ -125,7 +125,7 @@
         <div class="admin-stat admin-stat--money">
           <span class="admin-stat__label">확정 매출 합계</span>
           <strong id="statRevenue">₩0</strong>
-          <span class="admin-stat__amt">입금완료 + 발송완료</span>
+          <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
         </div>
       </section>
 
@@ -133,7 +133,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">주문 관리</h2>
-            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 발송하면 [발송완료]를 눌러 주세요. 미입금 취소는 재고를 자동 복구합니다.</p>
+            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 미입금 취소는 재고를 자동 복구합니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
         </header>
@@ -143,6 +143,8 @@
             <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
             <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
             <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
+            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
+            <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
             <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
             <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
             <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
@@ -476,8 +478,8 @@
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612030154"></script>
-<script src="store.js?v=202612030154"></script>
-<script src="admin.js?v=202612030154"></script>
+<script src="cards.js?v=202612030200"></script>
+<script src="store.js?v=202612030200"></script>
+<script src="admin.js?v=202612030200"></script>
 </body>
 </html>

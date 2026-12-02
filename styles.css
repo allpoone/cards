@@ -2019,6 +2019,8 @@ body.modal-open { overflow: hidden; }
 }
 .status-pill[data-status="pending"] { color: #ffc76b; background: rgba(255, 176, 32, 0.13); border-color: rgba(255, 176, 32, 0.4); }
 .status-pill[data-status="paid"] { color: #6ff0bb; background: rgba(61, 220, 151, 0.13); border-color: rgba(61, 220, 151, 0.4); }
+.status-pill[data-status="opened"] { color: #c9a7ff; background: rgba(150, 108, 255, 0.15); border-color: rgba(150, 108, 255, 0.42); }
+.status-pill[data-status="preparing"] { color: #ffd479; background: rgba(255, 196, 64, 0.13); border-color: rgba(255, 196, 64, 0.4); }
 .status-pill[data-status="shipped"] { color: #9fc4ff; background: rgba(96, 132, 255, 0.15); border-color: rgba(96, 132, 255, 0.42); }
 .status-pill[data-status="cancelled"] { color: #c2c8d4; background: rgba(255, 255, 255, 0.07); border-color: var(--line-strong); }
 

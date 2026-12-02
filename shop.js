@@ -16,11 +16,13 @@
   var STATUS = {
     pending_payment: { label: "입금대기", cls: "pending", desc: "입금을 기다리고 있습니다." },
     paid: { label: "입금완료", cls: "paid", desc: "입금이 확인되었습니다. 발송 준비 중입니다." },
+    opened: { label: "개봉완료", cls: "opened", desc: "오리파 상자 개봉과 꽝 보상 처리가 끝났습니다." },
+    preparing: { label: "발송준비중", cls: "preparing", desc: "상자를 열었고, 보낼 카드를 포장하고 있습니다." },
     shipped: { label: "발송완료", cls: "shipped", desc: "상품이 발송되었습니다." },
     cancelled: { label: "취소됨", cls: "cancelled", desc: "주문이 취소되었습니다." },
   };
 
-  var TIMELINE = ["pending_payment", "paid", "shipped"];
+  var TIMELINE = ["pending_payment", "paid", "preparing", "shipped"];
 
   var lastFocus = null;
   var lookupMode = "no";
@@ -1922,7 +1924,7 @@
 
   /* 결제창에서 돌아온 화면 — ?paid=주문번호 */
   function cardReturnMarkup(order, state) {
-    var paid = order && (order.status === "paid" || order.status === "shipped");
+    var paid = order && ["paid", "opened", "preparing", "shipped"].indexOf(order.status) >= 0;
     var cancelled = order && order.status === "cancelled";
     var waiting = state === "waiting";
     return (
@@ -2108,7 +2110,8 @@
   function orderCard(o) {
     var s = store();
     var st = statusOf(o);
-    var stepIndex = o.status === "cancelled" ? -1 : TIMELINE.indexOf(o.status);
+    var stepIndex = o.status === "cancelled" ? -1
+      : (o.status === "opened" ? TIMELINE.indexOf("paid") : TIMELINE.indexOf(o.status));
     /* 결제창을 떠난 카드 주문 — 입금(10분) 타이머 안내 대신 짧은 결제 미완료 안내만 보여 줍니다. */
     var cardPending = o.status === "pending_payment" && o.payment_method === "card";
 
@@ -3397,12 +3400,12 @@
       });
   }
 
-  /* 주문 상태 필터 칩 (전체 · 입금대기 · 입금완료 · 발송완료 · 취소주문) + 건수 */
+  /* 주문 상태 필터 칩 (전체 · 입금대기 · 입금완료 · 개봉완료 · 발송준비중 · 발송완료 · 취소주문) + 건수 */
   function renderMypageOrderFilters() {
     var box = $("mypageOrderFilters");
     if (!box) return;
     var list = mpOrders || [];
-    var counts = { all: list.length, pending_payment: 0, paid: 0, shipped: 0, cancelled: 0 };
+    var counts = { all: list.length, pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     list.forEach(function (o) {
       if (counts[o.status] != null) counts[o.status]++;
     });
@@ -3410,6 +3413,8 @@
       { k: "all", label: "전체" },
       { k: "pending_payment", label: "입금대기" },
       { k: "paid", label: "입금완료" },
+      { k: "opened", label: "개봉완료" },
+      { k: "preparing", label: "발송준비중" },
       { k: "shipped", label: "발송완료" },
       { k: "cancelled", label: "취소주문" }
     ];
