@@ -1440,7 +1440,8 @@
       if (descPic && descPic.getAttribute("src")) {
         e.preventDefault();
         var dp = findProduct(modalId);
-        Photo.open(descPic.getAttribute("src"), (dp ? dp.name : "") + " 상세 사진", descPic);
+        var pname = dp ? dp.name : (($("detailPageTitle") || {}).textContent || "상품");
+        Photo.open(descPic.getAttribute("src"), pname + " 상세 사진", descPic);
         return;
       }
 
