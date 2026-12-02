@@ -1071,6 +1071,45 @@ button.badge[aria-pressed="true"]::after {
     linear-gradient(155deg, var(--c1) 0%, color-mix(in srgb, var(--c2) 78%, #000) 58%, #05060a 100%);
 }
 
+.detail__art--photo {
+  /* 사진은 원래 비율 그대로 — 위아래 검은 여백 없이 테두리 안을 꽉 채웁니다. */
+  aspect-ratio: auto;
+  max-width: none;
+  background: #05060a;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.detail__art--photo .art__img {
+  position: static;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  background: #05060a;
+}
+.detail__art--photo:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.detail__zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(6, 8, 12, 0.72);
+  color: #f2f4f8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+@media (min-width: 660px) {
+  .detail__art--photo { max-width: 100%; }
+}
+
 .detail__info { padding: 18px 18px 22px; min-width: 0; }
 @media (min-width: 660px) {
   .detail__info { padding: 0; }
@@ -1206,6 +1245,86 @@ button.badge[aria-pressed="true"]::after {
 }
 
 body.modal-open { overflow: hidden; }
+
+/* ============================================================
+   상품 사진 크게 보기 (라이트박스)
+   — 상품 상세의 사진을 누르면 어두운 전체 화면 위에 원본을 크게
+   — 사진 누르기: 확대 ↔ 원래 크기, 바깥(배경)·× : 닫기
+   ============================================================ */
+.photoview[hidden] { display: none; }
+.photoview {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: #04050a;
+  animation: fade-in 0.18s ease;
+}
+@media (prefers-reduced-motion: reduce) { .photoview { animation: none; } }
+.photoview__backdrop { position: absolute; inset: 0; }
+.photoview__stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: calc(58px + env(safe-area-inset-top)) 12px calc(46px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+}
+.photoview__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  cursor: zoom-in;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.photoview.is-zoomed .photoview__stage { display: block; padding: calc(58px + env(safe-area-inset-top)) 10px calc(46px + env(safe-area-inset-bottom)); }
+.photoview.is-zoomed .photoview__img {
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  border-radius: 0;
+  cursor: zoom-out;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.photoview__close {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 18, 24, 0.86);
+  color: #f2f4f8;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+}
+.photoview__close:hover { background: rgba(255, 255, 255, 0.16); }
+.photoview__close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.photoview__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 2;
+  margin: 0;
+  text-align: center;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.62);
+  pointer-events: none;
+}
 
 /* ============================================================
    장바구니 · 계좌이체 주문 · 주문 조회
