@@ -668,10 +668,17 @@
 
     return (
       '<div class="detail">' +
-      '<div class="detail__art-wrap"><div class="detail__art" style="--c1:' +
-      esc(p.c1 || "#1b2233") + ";--c2:" + esc(p.c2 || "#3b4a63") + ";--accent:" + esc(p.accent || "#fff") + '">' +
+      /* 사진이 있으면 상세 박스를 사진 비율에 맞추고(여백 없이 꽉 차게),
+         누르면 전체 화면 크게 보기(라이트박스)가 열립니다. */
+      '<div class="detail__art-wrap"><div class="detail__art' +
+      (p.image ? " detail__art--photo" : "") + '" style="--c1:' +
+      esc(p.c1 || "#1b2233") + ";--c2:" + esc(p.c2 || "#3b4a63") + ";--accent:" + esc(p.accent || "#fff") + '"' +
       (p.image
-        ? '<img class="art__img" src="' + esc(p.image) + '" alt="' + esc(p.name) + ' 사진" />'
+        ? ' role="button" tabindex="0" data-photo="' + esc(p.image) + '" data-photo-alt="' + esc(p.name + " 사진") + '" aria-label="' + esc(p.name) + ' 사진 크게 보기">'
+        : ">") +
+      (p.image
+        ? '<img class="art__img" src="' + esc(p.image) + '" alt="' + esc(p.name) + ' 사진" />' +
+          '<span class="detail__zoom-hint" aria-hidden="true">🔍 크게 보기</span>'
         : '<span class="art__noise"></span><span class="art__holo" style="opacity:.7"></span><span class="art__frame"></span>') +
       "</div></div>" +
       '<div class="detail__info">' +
@@ -1163,6 +1170,86 @@
     return seat.picked.slice().sort(function (a, b) { return a - b; });
   }
 
+  /* ── 상품 사진 크게 보기 (라이트박스) ──────────────────────
+     상품 상세의 사진을 누르면 전체 화면으로 원본을 크게 띄웁니다.
+     · 사진 누르기 → 확대 ↔ 원래 크기
+     · 바깥(배경)·× → 닫기 */
+  var Photo = (function () {
+    var box = null, stage = null, img = null, hint = null, zoomed = false, opener = null;
+
+    function ensure() {
+      if (!box) {
+        box = $("photoViewer");
+        stage = $("photoStage");
+        img = $("photoImg");
+        hint = $("photoHint");
+      }
+      return !!box;
+    }
+
+    function paintHint() {
+      if (hint) hint.textContent = zoomed
+        ? "사진을 누르면 원래 크기 · 바깥을 누르면 닫힘"
+        : "사진을 누르면 확대 · 바깥을 누르면 닫힘";
+    }
+
+    function fit() {
+      zoomed = false;
+      if (!ensure()) return;
+      box.classList.remove("is-zoomed");
+      img.style.width = "";
+      img.style.height = "";
+      if (stage) { stage.scrollTop = 0; stage.scrollLeft = 0; }
+      paintHint();
+    }
+
+    function toggleZoom() {
+      if (!ensure() || box.hidden) return;
+      if (zoomed) { fit(); return; }
+      var base = img.clientWidth || 0;
+      var wide = Math.max(stage.clientWidth - 20, 260);
+      if (!base) base = wide;
+      var next = Math.max(Math.round(base * 2.4), wide * 2);
+      zoomed = true;
+      box.classList.add("is-zoomed");
+      img.style.width = next + "px";
+      img.style.height = "auto";
+      /* 확대한 사진의 가운데가 화면 가운데로 오도록 */
+      var sl = Math.max(0, Math.round((stage.scrollWidth - stage.clientWidth) / 2));
+      var stp = Math.max(0, Math.round((stage.scrollHeight - stage.clientHeight) / 2));
+      stage.scrollLeft = sl;
+      stage.scrollTop = stp;
+      paintHint();
+    }
+
+    function open(src, alt, from) {
+      if (!src || !ensure()) return;
+      fit();
+      img.alt = alt || "상품 사진";
+      opener = from || document.activeElement;
+      img.src = src;
+      box.hidden = false;
+      var closeBtn = box.querySelector(".photoview__close");
+      if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e) { try { closeBtn.focus(); } catch (e2) { /* 무시 */ } } }
+    }
+
+    function close() {
+      if (!ensure() || box.hidden) return;
+      if (zoomed) fit();
+      box.hidden = true;
+      img.removeAttribute("src");
+      img.alt = "";
+      if (opener && opener.focus) {
+        try { opener.focus({ preventScroll: true }); } catch (e) { try { opener.focus(); } catch (e2) { /* 무시 */ } }
+      }
+      opener = null;
+    }
+
+    function isOpen() { return !!ensure() && !box.hidden; }
+
+    return { open: open, close: close, isOpen: isOpen, toggleZoom: toggleZoom, fit: fit };
+  })();
+
   function openModal(p, silent) {
     var modal = $("detailModal");
     if (!modal) return;
@@ -1198,6 +1285,7 @@
   function hideDetail() {
     var modal = $("detailModal");
     if (!modal || modal.hidden) return;
+    Photo.close();
     modal.hidden = true;
     $("modalBody").innerHTML = "";
     resetSeat();
@@ -1339,6 +1427,14 @@
     });
 
     $("modalBody").addEventListener("click", function (e) {
+      /* ── 상품 사진 누르기 → 크게 보기 ── */
+      var photoEl = e.target.closest("[data-photo]");
+      if (photoEl) {
+        e.preventDefault();
+        Photo.open(photoEl.getAttribute("data-photo"), photoEl.getAttribute("data-photo-alt"), photoEl);
+        return;
+      }
+
       /* ── 번호판 전체 선택 · 전체 해제 ── */
       var allBtn = e.target.closest("[data-seat-all]");
       if (allBtn) {
@@ -1519,10 +1615,31 @@
       }
     });
 
+    /* 사진 크게 보기 — 키보드(Enter·Space)로도 열립니다. */
+    $("modalBody").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var photoEl = e.target.closest("[data-photo]");
+      if (!photoEl) return;
+      e.preventDefault();
+      Photo.open(photoEl.getAttribute("data-photo"), photoEl.getAttribute("data-photo-alt"), photoEl);
+    });
+
+    /* 사진 크게 보기 화면 — 사진 누르면 확대/원래 크기, 바깥·× 누르면 닫기 */
+    var pv = $("photoViewer");
+    if (pv) {
+      pv.addEventListener("click", function (e) {
+        if (e.target.closest("[data-photo-close]")) { Photo.close(); return; }
+        if (e.target.closest(".photoview__img")) { Photo.toggleZoom(); return; }
+        Photo.close();
+      });
+    }
+
     /* 장바구니가 바뀌면 열려 있는 번호판의 '장바구니' 표시를 바로 맞춥니다. */
     window.addEventListener("apo:cart", refreshCartSeats);
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
+      /* 사진 크게 보기가 열려 있으면 그것만 먼저 닫힙니다. */
+      if (Photo.isOpen()) { Photo.close(); return; }
       /* 주문서가 그 위에 떠 있으면 주문서가 먼저 닫힙니다 (상품 상세는 남김) */
       var co = $("checkoutModal");
       if (co && !co.hidden) return;
