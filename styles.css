@@ -2704,6 +2704,39 @@ body.auth-pending #headerUser { visibility: hidden; }
   box-shadow: 0 0 0 3px rgba(227, 192, 122, 0.08);
 }
 .co-oripa__hint { margin: 8px 0 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
+/* 아직 고르지 않은 상태 — 필수 표시를 빨갘 테두리로 한눈에 */
+.co-oripa__state {
+  display: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 143, 138, 0.55);
+  color: #ff8f8a;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+.co-oripa.is-pending .co-oripa__state { display: inline-block; }
+.co-oripa.is-pending {
+  padding: 12px;
+  border: 1px dashed rgba(255, 143, 138, 0.45);
+  border-radius: 12px;
+  background: rgba(255, 143, 138, 0.04);
+}
+.co-oripa.is-pending .co-oripa__req {
+  background: rgba(255, 143, 138, 0.18);
+  color: #ff8f8a;
+}
+.co-oripa.is-pending .co-oripa__opt { border-color: rgba(255, 255, 255, 0.2); }
+.co-oripa.is-invalid {
+  border-color: rgba(255, 92, 86, 0.85) !important;
+  box-shadow: 0 0 0 3px rgba(255, 92, 86, 0.16);
+}
+.co-oripa__err {
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  font-weight: 700;
+  color: #ff8f8a;
+}
 .done__oripa { margin: 4px 0 0; font-size: 0.74rem; color: var(--gold-soft); }
 .order-card__oripa { margin: 6px 0 0; font-size: 0.72rem; color: var(--gold-soft); }
 /* 정산 요약의 쿠폰 할인 줄 — 빨간 계열로 눈에 띄게 */
