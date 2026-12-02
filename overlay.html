@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex, nofollow" />
+<title>ALL PO ONE — 라이브 오버레이</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root{
+    --gold:#f5c451;
+    --gold-2:#ffe1a1;
+    --gold-deep:#c9962f;
+    --cyan:#6ee7f9;
+    --red:#ff4d5e;
+    --ink:rgba(10,14,24,.84);
+    --ink-2:rgba(7,10,18,.78);
+    --line:rgba(245,196,81,.55);
+    --line-soft:rgba(245,196,81,.26);
+    --text:#f7f8fb;
+    --muted:rgba(235,240,250,.62);
+    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    width:100%;height:100%;
+    background:transparent;
+    overflow:hidden;
+    font-family:var(--font);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    letter-spacing:-0.02em;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  /* 미리보기 모드(?preview=1)에서만 깔리는 방송 배경 — 실제 오버레이에서는 완전 투명 */
+  body.preview{
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgba(60,90,140,.35), transparent 60%),
+      radial-gradient(90% 50% at 50% 100%, rgba(120,80,30,.28), transparent 65%),
+      linear-gradient(180deg,#1b1f28 0%,#11141b 45%,#0b0d12 100%);
+  }
+  body.preview::after{
+    content:"";position:fixed;inset:0;pointer-events:none;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px) 0 0/12.5% 100%,
+      radial-gradient(70% 40% at 50% 55%, rgba(255,255,255,.06), transparent 70%);
+    opacity:.5;
+  }
+
+  .stage{
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:8.6vh 4vw 13.2vh;
+  }
+
+  /* ── 최상단 바 ───────────────────────────── */
+  .topbar{
+    display:flex;align-items:center;gap:2.2vw;
+    height:6.6vh;min-height:52px;
+    padding:0 2.2vw 0 1.6vw;
+    border-radius:16px;
+    background:linear-gradient(180deg,rgba(17,22,36,.9),rgba(8,11,19,.86));
+    border:1.4px solid var(--line);
+    box-shadow:0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07);
+    backdrop-filter:blur(12px) saturate(120%);
+    -webkit-backdrop-filter:blur(12px) saturate(120%);
+  }
+  .topbar .tag{
+    flex:none;
+    display:inline-flex;align-items:center;
+    height:56%;
+    padding:0 1.2vw;
+    border-radius:999px;
+    font-size:1.7vh;font-weight:700;
+    color:#1a1206;
+    background:linear-gradient(180deg,var(--gold-2),var(--gold));
+    box-shadow:0 2px 8px rgba(245,196,81,.28);
+    white-space:nowrap;
+  }
+  .topbar .url{
+    flex:1;min-width:0;
+    font-weight:800;
+    font-size:3.0vh;line-height:1;
+    letter-spacing:.035em;
+    color:var(--gold);
+    text-shadow:0 0 18px rgba(245,196,81,.35), 0 2px 0 rgba(0,0,0,.4);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums;
+  }
+  .topbar .url .dim{color:rgba(255,255,255,.55);font-weight:700;letter-spacing:0;}
+  .badge{
+    flex:none;
+    display:inline-flex;align-items:center;gap:.55vw;
+    height:70%;
+    padding:0 1.15vw;
+    border-radius:999px;
+    background:linear-gradient(135deg,#ff3d6a 0%,#ff6a3d 55%,#ffb03a 100%);
+    border:1.5px solid rgba(255,255,255,.55);
+    box-shadow:0 6px 18px rgba(255,77,94,.42), inset 0 1px 0 rgba(255,255,255,.35);
+    font-size:1.85vh;font-weight:800;color:#fff;
+    white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.28);
+  }
+  .badge .dot{
+    width:1.05vh;height:1.05vh;border-radius:50%;
+    background:#fff;
+    box-shadow:0 0 0 0 rgba(255,255,255,.85);
+    animation:dotPulse 1.5s ease-out infinite;
+  }
+  @keyframes dotPulse{
+    0%{box-shadow:0 0 0 0 rgba(255,255,255,.85);}
+    70%{box-shadow:0 0 0 1.1vh rgba(255,255,255,0);}
+    100%{box-shadow:0 0 0 0 rgba(255,255,255,0);}
+  }
+
+  /* ── 상단 정보 카드 ──────────────────────── */
+  .panel{
+    margin-top:1.4vh;
+    width:100%;
+    padding:1.8vh 3vw 1.9vh;
+    border-radius:20px;
+    background:linear-gradient(180deg,rgba(15,20,34,.9),rgba(7,10,18,.86));
+    border:1.4px solid var(--line);
+    box-shadow:0 16px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter:blur(14px) saturate(120%);
+    -webkit-backdrop-filter:blur(14px) saturate(120%);
+    position:relative;
+    overflow:hidden;
+  }
+  .panel::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:.55vw;
+    background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));
+    opacity:.9;
+  }
+  .panel::after{
+    content:"";position:absolute;right:-10%;top:-60%;width:60%;height:160%;
+    background:radial-gradient(closest-side, rgba(110,231,249,.16), transparent 70%);
+    pointer-events:none;
+  }
+  .p-head{
+    display:flex;align-items:center;justify-content:space-between;gap:2vw;
+    margin-bottom:1.1vh;
+  }
+  .p-title{
+    display:inline-flex;align-items:center;gap:1.1vw;
+    font-size:1.95vh;font-weight:800;letter-spacing:.14em;
+    color:#fff;
+  }
+  .p-title .brand{
+    background:linear-gradient(180deg,#fff,#cfd6e6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .p-title .sub{color:var(--muted);font-weight:600;letter-spacing:-0.01em;font-size:1.75vh;}
+  .live{
+    flex:none;display:inline-flex;align-items:center;gap:.55vw;
+    padding:.45vh 1.1vw;border-radius:999px;
+    background:rgba(34,197,94,.14);
+    border:1px solid rgba(74,222,128,.45);
+    color:#7bf59b;font-size:1.6vh;font-weight:800;letter-spacing:.08em;
+  }
+  .live i{width:.85vh;height:.85vh;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:soft 1.6s ease-in-out infinite;}
+  .live.stale{background:rgba(245,196,81,.12);border-color:rgba(245,196,81,.45);color:var(--gold-2);}
+  .live.stale i{background:var(--gold);box-shadow:0 0 8px var(--gold);}
+  @keyframes soft{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  .headline{
+    display:flex;align-items:baseline;flex-wrap:wrap;gap:.6vw 1.5vw;
+    line-height:1.05;
+  }
+  .headline .unit{
+    font-size:3.85vh;font-weight:900;letter-spacing:-0.03em;
+    color:var(--gold-2);
+    text-shadow:0 0 22px rgba(245,196,81,.28), 0 3px 0 rgba(0,0,0,.35);
+  }
+  .headline .sep{color:rgba(245,196,81,.55);font-size:3.2vh;font-weight:700;}
+  .headline .name{
+    font-size:3.35vh;font-weight:800;color:#fff;
+    text-shadow:0 2px 12px rgba(0,0,0,.45);
+  }
+  .headline .name b{color:#fff;}
+
+  .subline{
+    margin-top:.85vh;
+    font-size:2.0vh;font-weight:700;color:var(--muted);
+    font-variant-numeric:tabular-nums;
+    display:flex;align-items:center;flex-wrap:wrap;gap:.4vw 1vw;
+  }
+  .subline .num{color:#fff;}
+  .subline .warn{color:var(--cyan);}
+  .subline .held{
+    display:none;align-items:center;gap:.4vw;
+    padding:.2vh .9vw;border-radius:999px;
+    background:rgba(110,231,249,.12);border:1px solid rgba(110,231,249,.4);
+    color:var(--cyan);font-size:1.7vh;font-weight:800;
+  }
+  .subline .held.on{display:inline-flex;}
+
+  .counters{
+    display:flex;gap:2vw;margin-top:1.25vh;
+  }
+  .counter{
+    flex:1;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:1.0vh 1vw .85vh;
+    border-radius:14px;
+    background:linear-gradient(180deg,rgba(6,10,20,.78),rgba(4,7,14,.7));
+    border:1px solid var(--line-soft);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+    position:relative;
+    overflow:hidden;
+  }
+  .counter .k{
+    font-size:1.7vh;font-weight:700;letter-spacing:.14em;color:var(--muted);
+  }
+  .counter .v{
+    display:flex;align-items:baseline;gap:.4vw;
+    font-size:5.55vh;font-weight:900;letter-spacing:-0.045em;line-height:1.02;
+    font-variant-numeric:tabular-nums;
+    color:#fff;
+    transform-origin:center bottom;
+  }
+  .counter .v .u{font-size:2.2vh;font-weight:800;color:rgba(255,255,255,.72);letter-spacing:0;}
+  .counter.remain .v{color:#ffd76a;text-shadow:0 0 26px rgba(255,209,102,.35);}
+  .counter.remain .v .u{color:rgba(255,215,106,.8);}
+  .counter.total .v{color:#e9eefb;}
+  .counter.remain::after{
+    content:"";position:absolute;inset:auto 0 0 0;height:3px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);
+    opacity:.7;
+  }
+  .counter.bump .v{animation:bump .75s cubic-bezier(.2,.9,.25,1);}
+  @keyframes bump{
+    0%{transform:scale(1);}
+    22%{transform:scale(1.16);filter:brightness(1.5);}
+    100%{transform:scale(1);}
+  }
+
+  .meter{
+    margin-top:1.2vh;height:.8vh;border-radius:999px;
+    background:rgba(255,255,255,.1);
+    overflow:hidden;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.4);
+  }
+  .meter > i{
+    display:block;height:100%;width:100%;
+    border-radius:999px;
+    background:linear-gradient(90deg,#ff8a3d,var(--gold) 45%,#fff2c9);
+    box-shadow:0 0 14px rgba(245,196,81,.55);
+    transition:width .8s cubic-bezier(.2,.9,.25,1);
+  }
+  .meter.sold > i{background:linear-gradient(90deg,#ff3d5f,#ff7a45);box-shadow:0 0 14px rgba(255,61,95,.5);}
+
+  /* 품절 */
+  .sold-out .counter.remain .v{color:#ff7a8a;text-shadow:0 0 26px rgba(255,90,110,.35);}
+  .sold-out .counter.remain .v .u{color:rgba(255,122,138,.85);}
+  .sold-flag{
+    display:none;margin-top:1vh;
+    align-items:center;justify-content:center;gap:.8vw;
+    padding:.9vh 1vw;border-radius:12px;
+    background:linear-gradient(135deg,rgba(255,61,95,.22),rgba(255,122,69,.16));
+    border:1px solid rgba(255,90,110,.55);
+    color:#ffd3d9;font-size:2.02vh;font-weight:900;letter-spacing:.06em;
+  }
+  .sold-out .sold-flag{display:flex;}
+
+  /* ── 하단 배너 ───────────────────────────── */
+  .banner{
+    display:flex;align-items:center;gap:2.4vw;
+    padding:1.9vh 3vw;
+    border-radius:18px;
+    background:linear-gradient(120deg,rgba(28,20,8,.9),rgba(12,14,22,.9) 45%,rgba(10,14,24,.88));
+    border:1.4px solid var(--line);
+    box-shadow:0 14px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.07), 0 0 0 1px rgba(0,0,0,.2);
+    backdrop-filter:blur(12px) saturate(120%);
+    -webkit-backdrop-filter:blur(12px) saturate(120%);
+    position:relative;overflow:hidden;
+  }
+  .banner::after{
+    content:"";position:absolute;top:0;left:-40%;width:35%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);
+    transform:skewX(-14deg);
+    animation:sheen 4.8s ease-in-out infinite;
+  }
+  @keyframes sheen{0%,72%{left:-40%;}100%{left:130%;}}
+  .banner .ico{
+    flex:none;font-size:4.4vh;line-height:1;
+    filter:drop-shadow(0 4px 10px rgba(245,196,81,.35));
+  }
+  .banner .txt{min-width:0;}
+  .banner .l1{
+    font-size:1.95vh;font-weight:700;color:rgba(255,255,255,.82);
+    margin-bottom:.35vh;
+  }
+  .banner .l2{
+    font-size:3.0vh;font-weight:900;letter-spacing:-0.03em;line-height:1.1;
+    background:linear-gradient(180deg,#fff6da 0%,var(--gold-2) 40%,var(--gold) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));
+  }
+  .banner .l2 em{font-style:normal;color:#fff;-webkit-text-fill-color:#fff;}
+
+  .corner-url{
+    position:fixed;right:4vw;bottom:9.2vh;
+    font-size:1.5vh;font-weight:700;color:rgba(255,255,255,.38);
+    letter-spacing:.02em;
+  }
+
+  /* 가로/작은 화면 보정 */
+  @media (min-aspect-ratio:1/1){
+    .stage{padding:4vh 6vw;max-width:900px;margin:0 auto;left:0;right:0;}
+  }
+  @media (max-height:520px){
+    :root{--gap:0;}
+    .stage{padding:3vh 4vw;}
+    .topbar{height:9vh;min-height:40px;}
+    .counter .v{font-size:5vh;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <header>
+      <div class="topbar">
+        <span class="tag">구매링크</span>
+        <span class="url">allpoone.github.io/cards</span>
+        <span class="badge"><span class="dot"></span>🎉 첫 방송 LIVE</span>
+      </div>
+
+      <section class="panel" id="panel" aria-live="polite">
+        <div class="p-head">
+          <div class="p-title">
+            <span class="brand">ALL PO ONE</span>
+            <span class="sub">오리파 라이브</span>
+          </div>
+          <span class="live" id="livePill"><i></i><span id="liveTxt">실시간</span></span>
+        </div>
+
+        <div class="headline">
+          <span class="unit" id="unitPrice">1구 2만원</span>
+          <span class="sep">·</span>
+          <span class="name" id="productName">200구 오리파</span>
+        </div>
+
+        <div class="subline">
+          <span>남은 구수 <b class="num" id="remainTxt">200</b>구 / 총 <b class="num" id="totalTxt">200</b>구</span>
+          <span>·</span>
+          <span>판매 <b class="num" id="soldTxt">0</b>구</span>
+          <span class="held" id="heldChip">입금대기 <b id="heldTxt">0</b>구</span>
+        </div>
+
+        <div class="counters">
+          <div class="counter remain" id="cRemain">
+            <div class="k">잔여 구수</div>
+            <div class="v"><span id="remainNum">200</span><span class="u">구</span></div>
+          </div>
+          <div class="counter total" id="cTotal">
+            <div class="k">총 구수</div>
+            <div class="v"><span id="totalNum">200</span><span class="u">구</span></div>
+          </div>
+        </div>
+
+        <div class="meter" id="meter"><i id="meterFill"></i></div>
+
+        <div class="sold-flag">🔥 전 구수 매진 — 다음 오리파 준비 중</div>
+      </section>
+    </header>
+
+    <footer>
+      <div class="banner">
+        <span class="ico">🎟️</span>
+        <div class="txt">
+          <div class="l1">첫 주문 3구(6만원) 이상 구매 시</div>
+          <div class="l2">최대 <em>1만원</em> 즉시 할인!</div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── Supabase (사이트와 동일한 공개 키) ───────────────── */
+  var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
+  var FALLBACK_PRODUCT_ID = "db-268f35abe3";
+  var POLL_MS = 3000;
+
+  var params = new URLSearchParams(location.search);
+  if (params.get("preview") === "1" || params.get("preview") === "true") {
+    document.body.classList.add("preview");
+  }
+
+  var el = {
+    panel: document.getElementById("panel"),
+    unitPrice: document.getElementById("unitPrice"),
+    productName: document.getElementById("productName"),
+    remainTxt: document.getElementById("remainTxt"),
+    totalTxt: document.getElementById("totalTxt"),
+    soldTxt: document.getElementById("soldTxt"),
+    heldChip: document.getElementById("heldChip"),
+    heldTxt: document.getElementById("heldTxt"),
+    remainNum: document.getElementById("remainNum"),
+    totalNum: document.getElementById("totalNum"),
+    cRemain: document.getElementById("cRemain"),
+    cTotal: document.getElementById("cTotal"),
+    meter: document.getElementById("meter"),
+    meterFill: document.getElementById("meterFill"),
+    livePill: document.getElementById("livePill"),
+    liveTxt: document.getElementById("liveTxt"),
+    url: document.querySelector(".topbar .url")
+  };
+
+  /* 주소는 어떤 해상도에서도 잘리지 않도록 폭에 맞춰 글자 크기를 줄입니다. */
+  function fitUrl() {
+    var node = el.url;
+    if (!node) return;
+    node.style.fontSize = "";
+    var fs = parseFloat(getComputedStyle(node).fontSize) || 0;
+    if (!(fs > 0)) return;
+    for (var i = 0; i < 6; i++) {
+      var avail = node.clientWidth;
+      var need = node.scrollWidth;
+      if (!(avail > 0) || need <= avail) break;
+      fs = Math.max(11, fs * (avail / need) * 0.965);
+      node.style.fontSize = fs + "px";
+    }
+  }
+  window.addEventListener("resize", fitUrl);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(fitUrl).catch(function () {});
+  }
+  setTimeout(fitUrl, 150);
+  setTimeout(fitUrl, 700);
+
+  var state = {
+    productId: params.get("product") || null,
+    product: null,
+    remain: null,
+    total: null,
+    sold: 0,
+    held: 0,
+    loadedOnce: false,
+    lastOkAt: 0,
+    timer: null,
+    busy: false
+  };
+
+  function api(path, body) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4500);
+    var opts = {
+      method: body ? "POST" : "GET",
+      headers: { "apikey": SUPABASE_KEY, "Accept": "application/json" },
+      cache: "no-store"
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    if (body) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(SUPABASE_URL + path, opts).then(function (r) {
+      clearTimeout(to);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(to); throw e; });
+  }
+
+  function pickProduct() {
+    if (state.productId) {
+      return api("/rest/v1/products?id=eq." + encodeURIComponent(state.productId) +
+        "&select=id,name,type,price,stock,total_slots,status,is_hidden&limit=1")
+        .then(function (rows) { return (rows && rows[0]) || null; });
+    }
+    return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
+      "&select=id,name,type,price,stock,total_slots,status,is_hidden&order=sort_order.asc&limit=1")
+      .then(function (rows) {
+        if (rows && rows.length) return rows[0];
+        return api("/rest/v1/products?id=eq." + FALLBACK_PRODUCT_ID +
+          "&select=id,name,type,price,stock,total_slots,status,is_hidden&limit=1")
+          .then(function (r2) { return (r2 && r2[0]) || null; });
+      });
+  }
+
+  function formatPrice(n) {
+    n = Number(n) || 0;
+    if (n >= 10000 && n % 10000 === 0) return (n / 10000) + "만원";
+    return n.toLocaleString("ko-KR") + "원";
+  }
+
+  function setText(node, value) {
+    var s = String(value);
+    if (node.textContent !== s) {
+      node.textContent = s;
+      return true;
+    }
+    return false;
+  }
+
+  function paint(changed) {
+    var p = state.product || {};
+    var total = state.total != null ? state.total : (Number(p.total_slots) || 0);
+    var remain = state.remain != null ? state.remain : (Number(p.stock) || 0);
+    var sold = state.sold || 0;
+    var held = state.held || 0;
+    var perUnit = Number(p.price) || 0;
+
+    if (perUnit > 0) el.unitPrice.textContent = "1구 " + formatPrice(perUnit);
+    if (total > 0) el.productName.textContent = total + "구 오리파";
+
+    setText(el.remainTxt, remain);
+    setText(el.totalTxt, total);
+    setText(el.soldTxt, sold);
+    setText(el.heldTxt, held);
+    var c1 = setText(el.remainNum, remain);
+    setText(el.totalNum, total);
+
+    el.heldChip.classList.toggle("on", held > 0);
+
+    var pct = total > 0 ? Math.max(0, Math.min(100, (remain / total) * 100)) : 0;
+    el.meterFill.style.width = pct.toFixed(2) + "%";
+    el.meter.classList.toggle("sold", remain <= 0);
+    el.panel.classList.toggle("sold-out", remain <= 0 && state.loadedOnce);
+
+    if (changed && c1) {
+      el.cRemain.classList.remove("bump");
+      void el.cRemain.offsetWidth;
+      el.cRemain.classList.add("bump");
+    }
+  }
+
+  function markLive(ok) {
+    el.livePill.classList.toggle("stale", !ok);
+    el.liveTxt.textContent = ok ? "실시간" : "연결 중";
+  }
+
+  function refresh() {
+    if (state.busy) return;
+    state.busy = true;
+
+    var needProduct = Promise.resolve();
+    if (!state.product) {
+      needProduct = pickProduct().then(function (p) {
+        if (p) {
+          state.product = p;
+          state.productId = p.id;
+          if (p.total_slots != null) state.total = Number(p.total_slots);
+          if (p.stock != null) state.remain = Number(p.stock);
+        }
+      }, function () { /* 네트워크 실패 → 직전 값 유지 */ });
+    }
+
+    needProduct.then(function () {
+      var pid = state.productId || FALLBACK_PRODUCT_ID;
+      return api("/rest/v1/rpc/get_oripa_board", { p_product_id: pid });
+    }).then(function (board) {
+      var b = Array.isArray(board) ? board[0] : board;
+      if (!b || typeof b !== "object") throw new Error("empty board");
+      var total = Number(b.total_slots);
+      var avail = Number(b.available);
+      if (isFinite(avail)) {
+        state.remain = avail;
+        state.sold = Number(b.sold) || 0;
+        state.held = Number(b.held) || 0;
+        if (isFinite(total) && total > 0) state.total = total;
+        if (state.product && state.product.total_slots == null && total > 0) {
+          state.product.total_slots = total;
+        }
+        var first = !state.loadedOnce;
+        state.loadedOnce = true;
+        state.lastOkAt = Date.now();
+        markLive(true);
+        paint(!first);
+      }
+    }).catch(function () {
+      // 조회 실패: 화면 숫자는 그대로 두고 상태 표시만 바꾼다.
+      markLive(false);
+    }).then(function () {
+      state.busy = false;
+    });
+  }
+
+  paint(false);
+  refresh();
+  state.timer = setInterval(refresh, POLL_MS);
+
+  // 탭이 다시 보이면 즉시 한 번 새로 고침
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refresh();
+  });
+})();
+</script>
+</body>
+</html>
