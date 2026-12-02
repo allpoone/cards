@@ -2704,7 +2704,7 @@ body.auth-pending #headerUser { visibility: hidden; }
   box-shadow: 0 0 0 3px rgba(227, 192, 122, 0.08);
 }
 .co-oripa__hint { margin: 8px 0 0; font-size: 0.7rem; line-height: 1.55; color: var(--text-faint); }
-/* 아직 고르지 않은 상태 — 필수 표시를 빨갘 테두리로 한눈에 */
+/* 아직 고르지 않은 상태 — 필수 표시를 빨간 테두리로 한눈에 */
 .co-oripa__state {
   display: none;
   padding: 1px 7px;
