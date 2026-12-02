@@ -3275,8 +3275,8 @@
   }
 
   /* ── 쿠폰 ───────────────────────────────────────────────
-     가입하면 첫주문 쿠폰 2장(6만원 이상 1만원 · 전 상품 5천원),
-     첫 주문에는 1장만. 목록·상태는 DB(my_coupons)가 정합니다. */
+     가입하면 첫주문 1만원 쿠폰(6만원 이상) 1장 · 첫 주문을 쿠폰 없이 마치면
+     다음 주문용 5,000원 할인 쿠폰이 발급됩니다. 목록·상태는 DB(my_coupons)가 정합니다. */
   function myCoupons(subtotal) {
     if (mode !== "db") return Promise.reject(demoAuthError());
     if (!currentUser()) {
@@ -4024,7 +4024,7 @@
     shippingFee: shippingFee,
     signupBonusPoints: function () { return settings.signupBonus; },
 
-    /* 쿠폰 (가입 시 첫주문 쿠폰 2장: 6만원 이상 1만원 / 전 상품 5천원) */
+    /* 쿠폰 (가입 시 첫주문 1만원 할인 / 쿠폰 없이 첫 주문 시 다음 주문 5천원) */
     couponReady: couponReady,
     couponEnabled: function () { return !!(settings.couponReady && settings.couponEnabled); },
     couponDiscount: function () { return Number(settings.couponDiscount) || 0; },
