@@ -1058,6 +1058,10 @@
       hiddenBadgeMarkup(p) +
       "</div>" +
       '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
+      (p.hidden === true
+        ? '<button class="btn btn--gold btn--xs" type="button" data-quick-unhide style="margin-left:auto;">숨김 해제</button>' +
+          '<button class="btn btn--danger btn--xs" type="button" data-quick-delete>삭제</button>'
+        : '<button class="btn btn--ghost btn--xs" type="button" data-quick-hide style="margin-left:auto;">숨김</button>') +
       '<button class="btn btn--ghost btn--xs" type="button" data-edit-toggle>수정</button>' +
       "</div>" +
 
@@ -1400,6 +1404,27 @@
         setBusy(btn, false);
         renderProducts();
         toast((err && err.message) || "저장하지 못했습니다.", "warn");
+      });
+  }
+
+  function quickToggleHide(row, willHide) {
+    var s = window.APOStore;
+    if (!s) return;
+    var id = row.getAttribute("data-id");
+    var titleEl = row.querySelector("[data-title]");
+    var name = titleEl ? titleEl.textContent : id;
+
+    var btn = row.querySelector(willHide ? "[data-quick-hide]" : "[data-quick-unhide]");
+    if (btn) btn.disabled = true;
+
+    s.saveProduct({ id: id, is_hidden: willHide })
+      .then(function () {
+        renderProducts();
+        toast(name + " 상품을 " + (willHide ? "숨김 처리했습니다." : "숨김 해제(공개)했습니다."), "ok");
+      })
+      .catch(function (err) {
+        if (btn) btn.disabled = false;
+        toast((err && err.message) || "상태를 변경하지 못했습니다.", "warn");
       });
   }
 
@@ -2889,6 +2914,9 @@
         }
         return;
       }
+      if (e.target.closest("[data-quick-unhide]")) { quickToggleHide(row, false); return; }
+      if (e.target.closest("[data-quick-hide]")) { quickToggleHide(row, true); return; }
+      if (e.target.closest("[data-quick-delete]")) { deleteProductRow(row); return; }
       if (e.target.closest("[data-product-save]")) { saveProductRow(row); return; }
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
     });

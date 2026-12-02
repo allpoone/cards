@@ -567,7 +567,8 @@ button.badge[aria-pressed="true"]::after {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #080a12;
 }
 .art__noise {
   position: absolute;
