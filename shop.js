@@ -502,8 +502,18 @@
     return '<span class="ship-cell"><b>무료</b></span>';
   }
 
+  /* 결제 수단 제목 옆 적립률 배지 — 계좌이체는 가게 기본 3%, 카드는 회원 등급별 값(0.5% 등).
+     적립금은 로그인 회원에게만 쌓이므로 비회원에게는 붙이지 않습니다. */
+  function payRateBadge(method) {
+    var s = store();
+    if (!s || !s.myEarnRate || !currentUser()) return "";
+    var rate = Number(s.myEarnRate(method)) || 0;
+    if (!(rate > 0)) return "";
+    return '<span class="pay-opt__rate">' + (Math.round(rate * 100) / 100) + "% 적립</span>";
+  }
+
   /* 결제 수단 — 계좌이체(bank) / 카드결제(card).
-     카드는 DB 스위치(shop_public_settings.card_pay_enabled)가 켜졌을 때만 고를 수 있습니다. */
+     카드는 DB 스위치(shop_public_settings.card_pay_enabled)가 켜졌을 때만 그립니다(꺼져 있으면 카드 선택 박스 자체를 숨김). */
   function payMethodMarkup() {
     var s = store();
     var cardOn = !!(s && s.cardPayEnabled && s.cardPayEnabled());
@@ -517,20 +527,17 @@
       '<label class="pay-opt ' + (bankOn ? "is-on" : "") + '">' +
       '<input type="radio" name="payMethod" value="bank"' + (bankOn ? " checked" : "") + " />" +
       '<span class="pay-opt__radio" aria-hidden="true"></span>' +
-      '<span class="pay-opt__body"><b>계좌이체</b><em>주문서를 보내면 입금 계좌와 주문번호가 나옵니다</em></span>' +
+      '<span class="pay-opt__body"><span class="pay-opt__title"><b>계좌이체</b>' + payRateBadge("bank") +
+        '</span><em>주문서를 보내면 입금 계좌와 주문번호가 나옵니다</em></span>' +
       "</label>" +
       (cardOn
         ? '<label class="pay-opt ' + (bankOn ? "" : "is-on") + '" data-pay-card>' +
           '<input type="radio" name="payMethod" value="card"' + (bankOn ? "" : " checked") + " />" +
           '<span class="pay-opt__radio" aria-hidden="true"></span>' +
-          '<span class="pay-opt__body"><b>카드결제</b><em>카드 · 카카오페이 · 네이버페이 · 토스페이 (1,000원 이상)</em></span>' +
+          '<span class="pay-opt__body"><span class="pay-opt__title"><b>카드결제</b>' + payRateBadge("card") +
+            '</span><em>카드 · 카카오페이 · 네이버페이 · 토스페이 (1,000원 이상)</em></span>' +
           "</label>"
-        : '<label class="pay-opt is-off" aria-disabled="true">' +
-          '<input type="radio" name="payMethod" value="card" disabled />' +
-          '<span class="pay-opt__radio" aria-hidden="true"></span>' +
-          '<span class="pay-opt__body"><b>카드결제</b><em>카드결제 심사 승인 대기 중입니다 (계좌이체만 이용 가능)</em></span>' +
-          '<span class="pay-opt__soon">승인 대기</span>' +
-          "</label>") +
+        : "") +
       "</div>" +
       "</fieldset>"
     );
@@ -594,7 +601,8 @@
     );
   }
 
-  /* 정산 요약 — 상품 합계 / 배송비 / (회원) 적립금 사용 / 최종 입금액 / (회원) 입금확인 시 적립 */
+  /* 정산 요약 — 상품 합계 / 배송비 / (회원) 적립금 사용 / 결제 금액 / (회원) 결제완료 시 적립
+     (계좌이체·카드결제 같은 라벨 — 결제 수단에 따라 문구가 갈리지 않게 통일) */
   function settleRowsMarkup(subtotal, quote, st) {
     var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var use = st ? Number(checkoutUsePoints) || 0 : 0;
@@ -619,10 +627,10 @@
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--use"><span>적립금 사용</span><b id="coUsed">- ' + won(use) + "</b></div>");
     }
-    rows.push('<div class="co-summary__total"><span>' + (payMethodNow() === "card" ? "결제 금액" : "최종 입금액") + "</span><strong id=\"coFinal\">" +
+    rows.push('<div class="co-summary__total"><span>결제 금액</span><strong id="coFinal">' +
       won(Math.max(0, subtotal + fee - use)) + "</strong></div>");
     if (st) {
-      rows.push('<div class="co-summary__row co-summary__row--earn"><span>' + (payMethodNow() === "card" ? "결제완료 시 적립" : "입금확인 시 적립") + earnRateTag() + '</span><b id="coEarn">' +
+      rows.push('<div class="co-summary__row co-summary__row--earn"><span>결제완료 시 적립' + earnRateTag() + '</span><b id="coEarn">' +
         pts(earnFor(st, use)) + "</b></div>");
     }
     return rows.join("");
@@ -767,7 +775,7 @@
     }
   }
 
-  /* 입력에 따라 최종 입금액·적립 예정 포인트를 다시 계산 */
+  /* 입력에 따라 결제 금액·적립 예정 포인트를 다시 계산 */
   function updateCheckoutPoints() {
     var s = store();
     if (!s) return;
