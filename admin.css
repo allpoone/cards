@@ -1053,3 +1053,52 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* ── 오리파 꽝 보상 (2026-12-03 AR 카드 / 1구당 1,000P) ─────── */
+.aorder__oripa {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 850;
+  color: var(--gold-soft);
+}
+.aorder__oripa em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--text-faint);
+  margin-left: 4px;
+}
+.aorder__oripa[data-reward="points_1000"] { color: #8ff7cc; }
+.aorder__miss {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed rgba(143, 247, 204, 0.4);
+  border-radius: 9px;
+  background: rgba(143, 247, 204, 0.06);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.aorder__miss input {
+  width: 60px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.aorder__miss-label { font-weight: 800; color: var(--text); }
+.aorder__miss--done {
+  border-style: solid;
+  border-color: rgba(143, 247, 204, 0.35);
+  color: #8ff7cc;
+}
+.aorder__miss--done b { font-weight: 800; }
+.aorder__miss--done span { color: var(--text-faint); margin-left: auto; }

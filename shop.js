@@ -430,11 +430,14 @@
           shipCellMarkup(quote, fee) + "</div>" +
           '<div class="cart-sum cart-sum--total"><span>결제 예정</span><strong>' + won(total + fee) + "</strong></div>"
         : "") +
-      (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1
-        ? '<p class="cart-ship-note">' + won(Math.max(0, quote.threshold - quote.regular)) + " 더 담으면 무료배송이에요 · 합배송 합계가 " + won(quote.threshold) + "을 넘으면 낸 배송비는 적립금으로 돌려드려요.</p>"
+      (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1
+        ? '<p class="cart-ship-note">' + won(Math.max(0, quote.threshold - quote.shipBase)) + " 더 담으면 무료배송이에요 · 합배송 합계가 " + won(quote.threshold) + "을 넘으면 낸 배송비는 적립금으로 돌려드려요.</p>"
         : quote && quote.ready && quote.bundle
           ? '<p class="cart-ship-note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
           : "") +
+      (quote && quote.ready && quote.hasOripa
+        ? '<p class="cart-ship-note">🃏 오리파 꽝 보상은 주문서에서 고를 수 있어요 — AR 카드(실물 배송) 또는 1구당 1,000P(배송비 0원).</p>'
+        : "") +
       '<p class="cart-note">' + (store() && store().cardPayEnabled && store().cardPayEnabled()
         ? "계좌이체 또는 카드결제 · 입금·결제 확인 후 순차 발송됩니다.<br />계좌이체 주문은 <b>10분 내</b> 미입금 시 자동 취소됩니다."
         : "계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.") + "</p>" +
@@ -650,6 +653,46 @@
     );
   }
 
+  /* ── 오리파 꽝 상품 보상 (AR 카드 / 1구당 1,000P) ──────
+     오리파가 담긴 주문서에서만 보입니다. 고르는 즉시 배송비·결제 금액이 바뀝니다. */
+  function linesHaveOripa(lines) {
+    return (lines || []).some(function (l) { return l && l.product && l.product.type === "oripa"; });
+  }
+
+  function oripaRewardHint(cur) {
+    return cur === "points_1000"
+      ? "적립금은 입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 지급됩니다. (1구당 1,000P)"
+      : "AR 카드는 입금 확인 후 다른 상품과 함께 순차 발송됩니다.";
+  }
+
+  function oripaRewardSectionMarkup(lines) {
+    if (!linesHaveOripa(lines)) return "";
+    var s = store();
+    var cur = s && s.oripaReward ? s.oripaReward() : "ar_card";
+    var ar = cur !== "points_1000";
+    function opt(value, on, title, sub) {
+      return '<label class="co-oripa__opt' + (on ? " is-on" : "") + '">' +
+        '<input type="radio" name="oripaReward" value="' + value + '"' + (on ? " checked" : "") + " />" +
+        '<span class="co-oripa__body"><b>' + title + "</b><small>" + sub + "</small></span>" +
+        "</label>";
+    }
+    return '<div class="co-oripa" id="coOripa">' +
+      '<div class="co-oripa__head">' +
+      '<span class="co-oripa__label">오리파 꽝 상품 선택</span>' +
+      '<span class="co-oripa__req">필수</span>' +
+      "</div>" +
+      '<p class="co-oripa__lead">꽝이 나온 구수를 어떻게 받을지 골라 주세요. 고른 대로 배송비와 결제 금액이 바뀝니다.</p>' +
+      opt("ar_card", ar,
+        "🃏 AR 카드 1장 받기 <em>(실물 배송)</em>",
+        "일본판 AR 카드 1장을 보내드립니다 · 상품 합계 10만원 미만은 배송비 4,000원 (10만원 이상 무료)") +
+      opt("points_1000", !ar,
+        "💰 적립금으로 받기 <em>(1구당 1,000P)</em>",
+        "AR 카드 대신 꽝 구수 × 1,000P 적립 · 배송비 0원 (일반 상품이 함께 있으면 일반 상품 기준 배송비)" +
+        "<br />방송 개봉에서 당첨된 힛 카드는 실물로 보내드립니다.") +
+      '<p class="co-oripa__hint" id="coOripaHint">' + esc(oripaRewardHint(cur)) + "</p>" +
+      "</div>";
+  }
+
   /* 쿠폰함을 서버에서 받아 옵니다 (주문 금액 기준으로 쓸 수 있는지까지). */
   function fillCheckoutCoupon() {
     var s = store();
@@ -712,13 +755,13 @@
       );
       if (quote.bundle) {
         rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
-      } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1) {
-        rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.regular)) +
-          " 더 담으면 무료배송이에요." + (fee ? " (합배송으로 묶이면 10만원이 넘을 때 배송비를 적립금으로 돌려드려요.)" : "") + "</p>");
+      } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1) {
+        rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.shipBase)) +
+          " 더 담으면 무료배송이에요." + (quote.arCard ? " (AR 카드를 함께 보내드려 오리파 금액도 합산돼요.)" : "") + "</p>");
       } else if (quote.reason === "oripa") {
-        rows.push('<p class="co-summary__note">오리파 상품은 발송할 물건이 없어 배송비가 없습니다.</p>');
+        rows.push('<p class="co-summary__note">오리파는 보내드릴 물건이 없어 배송비가 없습니다. (AR 카드를 고르면 배송비가 붙어요)</p>');
       } else if (quote.reason === "threshold") {
-        rows.push('<p class="co-summary__note">일반 상품 ' + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
+        rows.push('<p class="co-summary__note">' + (quote.arCard ? "상품 합계" : "일반 상품") + " " + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
       }
     }
     if (disc > 0) {
@@ -748,6 +791,7 @@
     return (
       '<div id="coSummaryItems">' + summaryItemsMarkup(lines) + "</div>" +
       pointsSectionMarkup(st) +
+      oripaRewardSectionMarkup(lines) +
       '<div id="coCouponSlot"></div>' +
       settleMarkup(subtotal, quote, st)
     );
@@ -1023,6 +1067,10 @@
       return;
     }
 
+    /* 오리파 꽝 보상은 주문서를 열 때마다 기본값(AR 카드)으로 시작합니다.
+       (첫 화면 배송비를 계산하기 전에 정해야 금액이 맞습니다) */
+    if (s.setOripaReward) s.setOripaReward("ar_card");
+
     var total = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
     var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
     var payTotal = total + (quote ? Number(quote.fee) || 0 : 0);
@@ -1186,7 +1234,25 @@
     /* 결제 수단을 바꾸면 적립 예상·버튼 금액 문구를 새 기준으로 다시 그립니다. */
     $("checkoutForm").addEventListener("change", function (e) {
       var t = e.target;
-      if (!t || t.name !== "payMethod") return;
+      if (!t) return;
+      /* 오리파 꽝 보상 — 고른 즉시 배송비·결제 금액을 다시 그립니다. */
+      if (t.name === "oripaReward") {
+        var s2 = store();
+        var pick = t.value === "points_1000" ? "points_1000" : "ar_card";
+        if (s2 && s2.setOripaReward) s2.setOripaReward(pick);
+        var box = $("coOripa");
+        if (box) {
+          var cards = box.querySelectorAll(".co-oripa__opt");
+          for (var c = 0; c < cards.length; c++) {
+            var radio = cards[c].querySelector("input[name='oripaReward']");
+            cards[c].classList.toggle("is-on", !!(radio && radio.checked));
+          }
+        }
+        if ($("coOripaHint")) $("coOripaHint").textContent = oripaRewardHint(pick);
+        repaintCheckout();
+        return;
+      }
+      if (t.name !== "payMethod") return;
       checkoutPay = t.value === "card" ? "card" : "bank";
       var opts = $("checkoutForm").querySelectorAll(".pay-opt");
       for (var i = 0; i < opts.length; i++) {
@@ -1357,6 +1423,7 @@
       memo: readCheckoutMemo(),
       usePoints: checkoutUsePoints || 0,
       couponId: checkoutCouponId || "",
+      oripaReward: s && s.oripaReward ? s.oripaReward() : "ar_card",
     };
     var meta = currentUser() && s && s.userMeta ? s.userMeta() : {};
     if (meta && meta.name && meta.phone) {
@@ -1669,6 +1736,11 @@
       "</div>" +
       (Number(order.shipping_fee) > 0
         ? '<p class="done__ship">상품 ' + won(order.subtotal_amount) + " + 배송비 " + won(order.shipping_fee) + "</p>"
+        : "") +
+      (Number(order.oripa_qty) > 0 && order.oripa_miss_reward
+        ? '<p class="done__oripa">' + (order.oripa_miss_reward === "points_1000"
+          ? "💰 오리파 꽝 보상 · 입금 확인 후 방송 개봉이 끝나면 " + Number(order.oripa_qty) + "구 × 1,000P를 적립해 드립니다."
+          : "🃏 오리파 꽝 보상 · 일본판 AR 카드 1장을 함께 보내드립니다.") + "</p>"
         : "") +
       (Number(order.coupon_discount) > 0
         ? '<p class="done__coupon">🎟️ 쿠폰 할인 - ' + won(order.coupon_discount) + " 적용</p>"
@@ -2077,6 +2149,12 @@
         : "") +
       (Number(o.coupon_discount) > 0
         ? '<p class="order-card__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b></p>"
+        : "") +
+      (Number(o.oripa_qty) > 0 && o.oripa_miss_reward
+        ? '<p class="order-card__oripa">' + (o.oripa_miss_reward === "points_1000"
+          ? "💰 오리파 꽝 보상 " + pts(Number(o.oripa_qty) * 1000) +
+            (o.miss_points_awarded ? " 적립 완료" : " 적립 예정 (" + Number(o.oripa_qty) + "구)")
+          : "🃏 오리파 꽝 보상 AR 카드 1장") + "</p>"
         : "") +
       trackingMarkup(o) +
       (Number(o.used_points) > 0 || Number(o.earned_points) > 0

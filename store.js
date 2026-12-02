@@ -1201,6 +1201,19 @@
      서버(place_order)와 같은 규칙이고, 화면 표시용으로만 먼저 계산합니다. */
   var shipInfo = { loaded: false, at: 0, hasPaid: false, regularTotal: 0, loading: null };
 
+  /* 오리파 꽝 상품 보상 — 'ar_card'(일본판 AR 카드 1장 실물 배송) | 'points_1000'(1구당 1,000P).
+     주문서에서 고르기 전에는 AR 카드를 기본값으로 두어, 화면 금액과 서버(place_order) 계산이 같게 보이도록 합니다. */
+  var oripaRewardChoice = "ar_card";
+
+  function oripaReward() {
+    return oripaRewardChoice;
+  }
+
+  function setOripaReward(v) {
+    oripaRewardChoice = String(v || "") === "points_1000" ? "points_1000" : "ar_card";
+    return oripaRewardChoice;
+  }
+
   function shippingReady() {
     return !!settings.shippingReady && mode === "db";
   }
@@ -1223,15 +1236,22 @@
 
   function shippingQuote(lines) {
     var list = lines || checkoutLines();
-    var subtotal = 0, regular = 0, hasRegular = false, hasOripa = false;
+    var subtotal = 0, regular = 0, oripa = 0, hasRegular = false, hasOripa = false;
     (list || []).forEach(function (l) {
       var p = l && l.product;
       if (!p) return;
       var lt = Number(l.lineTotal) || 0;
       subtotal += lt;
-      if (p.type === "oripa") hasOripa = true;
+      if (p.type === "oripa") { hasOripa = true; oripa += lt; }
       else { hasRegular = true; regular += lt; }
     });
+
+    /* 오리파 꽝 보상에 따라 배송비 기준이 달라집니다.
+       · AR 카드(기본) : AR 카드도 보내야 하므로 오리파 금액까지 합산
+       · 1,000P         : 오리파는 보낼 물건이 없어 일반 상품 금액만으로 계산 */
+    var arCard = hasOripa && oripaRewardChoice !== "points_1000";
+    var shipBase = arCard ? subtotal : regular;
+    var shipAble = hasRegular || arCard;
 
     var fee = shippingFee();
     var threshold = freeShipping();
@@ -1239,8 +1259,11 @@
       ready: shippingReady(),
       subtotal: subtotal,
       regular: regular,
+      oripa: oripa,
       hasRegular: hasRegular,
       hasOripa: hasOripa,
+      arCard: arCard,
+      shipBase: shipBase,
       threshold: threshold,
       fee: 0,
       total: subtotal,
@@ -1251,8 +1274,8 @@
 
     if (!q.ready) { q.reason = "off"; q.label = "무료배송"; return q; }
     if (!list || !list.length) { q.reason = "empty"; return q; }
-    if (!hasRegular) { q.reason = "oripa"; q.label = "오리파 무료"; return q; }
-    if (threshold >= 1 && regular >= threshold) {
+    if (!shipAble) { q.reason = "oripa"; q.label = "오리파 무료"; return q; }
+    if (threshold >= 1 && shipBase >= threshold) {
       q.reason = "threshold";
       q.label = manWon(threshold) + " 이상 무료";
       return q;
@@ -1395,6 +1418,13 @@
       shipping_refunded: !!o.shipping_refunded,
       has_regular: !!o.has_regular,
       regular_amount: Number(o.regular_amount) || 0,
+      oripa_miss_reward: o.oripa_miss_reward === "points_1000" ? "points_1000"
+        : (o.oripa_miss_reward === "ar_card" ? "ar_card" : ""),
+      oripa_qty: Number(o.oripa_qty) || 0,
+      oripa_amount: Number(o.oripa_amount) || 0,
+      miss_points: Number(o.miss_points) || 0,
+      miss_points_awarded: !!o.miss_points_awarded,
+      miss_points_awarded_at: o.miss_points_awarded_at || null,
       used_points: Number(o.used_points) || 0,
       earned_points: Number(o.earned_points) || 0,
       points_awarded: !!o.points_awarded,
@@ -1474,9 +1504,16 @@
       return rpc("place_order", args).then(done);
     }
 
+    /* 오리파가 담긴 주문은 꽝 보상(AR 카드 / 1,000P)을 서버에 알려 배송비를 정확히 계산합니다. */
+    var hasOripaLine = lines.some(function (l) { return l && l.product && l.product.type === "oripa"; });
+
     /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
     var args = { p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod };
     if (couponId) args.p_coupon_id = couponId;
+    if (hasOripaLine) {
+      var rewardPick = form.oripaReward || oripaRewardChoice;
+      args.p_oripa_reward = rewardPick === "points_1000" ? "points_1000" : "ar_card";
+    }
     return call(args)
       .catch(function (err) {
         if (usePoints === 0 && !couponId && rpcMissing(err)) {
@@ -3601,6 +3638,30 @@
       });
   }
 
+  /* 사장님: 오리파 꽝 보상 적립금 지급 (1구당 1,000P · 주문당 한 번) */
+  function awardOripaMissPoints(orderNo, slots) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var n = slots == null ? null : Math.max(0, Math.trunc(Number(slots) || 0));
+    return rpc("admin_award_oripa_miss_points", {
+      p_order_no: String(orderNo || "").trim(),
+      p_slots: n,
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          order_no: raw && raw.order_no ? String(raw.order_no) : String(orderNo || ""),
+          slots: Number(raw && raw.slots) || 0,
+          amount: Number(raw && raw.amount) || 0,
+          balance: Number(raw && raw.balance) || 0,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
   /* 사장님: 특정 회원의 적립금 내역(최근 100건) */
   function getMemberPointHistory(userId) {
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -4009,6 +4070,7 @@
     deleteProduct: deleteProduct,
     deleteOrder: deleteOrder,
     setOrderHidden: setOrderHidden,
+    awardOripaMissPoints: awardOripaMissPoints,
     uploadProductImage: uploadProductImage,
     listDepositEvents: listDepositEvents,
     dbColumns: function () { return dbColumns; },
@@ -4034,6 +4096,8 @@
     myCoupons: myCoupons,
     freeShipping: freeShipping,
     shippingQuote: shippingQuote,
+    oripaReward: oripaReward,
+    setOripaReward: setOripaReward,
     shippingFresh: shippingFresh,
     refreshShippingInfo: refreshShippingInfo,
     setShippingSettings: setShippingSettings,
