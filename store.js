@@ -233,6 +233,8 @@
       out.description = row.description || "";
       out.earnPoints = row.earn_points !== false;
       out.totalSlots = row.total_slots || 0;
+      /* 오리파 선착순 보너스(첫 5구 구당 3,000P) — 프로그램이 걸린 상품만 값이 있습니다. */
+      if (row.bonus) out.bonus = row.bonus;
       if (row.lineup && row.lineup.length) out.lineup = row.lineup;
     }
 
@@ -337,6 +339,12 @@
   function getProduct(id) {
     var d = descriptor(id);
     return d ? view(d) : null;
+  }
+
+  /* 오리파 선착순 보너스(첫 5구 구당 3,000P) — 프로그램이 없으면 null */
+  function bonusOf(id) {
+    var row = dbRowById[String(id || "")];
+    return row && row.bonus ? row.bonus : null;
   }
 
   function unitOf(p) {
@@ -1026,7 +1034,8 @@
           return dbRows.length;
         });
       }
-      return attempt(0).then(function () { return fetchDescriptions(c); });
+      return attempt(0).then(function () { return fetchDescriptions(c); })
+        .then(function () { return fetchBonusPrograms(c); });
     });
   }
 
@@ -1042,6 +1051,43 @@
         row.description = map[row.id] || "";
       });
     });
+  }
+
+  /* 오리파 선착순 보너스 프로그램(첫 5구 · 구당 3,000P)
+     · 표가 없거나(패치 전 DB) 읽지 못하면 조용히 넘어갑니다 — 보너스 띠만 안 나옵니다.
+     · 남은 구수 = 총 구수 - 이미 지급한 구수. 5구가 다 나가면 프론트에서 자동으로 숨깁니다. */
+  function fetchBonusPrograms(c) {
+    return c.from("oripa_bonus_programs")
+      .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")
+      .then(function (res) {
+        if (res.error || !Array.isArray(res.data)) return;
+        var map = {};
+        res.data.forEach(function (r) {
+          if (!r || !r.product_id) return;
+          map[String(r.product_id)] = {
+            total: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+            points_per_slot: Math.max(0, Math.floor(Number(r.points_per_slot) || 0)),
+            awarded: Math.max(0, Math.floor(Number(r.awarded_slots) || 0)),
+            active: r.is_active !== false
+          };
+        });
+        dbRows.forEach(function (row) {
+          var b = map[row.id];
+          if (!b || !b.active || b.total <= 0 || b.points_per_slot <= 0) {
+            row.bonus = null;
+            return;
+          }
+          var awarded = Math.min(b.awarded, b.total);
+          row.bonus = {
+            total_slots: b.total,
+            points_per_slot: b.points_per_slot,
+            awarded_slots: awarded,
+            remaining: Math.max(0, b.total - awarded),
+            active: true
+          };
+        });
+      })
+      .catch(function () { /* 선착순 보너스 표가 없으면 그냥 넘어갑니다 */ });
   }
 
   /* 사장님 공개 설정 (비로그인 주문 허용 여부 · 기본 적립률). 표가 없으면 게스트 주문 허용·2%로 봅니다. */
@@ -2326,6 +2372,7 @@
           available: Number(raw.available) || 0,
           held: Number(raw.held) || 0,
           sold: Number(raw.sold) || 0,
+          bonus: raw.bonus || null,
           ready: (Number(raw.total_slots) || 0) > 0,
         };
       })
@@ -4053,6 +4100,7 @@
     products: products,
     allProducts: function () { return products(true); },
     getProduct: getProduct,
+    bonusOf: bonusOf,
     unitOf: unitOf,
     won: won,
 
