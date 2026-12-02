@@ -751,7 +751,9 @@
     out += '<div class="buy-sum__row buy-sum__row--ship"><span>배송비</span>' + shipFeeRowHtml(quote) + "</div>";
 
     if (quote && quote.ready) {
-      if (quote.bundle) {
+      if (quote.pending) {
+        out += '<p class="buy-sum__note">주문서에서 꽝 보상을 고르면 배송비가 정해집니다 — AR 카드 4,000원(10만원 이상 무료) 또는 적립금 0원.</p>';
+      } else if (quote.bundle) {
         out += '<p class="buy-sum__note">아직 보내지 않은 주문과 함께 보내드려 배송비가 무료입니다.</p>';
       } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.regular >= 1) {
         out += '<p class="buy-sum__note">' + won(Math.max(0, quote.threshold - quote.regular)) +
@@ -759,7 +761,7 @@
       }
     }
 
-    out += '<div class="buy-sum__row buy-sum__row--total"><span>예상 결제 금액</span><strong>' + won(total) + "</strong></div>";
+    out += '<div class="buy-sum__row buy-sum__row--total"><span>' + (quote && quote.pending ? "예상 결제 금액 (배송비 제외)" : "예상 결제 금액") + '</span><strong>' + won(total) + "</strong></div>";
     if (earn > 0) {
       out += '<p class="buy-sum__earn">입금 확인 시 <b>' + earn.toLocaleString("ko-KR") + "P</b> 적립</p>";
     }
