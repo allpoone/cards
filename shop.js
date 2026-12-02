@@ -528,8 +528,8 @@
         : '<label class="pay-opt is-off" aria-disabled="true">' +
           '<input type="radio" name="payMethod" value="card" disabled />' +
           '<span class="pay-opt__radio" aria-hidden="true"></span>' +
-          '<span class="pay-opt__body"><b>카드결제</b><em>지금은 계좌이체만 받고 있습니다</em></span>' +
-          '<span class="pay-opt__soon">준비중</span>' +
+          '<span class="pay-opt__body"><b>카드결제</b><em>카드결제 심사 승인 대기 중입니다 (계좌이체만 이용 가능)</em></span>' +
+          '<span class="pay-opt__soon">승인 대기</span>' +
           "</label>") +
       "</div>" +
       "</fieldset>"
@@ -558,6 +558,14 @@
   function pointsOn(user) {
     var s = store();
     return !!(user && s && s.pointsReady && s.pointsReady());
+  }
+
+  /* 지금 적용되는 적립률을 "(3%)"처럼 — 회원 등급·결제수단별 값이 그대로 반영됩니다. */
+  function earnRateTag() {
+    var s = store();
+    var rate = s && s.myEarnRate ? Number(s.myEarnRate(payMethodNow())) || 0 : 0;
+    if (!(rate > 0)) return "";
+    return " (" + (Math.round(rate * 100) / 100) + "%)";
   }
 
   function pointsSectionMarkup(st) {
@@ -614,7 +622,7 @@
     rows.push('<div class="co-summary__total"><span>' + (payMethodNow() === "card" ? "결제 금액" : "최종 입금액") + "</span><strong id=\"coFinal\">" +
       won(Math.max(0, subtotal + fee - use)) + "</strong></div>");
     if (st) {
-      rows.push('<div class="co-summary__row co-summary__row--earn"><span>' + (payMethodNow() === "card" ? "결제완료 시 적립" : "입금확인 시 적립") + '</span><b id="coEarn">' +
+      rows.push('<div class="co-summary__row co-summary__row--earn"><span>' + (payMethodNow() === "card" ? "결제완료 시 적립" : "입금확인 시 적립") + earnRateTag() + '</span><b id="coEarn">' +
         pts(earnFor(st, use)) + "</b></div>");
     }
     return rows.join("");
@@ -700,18 +708,9 @@
     /* 숫자(기본 적립률)로도 부를 수 있습니다. */
     if (typeof st === "number") st = { rates: st > 0 ? [st] : [] };
     var rates = st.rates || [];
-    var s = store();
-    var method = payMethodNow();
-    var myRate = s && s.myEarnRate ? Number(s.myEarnRate(method)) || 0 : 0;
     if (!rates.length) return "지금은 적립률이 0%인 상품만 담겨 있습니다.";
-    if (method === "card") {
-      return "카드결제는 회원 등급별 적립률(" + (myRate > 0 ? myRate + "%" : "—") +
-        ")로 적립됩니다 · 상품 금액(적립금 사용분 제외) 기준, 배송비는 적립 대상이 아니고 100원 단위로 반올림됩니다.";
-    }
-    var head = rates.length === 1
-      ? "상품 금액(적립금 사용분 제외)의 " + rates[0] + "% 적립"
-      : "상품별 적립률(" + rates.join(" · ") + "%)로 적립금 사용분을 뺀 상품 금액 기준 적립";
-    return head + " · 배송비는 적립 대상이 아니고, 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
+    /* 계좌이체·카드결제 같은 문구 — 적용 비율(%)은 아래 적립 예정 줄에 괄호로 함께 보여 줍니다. */
+    return "결제 수단별 적립률로 적립됩니다 · 상품 금액(적립금 사용분 제외) 기준, 배송비는 적립 대상이 아니고 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
   }
 
   /* ── 개봉 후 환불 불가 동의 (1단계 필수 체크) ─────────────
