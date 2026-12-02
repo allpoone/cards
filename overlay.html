@@ -56,14 +56,14 @@
   .stage{
     position:fixed;inset:0;
     display:flex;flex-direction:column;justify-content:space-between;
-    padding:8.6vh 4vw 13.2vh;
+    padding:7vh 4vw 13.2vh;
   }
 
   /* ── 최상단 바 ───────────────────────────── */
   .topbar{
-    display:flex;align-items:center;gap:2.2vw;
-    height:6.6vh;min-height:52px;
-    padding:0 2.2vw 0 1.6vw;
+    position:relative;
+    display:flex;flex-direction:column;gap:.55vh;
+    padding:1.2vh 2.4vw 1.35vh;
     border-radius:16px;
     background:linear-gradient(180deg,rgba(17,22,36,.9),rgba(8,11,19,.86));
     border:1.4px solid var(--line);
@@ -71,22 +71,42 @@
     backdrop-filter:blur(12px) saturate(120%);
     -webkit-backdrop-filter:blur(12px) saturate(120%);
   }
+  .tb-line{
+    display:flex;align-items:center;gap:1.2vw;
+    padding-right:25%;
+  }
   .topbar .tag{
     flex:none;
     display:inline-flex;align-items:center;
-    height:56%;
+    height:3.4vh;min-height:24px;
     padding:0 1.2vw;
     border-radius:999px;
-    font-size:1.7vh;font-weight:700;
+    font-size:1.62vh;font-weight:800;
     color:#1a1206;
     background:linear-gradient(180deg,var(--gold-2),var(--gold));
     box-shadow:0 2px 8px rgba(245,196,81,.28);
     white-space:nowrap;
   }
+  .topbar .cta{
+    min-width:0;
+    font-size:2.45vh;font-weight:800;color:#fff;
+    letter-spacing:-0.03em;line-height:1;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-shadow:0 2px 10px rgba(0,0,0,.5);
+  }
+  .topbar .cta em{font-style:normal;color:var(--gold-2);}
+  .tb-url{
+    display:flex;align-items:center;gap:.8vw;
+    min-width:0;
+  }
+  .tb-url .arrow{
+    flex:none;font-size:2.4vh;font-weight:900;color:var(--gold);
+    opacity:.85;line-height:1;
+  }
   .topbar .url{
     flex:1;min-width:0;
     font-weight:800;
-    font-size:3.0vh;line-height:1;
+    font-size:2.95vh;line-height:1;
     letter-spacing:.035em;
     color:var(--gold);
     text-shadow:0 0 18px rgba(245,196,81,.35), 0 2px 0 rgba(0,0,0,.4);
@@ -95,23 +115,22 @@
   }
   .topbar .url .dim{color:rgba(255,255,255,.55);font-weight:700;letter-spacing:0;}
   .badge{
-    flex:none;
+    position:absolute;right:2.0vw;top:1.2vh;
     display:inline-flex;align-items:center;gap:.55vw;
-    height:70%;
+    height:3.4vh;min-height:24px;
     padding:0 1.15vw;
     border-radius:999px;
     background:linear-gradient(135deg,#ff3d6a 0%,#ff6a3d 55%,#ffb03a 100%);
     border:1.5px solid rgba(255,255,255,.55);
     box-shadow:0 6px 18px rgba(255,77,94,.42), inset 0 1px 0 rgba(255,255,255,.35);
-    font-size:1.85vh;font-weight:800;color:#fff;
+    font-size:1.7vh;font-weight:800;color:#fff;
     white-space:nowrap;
     text-shadow:0 1px 2px rgba(0,0,0,.28);
+    animation:badgeGlow 2.4s ease-in-out infinite;
   }
-  .badge .dot{
-    width:1.05vh;height:1.05vh;border-radius:50%;
-    background:#fff;
-    box-shadow:0 0 0 0 rgba(255,255,255,.85);
-    animation:dotPulse 1.5s ease-out infinite;
+  @keyframes badgeGlow{
+    0%,100%{box-shadow:0 6px 18px rgba(255,77,94,.38), inset 0 1px 0 rgba(255,255,255,.35);}
+    50%{box-shadow:0 6px 26px rgba(255,120,80,.72), inset 0 1px 0 rgba(255,255,255,.45);}
   }
   @keyframes dotPulse{
     0%{box-shadow:0 0 0 0 rgba(255,255,255,.85);}
@@ -330,9 +349,15 @@
   <div class="stage" id="stage">
     <header>
       <div class="topbar">
-        <span class="tag">구매링크</span>
-        <span class="url">allpoone.github.io/cards</span>
-        <span class="badge"><span class="dot"></span>🎉 첫 방송 LIVE</span>
+        <div class="tb-line">
+          <span class="tag">📌 구매링크</span>
+          <span class="cta">채널 <em>프로필 링크</em> 클릭!</span>
+        </div>
+        <div class="tb-url">
+          <span class="arrow">➜</span>
+          <span class="url">allpoone.github.io/cards</span>
+        </div>
+        <span class="badge">🎉 첫 방송 LIVE</span>
       </div>
 
       <section class="panel" id="panel" aria-live="polite">

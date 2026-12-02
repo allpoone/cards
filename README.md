@@ -17,6 +17,7 @@
 | `app.js` | 상품 카드 · 상세 화면 동작 |
 | `shop.js` | 장바구니 · 주문서 · 로그인/회원가입 · 입금 안내 · 주문 조회 · 주문 취소 |
 | `admin.html` · `admin.js` · `admin.css` | **사장님 페이지** (주문 처리 · 상품 추가/수정/삭제 · 사진 · 주문 설정) |
+| `overlay.html` | **유튜브 라이브 오버레이** — 방송 화면 위에 얹는 투명 배경 안내판(구매링크 · 첫 방송 배지 · 실시간 남은 구수 · 첫 주문 할인) |
 | `supabase-schema.sql` | Supabase 테이블 · RLS · RPC 함수 (DB 연동할 때 실행) |
 | `supabase-upgrade-v2.sql` | **이미 1차 스키마를 실행한 경우**에 한 번 더 실행하는 증분 SQL (상품 관리·회원·사진) |
 | `supabase-upgrade-v3.sql` | **적립금(포인트) 증분 SQL** — 가장 최근 것. 이 파일만 [Run] 하면 됩니다 (휴대폰 중복확인 포함) |
@@ -468,6 +469,21 @@ curl -s -X POST 'https://<프로젝트>.supabase.co/rest/v1/rpc/auto_confirm_dep
 python3 -c "from PIL import Image; im=Image.open('logo.png').convert('RGB'); im.resize((160,160), Image.LANCZOS).save('logo-160.png')"
 ```
 
+## 라이브 오버레이 (`overlay.html`)
+
+유튜브 라이브 화면 위에 얹는 **투명 배경 안내판**입니다. 배경이 투명하므로 PRISM Live Studio의
+`소스 추가 → 웹 브라우저` 에 주소를 넣으면 방송 화면 위에 그대로 올라갑니다(세로 1080×1920 기준).
+
+- 주소: `https://allpoone.github.io/cards/overlay.html`
+- 미리보기: `https://allpoone.github.io/cards/overlay.html?preview=1` (확인용 어두운 배경이 깔립니다)
+- 상품 지정: `?product=db-268f35abe3` — 생략하면 **공개된 오리파 상품**을 자동으로 찾습니다(없으면 `db-268f35abe3`).
+- 표시 내용: 구매링크(채널 프로필 링크 클릭) · `🎉 첫 방송 LIVE` 배지 · `1구 2만원 · 200구 오리파` ·
+  `남은 구수 / 총 구수 · 판매` · 잔여/총 구수 숫자 박스 · 하단 첫 주문 할인 배너.
+- **실시간 갱신**: 3초마다 Supabase `get_oripa_board` RPC를 조회해 잔여·총·판매·입금대기 구수를 다시 그립니다.
+  통신이 끊기면 직전 숫자를 그대로 두고 오른쪽 위 표시만 `연결 중` 으로 바뀝니다(값 유지).
+  품절이면 잔여가 빨갛게 바뀌고 `전 구수 매진` 띠가 표시됩니다.
+- 상품을 바꾸거나 가격·구수를 바꾸면 오버레이는 다음 조회에서 자동으로 따라갑니다(별도 수정 불필요).
+
 ## 배포 방법
 
 GitHub Pages는 이 저장소의 **`gh-pages` 브랜치**를 바라봅니다.
@@ -482,6 +498,16 @@ GitHub Pages는 이 저장소의 **`gh-pages` 브랜치**를 바라봅니다.
 ```bash
 git push origin main
 git push origin main:gh-pages
+```
+
+`gh-pages` 가 `non-fast-forward` 로 거절되면(그 브랜치에만 있는 커밋이 있을 때), `main` 을 `gh-pages` 에 합쳐서 올립니다.
+
+```bash
+git fetch origin gh-pages
+git checkout -B gh-pages-deploy origin/gh-pages
+git merge main -m "Merge branch 'main' into gh-pages"
+git push origin HEAD:gh-pages --no-verify
+git checkout main && git branch -D gh-pages-deploy
 ```
 
 푸시 후 1~2분 안에 사이트에 반영됩니다.
