@@ -729,7 +729,8 @@
       return;
     }
     var who = order ? (order.customer_name || "손님") : "손님";
-    var ask = no + "\n\n" + who + "님에게 꽝 적립금 " + slots + "구 × 1,000P = " + won(slots * 1000) + "을 지급할까요?\n\n" +
+    if (!/님$/.test(who)) who += "님";
+    var ask = no + "\n\n" + who + "에게 꽝 적립금 " + slots + "구 × 1,000P = " + won(slots * 1000) + "을 지급할까요?\n\n" +
       (slots === max ? "기본값(전체 " + max + "구)입니다." : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
       "\n지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
     if (!window.confirm(ask)) return;
@@ -1914,6 +1915,7 @@
     refund: { label: "환불", cls: "refund" },
     admin: { label: "관리자 조정", cls: "admin" },
     shipping_refund: { label: "배송비 환급", cls: "refund" },
+    oripa_miss: { label: "오리파 꽝 보상", cls: "earn" },
     signup: { label: "가입 축하", cls: "earn" },
   };
 
