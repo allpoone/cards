@@ -240,6 +240,7 @@
       out.description = row.description || "";
       out.earnPoints = row.earn_points !== false;
       out.totalSlots = row.total_slots || 0;
+      out.startNo = Math.max(1, Math.floor(Number(row.oripa_start_no) || 1));
       out.missRewardEnabled = row.oripa_miss_reward_enabled !== false;
       out.missRewardAmount = row.oripa_miss_reward_amount == null
         ? 1000
@@ -311,12 +312,17 @@
     /* 기존 화면 함수들이 쓰는 잔여 수량 필드도 같이 맞춰 줍니다. */
     if (out.type === "oripa") {
       out.remainingUnits = stock;
-      /* 번호판 총 구수(1~N)가 설정된 상품은 그 값을 총 구수로 씁니다.
+      /* 번호판 총 구수(시작~끝)가 설정된 상품은 그 값을 총 구수로 씁니다.
          (테스트 모드에서 방금 저장한 총 구수는 productState 쪽에 있음) */
       var slots = row
         ? (local.total_slots != null ? local.total_slots : (row.total_slots || 0))
         : Math.max(0, Math.floor(Number(local.total_slots) || 0));
       if (slots > 0) out.totalUnits = slots;
+      /* 시작 번호 — 번호판이 시작~시작+총구수-1 번으로 만들어집니다. */
+      var startNo = row
+        ? (local.start_no != null ? local.start_no : (row.oripa_start_no || 1))
+        : Math.max(1, Math.floor(Number(local.start_no) || 1));
+      out.startNo = Math.max(1, Math.floor(Number(startNo) || 1));
     } else {
       out.remaining = stock;
     }
@@ -1036,8 +1042,10 @@
       })(),
       /* 숨김(비공개) — is_hidden 칸이 없는 DB에서는 모두 공개로 봅니다. */
       is_hidden: r.is_hidden === true,
-      /* 오리파 총 구수(번호판 1~N) — total_slots 칸이 없는 DB에서는 0 */
+      /* 오리파 총 구수(번호판 시작~끝) — total_slots 칸이 없는 DB에서는 0 */
       total_slots: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+      /* 오리파 시작 번호 — 칸이 없는 DB에서는 1번부터 */
+      oripa_start_no: Math.max(1, Math.floor(Number(r.oripa_start_no) || 1)),
       /* 상품별 꽝 적립금 — 칸이 없는 DB에서는 기존과 같이 ON · 1,000P */
       oripa_miss_reward_enabled: r.oripa_miss_reward_enabled !== false,
       oripa_miss_reward_amount: r.oripa_miss_reward_amount == null
@@ -1082,6 +1090,7 @@
       }
       return attempt(0).then(function () { return fetchDescriptions(c); })
         .then(function () { return fetchMissSettings(c); })
+        .then(function () { return fetchStartNos(c); })
         .then(function () { return fetchBonusPrograms(c); });
     });
   }
@@ -1110,6 +1119,23 @@
         });
       })
       .catch(function () { missReady = false; });
+  }
+
+  /* 오리파 시작 번호(oripa_start_no) — 패치 전 DB에서는 조용히 건너뛰고 모두 1번부터로 봅니다. */
+  function fetchStartNos(c) {
+    return c.from("products").select("id, oripa_start_no")
+      .then(function (res) {
+        if (res.error || !Array.isArray(res.data)) return;
+        var map = {};
+        res.data.forEach(function (r) {
+          if (!r || !r.id) return;
+          map[String(r.id)] = Math.max(1, Math.floor(Number(r.oripa_start_no) || 1));
+        });
+        dbRows.forEach(function (row) {
+          if (map[row.id] != null) row.oripa_start_no = map[row.id];
+        });
+      })
+      .catch(function () { /* 시작 번호 칸이 없는 DB */ });
   }
 
   /* 상세 설명(글·사진 블록) 칸 — description 열이 없는 DB에서는 조용히 건너뜁니다. */
@@ -2071,6 +2097,9 @@
         is_hidden: hidden,
         oripa_miss_reward_enabled: missOn,
         oripa_miss_reward_amount: missAmt,
+        oripa_start_no: data.oripa_start_no === undefined
+          ? Math.max(1, Math.floor(Number(prev.oripa_start_no) || 1))
+          : Math.max(1, Math.floor(Number(data.oripa_start_no) || 1)),
         total_slots: prev.total_slots || 0,
         sort_order: prev.sort_order || (1000 + extraProducts.length * 10),
       };
@@ -2195,6 +2224,18 @@
       payload.p_oripa_miss_reward_amount = missAmt;
     }
 
+    /* 오리파 시작 번호 — 시작 번호를 보내면 그 값으로 번호판을 만들라는 뜻입니다.
+       (이 칸이 없는 예전 DB에서는 p_oripa_start_no 를 모를 수 있어 보내지 않습니다) */
+    if (data.oripa_start_no !== undefined) {
+      var startNo = Math.floor(Number(data.oripa_start_no) || 1);
+      if (!isFinite(startNo) || startNo < 1 || startNo > 99999) {
+        var badStart = new Error("시작 번호는 1 ~ 99,999 사이로 입력해 주세요.");
+        badStart.code = "BAD_INPUT";
+        return Promise.reject(badStart);
+      }
+      payload.p_oripa_start_no = startNo;
+    }
+
     function done(res) {
       var row = res || {};
       var pid = row.id || id;
@@ -2220,7 +2261,8 @@
       (!hasRate || payload.p_point_rate === (prev.point_rate == null ? null : Number(prev.point_rate))) &&
       (!hasHidden || payload.p_is_hidden === (prev.is_hidden === true)) &&
       (!hasMiss || payload.p_oripa_miss_reward_enabled === undefined || payload.p_oripa_miss_reward_enabled === (prev.oripa_miss_reward_enabled !== false)) &&
-      (!hasMiss || payload.p_oripa_miss_reward_amount === undefined || payload.p_oripa_miss_reward_amount === (prev.oripa_miss_reward_amount == null ? 1000 : Number(prev.oripa_miss_reward_amount)));
+      (!hasMiss || payload.p_oripa_miss_reward_amount === undefined || payload.p_oripa_miss_reward_amount === (prev.oripa_miss_reward_amount == null ? 1000 : Number(prev.oripa_miss_reward_amount))) &&
+      (payload.p_oripa_start_no === undefined || payload.p_oripa_start_no === (prev.oripa_start_no || 1));
 
     if (onlyBasic) {
       return rpc("admin_update_product", {
@@ -2511,7 +2553,7 @@
   }
 
   /* ============================================================
-     오리파 번호판 (1~N번) — 번호 조회 · 총 구수 동기화 · 라인업
+     오리파 번호판 (시작 번호~끝 번호) — 번호 조회 · 총 구수 동기화 · 라인업
      ------------------------------------------------------------
      · DB 모드: get_oripa_board / sync_oripa_tickets / admin_save_oripa_lineup RPC
      · 테스트 모드: 이 브라우저 주문 기록으로 번호 상태를 만듭니다.
@@ -2552,13 +2594,27 @@
     return (base && base.prizes) || [];
   }
 
+  function localSeatStart(id) {
+    var p = getProduct(id);
+    var local = productState[id] || {};
+    if (local.start_no != null) return Math.max(1, Math.floor(Number(local.start_no) || 1));
+    if (p && p.startNo) return Math.max(1, Math.floor(Number(p.startNo) || 1));
+    return 1;
+  }
+
   function localBoard(id) {
     var info = localSeatMarks(id);
+    var start = localSeatStart(id);
     var seats = [];
-    for (var n = 1; n <= info.total; n++) seats.push({ n: n, s: info.marks[n] || "available" });
+    for (var i = 0; i < info.total; i++) {
+      var n = start + i;
+      seats.push({ n: n, s: info.marks[n] || "available" });
+    }
     return {
       product_id: id,
       total_slots: info.total,
+      start_no: start,
+      end_no: info.total > 0 ? start + info.total - 1 : 0,
       seats: seats,
       lineup: localLineup(id),
       ready: info.total > 0,
@@ -2577,6 +2633,8 @@
         return {
           product_id: pid,
           total_slots: Number(raw.total_slots) || 0,
+          start_no: Math.max(1, Math.floor(Number(raw.start_no) || 1)),
+          end_no: Math.max(0, Math.floor(Number(raw.end_no) || 0)),
           seats: (raw.seats || []).map(function (x) {
             return { n: Number(x.n), s: String(x.s || "available") };
           }),
@@ -2605,36 +2663,51 @@
     return e;
   }
 
-  /* 사장님: 총 구수 저장 → 1~N번 번호 생성·동기화 (이미 팔린·입금대기 번호는 유지) */
-  function syncOripaSeats(id, total) {
+  /* 사장님: 총 구수·시작 번호 저장 → 시작~끝 번호 생성·동기화 (이미 팔린·입금대기 번호는 유지) */
+  function syncOripaSeats(id, total, startNo) {
     var pid = String(id || "");
     var want = clampInt(total, 0, 500);
+    var start = Math.max(1, Math.floor(Number(startNo) || 1));
+    var end = want > 0 ? start + want - 1 : 0;
 
     if (mode !== "db") {
       var info = localSeatMarks(pid);
       var taken = Object.keys(info.marks).length;
       var st = productState[pid] || {};
-      var next = { stock: Math.max(0, want - taken), total_slots: want };
+      var next = { stock: Math.max(0, want - taken), total_slots: want, start_no: start };
       if (st.status) next.status = st.status;
       if (st.deleted) next.deleted = st.deleted;
       productState[pid] = next;
-      /* 상품 저장(localSaveProduct)이 줄을 다시 만들 때도 총 구수가 남도록 */
-      if (extraById[pid]) extraById[pid].total_slots = want;
+      /* 상품 저장(localSaveProduct)이 줄을 다시 만들 때도 총 구수·시작 번호가 남도록 */
+      if (extraById[pid]) {
+        extraById[pid].total_slots = want;
+        extraById[pid].oripa_start_no = start;
+      }
       saveProductState();
       emit("products");
-      return Promise.resolve({ total_slots: want, available: next.stock, seats: want });
+      return Promise.resolve({ total_slots: want, start_no: start, end_no: end, available: next.stock, seats: end });
     }
 
-    return rpc("sync_oripa_tickets", { p_product_id: pid, p_total_slots: want })
-      .then(function (data) {
-        var raw = Array.isArray(data) ? data[0] : data;
-        return fetchDbProducts().then(function () {
-          emit("products");
-          return raw || { total_slots: want };
-        });
-      })
+    function done(data) {
+      var raw = Array.isArray(data) ? data[0] : data;
+      return fetchDbProducts().then(function () {
+        emit("products");
+        return raw || { total_slots: want, start_no: start, end_no: end };
+      });
+    }
+
+    return rpc("sync_oripa_tickets", { p_product_id: pid, p_total_slots: want, p_start_no: start })
+      .then(done)
       .catch(function (err) {
-        if (rpcMissing(err)) throw seatPatchNeeded();
+        if (rpcMissing(err)) {
+          /* 시작 번호 칸이 아직 없는 DB — 예전 2칸 함수로 1번부터 만듭니다. */
+          return rpc("sync_oripa_tickets", { p_product_id: pid, p_total_slots: want })
+            .then(done)
+            .catch(function (err2) {
+              if (rpcMissing(err2)) throw seatPatchNeeded();
+              throw err2;
+            });
+        }
         throw err;
       });
   }
