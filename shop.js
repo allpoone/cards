@@ -430,18 +430,13 @@
         ? '<div class="cart-sum cart-sum--ship">' +
           "<span>배송비</span>" +
           shipCellMarkup(quote, fee) + "</div>" +
-          (quote.pending
-            ? ""
-            : '<div class="cart-sum cart-sum--total"><span>결제 예정</span><strong>' + won(total + fee) + "</strong></div>")
+          '<div class="cart-sum cart-sum--total"><span>결제 예정</span><strong>' + won(total + fee) + "</strong></div>"
         : "") +
       (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1
         ? '<p class="cart-ship-note">' + won(Math.max(0, quote.threshold - quote.shipBase)) + " 더 담으면 무료배송이에요 · 합배송 합계가 " + won(quote.threshold) + "을 넘으면 낸 배송비는 적립금으로 돌려드려요.</p>"
         : quote && quote.ready && quote.bundle
           ? '<p class="cart-ship-note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
           : "") +
-      (quote && quote.ready && quote.missOripa
-        ? '<p class="cart-ship-note">🃏 오리파 꽝 보상은 주문서에서 꼭 골라야 해요 — AR 카드(실물 배송) 또는 꽝 적립금(배송비 0원).</p>'
-        : "") +
       '<p class="cart-note">' + (store() && store().cardPayEnabled && store().cardPayEnabled()
         ? "계좌이체 또는 카드결제 · 입금·결제 확인 후 순차 발송됩니다.<br />계좌이체 주문은 <b>10분 내</b> 미입금 시 자동 취소됩니다."
         : "계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.") + "</p>" +
@@ -657,24 +652,10 @@
     );
   }
 
-  /* ── 오리파 꽝 상품 보상 (AR 카드 / 상품별 꽝 적립금) ──────
-     꽝 적립금이 켜진 오리파가 담긴 주문서에서만 보입니다. 고르는 즉시 배송비·결제 금액이 바뀝니다. */
-  function linesHaveOripa(lines) {
-    return (lines || []).some(function (l) { return l && l.product && l.product.type === "oripa"; });
-  }
-
-  /* 꽝 적립금이 켜진 오리파가 담겼는지 (상품별 ON/OFF) */
-  function linesHaveMissReward(lines) {
-    var s = store();
-    if (s && s.oripaMissQuote) return s.oripaMissQuote(lines).qty > 0;
-    return linesHaveOripa(lines);
-  }
-
-  function missQuoteOf(lines) {
-    var s = store();
-    if (!s || !s.oripaMissQuote) return { qty: 0, min: 0, max: 0, totalMax: 0 };
-    return s.oripaMissQuote(lines);
-  }
+  /* ── 오리파 꽝 보상 표시 ──────────────────────────────
+     2026-12-04: 손님 주문서의 '오리파 꽝 상품 선택(AR 카드 / 꽝 적립금)'을 없앴습니다.
+     꽝 보상은 사장님이 주문관리에서 [적립금 지급]으로 직접 처리하므로,
+     손님에게는 고르는 칸 없이 지급 예정 금액만 보여 줍니다. */
 
   /* 구당 금액 표시 — 1,000P / 1,000~2,000P */
   function missUnitLabel(info) {
@@ -703,79 +684,6 @@
     if (!info.qty) return "";
     var f = function (n) { return (Number(n) || 0).toLocaleString("ko-KR"); };
     return " (" + f(info.qty) + "구 × " + missUnitLabel(info) + " · 최대 " + f(info.totalMax) + "P)";
-  }
-
-  function oripaRewardHint(cur, unit) {
-    unit = unit || "1,000P";
-    if (cur === "points_1000") return "적립금은 입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 지급됩니다. (1구당 " + unit + ")";
-    if (cur === "ar_card") return "AR 카드는 입금 확인 후 다른 상품과 함께 순차 발송됩니다.";
-    return "아직 아무것도 고르지 않았습니다. AR 카드 또는 적립금 중 하나를 골라야 주문할 수 있어요.";
-  }
-
-  function oripaRewardSectionMarkup(lines) {
-    if (!linesHaveMissReward(lines)) return "";
-    var s = store();
-    var cur = s && s.oripaReward ? String(s.oripaReward() || "") : "";
-    var unit = missUnitLabel(missQuoteOf(lines)) || "1,000P";
-    var ar = cur === "ar_card";
-    var pt = cur === "points_1000";
-    var pending = !ar && !pt;
-    function opt(value, on, title, sub) {
-      return '<label class="co-oripa__opt' + (on ? " is-on" : "") + '">' +
-        '<input type="radio" name="oripaReward" value="' + value + '"' + (on ? " checked" : "") + " />" +
-        '<span class="co-oripa__body"><b>' + title + "</b><small>" + sub + "</small></span>" +
-        "</label>";
-    }
-    return '<div class="co-oripa' + (pending ? " is-pending" : "") + '" id="coOripa">' +
-      '<div class="co-oripa__head">' +
-      '<span class="co-oripa__label">오리파 꽝 상품 선택</span>' +
-      '<span class="co-oripa__req">필수 선택</span>' +
-      (pending ? '<span class="co-oripa__state">아직 선택 안 함</span>' : "") +
-      "</div>" +
-      '<p class="co-oripa__lead">꽝이 나온 구수를 어떻게 받을지 골라 주세요. 고른 대로 배송비와 결제 금액이 바뀝니다.</p>' +
-      opt("ar_card", ar,
-        "🃏 AR 카드 1장 받기 <em>(실물 배송)</em>",
-        "일본판 AR 카드 1장을 보내드립니다 · 상품 합계 10만원 미만은 배송비 4,000원 (10만원 이상 무료)") +
-      opt("points_1000", pt,
-        "💰 적립금으로 받기 <em>(1구당 " + unit + ")</em>",
-        "AR 카드 대신 꽝 구수 × " + unit + " 적립 · 배송비 0원" +
-        "<br />방송 개봉에서 당첨된 힛 카드는 실물로 보내드립니다.") +
-      '<p class="co-oripa__hint" id="coOripaHint">' + esc(oripaRewardHint(cur, unit)) + "</p>" +
-      '<p class="co-oripa__err" id="coOripaErr" hidden>오리파 꽝 보상을 선택해 주세요. (AR 카드 또는 적립금)</p>' +
-      "</div>";
-  }
-
-  /* 꽝 적립금이 켜진 오리파가 담겼는데 보상을 고르지 않았는지 */
-  function oripaRewardPending() {
-    var s = store();
-    if (!s) return false;
-    var lines = s.checkoutLines ? s.checkoutLines() : s.cart();
-    if (!linesHaveMissReward(lines)) return false;
-    var pick = s.oripaReward ? String(s.oripaReward() || "") : "";
-    return pick !== "ar_card" && pick !== "points_1000";
-  }
-
-  /* 선택 영역을 빨간 표시하고 화면 가운데로 옮기며 첫 보기 버튼에 포커스 */
-  function flagOripaReward() {
-    var box = $("coOripa");
-    var err = $("coOripaErr");
-    if (err) err.hidden = false;
-    if (box) {
-      box.classList.add("is-invalid");
-      try { box.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { /* 무시 */ }
-      var prev = box.querySelector("input[name='oripaReward']");
-      if (prev) {
-        setTimeout(function () { try { prev.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }, 120);
-      }
-    }
-    toast("오리파 꽝 보상을 선택해 주세요 (AR 카드 또는 적립금).", "warn");
-  }
-
-  function clearOripaRewardError() {
-    var box = $("coOripa");
-    var err = $("coOripaErr");
-    if (box) box.classList.remove("is-invalid");
-    if (err) err.hidden = true;
   }
 
   /* 쿠폰함을 서버에서 받아 옵니다 (주문 금액 기준으로 쓸 수 있는지까지). */
@@ -860,7 +768,6 @@
     var fee = quote && quote.ready ? Number(quote.fee) || 0 : 0;
     var use = st ? Number(checkoutUsePoints) || 0 : 0;
     var disc = couponDiscount(subtotal);
-    var pending = !!(quote && quote.pending);
     var rows = [
       '<div class="co-summary__row"><span>상품 합계</span><b>' + won(subtotal) + "</b></div>",
     ];
@@ -868,15 +775,13 @@
       rows.push(
         '<div class="co-summary__row co-summary__row--ship"><span>배송비</span>' + shipCellMarkup(quote, fee) + "</div>"
       );
-      if (pending) {
-        rows.push('<p class="co-summary__note">오리파 꽝 보상을 선택하면 배송비가 정해집니다 — AR 카드 4,000원(10만원 이상 무료) 또는 적립금 0원.</p>');
-      } else if (quote.bundle) {
+      if (quote.bundle) {
         rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
       } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1) {
         rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.shipBase)) +
-          " 더 담으면 무료배송이에요." + (quote.arCard ? " (AR 카드를 함께 보내드려 오리파 금액도 합산돼요.)" : "") + "</p>");
+          " 더 담으면 무료배송이에요.</p>");
       } else if (quote.reason === "oripa") {
-        rows.push('<p class="co-summary__note">오리파는 보내드릴 물건이 없어 배송비가 없습니다. (AR 카드를 고르면 배송비가 붙어요)</p>');
+        rows.push('<p class="co-summary__note">오리파는 보내드릴 물건이 없어 배송비가 없습니다.</p>');
       } else if (quote.reason === "threshold") {
         rows.push('<p class="co-summary__note">' + (quote.arCard ? "상품 합계" : "일반 상품") + " " + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
       }
@@ -887,7 +792,7 @@
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--use"><span>적립금 사용</span><b id="coUsed">- ' + won(use) + "</b></div>");
     }
-    rows.push('<div class="co-summary__total"><span>' + (pending ? "결제 금액 (배송비 제외)" : "결제 금액") + '</span><strong id="coFinal">' +
+    rows.push('<div class="co-summary__total"><span>결제 금액</span><strong id="coFinal">' +
       won(Math.max(0, subtotal - disc + fee - use)) + "</strong></div>");
     if (st) {
       rows.push('<div class="co-summary__row co-summary__row--earn"><span>결제완료 시 적립' + earnRateTag() + '</span><b id="coEarn">' +
@@ -920,7 +825,6 @@
     return (
       '<div id="coSummaryItems">' + summaryItemsMarkup(lines) + "</div>" +
       pointsSectionMarkup(st) +
-      oripaRewardSectionMarkup(lines) +
       '<div id="coCouponSlot"></div>' +
       settleMarkup(subtotal, quote, st, lines)
     );
@@ -1105,14 +1009,12 @@
     if ($("coPayLineAmt")) $("coPayLineAmt").textContent = won(finalPay);
     var note = $("coPayLineNote");
     if (note) {
-      var pendingReward = !!(st.quote && st.quote.pending);
       var parts = ["상품 " + won(st.total)];
       if (st.fee) parts.push("배송비 " + won(st.fee));
-      if (pendingReward) parts.push("배송비는 꽝 보상 선택 후 확정");
       if (disc > 0) parts.push("쿠폰 -" + won(disc));
       if (use > 0) parts.push("적립금 -" + won(use));
       note.textContent = parts.join(" · ");
-      note.hidden = !(st.fee || use > 0 || disc > 0 || pendingReward);
+      note.hidden = !(st.fee || use > 0 || disc > 0);
     }
   }
 
@@ -1198,10 +1100,8 @@
       return;
     }
 
-    /* 오리파 꽝 보상은 주문서를 열 때마다 '미선택'으로 시작합니다.
-       (손님이 반드시 AR 카드·적립금 중 하나를 골라야 배송비·금액이 정해집니다) */
-    if (s.setOripaReward) s.setOripaReward("");
-
+    /* 오리파 꽝 보상은 손님이 고르지 않습니다 — 사장님이 주문관리에서 [적립금 지급]으로 처리합니다.
+       (store 가 기본값 'points_1000'을 서버에 넘겨 배송비는 기존 일반 상품 기준으로 계산됩니다) */
     var total = s.checkoutTotal ? s.checkoutTotal() : s.cartTotal();
     var quote = s.shippingQuote ? s.shippingQuote(lines) : null;
     var payTotal = total + (quote ? Number(quote.fee) || 0 : 0);
@@ -1366,25 +1266,6 @@
     $("checkoutForm").addEventListener("change", function (e) {
       var t = e.target;
       if (!t) return;
-      /* 오리파 꽝 보상 — 고른 즉시 배송비·결제 금액을 다시 그립니다. */
-      if (t.name === "oripaReward") {
-        var s2 = store();
-        var pick = t.value === "points_1000" ? "points_1000" : "ar_card";
-        if (s2 && s2.setOripaReward) s2.setOripaReward(pick);
-        var box = $("coOripa");
-        if (box) {
-          box.classList.remove("is-pending");
-          var cards = box.querySelectorAll(".co-oripa__opt");
-          for (var c = 0; c < cards.length; c++) {
-            var radio = cards[c].querySelector("input[name='oripaReward']");
-            cards[c].classList.toggle("is-on", !!(radio && radio.checked));
-          }
-        }
-        if ($("coOripaHint")) $("coOripaHint").textContent = oripaRewardHint(pick);
-        clearOripaRewardError();
-        repaintCheckout();
-        return;
-      }
       if (t.name !== "payMethod") return;
       checkoutPay = t.value === "card" ? "card" : "bank";
       var opts = $("checkoutForm").querySelectorAll(".pay-opt");
@@ -1556,7 +1437,7 @@
       memo: readCheckoutMemo(),
       usePoints: checkoutUsePoints || 0,
       couponId: checkoutCouponId || "",
-      oripaReward: s && s.oripaReward ? s.oripaReward() : "ar_card",
+      oripaReward: "points_1000",
     };
     var meta = currentUser() && s && s.userMeta ? s.userMeta() : {};
     if (meta && meta.name && meta.phone) {
@@ -1570,11 +1451,6 @@
   /* 1단계 → 2단계: 금액·수단 확인과 [환불 불가 동의] 체크를 확인하고 넘어갑니다.
      (나머지 입력 검사는 마지막 [결제하기]에서) */
   function goCheckoutStep2() {
-    /* 오리파 꽝 보상을 고르지 않았으면 주문을 막고 선택 영역으로 안내합니다. */
-    if (oripaRewardPending()) {
-      flagOripaReward();
-      return false;
-    }
     var agree = $("coRefundAgree");
     if (agree && !agree.checked) {
       setRefundAgreeError(true);
@@ -1664,13 +1540,6 @@
     }
 
     var form = readCheckoutForm();
-
-    /* 오리파 꽝 보상은 2단계에서도 다시 확인합니다 (보상 선택 없이는 주문 금지). */
-    if (oripaRewardPending()) {
-      setCheckoutStep(1);
-      flagOripaReward();
-      return;
-    }
 
     var bad = validate(form);
     var errBox = $("checkoutError");
