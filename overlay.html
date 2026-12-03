@@ -147,41 +147,80 @@
   .live.stale i{background:var(--gold);box-shadow:0 0 8px var(--gold);}
   @keyframes soft{0%,100%{opacity:1;}50%{opacity:.35;}}
 
+  /* 상단 좌: 상품 정보 / 우: ALL PO ONE 브랜딩 — 좁으면 두 줄, 넓으면 한 줄로 자연스럽게 */
+  .p-head{
+    display:flex;align-items:center;gap:1.4vw;
+  }
+  .p-info{flex:1 1 auto;min-width:0;}
   .headline{
-    display:flex;align-items:baseline;flex-wrap:wrap;gap:.6vw 1.5vw;
-    line-height:1.05;
-  }
-  .headline .brand{
-    margin-left:auto;flex:none;
-    display:inline-flex;align-items:center;gap:.9vw;
-    align-self:center;
-  }
-  .headline .brand img{
-    height:3.1vh;width:auto;display:block;
-    filter:drop-shadow(0 2px 6px rgba(0,0,0,.55));
-  }
-  .headline .brand .brand-name{
-    font-size:2.05vh;font-weight:900;letter-spacing:.03em;
-    color:#fff8e6;white-space:nowrap;
-    text-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 16px rgba(255,214,140,.4);
+    display:flex;align-items:baseline;flex-wrap:wrap;
+    gap:0 1.2vw;
+    line-height:1.03;
   }
   .headline .unit{
     font-size:3.1vh;font-weight:900;letter-spacing:-0.03em;
     color:var(--gold-2);
     text-shadow:0 0 22px rgba(245,196,81,.28), 0 3px 0 rgba(0,0,0,.35);
   }
-  .headline .sep{color:rgba(245,196,81,.55);font-size:2.8vh;font-weight:700;}
   .headline .name{
-    font-size:2.75vh;font-weight:800;color:#fff;
+    font-size:2.85vh;font-weight:800;color:#fff;
     text-shadow:0 2px 12px rgba(0,0,0,.45);
+    white-space:nowrap;
+  }
+  /* 한 줄로 들어가는 넓은 화면에서만 구분점 표시(좁은 화면은 두 줄로 나뉘어 불필요) */
+  @media (min-width:600px){
+    .headline .name::before{
+      content:"·";font-weight:700;color:rgba(245,196,81,.62);
+      margin-right:.9vw;
+    }
   }
   .headline .name b{color:#fff;}
 
+  /* 상단 우측 — 로고 크게 + ALL / PO / ONE 3줄 스택으로 두 줄 높이를 꽉 채움 */
+  .brand-big{
+    flex:none;align-self:stretch;
+    display:flex;align-items:center;gap:1.1vw;
+    padding-left:1.4vw;
+    border-left:1px solid rgba(245,196,81,.22);
+  }
+  .brand-big img{
+    height:6.8vh;width:auto;display:block;
+    border-radius:13px;
+    background:#0a0b0f;
+    box-shadow:0 0 0 1px rgba(245,196,81,.34), 0 6px 16px -6px rgba(0,0,0,.9), 0 0 18px -4px rgba(245,196,81,.4);
+  }
+  .brand-big .bm{
+    display:flex;flex-direction:column;justify-content:space-between;
+    height:6.8vh;
+    font-size:2.3vh;font-weight:900;line-height:1;
+    letter-spacing:.03em;
+  }
+  .brand-big .bm i{display:block;font-style:normal;line-height:.94;}
+  .brand-big .bm .b-all{
+    background:linear-gradient(180deg,#fff6d8 0%,#f7c955 46%,#bb8620 100%);
+    -webkit-background-clip:text;background-clip:text;
+    color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(0,0,0,.55));
+  }
+  .brand-big .bm .b-po{
+    background:linear-gradient(180deg,#ffffff 0%,#e4eaf6 48%,#9fabbf 100%);
+    -webkit-background-clip:text;background-clip:text;
+    color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(0,0,0,.55));
+  }
+  .brand-big .bm .b-one{
+    background:linear-gradient(180deg,#ffe9a8 0%,#f5c451 44%,#a9761b 100%);
+    -webkit-background-clip:text;background-clip:text;
+    color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 8px rgba(245,196,81,.45)) drop-shadow(0 1px 0 rgba(0,0,0,.55));
+  }
+
   .subline{
     margin-top:.45vh;
-    font-size:1.65vh;font-weight:700;color:var(--muted);
+    font-size:1.62vh;font-weight:700;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:clip;
     font-variant-numeric:tabular-nums;
-    display:flex;align-items:center;flex-wrap:wrap;gap:.4vw 1vw;
+    display:flex;align-items:center;flex-wrap:nowrap;gap:.4vw 1vw;
   }
   .subline .num{color:#fff;}
   .subline .hit{color:var(--cyan);}
@@ -525,20 +564,24 @@
       </section>
 
       <section class="panel" id="panel" aria-live="polite">
-        <div class="headline">
-          <span class="unit" id="unitPrice">1구 2만원</span>
-          <span class="sep">·</span>
-          <span class="name" id="productName">200구 오리파</span>
-          <span class="brand">
-            <img src="logo-160.png" alt="ALL PO ONE" />
-            <span class="brand-name">ALL PO ONE</span>
-          </span>
-        </div>
+        <div class="p-head">
+          <div class="p-info">
+            <div class="headline">
+              <span class="unit" id="unitPrice">1구 2만원</span>
+              <span class="name" id="productName">200구 오리파</span>
+            </div>
 
-        <div class="subline">
-          <span>남은 구수 <b class="num" id="remainTxt">200</b>구 / 총 <b class="num" id="totalTxt">200</b>구</span>
-          <span>·</span>
-          <span class="hit">힛 <b class="num" id="hitTxt">14</b>개</span>
+            <div class="subline">
+              <span>남은 구수 <b class="num" id="remainTxt">200</b>구</span>
+              <span>·</span>
+              <span class="hit">힛 <b class="num" id="hitTxt">14</b>개</span>
+            </div>
+          </div>
+
+          <div class="brand-big" aria-hidden="true">
+            <img src="logo-160.png" alt="" />
+            <span class="bm"><i class="b-all">ALL</i><i class="b-po">PO</i><i class="b-one">ONE</i></span>
+          </div>
         </div>
 
         <div class="counters">
@@ -614,7 +657,6 @@
     unitPrice: document.getElementById("unitPrice"),
     productName: document.getElementById("productName"),
     remainTxt: document.getElementById("remainTxt"),
-    totalTxt: document.getElementById("totalTxt"),
     hitTxt: document.getElementById("hitTxt"),
     remainNum: document.getElementById("remainNum"),
     totalNum: document.getElementById("totalNum"),
@@ -888,7 +930,6 @@
     if (total > 0) el.productName.textContent = total + "구 오리파";
 
     setText(el.remainTxt, remain);
-    setText(el.totalTxt, total);
     var c1 = setText(el.remainNum, remain);
     setText(el.totalNum, total);
 
