@@ -606,7 +606,8 @@
   /* ── 쿠폰 ──────────────────────────────────────────────
      DB(my_coupons)가 내려준 '사용 가능한 쿠폰'만 그립니다.
      · 빨간 알림등 — 쿠폰을 1장이라도 들고 있으면 한눈에 보이게
-     · 6만원 미만이면 1만원 쿠폰은 고를 수 없게 두고 얼마 더 담아야 하는지 안내 */
+     · 최소 주문 금액(첫 주문 쿠폰은 기본 상품 합계 10만원) 미만이면 고를 수 없게 두고
+       얼마 더 담아야 하는지 안내 (기준은 서버가 내려주는 min_subtotal) */
   function couponDiscount(subtotal) {
     var sub = Math.max(0, Number(subtotal) || 0);
     if (!checkoutCouponId) return 0;
@@ -2574,38 +2575,47 @@
       });
   }
 
-  /* ── 첫 주문 쿠폰 안내 ────────────────────────────────
+  /* ── 회원가입 혜택 안내 ──────────────────────────────
      제목 바로 아래 · [로그인 | 회원가입] 토글 위에 골드 박스로 넣습니다.
-     가입 즉시 적립금은 없고(2026-12-02), 대신 가입하면 첫주문 1만원 쿠폰 1장이 들어옵니다.
-     (6만원 이상 1만원 할인 · 첫 주문에 못 쓰면 다음 주문 5천원 할인)
-     금액·기준은 DB 설정(shop_public_settings.coupon_*)을 따릅니다. */
-  var SIGNUP_BONUS = 0;
+     가입 즉시 적립금(기본 5,000P) + 첫 주문 1만원 할인 쿠폰(기본 상품 합계 10만원 이상) 안내.
+     첫 주문 쿠폰에 못 쓰면 다음 주문 5천원 쿠폰을 준다는 정책도 함께 알립니다.
+     금액·기준은 DB 설정(shop_public_settings.signup_bonus · coupon_*)을 따릅니다. */
+  var SIGNUP_BONUS = 5000;
 
   function signupBonusPoints() {
     var s = store();
-    if (s && s.signupBonusPoints) {
+    /* 설정이 왔으면 DB 값(signup_bonus)을 그대로 따릅니다 — 0이면 안내도 0. */
+    if (s && s.settingsReady && s.settingsReady() && s.signupBonusPoints) {
       var v = Number(s.signupBonusPoints());
-      if (isFinite(v) && v > 0) return v;
+      if (isFinite(v) && v >= 0) return v;
     }
     return SIGNUP_BONUS;
   }
 
   function signupBonusMarkup() {
     var s = store();
-    /* 설정이 아직 안 왔으면 기본값(첫 주문 쿠폰 있음)으로 안내하고,
-       설정이 왔으면 DB 스위치(coupon_enabled)를 그대로 따릅니다. */
+    /* 설정이 아직 안 왔으면 기본값(5,000P + 첫 주문 1만원 쿠폰)으로 안내하고,
+       설정이 왔으면 DB 스위치(coupon_enabled)·금액을 그대로 따릅니다. */
     var loaded = !!(s && s.settingsReady && s.settingsReady());
+    var bonus = signupBonusPoints();
     var enabled = loaded ? !!(s && s.couponEnabled && s.couponEnabled()) : true;
-    if (!enabled) return "";
-    var disc = s && s.couponDiscount ? Number(s.couponDiscount()) || 0 : 10000;
-    var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) || 0 : 60000;
-    var next = s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000;
-    if (!(disc > 0)) return "";
+    var disc = enabled ? (s && s.couponDiscount ? Number(s.couponDiscount()) || 0 : 10000) : 0;
+    var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) : 100000;
+    var next = enabled ? (s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000) : 0;
+    if (!(bonus > 0) && !(disc > 0)) return "";
     var num = function (n) { return Number(n).toLocaleString("ko-KR"); };
-    return '<p class="auth__bonus">🎟️ 회원가입하면 <b>최소 5천원 · 최대 1만원 할인!</b><br />' +
-      '<span>' + (min > 0 ? num(min) + "원 이상 " + num(disc) + "원 할인 쿠폰" : num(disc) + "원 할인 쿠폰") +
-      (next > 0 ? "이 바로 들어오고, 첫 주문에 못 쓰면 다음 주문 " + num(next) + "원 할인 쿠폰을 드려요." : "이 들어옵니다.") +
-      "</span></p>";
+    var head = bonus > 0
+      ? "🎁 회원가입 즉시 <b>" + num(bonus) + "P 지급!</b>"
+      : "🎁 회원가입하면 <b>" + num(disc) + "원 할인!</b>";
+    var lines = [];
+    if (bonus > 0) lines.push("가입하자마자 " + num(bonus) + "P 적립금이 바로 들어옵니다.");
+    if (disc > 0) {
+      lines.push((min > 0 ? "첫 주문 상품 합계 " + num(min) + "원 이상이면 " : "첫 주문에 ")
+        + num(disc) + "원 할인 쿠폰을 쓸 수 있어요."
+        + (next > 0 ? " 첫 주문에 못 쓰면 다음 주문 " + num(next) + "원 할인 쿠폰을 드려요." : ""));
+    }
+    return '<p class="auth__bonus">' + head + "<br />" +
+      "<span>" + lines.join(" ") + "</span></p>";
   }
 
   function authPaneMarkup() {
