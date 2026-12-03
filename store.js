@@ -207,6 +207,13 @@
     return !!(f && f[feature]);
   }
 
+  /* 상품별 꽝 적립금(ON/OFF · 구당 금액) 칸이 DB에 있는지.
+     패치(supabase-patch-oripa-miss-per-product.sql) 전 DB에서는 false → 지금처럼 1,000P 고정. */
+  var missReady = false;
+  function missRewardReady() {
+    return mode !== "db" ? true : !!missReady;
+  }
+
   /* 상품 한 건의 원본(카드 디자인 + DB 최신값) */
   function descriptor(id) {
     var base = findBase(id);
@@ -233,6 +240,10 @@
       out.description = row.description || "";
       out.earnPoints = row.earn_points !== false;
       out.totalSlots = row.total_slots || 0;
+      out.missRewardEnabled = row.oripa_miss_reward_enabled !== false;
+      out.missRewardAmount = row.oripa_miss_reward_amount == null
+        ? 1000
+        : Math.max(0, Math.floor(Number(row.oripa_miss_reward_amount) || 0));
       /* 오리파 선착순 보너스(첫 9구 구당 3,000P) — 프로그램이 걸린 상품만 값이 있습니다. */
       if (row.bonus) out.bonus = row.bonus;
       if (row.lineup && row.lineup.length) out.lineup = row.lineup;
@@ -282,6 +293,14 @@
     out.earnPoints = row
       ? row.earn_points !== false
       : (local.earn_points === undefined ? (d.earnPoints !== false) : local.earn_points !== false);
+    /* 상품별 꽝 적립금 (오리파 전용) — 테스트 모드에서는 로컬 저장값을 따릅니다. */
+    out.missRewardEnabled = row
+      ? row.oripa_miss_reward_enabled !== false
+      : (local.oripa_miss_reward_enabled === undefined ? (d.missRewardEnabled !== false) : local.oripa_miss_reward_enabled !== false);
+    var missAmt = row
+      ? row.oripa_miss_reward_amount
+      : (local.oripa_miss_reward_amount === undefined ? d.missRewardAmount : local.oripa_miss_reward_amount);
+    out.missRewardAmount = missAmt == null ? 1000 : Math.max(0, Math.floor(Number(missAmt) || 0));
     /* 상품별 적립률(%) — DB 값이 없으면 null(상점 기본 적립률) */
     var pr = row ? row.point_rate : (local.point_rate === undefined ? d.pointRate : local.point_rate);
     out.pointRate = (pr == null || pr === "" || !isFinite(Number(pr))) ? null : Number(pr);
@@ -292,8 +311,11 @@
     /* 기존 화면 함수들이 쓰는 잔여 수량 필드도 같이 맞춰 줍니다. */
     if (out.type === "oripa") {
       out.remainingUnits = stock;
-      /* 번호판 총 구수(1~N)가 설정된 상품은 그 값을 총 구수로 씁니다. */
-      var slots = row ? (row.total_slots || 0) : Math.max(0, Math.floor(Number(local.total_slots) || 0));
+      /* 번호판 총 구수(1~N)가 설정된 상품은 그 값을 총 구수로 씁니다.
+         (테스트 모드에서 방금 저장한 총 구수는 productState 쪽에 있음) */
+      var slots = row
+        ? (local.total_slots != null ? local.total_slots : (row.total_slots || 0))
+        : Math.max(0, Math.floor(Number(local.total_slots) || 0));
       if (slots > 0) out.totalUnits = slots;
     } else {
       out.remaining = stock;
@@ -811,6 +833,7 @@
     var orderNo = newOrderNo(taken);
 
     var items = lines.map(function (l) {
+      var missOn = l.product && l.product.type === "oripa" && l.product.missRewardEnabled !== false;
       return {
         product_id: l.id,
         product_name: l.product.name,
@@ -821,9 +844,25 @@
         seats: l.seats || null,
         seat_numbers: l.seats || null,
         line_total: l.lineTotal,
+        oripa_miss_reward_enabled: missOn,
+        oripa_miss_reward_amount: missOn ? Math.max(0, Math.floor(Number(l.product.missRewardAmount) || 0)) : 0,
       };
     });
     var total = items.reduce(function (n, x) { return n + x.line_total; }, 0);
+
+    var oriQty = 0, oriAmt = 0, missQty = 0;
+    items.forEach(function (it) {
+      if (it.product_type !== "oripa") return;
+      oriQty += it.qty;
+      oriAmt += it.line_total;
+      if (it.oripa_miss_reward_amount > 0) missQty += it.qty;
+    });
+    var rewardPick = String(form.oripaReward || oripaRewardChoice || "");
+    if (missQty > 0 && rewardPick !== "ar_card" && rewardPick !== "points_1000") {
+      var pickErr = new Error("오리파 꽝 보상을 선택해 주세요. (AR 카드 1장 또는 꽝 적립금)");
+      pickErr.code = "ORIPA_REWARD";
+      throw pickErr;
+    }
 
     /* 재고 차감 + 0 이 되면 자동 품절 */
     items.forEach(function (it) {
@@ -857,6 +896,12 @@
       address_detail: form.address_detail || "",
       memo: form.memo || "",
       items: items,
+      oripa_qty: oriQty,
+      oripa_amount: oriAmt,
+      oripa_miss_reward: missQty > 0 ? rewardPick : "",
+      miss_points: 0,
+      miss_points_awarded: false,
+      miss_points_awarded_at: null,
     };
     orders.unshift(order);
     saveOrders(orders);
@@ -997,6 +1042,11 @@
       is_hidden: r.is_hidden === true,
       /* 오리파 총 구수(번호판 1~N) — total_slots 칸이 없는 DB에서는 0 */
       total_slots: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+      /* 상품별 꽝 적립금 — 칸이 없는 DB에서는 기존과 같이 ON · 1,000P */
+      oripa_miss_reward_enabled: r.oripa_miss_reward_enabled !== false,
+      oripa_miss_reward_amount: r.oripa_miss_reward_amount == null
+        ? 1000
+        : Math.max(0, Math.floor(Number(r.oripa_miss_reward_amount) || 0)),
       /* 사장님이 저장한 당첨 라인업 (oripa_lineup 표) */
       lineup: Array.isArray(r.oripa_lineup) ? r.oripa_lineup : [],
     };
@@ -1035,8 +1085,35 @@
         });
       }
       return attempt(0).then(function () { return fetchDescriptions(c); })
+        .then(function () { return fetchMissSettings(c); })
         .then(function () { return fetchBonusPrograms(c); });
     });
+  }
+
+  /* 상품별 꽝 적립금(ON/OFF · 구당 금액) — 패치 전 DB에서는 조용히 건너뜁니다.
+     읽지 못하면 모든 상품을 예전처럼 ON · 1,000P 로 봅니다. */
+  function fetchMissSettings(c) {
+    return c.from("products").select("id, oripa_miss_reward_enabled, oripa_miss_reward_amount")
+      .then(function (res) {
+        if (res.error || !Array.isArray(res.data)) { missReady = false; return; }
+        missReady = true;
+        var map = {};
+        res.data.forEach(function (r) {
+          if (!r || !r.id) return;
+          map[String(r.id)] = {
+            enabled: r.oripa_miss_reward_enabled !== false,
+            amount: r.oripa_miss_reward_amount == null
+              ? 1000
+              : Math.max(0, Math.floor(Number(r.oripa_miss_reward_amount) || 0))
+          };
+        });
+        dbRows.forEach(function (row) {
+          var m = map[row.id];
+          row.oripa_miss_reward_enabled = m ? m.enabled : true;
+          row.oripa_miss_reward_amount = m ? m.amount : 1000;
+        });
+      })
+      .catch(function () { missReady = false; });
   }
 
   /* 상세 설명(글·사진 블록) 칸 — description 열이 없는 DB에서는 조용히 건너뜁니다. */
@@ -1265,8 +1342,77 @@
   /* 오리파가 담겼는데 아직 보상을 고르지 않은 상태 */
   function oripaRewardPending(lines) {
     var list = lines || checkoutLines();
-    var has = (list || []).some(function (l) { return l && l.product && l.product.type === "oripa"; });
-    return has && oripaRewardChoice !== "ar_card" && oripaRewardChoice !== "points_1000";
+    return oripaMissQuote(list).qty > 0 &&
+      oripaRewardChoice !== "ar_card" && oripaRewardChoice !== "points_1000";
+  }
+
+  /* 꽝 적립금이 켜진 오리파인지 (상품별 ON/OFF · 구당 금액) */
+  function missRewardOf(p) {
+    return !!p && p.type === "oripa" && p.missRewardEnabled !== false && Number(p.missRewardAmount) > 0;
+  }
+
+  /* 장바구니·주문서 줄에서 꽝 보상 대상 구수와 구당 금액 범위 */
+  function oripaMissQuote(lines) {
+    var list = lines || checkoutLines();
+    var qty = 0, min = null, max = 0, totalMax = 0;
+    (list || []).forEach(function (l) {
+      var p = l && l.product;
+      if (!missRewardOf(p)) return;
+      var q = Math.max(0, Math.floor(Number(l.qty) || 0));
+      var amt = Math.max(0, Math.floor(Number(p.missRewardAmount) || 0));
+      qty += q;
+      totalMax += q * amt;
+      min = (min == null) ? amt : Math.min(min, amt);
+      max = Math.max(max, amt);
+    });
+    return { qty: qty, min: min == null ? 0 : min, max: max, totalMax: totalMax };
+  }
+
+  /* 주문 1건의 꽝 적립금 정보 — 주문 줄에 snapshot 된 값을 씁니다.
+     (예전 주문처럼 snapshot 이 없으면 지금처럼 1,000P 고정으로 봅니다) */
+  function orderMissInfo(order) {
+    var o = order || {};
+    var lines = [];
+    (o.items || []).forEach(function (it) {
+      if (!it) return;
+      if (it.product_type && it.product_type !== "oripa") return;
+      var amt = Number(it.oripa_miss_reward_amount);
+      if (!(amt > 0)) return;
+      var q = Math.max(0, Math.floor(Number(it.qty) || 0));
+      if (q <= 0) return;
+      lines.push({ qty: q, amount: Math.floor(amt) });
+    });
+    if (!lines.length && o.oripa_miss_reward === "points_1000" && (Number(o.oripa_qty) || 0) > 0) {
+      lines.push({ qty: Math.floor(Number(o.oripa_qty)) || 0, amount: 1000 });
+    }
+    var qty = 0, min = null, max = 0, totalMax = 0;
+    lines.forEach(function (l) {
+      qty += l.qty; totalMax += l.qty * l.amount;
+      min = (min == null) ? l.amount : Math.min(min, l.amount);
+      max = Math.max(max, l.amount);
+    });
+    return {
+      lines: lines,
+      qty: qty,
+      min: min == null ? 0 : min,
+      max: max,
+      totalMax: totalMax,
+      uniform: min != null && min === max,
+    };
+  }
+
+  /* 꽝 보상 금액 계산 — 주문 줄 순서대로 구수를 채워 각 줄 구당 금액으로 계산 (서버와 같은 규칙) */
+  function missPointsFor(order, slots) {
+    var info = orderMissInfo(order);
+    var left = Math.min(Math.max(0, Math.floor(Number(slots) || 0)), info.qty);
+    var amount = 0;
+    info.lines.forEach(function (l) {
+      if (left <= 0) return;
+      var take = Math.min(left, l.qty);
+      amount += take * l.amount;
+      left -= take;
+    });
+    return amount;
   }
 
   function shippingReady() {
@@ -1304,9 +1450,10 @@
     /* 오리파 꽝 보상에 따라 배송비 기준이 달라집니다.
        · 미선택        : 배송비를 정할 수 없어 '선택 시 자동 계산' (금액은 상품 합계만)
        · AR 카드       : AR 카드도 보내야 하므로 오리파 금액까지 합산
-       · 1,000P        : 오리파는 보낼 물건이 없어 일반 상품 금액만으로 계산 */
-    var rewardPending = hasOripa && oripaRewardChoice !== "ar_card" && oripaRewardChoice !== "points_1000";
-    var arCard = hasOripa && oripaRewardChoice === "ar_card";
+       · 적립금/보상 없음 : 오리파는 보낼 물건이 없어 일반 상품 금액만으로 계산 */
+    var missQty = oripaMissQuote(list).qty;
+    var rewardPending = missQty > 0 && oripaRewardChoice !== "ar_card" && oripaRewardChoice !== "points_1000";
+    var arCard = missQty > 0 && oripaRewardChoice === "ar_card";
     var shipBase = arCard ? subtotal : regular;
     var shipAble = hasRegular || arCard;
 
@@ -1319,6 +1466,7 @@
       oripa: oripa,
       hasRegular: hasRegular,
       hasOripa: hasOripa,
+      missOripa: missQty > 0,
       arCard: arCard,
       pending: rewardPending,
       shipBase: shipBase,
@@ -1454,6 +1602,11 @@
         qty: Number(it.qty) || 0,
         line_total: Number(it.line_total) || (Number(it.unit_price) || 0) * (Number(it.qty) || 0),
         seat_numbers: Array.isArray(it.seat_numbers) && it.seat_numbers.length ? it.seat_numbers.map(Number) : null,
+        product_type: it.product_type ? String(it.product_type) : "",
+        oripa_miss_reward_enabled: it.oripa_miss_reward_enabled !== false,
+        oripa_miss_reward_amount: it.oripa_miss_reward_amount == null
+          ? null
+          : Math.max(0, Math.floor(Number(it.oripa_miss_reward_amount) || 0)),
       };
     });
     return {
@@ -1566,17 +1719,18 @@
       return rpc("place_order", args).then(done);
     }
 
-    /* 오리파가 담긴 주문은 꽝 보상(AR 카드 / 1,000P)을 서버에 알려 배송비를 정확히 계산합니다. */
-    var hasOripaLine = lines.some(function (l) { return l && l.product && l.product.type === "oripa"; });
+    /* 꽝 적립금이 켜진 오리파가 담긴 주문은 꽝 보상(AR 카드 / 적립금)을 서버에 알려 배송비를 정확히 계산합니다.
+       꽝 적립금이 꺼진(OFF) 오리파는 보상 선택 없이 주문합니다. */
+    var missQty = oripaMissQuote(lines).qty;
 
     /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
     var args = { p_customer: payload, p_items: items, p_use_points: usePoints, p_payment_method: payMethod };
     if (couponId) args.p_coupon_id = couponId;
-    if (hasOripaLine) {
+    if (missQty > 0) {
       var rewardPick = String(form.oripaReward || oripaRewardChoice || "");
       /* 꽝 보상을 고르지 않으면 주문하지 않습니다 (서버 place_order 도 같은 검사를 합니다). */
       if (rewardPick !== "ar_card" && rewardPick !== "points_1000") {
-        var pickErr = new Error("오리파 꽝 보상을 선택해 주세요. (AR 카드 1장 또는 적립금 1구당 1,000P)");
+        var pickErr = new Error("오리파 꽝 보상을 선택해 주세요. (AR 카드 1장 또는 꽝 적립금)");
         pickErr.code = "ORIPA_REWARD";
         return Promise.reject(pickErr);
       }
@@ -1885,6 +2039,14 @@
       ? (prev.point_rate == null ? null : Number(prev.point_rate))
       : (data.point_rate == null || data.point_rate === "" ? null : Number(data.point_rate));
     if (pointRate != null && !isFinite(pointRate)) pointRate = null;
+    var missOn = data.oripa_miss_reward_enabled === undefined
+      ? (prev.oripa_miss_reward_enabled !== false)
+      : !!data.oripa_miss_reward_enabled;
+    var missAmt = data.oripa_miss_reward_amount === undefined
+      ? (prev.oripa_miss_reward_amount == null ? 1000 : Number(prev.oripa_miss_reward_amount))
+      : Number(data.oripa_miss_reward_amount);
+    if (!isFinite(missAmt) || missAmt < 0) missAmt = 0;
+    missAmt = Math.min(1000000, Math.floor(missAmt));
     var status = statusFromStock(stock, prev.status || (base && base.status) || "available");
 
     if (!name) {
@@ -1895,7 +2057,8 @@
 
     if (base && !prev.id) {
       /* cards.js 상품: 로컬 수정값만 덮어쓰기 */
-      productState[id] = { name: name, price: price, stock: stock, status: status, earn_points: earnPoints, point_rate: pointRate, is_hidden: hidden };
+      productState[id] = { name: name, price: price, stock: stock, status: status, earn_points: earnPoints, point_rate: pointRate, is_hidden: hidden,
+        oripa_miss_reward_enabled: missOn, oripa_miss_reward_amount: missAmt };
     } else {
       var row = {
         id: id,
@@ -1914,6 +2077,9 @@
         earn_points: earnPoints,
         point_rate: pointRate,
         is_hidden: hidden,
+        oripa_miss_reward_enabled: missOn,
+        oripa_miss_reward_amount: missAmt,
+        total_slots: prev.total_slots || 0,
         sort_order: prev.sort_order || (1000 + extraProducts.length * 10),
       };
       var found = false;
@@ -2022,6 +2188,21 @@
         : !!data.is_hidden;
     }
 
+    /* 오리파 꽝 적립금 칸이 실제로 있는 DB에서만 보냅니다(패치 전이면 예전처럼 저장). */
+    var hasMiss = missRewardReady();
+    if (hasMiss && data.oripa_miss_reward_enabled !== undefined) {
+      payload.p_oripa_miss_reward_enabled = !!data.oripa_miss_reward_enabled;
+    }
+    if (hasMiss && data.oripa_miss_reward_amount !== undefined) {
+      var missAmt = Math.floor(Number(data.oripa_miss_reward_amount) || 0);
+      if (missAmt < 0 || missAmt > 1000000) {
+        var badMiss = new Error("구당 꽝 적립금은 0 ~ 1,000,000P 사이로 입력해 주세요.");
+        badMiss.code = "BAD_INPUT";
+        return Promise.reject(badMiss);
+      }
+      payload.p_oripa_miss_reward_amount = missAmt;
+    }
+
     function done(res) {
       var row = res || {};
       var pid = row.id || id;
@@ -2045,7 +2226,9 @@
       payload.p_subtitle === prev.subtitle && payload.p_image_url === prev.image_url &&
       (!hasEarn || payload.p_earn_points === (prev.earn_points !== false)) &&
       (!hasRate || payload.p_point_rate === (prev.point_rate == null ? null : Number(prev.point_rate))) &&
-      (!hasHidden || payload.p_is_hidden === (prev.is_hidden === true));
+      (!hasHidden || payload.p_is_hidden === (prev.is_hidden === true)) &&
+      (!hasMiss || payload.p_oripa_miss_reward_enabled === undefined || payload.p_oripa_miss_reward_enabled === (prev.oripa_miss_reward_enabled !== false)) &&
+      (!hasMiss || payload.p_oripa_miss_reward_amount === undefined || payload.p_oripa_miss_reward_amount === (prev.oripa_miss_reward_amount == null ? 1000 : Number(prev.oripa_miss_reward_amount)));
 
     if (onlyBasic) {
       return rpc("admin_update_product", {
@@ -2418,6 +2601,8 @@
       if (st.status) next.status = st.status;
       if (st.deleted) next.deleted = st.deleted;
       productState[pid] = next;
+      /* 상품 저장(localSaveProduct)이 줄을 다시 만들 때도 총 구수가 남도록 */
+      if (extraById[pid]) extraById[pid].total_slots = want;
       saveProductState();
       emit("products");
       return Promise.resolve({ total_slots: want, available: next.stock, seats: want });
@@ -3724,10 +3909,52 @@
       });
   }
 
-  /* 사장님: 오리파 꽝 보상 적립금 지급 (1구당 1,000P · 주문당 한 번) */
+  /* 사장님: 오리파 꽝 보상 적립금 지급 (주문당 한 번 · 상품별 구당 금액)
+     DB 모드=서버 RPC, 테스트 모드=이 브라우저의 주문에 같은 규칙으로 계산해 저장 */
   function awardOripaMissPoints(orderNo, slots) {
-    if (mode !== "db") return Promise.reject(demoAuthError());
     var n = slots == null ? null : Math.max(0, Math.trunc(Number(slots) || 0));
+    if (mode !== "db") {
+      if (!demoUnlocked()) return Promise.reject(demoAuthError());
+      var list = readOrders();
+      var target = null;
+      list.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+      if (!target) return Promise.reject(new Error("주문을 찾을 수 없습니다: " + orderNo));
+      if (target.oripa_miss_reward !== "points_1000") {
+        return Promise.reject(new Error("적립금 보상(꽝 적립금)을 고른 주문이 아닙니다."));
+      }
+      if (["paid", "opened", "preparing", "shipped"].indexOf(target.status) < 0) {
+        return Promise.reject(new Error("입금완료된 주문만 꽝 적립금을 지급할 수 있습니다."));
+      }
+      if (target.miss_points_awarded) {
+        return Promise.reject(new Error("이미 꽝 적립금을 지급한 주문입니다."));
+      }
+      var info = orderMissInfo(target);
+      if (info.qty <= 0) {
+        return Promise.reject(new Error("이 주문의 오리파 상품은 꽝 적립금이 꺼져 있습니다. [개봉완료]만 처리해 주세요."));
+      }
+      var max = Number(target.oripa_qty) || 0;
+      var use = n == null ? max : n;
+      if (use < 0 || use > max) {
+        return Promise.reject(new Error("꽝 구수는 0~" + max + "구 사이로 넣어 주세요."));
+      }
+      var amount = missPointsFor(target, use);
+      var now = new Date().toISOString();
+      target.miss_points = amount;
+      target.miss_points_awarded = true;
+      target.miss_points_awarded_at = now;
+      if (target.status === "paid") target.status = "opened";
+      target.oripa_opened = true;
+      target.oripa_opened_at = target.oripa_opened_at || now;
+      target.updated_at = now;
+      saveOrders(list);
+      emit("orders");
+      return Promise.resolve({
+        order_no: target.order_no,
+        slots: Math.min(use, info.qty),
+        amount: amount,
+        balance: 0,
+      });
+    }
     return rpc("admin_award_oripa_miss_points", {
       p_order_no: String(orderNo || "").trim(),
       p_slots: n,
@@ -4141,6 +4368,13 @@
     getOripaBoard: getOripaBoard,
     syncOripaSeats: syncOripaSeats,
     saveOripaLineup: saveOripaLineup,
+
+    /* 오리파 꽝 보상 — 상품별 꽝 적립금 ON/OFF · 구당 금액 */
+    missRewardReady: missRewardReady,
+    missRewardOf: missRewardOf,
+    oripaMissQuote: oripaMissQuote,
+    orderMissInfo: orderMissInfo,
+    missPointsFor: missPointsFor,
 
     placeOrder: placeOrder,
     payappPay: payappPay,

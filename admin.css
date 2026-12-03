@@ -747,6 +747,25 @@
   align-items: end;
   margin-bottom: 8px;
 }
+/* 오리파 상품별 꽝 적립금 (ON/OFF · 구당 금액) */
+.oripa-miss {
+  margin: 0 0 10px;
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(143, 247, 204, 0.28);
+  background: rgba(143, 247, 204, 0.05);
+}
+.oripa-miss__title {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  color: #8ff7cc;
+}
+.oripa-miss__title em { font-style: normal; font-weight: 700; color: var(--text-faint); }
+.oripa-miss__amount { margin-top: 6px; }
+.oripa-miss__amount[hidden] { display: none; }
+.aorder__miss-preview { font-weight: 800; color: #8ff7cc; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .oripa-box__row { grid-template-columns: 160px 1fr; }
 }

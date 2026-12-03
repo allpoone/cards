@@ -286,13 +286,59 @@
       });
   }
 
+  // 상품별 꽝 적립금 ON/OFF · 구당 금액 (오리파 상품 등록·수정 때만 보입니다)
+  function missRewardMarkup(on, amount, ready) {
+    var dis = ready ? "" : " disabled";
+    return (
+      '<div class="oripa-miss" data-miss-box>' +
+      '<p class="oripa-miss__title">꽝 적립금 <em>(꽝 보상)</em></p>' +
+      '<div class="pf__check">' +
+      '<label class="pf__earn"><input type="checkbox" data-field="oripa_miss_reward_enabled" data-miss-toggle ' +
+      (on ? "checked " : "") + dis + " />" +
+      " <span>꽝이 나온 구수만큼 적립금을 지급합니다</span></label>" +
+      "</div>" +
+      '<label class="pf oripa-miss__amount" data-miss-amount' + (on ? "" : " hidden") + '>' +
+      '<span>구당 꽝 적립금(P)</span>' +
+      '<input type="number" inputmode="numeric" min="0" max="1000000" step="100" data-field="oripa_miss_reward_amount" value="' +
+      (amount > 0 ? amount : 1000) + '"' + dis + " />" +
+      "</label>" +
+      '<p class="pf__note" data-miss-off-note' + (on ? " hidden" : "") + '>꽝 적립금 없이 [개봉완료]만 처리됩니다. 손님은 꽝 보상을 고르지 않아도 됩니다.</p>' +
+      (ready
+        ? '<p class="pf__note">켜면 손님 주문서에 AR 카드 또는 꽝 적립금 선택이 나오고, 사장님 주문관리에 [적립금 지급]이 생깁니다.</p>'
+        : '<p class="pf__note">상품별 꽝 적립금은 SQL 패치(supabase-patch-oripa-miss-per-product.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
+      "</div>"
+    );
+  }
+
+  // 체크박스를 켜고 끄면 금액 칸·안내 문구가 따라 바뀝니다.
+  function syncMissToggle(input) {
+    if (!input) return;
+    var box = input.closest("[data-miss-box]");
+    if (!box) return;
+    var on = !!input.checked;
+    var amount = box.querySelector("[data-miss-amount]");
+    var note = box.querySelector("[data-miss-off-note]");
+    if (amount) amount.hidden = !on;
+    if (note) note.hidden = on;
+  }
+
   /* 오리파 총 구수 · 번호판 현황 */
   function oripaBoxMarkup(p) {
     var total = Number(p.totalSlots) || 0;
     var show = p.type === "oripa";
+    var missOn = p.missRewardEnabled !== false;
+    var missAmt = Number(p.missRewardAmount);
+    if (!isFinite(missAmt) || missAmt < 0) missAmt = 1000;
+    var missReady = (function () {
+      var s = window.APOStore;
+      if (!s) return false;
+      if (s.isDemo && s.isDemo()) return true;
+      return !!(s.missRewardReady && s.missRewardReady());
+    })();
     return (
       '<div class="pf pf--wide oripa-box" data-oripa-box' + (show ? "" : " hidden") + '>' +
       '<p class="oripa-box__title">오리파 번호판</p>' +
+      missRewardMarkup(missOn, missAmt, missReady) +
       '<div class="oripa-box__row">' +
       '<label class="pf"><span>총 구수 (1~N번)</span>' +
       '<input type="number" inputmode="numeric" min="1" max="500" data-field="total_slots" value="' +
@@ -683,6 +729,9 @@
       : '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>';
     var prepBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>';
     var shipBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>';
+    var openBtn = '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="opened" data-no="' + no + '">개봉완료</button>';
+    /* 오리파 주문 중 꽝 적립금(보상 선택)이 없는 주문 — [개봉완료]만 누르면 적립금 없이 넘어갑니다. */
+    var oripaNoReward = isOripa && !o.oripa_miss_reward;
 
     if (o.status === "pending_payment") {
       if (card) {
@@ -693,15 +742,16 @@
         '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="paid" data-no="' + no + '">입금확인 완료</button>'
       );
     }
-    /* 입금완료: 오리파는 [적립금 지급](꽝 보상 칸)과 [발송준비중]으로 나뉜다. */
+    /* 입금완료: 오리파는 [적립금 지급](꽝 보상 칸)과 [발송준비중]으로 나뉘다.
+       꽝 적립금이 꺼진(또는 보상 없는) 오리파는 [개봉완료]만 누르면 됩니다. */
     if (o.status === "paid") {
-      if (isOripa) return cancelBtn + prepBtn;
+      if (isOripa) return cancelBtn + (oripaNoReward ? openBtn : "") + prepBtn;
       return cancelBtn + shipBtn;
     }
     /* 개봉완료: 적립금 지급까지 끝난 오리파 주문. 실물 힛카드가 있으면 발송준비중으로 넘긴다. */
     if (o.status === "opened") {
       return (
-        '<span class="aorder__done">개봉·보상 완료</span>' +
+        '<span class="aorder__done">개봉 완료</span>' +
         '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>'
       );
     }
@@ -730,9 +780,32 @@
     );
   }
 
-  /* ── 오리파 꽝 보상 (AR 카드 / 1구당 1,000P) ─────────────
-     고객이 고른 보상을 카드에 선명하게 보여 주고, 적립금 보상은 지급 버튼을 둡니다. */
-  var REWARD_LABEL = { ar_card: "🃏 AR 카드 받기", points_1000: "💰 꽝 1,000P 받기" };
+  /* ── 오리파 꽝 보상 (AR 카드 / 상품별 꽝 적립금) ─────────
+     고객이 고른 보상을 카드에 선명하게 보여 주고, 적립금 보상은 지급 버튼을 둡니다.
+     금액은 1,000P 고정이 아니라 주문한 상품의 구당 꽝 적립금 × 구수입니다. */
+  var REWARD_LABEL = { ar_card: "🃏 AR 카드 받기", points_1000: "💰 꽝 적립금 받기" };
+
+  function missInfoOf(o) {
+    var s = window.APOStore;
+    if (s && s.orderMissInfo) return s.orderMissInfo(o);
+    if (o.oripa_miss_reward === "points_1000" && (Number(o.oripa_qty) || 0) > 0) {
+      return { lines: [{ qty: Number(o.oripa_qty), amount: 1000 }], qty: Number(o.oripa_qty), min: 1000, max: 1000, totalMax: Number(o.oripa_qty) * 1000, uniform: true };
+    }
+    return { lines: [], qty: 0, min: 0, max: 0, totalMax: 0, uniform: true };
+  }
+
+  function missUnitText(info) {
+    if (!info || info.qty <= 0) return "";
+    var f = function (n) { return (Number(n) || 0).toLocaleString("ko-KR"); };
+    if (info.uniform || info.min === info.max) return f(info.min) + "P";
+    return f(info.min) + "~" + f(info.max) + "P";
+  }
+
+  function missPointsFor(o, slots) {
+    var s = window.APOStore;
+    if (s && s.missPointsFor) return s.missPointsFor(o, slots);
+    return Math.max(0, Math.floor(Number(slots) || 0)) * 1000;
+  }
 
   /* ── 이름표(별칭) 보조: 힛 개수는 발송으로 넘긴 오리파 주문에만 표시 ── */
   function hitBadge(o) {
@@ -746,23 +819,29 @@
     var r = o.oripa_miss_reward;
     if (!r || !REWARD_LABEL[r]) return "";
     var qty = Number(o.oripa_qty) || 0;
+    var info = missInfoOf(o);
+    var unit = r === "points_1000" ? missUnitText(info) : "";
     return '<p class="aorder__oripa" data-reward="' + esc(r) + '">' + REWARD_LABEL[r] +
+      (unit ? " <b>구당 " + unit + "</b>" : "") +
       (qty ? " <em>오리파 " + qty + "구</em>" : "") + "</p>";
   }
 
   function missPayoutMarkup(o) {
     if (o.oripa_miss_reward !== "points_1000") return "";
+    var info = missInfoOf(o);
+    if (info.qty <= 0) return "";
     if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
-    var qty = Number(o.oripa_qty) || 0;
     if (o.miss_points_awarded) {
       return '<div class="aorder__miss aorder__miss--done">' +
         "<b>꽝 적립금 지급완료</b> " + pts(Number(o.miss_points) || 0) +
         "<span>" + esc(o.miss_points_awarded_at ? stamp(o.miss_points_awarded_at) : "") + "</span></div>";
     }
+    var unit = missUnitText(info);
     return '<div class="aorder__miss">' +
       '<span class="aorder__miss-label">꽝 적립금</span>' +
-      '<input type="number" inputmode="numeric" min="0" max="' + qty + '" value="' + qty + '" data-miss-slots aria-label="꽝 구수" />' +
-      '<span>구 × 1,000P</span>' +
+      '<input type="number" inputmode="numeric" min="0" max="' + info.qty + '" value="' + info.qty + '" data-miss-slots aria-label="꽝 구수" />' +
+      '<span>구 × ' + unit + '</span>' +
+      '<span class="aorder__miss-preview" data-miss-preview> = ' + pts(info.totalMax) + "</span>" +
       '<button class="btn btn--gold btn--xs" type="button" data-miss-award="' + esc(o.order_no) + '">적립금 지급</button>' +
       "</div>";
   }
@@ -779,15 +858,17 @@
     var input = card ? card.querySelector("[data-miss-slots]") : null;
     var order = null;
     orders.forEach(function (o) { if (o.order_no === no) order = o; });
-    var max = order ? Number(order.oripa_qty) || 0 : 0;
+    var info = order ? missInfoOf(order) : { qty: 0 };
+    var max = info.qty || 0;
     var slots = input ? Number(String(input.value).replace(/[^0-9]/g, "")) || 0 : max;
     if (slots < 0 || slots > max) {
       toast("꽝 구수는 0~" + max + "구 사이로 넣어 주세요.", "warn");
       return;
     }
+    var amount = order ? missPointsFor(order, slots) : slots * 1000;
     var who = order ? (order.customer_name || "손님") : "손님";
     if (!/님$/.test(who)) who += "님";
-    var ask = no + "\n\n" + who + "에게 꽝 적립금 " + slots + "구 × 1,000P = " + won(slots * 1000) + "을 지급할까요?\n\n" +
+    var ask = no + "\n\n" + who + "에게 꽝 적립금 " + slots + "구 × " + missUnitText(info) + " = " + won(amount) + "을 지급할까요?\n\n" +
       (slots === max ? "기본값(전체 " + max + "구)입니다." : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
       "\n지급하면 주문이 [개봉완료]로 바뀌어 라이브 오버레이 대기열에서 빠집니다. 지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
     if (!window.confirm(ask)) return;
@@ -1374,6 +1455,7 @@
 
     var ask = {
       paid: "입금이 확인되었습니까? 상태를 [입금완료]로 바꿉니다.",
+      opened: "이 주문을 [개봉완료]로 바꿀까요?\n\n꽝 적립금은 지급하지 않고 상태만 개봉완료로 넘깁니다. (상품에 꽝 적립금이 꺼져 있어 적립금이 들어가지 않습니다)",
       cancelled: "주문을 취소할까요?\n차감된 재고가 자동으로 복구되고, 0이었던 상품은 다시 판매 상태가 됩니다.",
     }[status];
     if (ask && !window.confirm(ask)) return;
@@ -1655,6 +1737,20 @@
       if (slotsEl) slotsEl.focus();
       return;
     }
+    if (isOripa) {
+      var missBox = host ? host.querySelector('[data-field="oripa_miss_reward_enabled"]') : null;
+      var missInput = host ? host.querySelector('[data-field="oripa_miss_reward_amount"]') : null;
+      var missOnVal = missBox ? !!missBox.checked : true;
+      var missAmtVal = missInput
+        ? Math.max(0, Math.min(1000000, Math.floor(Number(String(missInput.value).replace(/[^0-9]/g, "")) || 0)))
+        : 1000;
+      if (missOnVal && missAmtVal < 1) {
+        toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
+        return;
+      }
+      data.oripa_miss_reward_enabled = missOnVal;
+      data.oripa_miss_reward_amount = missAmtVal;
+    }
     data.description = serializeDescBlocks(host);
 
     setBusy($("npSave"), true, "저장 중…");
@@ -1719,6 +1815,16 @@
         var box = row.querySelector('[data-field="is_hidden"]');
         return box ? !!box.checked : false;
       })(),
+      oripa_miss_reward_enabled: (function () {
+        var box = row.querySelector('[data-field="oripa_miss_reward_enabled"]');
+        return box ? !!box.checked : true;
+      })(),
+      oripa_miss_reward_amount: (function () {
+        var input = row.querySelector('[data-field="oripa_miss_reward_amount"]');
+        if (!input) return 1000;
+        var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0);
+        return Math.max(0, Math.min(1000000, n));
+      })(),
     };
   }
 
@@ -1741,6 +1847,10 @@
       if (slotsEl) slotsEl.focus();
       return;
     }
+    if (isOripa && values.oripa_miss_reward_enabled && values.oripa_miss_reward_amount < 1) {
+      toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
+      return;
+    }
     var payload = {
       id: id,
       name: values.name,
@@ -1755,6 +1865,10 @@
       point_rate: values.point_rate,
       is_hidden: values.is_hidden,
     };
+    if (isOripa) {
+      payload.oripa_miss_reward_enabled = values.oripa_miss_reward_enabled;
+      payload.oripa_miss_reward_amount = values.oripa_miss_reward_amount;
+    }
     var desc = serializeDescBlocks(row);
     if (desc !== undefined) payload.description = desc;
 
@@ -3345,6 +3459,19 @@
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
     });
 
+    /* 꽝 구수 입력 → 지급 예정 적립금 미리보기 */
+    document.addEventListener("input", function (e) {
+      var input = e.target.closest("[data-miss-slots]");
+      if (!input) return;
+      var card = input.closest(".aorder");
+      var preview = card ? card.querySelector("[data-miss-preview]") : null;
+      if (!preview || !card) return;
+      var order = null;
+      orders.forEach(function (o) { if (o.order_no === card.getAttribute("data-no")) order = o; });
+      var slots = Number(String(input.value).replace(/[^0-9]/g, "")) || 0;
+      preview.textContent = " = " + pts(order ? missPointsFor(order, slots) : slots * 1000);
+    });
+
     /* 사진 선택(input type=file) — 목록이 다시 그려저도 듣도록 문서에 위임 */
     document.addEventListener("change", function (e) {
       var input = e.target.closest("[data-photo-input]");
@@ -3355,6 +3482,8 @@
 
     /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
     document.addEventListener("change", function (e) {
+      var missToggle = e.target.closest("[data-miss-toggle]");
+      if (missToggle) { syncMissToggle(missToggle); return; }
       var sel = e.target.closest('[data-field="type"], #npType');
       if (!sel) return;
       var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
