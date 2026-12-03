@@ -879,11 +879,11 @@
 
   /* ── 번호 선택 상태 ───────────────────────────────────── */
   var SEAT_PAGE_SIZE = 50;   /* 한 페이지에 보여줄 번호 개수 */
-  var seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
+  var seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
   var modalId = "";
 
   function resetSeat() {
-    seat = { id: "", total: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null };
+    seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null };
   }
 
   /* 장바구니에 담아둔 이 상품의 번호 (서버 상태와 별개로 이 브라우저의 장바구니 기준) */
@@ -939,7 +939,7 @@
 
   function seatCounts() {
     var avail = 0, held = 0, sold = 0;
-    for (var n = 1; n <= seat.total; n++) {
+    for (var n = seat.start; n <= seat.end; n++) {
       var s = seat.status[n] || "available";
       if (s === "held") held++;
       else if (s === "sold") sold++;
@@ -954,8 +954,8 @@
   }
 
   function seatPageRange(idx) {
-    var from = idx * SEAT_PAGE_SIZE + 1;
-    var to = Math.min(seat.total || 0, (idx + 1) * SEAT_PAGE_SIZE);
+    var from = (seat.start || 1) + idx * SEAT_PAGE_SIZE;
+    var to = Math.min(seat.end || 0, from + SEAT_PAGE_SIZE - 1);
     return { from: from, to: Math.max(from, to) };
   }
 
@@ -993,7 +993,7 @@
   /* 전체 선택 대상: 지금 고를 수 있는 모든 번호 (장바구니 번호 포함) */
   function seatAllTargets() {
     var out = [];
-    for (var n = 1; n <= seat.total; n++) {
+    for (var n = seat.start; n <= seat.end; n++) {
       if ((seat.status[n] || "available") !== "available") continue;
       out.push(n);
     }
@@ -1007,7 +1007,7 @@
     for (var k in seat.inCart) {
       if (!seat.inCart[k]) continue;
       var n = Math.floor(Number(k) || 0);
-      if (n <= 0 || n > seat.total) continue;
+      if (n <= 0 || n < seat.start || n > seat.end) continue;
       if ((seat.status[n] || "available") !== "available") continue;
       out.push(n);
     }
@@ -1145,7 +1145,9 @@
     var counts = seatCounts();
     var meta = document.querySelector("[data-seat-meta]");
     if (meta) {
-      meta.innerHTML = "총 <b>" + seat.total + "구</b> · 잔여 <b class=\"seat__meta-left\">" +
+      meta.innerHTML = "총 <b>" + seat.total + "구</b>" +
+        (seat.start > 1 ? " <span class=\"seat__meta-range\">(" + seat.start + "~" + seat.end + "번)</span>" : "") +
+        " · 잔여 <b class=\"seat__meta-left\">" +
         Math.max(0, counts.avail - picked.length) + "구</b>";
     }
 
@@ -1171,6 +1173,12 @@
     paintBonusBand((board && board.bonus) || p.bonus || null);
     var loading = document.querySelector("[data-seat-loading]");
     var total = Number(board && board.total_slots) || 0;
+    var start = Math.max(1, Math.floor(Number(board && board.start_no) || 1));
+    /* 서버 번호판의 첫 번호가 시작 번호와 다르면(예전 데이터) 실제 번호를 기준으로 */
+    if (board && Array.isArray(board.seats) && board.seats.length) {
+      var firstNo = Math.floor(Number(board.seats[0] && board.seats[0].n) || 0);
+      if (firstNo > 0) start = firstNo;
+    }
     var stepper = document.querySelector("#modalBody .detail__buy .qty");
     var buyBtn = document.querySelector("#modalBody [data-buy-now]");
 
@@ -1195,6 +1203,8 @@
     seat = {
       id: p.id,
       total: total,
+      start: start,
+      end: total > 0 ? start + total - 1 : 0,
       price: Number(p.price) || 0,
       status: {},
       picked: [],
@@ -1327,7 +1337,7 @@
     }
     if (!silent) Nav.show("product", p.id);
 
-    /* 오리파: 1~N번 번호 상태를 불러와 번호 선택판을 채웁니다. */
+    /* 오리파: 시작~끝 번호 상태를 불러와 번호 선택판을 채웁니다. */
     if (p.type === "oripa" && window.APOStore && APOStore.getOripaBoard) {
       APOStore.getOripaBoard(p.id).then(function (board) {
         if (modalId !== p.id || modal.hidden) return;

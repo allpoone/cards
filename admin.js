@@ -374,9 +374,32 @@
     }
   }
 
+  /* 오리파 시작 번호 입력칸 — 재고 바로 아래에 붙습니다. (새 상품 기본값 1) */
+  function startNoFieldMarkup(isNew, value, visible) {
+    var n = Math.max(1, Math.floor(Number(value) || 1));
+    return (
+      '<label class="pf" data-start-no-box' + (visible ? '' : ' hidden') + '>' +
+      '<span>시작 번호</span>' +
+      '<input type="number" inputmode="numeric" min="1" max="99999" step="1"' +
+      (isNew ? ' id="npStartNo"' : ' data-field="oripa_start_no"') +
+      ' value="' + n + '" />' +
+      '<span class="pf__note">번호판이 이 번호부터 시작합니다 (시작 15 · 재고 30 → 15~44번)</span>' +
+      '</label>'
+    );
+  }
+
+  /* 재고 · 시작 번호로 만든 번호판 범위 문구 — 예: "총 30구 (15~44번)" */
+  function seatRangeText(count, startNo) {
+    var n = Math.max(0, Math.floor(Number(count) || 0));
+    var s = Math.max(1, Math.floor(Number(startNo) || 1));
+    if (n <= 0) return "";
+    return "총 " + n + "구 (" + s + "~" + (s + n - 1) + "번)";
+  }
+
   /* 오리파 총 구수 · 번호판 현황 */
   function oripaBoxMarkup(p) {
     var total = Number(p.totalSlots) || 0;
+    var startNo = Math.max(1, Math.floor(Number(p.startNo) || 1));
     var show = p.type === "oripa";
     var missOn = p.missRewardEnabled !== false;
     var missAmt = Number(p.missRewardAmount);
@@ -392,14 +415,14 @@
       '<p class="oripa-box__title">오리파 번호판</p>' +
       missRewardMarkup(missOn, missAmt, missReady) +
       '<div class="oripa-box__row">' +
-      '<div class="pf"><span>총 구수 (1~N번)</span>' +
+      '<div class="pf"><span>번호판 범위</span>' +
       '<p class="oripa-miss__readonly" data-seat-total>' +
-      (total > 0 ? "총 " + total + "구 (1~" + total + "번)" : "새 상품은 재고 수만큼 1~N번이 만들어집니다") +
+      (total > 0 ? seatRangeText(total, startNo) : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다") +
       "</p></div>" +
       '<p class="oripa-box__status" data-seat-status>' +
       (total > 0
         ? "재고를 바꿔도 번호판 총 구수는 그대로예요. (총 구수를 늘이려면 상품을 새로 등록)"
-        : "새 오리파는 [재고] 수만큼 1~N번 번호판이 만들어집니다. (기존 번호는 유지)") +
+        : "새 오리파는 [재고] 수만큼 [시작 번호]부터 번호판이 만들어집니다. (기존 번호는 유지)") +
       "</p>" +
       "</div>" +
       '<div class="oripa-seats" data-seat-map hidden></div>' +
@@ -407,37 +430,51 @@
     );
   }
 
-  /* 번호판 현황(읽기 전용 그리드) */
+  /* 번호판 현황(읽기 전용 그리드) — 서버가 준 실제 번호(시작~끝)를 그대로 그립니다. */
   function loadSeatMap(scope, id) {
     var s = window.APOStore;
     if (!s || !s.getOripaBoard || !scope || !id) return;
     var statusEl = scope.querySelector("[data-seat-status]");
     var mapEl = scope.querySelector("[data-seat-map]");
+    var totalEl = scope.querySelector("[data-seat-total]");
     s.getOripaBoard(id).then(function (b) {
       if (!mapEl) return;
       if (!b || !b.ready) {
         mapEl.hidden = true;
-        if (statusEl) statusEl.textContent = "아직 번호판이 없습니다. [재고] 수만큼 저장하면 1~N번이 만들어집니다.";
+        if (statusEl) statusEl.textContent = "아직 번호판이 없습니다. [재고] 수만큼 저장하면 [시작 번호]부터 만들어집니다.";
         return;
       }
       var pick = {};
       var c = { available: 0, held: 0, sold: 0 };
+      var nums = [];
       (b.seats || []).forEach(function (x) {
-        pick[x.n] = x.s || "available";
+        var n = Math.floor(Number(x.n) || 0);
+        if (n <= 0) return;
+        pick[n] = x.s || "available";
+        nums.push(n);
         if (c[x.s] == null) c[x.s] = 0;
         c[x.s]++;
       });
+      nums.sort(function (a, b2) { return a - b2; });
+      var total = Number(b.total_slots) || nums.length || 0;
+      var startNo = nums.length ? nums[0] : Math.max(1, Math.floor(Number(b.start_no) || 1));
       var html = "";
-      var total = Number(b.total_slots) || 0;
-      for (var n = 1; n <= total; n++) {
-        html += '<span data-s="' + (pick[n] || "available") + '">' + n + "</span>";
+      if (nums.length) {
+        nums.forEach(function (n) {
+          html += '<span data-s="' + (pick[n] || "available") + '">' + n + "</span>";
+        });
+      } else {
+        for (var n2 = startNo; n2 < startNo + total; n2++) {
+          html += '<span data-s="available">' + n2 + "</span>";
+        }
       }
       mapEl.innerHTML = html || '<span class="oripa-seats__empty">번호판이 비어 있습니다.</span>';
       /* 51구 이상은 미리보기가 길어지지 않게 접어서(스크롤) 보여줍니다. */
       mapEl.classList.toggle("is-scroll", total > 50);
       mapEl.hidden = false;
+      if (totalEl) totalEl.textContent = seatRangeText(total, startNo);
       if (statusEl) {
-        statusEl.textContent = "총 " + total + "구 · 판매가능 " + (c.available || 0) +
+        statusEl.textContent = seatRangeText(total, startNo) + " · 판매가능 " + (c.available || 0) +
           " · 입금대기 " + (c.held || 0) + " · 팔린 번호 " + (c.sold || 0);
       }
     });
@@ -446,6 +483,8 @@
   function toggleOripaBox(scope, isOripa) {
     var box = scope ? scope.querySelector("[data-oripa-box]") : null;
     if (box) box.hidden = !isOripa;
+    var startBox = scope ? scope.querySelector("[data-start-no-box]") : null;
+    if (startBox) startBox.hidden = !isOripa;
   }
 
   /* ── 유틸 ─────────────────────────────────────────────── */
@@ -1601,6 +1640,7 @@
       '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-field="price" value="' + esc(commaNum(p.price)) + '" /></label>' +
       '<label class="pf"><span>재고</span>' +
       '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
+      startNoFieldMarkup(false, p.startNo, p.type === "oripa") +
       earnFieldMarkup('data-earn-toggle data-field="earn_points"', p.earnPoints !== false) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
@@ -1710,6 +1750,7 @@
       '<input type="text" id="npPrice" inputmode="numeric" autocomplete="off" data-comma value="" placeholder="금액" /></label>' +
       '<label class="pf"><span>재고 <em>*</em></span>' +
       '<input type="number" id="npStock" inputmode="numeric" min="0" max="99999" value="1" /></label>' +
+      startNoFieldMarkup(true, 1, false) +
       earnFieldMarkup('id="npEarn" data-earn-toggle', true) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" id="npSubtitle" maxlength="80" placeholder="예: SV8a / 슈링크 O" /></label>' +
@@ -1745,7 +1786,7 @@
     if (btn) btn.hidden = false;
   }
 
-  /* 새 상품 폼의 읽기 전용 총 구수 안내 — 재고 숫자를 그대로 따라갑니다. */
+  /* 새 상품 폼의 번호판 범위 안내 — 재고·시작 번호를 그대로 따라갑니다. */
   function paintNewProductSeatTotal() {
     var host = $("newProductForm");
     if (!host || host.hidden) return;
@@ -1753,12 +1794,34 @@
     if (!totalEl) return;
     var typeSel = $("npType");
     var stockEl = $("npStock");
+    var startEl = $("npStartNo");
     var n = Math.floor(Number(String(stockEl ? stockEl.value : "").replace(/[^0-9]/g, "")) || 0);
+    var startNo = Math.max(1, Math.floor(Number(String(startEl ? startEl.value : "").replace(/[^0-9]/g, "")) || 1));
     var isOripa = !typeSel || typeSel.value === "oripa";
     n = Math.min(n, 500);
     totalEl.textContent = (isOripa && n > 0)
-      ? "총 " + n + "구 (1~" + n + "번)"
-      : "새 상품은 재고 수만큼 1~N번이 만들어집니다";
+      ? seatRangeText(n, startNo)
+      : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다";
+  }
+
+  /* 상품 수정 폼의 번호판 범위 안내 — 총 구수는 저장된 값, 시작 번호는 입력칸을 따라갑니다. */
+  function paintRowSeatTotal(row) {
+    if (!row) return;
+    var totalEl = row.querySelector("[data-seat-total]");
+    if (!totalEl) return;
+    var s = window.APOStore;
+    var id = row.getAttribute("data-id");
+    var total = 0;
+    (s && s.allProducts ? s.allProducts() : (s ? s.products() : [])).forEach(function (p) {
+      if (p && p.id === id) total = Math.max(0, Math.floor(Number(p.totalSlots) || 0));
+    });
+    var startEl = row.querySelector('[data-field="oripa_start_no"]');
+    var startNo = Math.max(1, Math.floor(Number(String(startEl ? startEl.value : "").replace(/[^0-9]/g, "")) || 1));
+    if (total > 0) {
+      totalEl.textContent = seatRangeText(total, startNo);
+    } else {
+      totalEl.textContent = "새 상품은 재고 수만큼 시작 번호부터 만들어집니다";
+    }
   }
 
   function saveNewProduct() {
@@ -1794,12 +1857,23 @@
     }
 
     var isOripa = type === "oripa";
-    /* 총 구수 입력칸은 없어졌습니다 — 오리파는 재고(stock)가 곰 1~N번 번호판 총 구수가 됩니다. */
+    /* 오리파는 재고(stock)가 번호판 총 구수가 되고, [시작 번호]부터 번호가 만들어집니다. */
     var slots = isOripa ? Math.floor(Number(data.stock) || 0) : 0;
     if (isOripa && (slots < 1 || slots > 500)) {
       toast("오리파는 재고를 1 ~ 500 사이로 입력해 주세요. (재고 = 번호판 총 구수)", "warn");
       if ($("npStock")) $("npStock").focus();
       return;
+    }
+    var startNo = 1;
+    if (isOripa) {
+      var startEl = $("npStartNo");
+      startNo = Math.max(1, Math.floor(Number(String(startEl ? startEl.value : "1").replace(/[^0-9]/g, "")) || 1));
+      if (startNo > 99999) {
+        toast("시작 번호는 1 ~ 99,999 사이로 입력해 주세요.", "warn");
+        if (startEl) startEl.focus();
+        return;
+      }
+      data.oripa_start_no = startNo;
     }
     if (isOripa) {
       var missBox = host ? host.querySelector('[data-field="oripa_miss_reward_enabled"]') : null;
@@ -1820,9 +1894,9 @@
     setBusy($("npSave"), true, "저장 중…");
     s.saveProduct(data)
       .then(function (p) {
-        /* 오리파: 새 상품 생성 후에도 총 구수(1~N번 번호판)를 반드시 동기화합니다. */
+        /* 오리파: 새 상품 생성 후에도 시작 번호~번호판을 반드시 동기화합니다. */
         if (isOripa && slots > 0 && p && p.id) {
-          return s.syncOripaSeats(p.id, slots).then(function () { return p; });
+          return s.syncOripaSeats(p.id, slots, startNo).then(function () { return p; });
         }
         return p;
       })
@@ -1832,7 +1906,7 @@
         renderProducts();
         toast(
           (p ? p.name : "상품") + "을(를) 추가했습니다. " +
-            (isOripa && slots > 0 ? "번호판 1~" + slots + "번이 준비되었습니다. " : "") +
+            (isOripa && slots > 0 ? "번호판 " + startNo + "~" + (startNo + slots - 1) + "번이 준비되었습니다. " : "") +
             (data.is_hidden ? "숨김 상태라 손님 화면에는 보이지 않습니다." : "손님 사이트에 바로 보입니다."),
           "ok"
         );
@@ -1887,6 +1961,12 @@
         var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0);
         return Math.max(0, Math.min(1000000, n));
       })(),
+      oripa_start_no: (function () {
+        var input = row.querySelector('[data-field="oripa_start_no"]');
+        if (!input) return 1;
+        var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 1);
+        return Math.max(1, Math.min(99999, n));
+      })(),
     };
   }
 
@@ -1931,6 +2011,7 @@
     if (isOripa) {
       payload.oripa_miss_reward_enabled = values.oripa_miss_reward_enabled;
       payload.oripa_miss_reward_amount = values.oripa_miss_reward_amount;
+      payload.oripa_start_no = values.oripa_start_no;
     }
     var desc = serializeDescBlocks(row);
     if (desc !== undefined) payload.description = desc;
@@ -1938,12 +2019,14 @@
     var btn = row.querySelector("[data-product-save]");
     setBusy(btn, true, "저장 중…");
 
-    /* 오리파: 상품 저장 후 총 구수(1~N번 번호판)까지 반드시 동기화합니다. */
-    var saving = s.saveProduct(payload);
+    /* 오리파: 번호판(시작~끝 번호)을 먼저 바꿔 보고, 팔린·입금대기 번호 때문에 못 바꾸면 상품 저장도 하지 않습니다. */
+    var saving;
     if (isOripa && slots > 0 && id) {
-      saving = saving.then(function (p) {
-        return s.syncOripaSeats(id, slots).then(function () { return p; });
+      saving = s.syncOripaSeats(id, slots, values.oripa_start_no).then(function () {
+        return s.saveProduct(payload);
       });
+    } else {
+      saving = s.saveProduct(payload);
     }
 
     saving
@@ -1952,7 +2035,9 @@
         renderProducts();
         toast(
           (p ? p.name : "상품") + " 저장했습니다. " +
-            (isOripa && slots > 0 ? "총 구수 " + slots + "구(1~" + slots + "번)도 저장했습니다. " : "") +
+            (isOripa && slots > 0
+              ? "번호판 " + values.oripa_start_no + "~" + (values.oripa_start_no + slots - 1) + "번으로 저장했습니다. "
+              : "") +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
           "ok"
         );
@@ -3517,9 +3602,9 @@
       if (e.target.closest("#npCancel")) { closeNewProduct(); return; }
       if (e.target.closest("#npSave")) { saveNewProduct(); return; }
     });
-    /* 새 오리파: 재고를 입력하면 총 구수(1~N번)가 그대로 따라갑니다 (칸은 읽기 전용 안내). */
+    /* 새 오리파: 재고·시작 번호를 입력하면 번호판 범위(예: 총 30구 (15~44번))가 따라갑니다. */
     $("newProductForm").addEventListener("input", function (e) {
-      if (!e.target || e.target.id !== "npStock") return;
+      if (!e.target || (e.target.id !== "npStock" && e.target.id !== "npStartNo")) return;
       paintNewProductSeatTotal();
     });
 
@@ -3537,6 +3622,8 @@
           if (first) first.focus();
           /* 오리파만: 번호판 현황 불러오기 */
           var typeSel = box.querySelector('[data-field="type"]');
+          toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
+          paintRowSeatTotal(row);
           if (!typeSel || typeSel.value === "oripa") {
             if (typeSel) typeSel.value = typeSel.value || "oripa";
             loadSeatMap(box, row.getAttribute("data-id"));
@@ -3549,6 +3636,15 @@
       if (e.target.closest("[data-quick-delete]")) { deleteProductRow(row); return; }
       if (e.target.closest("[data-product-save]")) { saveProductRow(row); return; }
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
+    });
+
+    /* 상품 수정 폼: 재고·시작 번호를 고치면 번호판 범위 안내가 바로 바뀝니다. */
+    $("stockList").addEventListener("input", function (e) {
+      var row = e.target.closest(".prow");
+      if (!row) return;
+      var f = e.target.getAttribute && e.target.getAttribute("data-field");
+      if (f !== "stock" && f !== "oripa_start_no") return;
+      paintRowSeatTotal(row);
     });
 
     /* 꽝 구수 입력 → 지급 예정 적립금 미리보기 */
