@@ -2274,6 +2274,31 @@
     return saveProduct({ id: id, name: (getProduct(id) || {}).name, price: (getProduct(id) || {}).price, stock: stock });
   }
 
+  /* [숨김]·[숨김 해제] 전용 — 폼 입력 없이 이 상품의 공개 여부만 바꿉니다.
+     DB의 admin_upsert_product 는 상품명·가격·재고가 비면 저장을 거부하므로,
+     지금 값을 모두 그대로 채우고 is_hidden 만 원하는 값으로 바꿔 보냅니다. */
+  function setProductHidden(id, hidden) {
+    var pid = String(id || "");
+    var p = getProduct(pid);
+    if (!p) return Promise.reject(new Error("상품을 찾을 수 없습니다."));
+    return saveProduct({
+      id: pid,
+      name: p.name,
+      type: p.type,
+      game: p.game,
+      edition: p.edition || "",
+      price: p.price,
+      stock: p.stock,
+      subtitle: p.subtitle || "",
+      image_url: p.imageUrl || "",
+      earn_points: p.earnPoints !== false,
+      point_rate: p.pointRate == null ? null : p.pointRate,
+      oripa_miss_reward_enabled: p.missRewardEnabled !== false,
+      oripa_miss_reward_amount: p.missRewardAmount == null ? 1000 : p.missRewardAmount,
+      is_hidden: hidden === true,
+    });
+  }
+
   /* ── 관리자: 주문 삭제 (취소 · 발송완료 주문만) ─────────── */
   function deleteOrder(orderNo) {
     var no = String(orderNo == null ? "" : orderNo).trim();
@@ -4388,6 +4413,7 @@
     listOrders: listOrders,
     setOrderStatus: setOrderStatus,
     setStock: setStock,
+    setProductHidden: setProductHidden,
     saveProduct: saveProduct,
     setProductDescription: setProductDescription,
     deleteProduct: deleteProduct,

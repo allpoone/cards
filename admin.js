@@ -99,6 +99,47 @@
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
   var TAB_KEYS = ["orders", "products", "members", "manage", "events"];
+  var TAB_MEMORY_KEY = "apo.admin.tab.v1";
+
+  function isTabKey(key) { return TAB_KEYS.indexOf(String(key || "")) >= 0; }
+
+  /* 새로고침해도 보던 탭으로 열리도록 sessionStorage 에도 남깁니다. */
+  function rememberTab(key) {
+    try { sessionStorage.setItem(TAB_MEMORY_KEY, key); } catch (e) { /* 저장이 막힌 브라우저는 무시 */ }
+  }
+
+  function rememberedTab() {
+    try {
+      var v = sessionStorage.getItem(TAB_MEMORY_KEY);
+      return isTabKey(v) ? v : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  /* 주소(#products · #manage …)에 적힌 탭 */
+  function tabFromHash() {
+    var raw = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+    return isTabKey(raw) ? raw : "";
+  }
+
+  /* 지금 탭을 주소 해시로 남깁니다 — /cards/admin.html#products 처럼 열면 늘 그 탭입니다. */
+  function syncTabHash(key) {
+    var next = "#" + key;
+    if (String(window.location.hash || "") === next) return;
+    try {
+      if (window.history && history.replaceState) {
+        window.history.replaceState(null, "", next);
+      } else {
+        window.location.hash = key;
+      }
+    } catch (e) { /* 주소를 못 바꾸는 환경이면 해시 없이 진행 */ }
+  }
+
+  /* 처음 열 때 탭: 주소 해시 → 이 창에서 마지막으로 보던 탭 → 주문 관리 */
+  function initialAdminTab() {
+    return tabFromHash() || rememberedTab() || "orders";
+  }
 
   function renderTabs() {
     var tabs = document.querySelectorAll("[data-admin-tab]");
@@ -112,7 +153,9 @@
   }
 
   function setAdminTab(key) {
-    adminTab = TAB_KEYS.indexOf(key) >= 0 ? key : "orders";
+    adminTab = isTabKey(key) ? key : "orders";
+    rememberTab(adminTab);
+    syncTabHash(adminTab);
     renderTabs();
     if (adminTab === "orders") loadOrders();
     else if (adminTab === "products") renderProducts();
@@ -446,23 +489,6 @@
     if (s.isDemo()) return true;
     if (!s.dbHas) return false;
     return !!s.dbHas(name);
-  }
-
-  /* 숨김(비공개) 체크박스 — 숨김 칸이 없는 DB(패치 전)에서는 잠금 + 안내 */
-  function hiddenFieldMarkup(attr, on) {
-    var ready = dbFeature("hidden");
-    return (
-      '<div class="pf pf--wide"><span>공개 설정</span>' +
-      '<div class="pf__check">' +
-      '<label class="pf__earn"><input type="checkbox" ' + (on ? "checked " : "") + attr +
-      (ready ? "" : " disabled") + " />" +
-      " <span>손님 화면에서 숨기기 (비공개)</span></label>" +
-      "</div>" +
-      (ready
-        ? '<p class="pf__note">체크하면 손님 사이트 목록·검색·장바구니에서 빠집니다. 이 목록에서는 계속 보입니다.</p>'
-        : '<p class="pf__note">숨김 기능은 SQL 패치(supabase-patch-product-rate.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
-      "</div>"
-    );
   }
 
   function phoneText(v) {
@@ -1553,7 +1579,6 @@
       '<label class="pf"><span>재고</span>' +
       '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
       earnFieldMarkup('data-earn-toggle data-field="earn_points"', p.earnPoints !== false) +
-      hiddenFieldMarkup('data-field="is_hidden"', p.hidden === true) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
       descEditorMarkup(p.description || "") +
@@ -1663,7 +1688,6 @@
       '<label class="pf"><span>재고 <em>*</em></span>' +
       '<input type="number" id="npStock" inputmode="numeric" min="0" max="99999" value="1" /></label>' +
       earnFieldMarkup('id="npEarn" data-earn-toggle', true) +
-      hiddenFieldMarkup('id="npHidden" data-field="is_hidden"', false) +
       '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
       '<input type="text" id="npSubtitle" maxlength="80" placeholder="예: SV8a / 슈링크 O" /></label>' +
       descEditorMarkup("") +
@@ -1715,7 +1739,8 @@
       earn_points: $("npEarn") ? !!$("npEarn").checked : true,
       /* 상품별 적립률은 쓰지 않습니다 — 상점 기본 적립률만 따릅니다. */
       point_rate: null,
-      is_hidden: $("npHidden") ? !!$("npHidden").checked : false,
+      /* 새 상품은 항상 공개로 만듭니다. 숨기려면 저장 뒤에 카드의 [숨김] 버튼을 누릅니다. */
+      is_hidden: false,
     };
 
     if (!data.name) {
@@ -1811,10 +1836,8 @@
         return box ? !!box.checked : true;
       })(),
       point_rate: null,
-      is_hidden: (function () {
-        var box = row.querySelector('[data-field="is_hidden"]');
-        return box ? !!box.checked : false;
-      })(),
+      /* 숨김 항목은 편집 폼에서 빠졌습니다 — 저장할 때는 DB 의 기존 값을 그대로 둡니다.
+         (숨김/해제는 상품 카드의 [숨김]·[숨김 해제] 버튼으로만 바꿉니다) */
       oripa_miss_reward_enabled: (function () {
         var box = row.querySelector('[data-field="oripa_miss_reward_enabled"]');
         return box ? !!box.checked : true;
@@ -1863,7 +1886,6 @@
       image_url: values.image_url,
       earn_points: values.earn_points,
       point_rate: values.point_rate,
-      is_hidden: values.is_hidden,
     };
     if (isOripa) {
       payload.oripa_miss_reward_enabled = values.oripa_miss_reward_enabled;
@@ -1890,7 +1912,7 @@
         toast(
           (p ? p.name : "상품") + " 저장했습니다. " +
             (isOripa && slots > 0 ? "총 구수 " + slots + "구(1~" + slots + "번)도 저장했습니다. " : "") +
-            (values.is_hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
+            (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
           "ok"
         );
       })
@@ -1901,6 +1923,8 @@
       });
   }
 
+  /* [숨김]·[숨김 해제] — 폼 검사(상품명 등)를 타지 않고 이 상품의 공개 여부만 바로 바꿉니다.
+     상품명·가격·재고는 지금 값을 그대로 다시 보내야 DB 가 저장을 거부하지 않습니다. */
   function quickToggleHide(row, willHide) {
     var s = window.APOStore;
     if (!s) return;
@@ -1911,7 +1935,21 @@
     var btn = row.querySelector(willHide ? "[data-quick-hide]" : "[data-quick-unhide]");
     if (btn) btn.disabled = true;
 
-    s.saveProduct({ id: id, is_hidden: willHide })
+    var job;
+    if (typeof s.setProductHidden === "function") {
+      job = s.setProductHidden(id, willHide);
+    } else {
+      var p = s.getProduct ? s.getProduct(id) : null;
+      job = s.saveProduct({
+        id: id,
+        name: (p && p.name) || "",
+        price: (p && p.price) || 0,
+        stock: (p && p.stock) || 0,
+        is_hidden: willHide,
+      });
+    }
+
+    job
       .then(function () {
         renderProducts();
         toast(name + " 상품을 " + (willHide ? "숨김 처리했습니다." : "숨김 해제(공개)했습니다."), "ok");
@@ -3181,6 +3219,12 @@
       setAdminTab(tab.getAttribute("data-admin-tab"));
     });
 
+    /* 주소의 해시가 바뀌면(뒤로가기·주소 직접 입력) 그 탭으로 이동합니다. */
+    window.addEventListener("hashchange", function () {
+      var key = tabFromHash();
+      if (key && key !== adminTab) setAdminTab(key);
+    });
+
     /* ── 이메일 + 비밀번호 로그인 ── */
     $("loginForm").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -3597,6 +3641,10 @@
 
   /* ── 시작 ─────────────────────────────────────────────── */
   function loadAll() {
+    /* 새로고침·재접속해도 보던 탭을 그대로 엽니다(주소 해시 → 마지막 탭 → 주문 관리). */
+    adminTab = initialAdminTab();
+    rememberTab(adminTab);
+    syncTabHash(adminTab);
     renderTabs();
     loadOrders();
     renderProducts();
