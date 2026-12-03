@@ -3881,6 +3881,8 @@
             card_point_rate: (m.card_point_rate == null || !isFinite(Number(m.card_point_rate)))
               ? null
               : Number(m.card_point_rate),
+            /* 누적 결제금액 — 입금완료(paid·opened·preparing·shipped) 주문의 실결제 합계 */
+            total_spent: Number(m.total_spent) || 0,
           };
         });
       })

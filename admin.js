@@ -2618,6 +2618,8 @@
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
       '<span>' + esc(sub) + "</span></div>" +
+      '<div class="memprow__spent" title="입금완료된 주문의 실결제 금액 합계">' +
+      '<span>총 결제</span><b>' + won(m.total_spent) + "</b></div>" +
       (gradeReady && grade ? gradeBadge(grade) : "") +
       (blocked ? '<span class="tag tag--danger">차단된 번호</span>' : "") +
       "</div>" +
