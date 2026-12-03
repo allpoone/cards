@@ -115,10 +115,14 @@
   }
   @keyframes sheen{0%,72%{left:-40%;}100%{left:130%;}}
   .banner .txt{min-width:0;}
-  .banner .l1{font-size:1.85vh;font-weight:700;color:rgba(255,255,255,.85);margin-bottom:.2vh;}
+  .banner .l1{
+    font-size:1.7vh;font-weight:700;color:rgba(255,255,255,.85);margin-bottom:.2vh;
+    white-space:nowrap;
+  }
+  .banner .l1 em{font-style:normal;color:#ffdf7a;-webkit-text-fill-color:#ffdf7a;font-weight:900;}
   .banner .l2{
-    font-size:2.7vh;font-weight:900;letter-spacing:-0.03em;line-height:1.08;
-    color:#fff8e6;
+    font-size:2.35vh;font-weight:900;letter-spacing:-0.03em;line-height:1.08;
+    color:#fff8e6;white-space:nowrap;
     text-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 18px rgba(255,214,140,.38);
     filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));
   }
@@ -348,10 +352,6 @@
   }
   .q-qty{flex:none;font-weight:800;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .q-qty .u{font-size:1.55vh;font-weight:700;color:rgba(255,255,255,.72);}
-  .q-time{
-    flex:none;margin-left:auto;color:rgba(235,240,250,.55);
-    font-size:1.5vh;font-variant-numeric:tabular-nums;
-  }
   .q-more{
     flex:0 0 auto;display:block;
     padding:.3vh .9vw;border-radius:8px;
@@ -398,8 +398,8 @@
 
     <section class="banner">
       <div class="txt">
-        <div class="l1">회원가입하면</div>
-        <div class="l2">최소 <em>5천원</em> · 최대 <em>1만원</em> 할인!</div>
+        <div class="l1">회원가입 즉시 <em>5,000P</em> 지급!</div>
+        <div class="l2">찻주문 10만원↑ <em>1만원</em> 할인쿠폰!</div>
       </div>
     </section>
 
@@ -570,17 +570,6 @@
     n = Number(n) || 0;
     if (n >= 10000 && n % 10000 === 0) return (n / 10000) + "만원";
     return n.toLocaleString("ko-KR") + "원";
-  }
-
-  function relTime(iso) {
-    var t = Date.parse(iso);
-    if (!isFinite(t)) return "";
-    var m = Math.floor((Date.now() - t) / 60000);
-    if (m < 1) return "방금";
-    if (m < 60) return m + "분 전";
-    var d = new Date(t);
-    return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" +
-           (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
   }
 
   function markLive(ok) {
@@ -762,14 +751,9 @@
     u.textContent = "구";
     qt.appendChild(u);
 
-    var tm = document.createElement("span");
-    tm.className = "q-time";
-    tm.textContent = relTime(it.paid_at || it.created_at);
-
     row.appendChild(st);
     row.appendChild(nm);
     row.appendChild(qt);
-    row.appendChild(tm);
     return row;
   }
 
@@ -791,12 +775,8 @@
     return api("/rest/v1/rpc/get_oripa_mvp", { p_product_id: s.id })
       .then(function (items) {
         items = Array.isArray(items) ? items : [];
-        /* 아직 상품별 집계(티켓)가 없고 3만원 상품도 없으면 전체 집계로 대신 보여준다. */
-        if (!items.length && side === "left" && !state.right.id) {
-          return api("/rest/v1/rpc/get_oripa_mvp", { p_product_id: null })
-            .then(function (all) { renderMvp(side, Array.isArray(all) ? all : []); })
-            .catch(function () { renderMvp(side, []); });
-        }
+        /* 상품별 집계만 쓴다. 전체(p_product_id=null) 집계로 물러나지 않는다 —
+           예전 2만원 오리파 주문까지 다시 섮이는 것을 막는다. */
         renderMvp(side, items);
       })
       .catch(function () { /* 실패 시 직전 값 유지 */ });
