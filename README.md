@@ -28,10 +28,11 @@
 | `supabase-patch-card-point-rate.sql` | **카드결제 기본 적립률(%)** — 사장님 페이지 `기본 적립률` 에 계좌입금·카드결제 2줄을 쓰려면 한 번 [Run] (카드 기본 1%) |
 | `supabase-payapp-*.sql` | **페이앱 카드결제** DB 패치(주문 결제수단·결제요청번호·확정/취소 RPC). 구조와 운영은 `docs/payapp-card-payment.md` |
 | `supabase-patch-card-2min-abandon.sql` | **카드 주문 2분 자동취소 + 결제창 뒤로가기 즉시취소** — `expire_unpaid_orders`(카드 2분·계좌 10분), `cancel_pending_card_order` (한 번 [Run], 2026-11-30 이미 적용됨) |
-| `supabase-patch-signup-bonus.sql` | ~~신규 가입 축하 적립금 5,000P~~ — **2026-12-02 폐지** (`supabase-patch-first-order-coupon.sql` 이 트리거를 제거합니다. 기록용으로만 남깁니다) |
+| `supabase-patch-signup-5000p-10k-coupon.sql` | **가입 즉시 5,000P + 첫 주문 10만원 이상 1만원 쿠폰 (2026-12-04 적용됨)** — `signup_bonus = 5000`·`coupon_min_subtotal = 100000`, `auth.users` INSERT 트리거 `signup_bonus`(중복 지급 방지) 재설치, `issue_member_coupons` 제목을 설정값에서 생성. 여러 번 실행 안전 |
+| `supabase-patch-signup-bonus.sql` | ~~신규 가입 축하 적립금 5,000P~~ — 2026-12-02 폐지 → **2026-12-04 다시 적용**(위 `supabase-patch-signup-5000p-10k-coupon.sql` 이 트리거를 새로 설치합니다). 이 파일은 기록용 |
 | `supabase-patch-first-order-coupon.sql` | **첫 주문 할인 쿠폰 v1** — 가입 5,000P 폐지, 첫 주문 10,000원 할인 쿠폰(6만 원 이상) / 쿠폰 없이 첫 주문하면 다음 주문 5,000원 쿠폰 자동 발급. `user_coupons` 테이블 · `my_coupons` · `place_order`(5번째 인자 `p_coupon_id`) · `order_json` (2026-12-02 적용, **v2로 대체됨**) |
 | `supabase-patch-first-order-coupon-2.sql` | **첫 주문 할인 쿠폰 v2 (2026-12-03)** — 가입 즉시 첫주문 쿠폰 2장 시도. **→ 같은 날 v3로 정정됨** (기록용) |
-| `supabase-patch-first-order-coupon-3.sql` | **첫 주문 할인 쿠폰 v3 (2026-12-03 정정 적용)** — 가입 시 `첫주문 할인 (6만원 이상 1만원 할인)` 1장만, 첫 주문에 쿠폰을 안 쓰면 결제 완료 시 1만원 소멸 + **다음 주문용 5,000원 쿠폰** 발급. 가입 트리거 · `place_order` 재정의 (한 번 [Run], 2026-12-03 적용됨) |
+| `supabase-patch-first-order-coupon-3.sql` | **첫 주문 할인 쿠폰 v3 (2026-12-03)** — 가입 시 `첫주문 할인 (6만원 이상 1만원 할인)` 1장, 첫 주문에 쿠폰을 안 쓰면 결제 완료 시 1만원 소멸 + **다음 주문용 5,000원 쿠폰** 발급. **→ 2026-12-04 `signup-5000p-10k-coupon` 패치로 10만원 기준·가입 5,000P로 교체됨** (기록용) |
 | `supabase-patch-shipping-1.sql` | **배송비·합배송·송장 ①** — 설정/주문 열 추가, `order_json` (배송비·택배사·송장 포함), 합배송 배송비 적립금 환급 함수 |
 | `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
 | `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
@@ -348,20 +349,24 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
   - 비회원: 이름·연락처·주소를 직접 입력하고, 주문번호 또는 이름 + 연락처로 조회합니다.
 - **[로그인 필수]** 를 켜면 비회원은 주문할 수 없습니다.
 
-#### 첫 주문 할인 쿠폰 (2026-12-03 v3)
+#### 회원가입 혜택 · 첫 주문 할인 쿠폰 (2026-12-04)
 
-- 가입 즉시 지급하던 **5,000P 적립금은 없앴습니다.** (`auth.users` 트리거 제거 · `signup_bonus = 0`)
-- **회원가입(일반 가입·카카오 첫 로그인)하면 `첫주문 할인 (6만원 이상 1만원 할인)` 쿠폰 1장**이 바로 들어갑니다. (`auth.users` INSERT 트리거 `issue_signup_coupons`)
-  - 사용 조건: **상품 합계 60,000원 이상**, **10,000원 할인**, 첫 주문 1회
+- **회원가입(일반 가입·카카오 첫 로그인)하면 즉시 `5,000P` 적립금**이 들어옵니다. (`auth.users` INSERT 트리거 `signup_bonus`)
+  - 같은 회원에게 두 번 지급하지 않습니다(`point_transactions.kind = 'signup'` 기록으로 확인).
+  - 금액 바꾸기: `shop_public_settings.signup_bonus` (0으로 두면 지급·안내 모두 꺼짐).
+- **회원가입하면 `첫주문 10,000원 할인 쿠폰` 1장**도 바로 들어갑니다. (`auth.users` INSERT 트리거 `issue_signup_coupons`)
+  - 사용 조건: **상품 합계 100,000원 이상**, **10,000원 할인**, 첫 주문 1회
+  - **최소 주문 금액은 적립금·쿠폰을 빼기 전 상품 합계(subtotal) 기준**입니다. 그래서 10만원어치를 담고 **가입 5,000P + 1만원 쿠폰을 함께 쓰면 85,000원**으로 결제됩니다.
   - 주문서 1단계 `쿠폰` 칸에서 고르면 정산 요약에 `쿠폰 할인 - ₩10,000` 이 생기고 결제 금액이 바로 줄어듭니다.
   - 쿠폰을 보유한 회원에게는 쿠폰 칸 라벨 옆에 **빨간 알림등(● N장)** 이 보입니다.
-- **첫 주문을 쿠폰 없이 완료하면**(상품 합계 6만원 미만 등) — 1만원 쿠폰은 소멸하고, **다음 주문용 `5,000원 할인 쿠폰` 1장**이 자동 발급됩니다. (최소 주문 금액 없음)
+- **첫 주문을 쿠폰 없이 완료하면**(상품 합계 10만원 미만 등) — 1만원 쿠폰은 소멸하고, **다음 주문용 `5,000원 할인 쿠폰` 1장**이 자동 발급됩니다. (최소 주문 금액 없음)
 - 첫 주문에서 1만원 쿠폰을 쓰면 10,000원 할인으로 끝입니다. 첫 주문이 입금확인되면 첫 주문 쿠폰은 끝입니다.
 - 결제 전에 주문이 취소(미입금 자동취소 포함)되면 **쿠폰은 다시 살아납니다.**
 - 적립금은 **쿠폰 할인과 적립금 사용을 뺀 실결제 상품 금액** 기준으로 쌓이고, 적립금 사용 한도도 `상품 합계 − 쿠폰 할인 + 배송비` 입니다.
-- 금액·기준 바꾸기: `shop_public_settings` 의 `coupon_enabled`(켬/끔) · `coupon_discount`·`coupon_min_subtotal`(1만원 쿠폰) · `coupon_next_discount`·`coupon_next_min_subtotal`(쿠폰 없이 첫 주문한 회원에게 줄 쿠폰).
+- 금액·기준 바꾸기: `shop_public_settings` 의 `signup_bonus`(가입 적립금) · `coupon_enabled`(켬/끔) · `coupon_discount`·`coupon_min_subtotal`(첫 주문 쿠폰) · `coupon_next_discount`·`coupon_next_min_subtotal`(쿠폰 없이 첫 주문한 회원에게 줄 쿠폰).
 - 쿠폰함은 `public.user_coupons` (본인 것만 SELECT, 쓰기·발급은 서버 함수만), 주문에는 `orders.coupon_id`·`orders.coupon_discount` 가 남습니다.
 - 사장님 페이지 주문 카드에도 **🎟️ 쿠폰 할인** 줄이 표시됩니다.
+- **손님 화면 안내 문구**는 로그인 창 배너 하나로 통일: `🎁 회원가입 즉시 5,000P 지급!` / `가입하자마자 5,000P 적립금이 바로 들어옵니다. 첫 주문 상품 합계 100,000원 이상이면 10,000원 할인 쿠폰을 쓸 수 있어요…`
 
 #### 마이페이지 (헤더 오른쪽 아이콘)
 
@@ -486,7 +491,7 @@ python3 -c "from PIL import Image; im=Image.open('logo.png').convert('RGB'); im.
 - 미리보기: `https://allpoone.github.io/cards/overlay.html?preview=1` (확인용 어두운 배경이 깔립니다)
 - 상품 지정: `?product=db-268f35abe3` — 생략하면 **공개된 오리파 상품**을 자동으로 찾습니다(없으면 `db-268f35abe3`).
 - 여백 조절: `?top=9&bottom=15` — 위/아래 여백을 vh 단위로 바로 조정(기본 6 / 13.2). 유튜브 제목·채팅창과 겹치면 바꿔서 쓰면 됩니다.
-- 표시 내용(위→아래): ① `📌 구매링크 · 채널 프로필 링크 클릭!` 한 줄(오른쪽에 `실시간`) → ② `회원가입하면 최소 5천원 · 최대 1만원 할인!` 배너 →
+- 표시 내용(위→아래): ① `📌 구매링크 · 채널 프로필 링크 클릭!` 한 줄(오른쪽에 `실시간`) → ② `회원가입 즉시 5,000P 지급!` / `첫주문 10만원↑ 1만원 할인쿠폰!` 배너(2줄) →
   ③ `1구 2만원 · 200구 오리파` + ALL PO ONE 로고 · `남은 구수 / 총 구수 · 힛 N개` + 잔여/총 구수 카운터 → ④ `🏆 주문 MVP` 1·2·3위 한 줄 →
   ⑤ **실시간 주문 대기열**(투명 배경): 맨 위 `개봉중` 1건(가장 먼저 입금) → `개봉대기` 최대 4건 + `+ 그 외 개봉대기 N건` → 맨 밑 `입금대기` 최대 2건 + `+ 그 외 입금대기 N건`.
 - `힛 N개` = 남은 힛 카드 수. 기본 14개에서 `발송준비중`·`발송완료` 주문의 `orders.hit_count` 합만큼 빠집니다(`supabase-patch-oripa-overlay-v2.sql`).

@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 0, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 60000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 5000, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 100000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1302,17 +1302,17 @@
         settings.freeThreshold = row && row.free_shipping_threshold != null
           ? clampInt(row.free_shipping_threshold, 0, 100000000)
           : 100000;
-        /* 가입 즉시 적립금은 없앴습니다 — signup_bonus 는 항상 0 입니다. */
+        /* 가입 즉시 적립금 — DB 설정(signup_bonus)을 그대로 따릅니다(기본 5,000P). */
         settings.signupBonus = row && row.signup_bonus != null
           ? clampInt(row.signup_bonus, 0, 10000000)
-          : 0;
+          : 5000;
         /* 첫 주문 쿠폰 — coupon_enabled 열이 있을 때만 켭니다. */
         settings.couponReady = !!(row && row.coupon_enabled != null);
         settings.couponEnabled = !!(row && row.coupon_enabled === true);
         settings.couponDiscount = row && row.coupon_discount != null
           ? clampInt(row.coupon_discount, 0, 100000000) : 10000;
         settings.couponMinSubtotal = row && row.coupon_min_subtotal != null
-          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 60000;
+          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 100000;
         settings.couponNextDiscount = row && row.coupon_next_discount != null
           ? clampInt(row.coupon_next_discount, 0, 100000000) : 5000;
         settings.couponNextMinSubtotal = row && row.coupon_next_min_subtotal != null
@@ -3673,8 +3673,9 @@
   }
 
   /* ── 쿠폰 ───────────────────────────────────────────────
-     가입하면 첫주문 1만원 쿠폰(6만원 이상) 1장 · 첫 주문을 쿠폰 없이 마치면
-     다음 주문용 5,000원 할인 쿠폰이 발급됩니다. 목록·상태는 DB(my_coupons)가 정합니다. */
+     가입 즉시 5,000P 적립금 + 첫주문 1만원 쿠폰(기본 상품 합계 10만원 이상) 1장 ·
+     첫 주문을 쿠폰 없이 마치면 다음 주문용 5,000원 할인 쿠폰이 발급됩니다.
+     목록·상태는 DB(my_coupons)가 정합니다. */
   function myCoupons(subtotal) {
     if (mode !== "db") return Promise.reject(demoAuthError());
     if (!currentUser()) {
@@ -4500,7 +4501,7 @@
     shippingFee: shippingFee,
     signupBonusPoints: function () { return settings.signupBonus; },
 
-    /* 쿠폰 (가입 시 첫주문 1만원 할인 / 쿠폰 없이 첫 주문 시 다음 주문 5천원) */
+    /* 쿠폰 (가입 즉시 5,000P / 첫주문 1만원 할인 / 쿠폰 없이 첫 주문 시 다음 주문 5천원) */
     couponReady: couponReady,
     couponEnabled: function () { return !!(settings.couponReady && settings.couponEnabled); },
     couponDiscount: function () { return Number(settings.couponDiscount) || 0; },
