@@ -3225,7 +3225,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .seat__grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 /* 50개씩 넘겨 보기 — 페이지 바 */
@@ -3301,7 +3301,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .seat__pgchip.is-cart:not(.is-on) .seat__pgchip-left { color: rgba(159, 233, 229, 0.66); }
 .seat__btn {
   position: relative;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 1.35 / 1;
   min-height: 44px;
   display: grid;
   place-items: center;
