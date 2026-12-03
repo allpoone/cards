@@ -705,9 +705,12 @@
         '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>'
       );
     }
-    /* 발송준비중: 송장번호를 넣고 [발송완료]를 누른다. */
+    /* 발송준비중: 송장번호를 넣고 [발송완료]를 누른다.
+       실수로 넘겼을 때를 위해 [개봉완료 되돌리기](힛 0개 초기화)도 둔다. */
     if (o.status === "preparing") {
-      return cancelBtn + shipBtn;
+      return cancelBtn +
+        '<button class="btn btn--ghost btn--xs" type="button" data-act="reopen" data-no="' + no + '">개봉완료 되돌리기</button>' +
+        shipBtn;
     }
     if (o.status === "shipped") {
       return (
@@ -727,6 +730,14 @@
   /* ── 오리파 꽝 보상 (AR 카드 / 1구당 1,000P) ─────────────
      고객이 고른 보상을 카드에 선명하게 보여 주고, 적립금 보상은 지급 버튼을 둡니다. */
   var REWARD_LABEL = { ar_card: "🃏 AR 카드 받기", points_1000: "💰 꽝 1,000P 받기" };
+
+  /* ── 이름표(별칭) 보조: 힛 개수는 발송으로 넘긴 오리파 주문에만 표시 ── */
+  function hitBadge(o) {
+    if (["preparing", "shipped"].indexOf(o.status) < 0) return "";
+    if ((Number(o.oripa_qty) || 0) <= 0) return "";
+    return '<p class="aorder__hit">🔥 이 주문에서 나온 힛 <b>' + (Number(o.hit_count) || 0) + "개</b>" +
+      '<span>방송 화면 남은 힛 ' + oripaRemainingHits(null) + "개</span></p>";
+  }
 
   function rewardBadge(o) {
     var r = o.oripa_miss_reward;
@@ -837,6 +848,7 @@
       '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
       cardBadge(o) +
       rewardBadge(o) +
+      hitBadge(o) +
 
       (Number(o.shipping_fee) > 0
         ? '<p class="aorder__ship">상품 <b>' +
@@ -1176,6 +1188,149 @@
       });
   }
 
+  /* ── 발송준비중: 이번 주문에서 나온 힛 개수 선택 ──────────
+     [발송준비중]을 누르면 바로 바꾸지 않고, 이번 주문에서 나온 힛 카드 수를
+     고르게 한 뒤 상태(preparing)와 hit_count 를 함께 저장합니다.
+     방송 화면의 '남은 힛' = 14 − (발송준비중·발송완료 오리파 주문의 hit_count 합) */
+  var HIT_TOTAL = 14;
+  var hitNo = "";
+  var hitBusy = false;
+  var hitPick = "1";   /* 숫자 문자열 = 빠른 선택, "custom" = 직접 입력 */
+
+  /* 지금 남은 힛(고른 주문 제외) — 서버 계산과 같은 기준(발송준비중·발송완료 + 오리파) */
+  function oripaRemainingHits(skipNo) {
+    var left = HIT_TOTAL;
+    orders.forEach(function (o) {
+      if (skipNo && o.order_no === skipNo) return;
+      if (o.status !== "preparing" && o.status !== "shipped") return;
+      if ((Number(o.oripa_qty) || 0) <= 0) return;
+      left -= Number(o.hit_count) || 0;
+    });
+    return Math.max(0, left);
+  }
+
+  function pickedHitValue() {
+    if (hitPick === "custom") {
+      var input = $("hitCustomInput");
+      var raw = input ? String(input.value).replace(/[^0-9]/g, "") : "";
+      if (!raw) return null;
+      return Math.floor(Number(raw));
+    }
+    return Number(hitPick);
+  }
+
+  function paintHitPreview() {
+    var box = $("hitPreview");
+    if (!box) return;
+    var v = pickedHitValue();
+    var left = oripaRemainingHits(hitNo);
+    if (v == null) {
+      box.innerHTML = "지금 방송 화면 남은 힛 <b>" + left + "개</b>";
+      return;
+    }
+    box.innerHTML = "지금 방송 화면 남은 힛 <b>" + left + "개</b> → 이 주문을 넘기면 <b>" +
+      Math.max(0, left - v) + "개</b>";
+  }
+
+  function setHitPick(v) {
+    hitPick = String(v);
+    var wrap = $("hitCustomWrap");
+    if (wrap) wrap.hidden = hitPick !== "custom";
+    var btns = document.querySelectorAll("#hitPick [data-hit]");
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute("data-hit") === hitPick;
+      btns[i].classList.toggle("is-on", on);
+      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    paintHitPreview();
+  }
+
+  function openHitModal(orderNo) {
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    if (!target) return;
+
+    hitNo = orderNo;
+    hitBusy = false;
+    var qty = Number(target.oripa_qty) || 0;
+    var desc = $("hitModalDesc");
+    if (desc) {
+      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
+        (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
+        "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다.";
+    }
+    if ($("hitCustomInput")) $("hitCustomInput").value = "";
+    setHitPick("1");
+    setBusy($("hitSubmitBtn"), false);
+    var modal = $("hitModal");
+    if (modal) modal.hidden = false;
+    document.body.classList.add("modal-open");
+  }
+
+  function closeHitModal() {
+    var modal = $("hitModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    hitNo = "";
+    hitBusy = false;
+  }
+
+  function submitHit() {
+    var s = window.APOStore;
+    if (!s || !hitNo || hitBusy) return;
+    var n = pickedHitValue();
+    if (n == null || isNaN(n) || n < 0 || n > 200) {
+      toast("힛 개수를 0~200 사이로 골라 주세요.", "warn");
+      return;
+    }
+
+    var no = hitNo;
+    hitBusy = true;
+    var btn = $("hitSubmitBtn");
+    setBusy(btn, true, "처리 중…");
+
+    s.setOrderStatus(no, "preparing", null, n).then(function () {
+      hitBusy = false;
+      setBusy(btn, false);
+      closeHitModal();
+      filter = "preparing";
+      toast(no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다.", "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      hitBusy = false;
+      setBusy(btn, false);
+      var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
+      var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
+        ? "힛 개수를 저장하려면 SQL 패치(supabase-patch-oripa-hit-count.sql)가 필요합니다."
+        : ((err && err.message) || "발송준비중으로 바꾸지 못했습니다.");
+      toast(msg, "warn");
+    });
+  }
+
+  /* ── 실수 복구: 발송준비중 → 개봉완료 (힛 0개로 초기화) ─────
+     잘못 누른 [발송준비중]을 되돌려 오버레이의 남은 힛을 다시 채웁니다.
+     적립금(꽝 보상)은 이 함수에서 건드리지 않으므로 중복 지급될 일이 없습니다. */
+  function askReopen(orderNo) {
+    var s = window.APOStore;
+    if (!s) return;
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    var hit = target ? Number(target.hit_count) || 0 : 0;
+    var back = oripaRemainingHits(orderNo);
+    var msg = "실수로 [발송준비중]으로 넘겼나요?\n\n" + orderNo + " 주문을 [개봉완료]로 되돌립니다.\n" +
+      (hit ? "기록된 힛 " + hit + "개가 0개로 초기화되고, " : "힛 개수가 0개로 초기화되고, ") +
+      "방송 화면의 남은 힛이 " + back + "개로 돌아갑니다.\n\n" +
+      "(적립금·꽝 보상은 그대로 두고 상태만 되돌립니다. 송장번호를 이미 넣었다면 그대로 남습니다.)";
+    if (!window.confirm(msg)) return;
+
+    s.setOrderStatus(orderNo, "opened", null, 0).then(function () {
+      toast(orderNo + " · [개봉완료]로 되돌렸습니다 — 힛 0개, 방송 화면 남은 힛 " + back + "개", "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      toast((err && err.message) || "개봉완료로 되돌리지 못했습니다.", "warn");
+    });
+  }
+
   function changeStatus(orderNo, status) {
     var s = window.APOStore;
     if (!s) return;
@@ -1185,15 +1340,14 @@
     /* 발송완료는 택배사·송장번호를 넣는 창을 거칩니다(빈칸 완료 가능). */
     if (status === "shipped") { openShipModal(orderNo); return; }
 
+    /* 발송준비중은 이번 주문에서 나온 힛 개수를 먼저 고릅니다. */
+    if (status === "preparing") { openHitModal(orderNo); return; }
+
     var ask = {
       paid: "입금이 확인되었습니까? 상태를 [입금완료]로 바꿉니다.",
-      preparing: "상자를 열었습니까? 주문을 [발송준비중]으로 옮깁니다.\n라이브 오버레이 대기열에서 빠지고, 발송준비중 탭에서 송장번호를 넣고 [발송완료]를 누를 수 있습니다.",
       cancelled: "주문을 취소할까요?\n차감된 재고가 자동으로 복구되고, 0이었던 상품은 다시 판매 상태가 됩니다.",
     }[status];
     if (ask && !window.confirm(ask)) return;
-
-    /* 발송준비중으로 옮긴 주문은 바로 송장번호를 넣을 수 있게 그 탭으로 보여 줍니다. */
-    if (status === "preparing") filter = "preparing";
 
     s.setOrderStatus(orderNo, status).then(function () {
       var label = (STATUS[status] || {}).label || status;
@@ -3104,6 +3258,29 @@
       if (e.key === "Escape" && modal && !modal.hidden) closeShipModal();
     });
 
+    /* ── 발송준비중: 힛 개수 선택 창 ── */
+    if ($("hitForm")) $("hitForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitHit();
+    });
+    if ($("hitPick")) $("hitPick").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-hit]");
+      if (!b) return;
+      var v = b.getAttribute("data-hit");
+      setHitPick(v);
+      if (v === "custom" && $("hitCustomInput")) {
+        setTimeout(function () { try { $("hitCustomInput").focus(); } catch (err) { /* 무시 */ } }, 30);
+      }
+    });
+    if ($("hitCustomInput")) $("hitCustomInput").addEventListener("input", paintHitPreview);
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close-hit]")) closeHitModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      var modal = $("hitModal");
+      if (e.key === "Escape" && modal && !modal.hidden) closeHitModal();
+    });
+
     /* ── 새 상품 추가 ── */
     $("newProductBtn").addEventListener("click", openNewProduct);
     $("newProductForm").addEventListener("click", function (e) {
@@ -3181,6 +3358,7 @@
       var no = btn.getAttribute("data-no");
       if (act === "hide") { toggleOrderHidden(no, true); return; }
       if (act === "unhide") { toggleOrderHidden(no, false); return; }
+      if (act === "reopen") { askReopen(no); return; }
       changeStatus(no, act);
     });
 

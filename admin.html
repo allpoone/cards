@@ -496,10 +496,39 @@
   </div>
 </div>
 
+<!-- ── 발송준비중: 이번 주문에서 나온 힛 개수 선택 ───────────── -->
+<div class="modal" id="hitModal" hidden role="dialog" aria-modal="true" aria-labelledby="hitModalTitle">
+  <div class="modal__backdrop" data-close-hit aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-hit aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="hitModalTitle">이번 주문에서 나온 힛 개수</h2>
+      <p class="shipmodal__desc" id="hitModalDesc">이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요.</p>
+      <form class="shipmodal__form" id="hitForm" novalidate>
+        <div class="hitpick" id="hitPick" role="group" aria-label="힛 개수 빠른 선택">
+          <button class="hitpick__btn" type="button" data-hit="0">0개<em>꽝 AR카드 등</em></button>
+          <button class="hitpick__btn" type="button" data-hit="1">1개<em>기본</em></button>
+          <button class="hitpick__btn" type="button" data-hit="2">2개</button>
+          <button class="hitpick__btn" type="button" data-hit="3">3개</button>
+          <button class="hitpick__btn hitpick__btn--custom" type="button" data-hit="custom">직접입력</button>
+        </div>
+        <label class="pf" id="hitCustomWrap" hidden><span>힛 개수</span>
+          <input type="number" id="hitCustomInput" min="0" max="200" inputmode="numeric" autocomplete="off" placeholder="숫자 (0~200)" />
+        </label>
+        <p class="hitpreview" id="hitPreview"></p>
+        <div class="shipmodal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-close-hit>취소</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">발송준비중으로</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612030921"></script>
-<script src="store.js?v=202612030921"></script>
-<script src="admin.js?v=202612030921"></script>
+<script src="cards.js?v=202612031150"></script>
+<script src="store.js?v=202612031150"></script>
+<script src="admin.js?v=202612031150"></script>
 </body>
 </html>

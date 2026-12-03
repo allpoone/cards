@@ -1101,6 +1101,43 @@
 .shipmodal__actions { display: flex; gap: 8px; margin-top: 6px; }
 .shipmodal__actions .btn { flex: 1; text-align: center; }
 
+/* ── 발송준비중: 이번 주문의 힛 개수 선택 (2026-12-03) ─────────── */
+.hitpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+.hitpick__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 850;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.hitpick__btn em { font-style: normal; font-size: 0.63rem; font-weight: 600; color: var(--text-faint); }
+.hitpick__btn:hover { border-color: var(--gold-soft); }
+.hitpick__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.hitpick__btn.is-on {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--gold-soft);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.hitpick__btn.is-on em { color: var(--gold-soft); }
+.hitpick__btn--custom { grid-column: 2 / 4; }
+.hitpreview { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.5; color: var(--text-faint); }
+.hitpreview b { color: var(--gold-soft); }
+.aorder__hit { margin: 6px 0 0; font-size: 0.79rem; font-weight: 800; color: var(--gold-soft); }
+.aorder__hit b { font-weight: 900; }
+.aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
+
 /* ── 카드결제 주문 표시 (2026-11-30 페이앱) ───────────────────── */
 .aorder__card {
   margin: 6px 0 0;
