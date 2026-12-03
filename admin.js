@@ -612,16 +612,43 @@
   }
 
   /* ── 주문 목록 ────────────────────────────────────────── */
+  /* 자동 새로고침: 상태 변경·탭 전환 뒤 최신 주문을 다시 불러옵니다.
+     연타해도 요청은 한 번만 돌고, 불러오는 중에 들어온 요청은 끝난 뒤
+     한 번만 이어 받아 화면을 최신 상태로 맞춥니다(중복 요청·깜빡임 방지). */
+  var orderLoadInFlight = null;   /* 지금 돌고 있는 요청 */
+  var orderLoadAgain = null;      /* 그 요청이 끝난 뒤 이어 붙일 요청 */
+  var orderLoadedAt = 0;          /* 마지막으로 목록을 받은 시각 */
+
+  function markOrdersBusy(on) {
+    busy = !!on;
+    var list = $("orderList");
+    if (list) list.setAttribute("aria-busy", on ? "true" : "false");
+  }
+
   function loadOrders() {
     var s = window.APOStore;
     if (!s) return Promise.resolve([]);
-    busy = true;
-    return s.listOrders()
+
+    /* 이미 불러오는 중이면: 새 요청은 하나만 예약해 두고 그 결과를 돌려줍니다. */
+    if (orderLoadInFlight) {
+      if (!orderLoadAgain) {
+        var runAgain = function () {
+          orderLoadAgain = null;
+          return loadOrders();
+        };
+        orderLoadAgain = orderLoadInFlight.then(runAgain, runAgain);
+      }
+      return orderLoadAgain;
+    }
+
+    markOrdersBusy(true);
+    var p = s.listOrders()
       .then(function (list) {
         orders = list || [];
         orders.sort(function (a, b) {
           return new Date(b.created_at) - new Date(a.created_at);
         });
+        orderLoadedAt = Date.now();
         renderOrders();
         return orders;
       })
@@ -631,7 +658,10 @@
         if (isAuthProblem(msg)) showLock(msg);
         return [];
       })
-      .then(function (v) { busy = false; return v; });
+      .then(function (v) { orderLoadInFlight = null; markOrdersBusy(false); return v; });
+
+    orderLoadInFlight = p;
+    return p;
   }
 
   function statusPill(status) {
@@ -1016,6 +1046,8 @@
     s.payappCancel(orderNo, paid ? "관리자 카드결제 취소" : "미결제 요청 취소")
       .then(function () {
         toast(orderNo + " · 페이앱 취소를 접수했습니다. 잠시 후 상태가 바뀝니다.", "ok");
+        /* 접수 직후 한 번, 웹훅으로 상태가 바뀔 때를 기다려 한 번 더 새로고침합니다. */
+        loadOrders();
         setTimeout(function () { loadOrders(); }, 2500);
       })
       .catch(function (err) {
@@ -2882,7 +2914,10 @@
       var chip = e.target.closest(".chip");
       if (!chip) return;
       filter = chip.getAttribute("data-status");
+      /* 탭은 바로 바뀌어 보이게 그리고, 뒤에서 최신 주문을 다시 불러옵니다.
+         방금 받아 온 목록이면 그대로 쓰고(깜빡임 방지), 다시 누르면 새로 받습니다. */
       renderOrders();
+      if (Date.now() - orderLoadedAt > 250) loadOrders();
     });
 
     /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ── */
