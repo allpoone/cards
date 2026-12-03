@@ -330,6 +330,8 @@
   }
 
   // 상품별 꽝 적립금 ON/OFF · 구당 금액 (오리파 상품 등록·수정 때만 보입니다)
+  // 2026-12-04: 기본 구당 금액을 1,000P → 5,000P 로 올리고, 손님 주문서에는 선택창이 없다는 문구로 정리했습니다.
+  var MISS_DEFAULT_AMOUNT = 5000;
   function missRewardMarkup(on, amount, ready) {
     var dis = ready ? "" : " disabled";
     return (
@@ -343,11 +345,11 @@
       '<label class="pf oripa-miss__amount" data-miss-amount' + (on ? "" : " hidden") + '>' +
       '<span>구당 꽝 적립금(P)</span>' +
       '<input type="number" inputmode="numeric" min="0" max="1000000" step="100" data-field="oripa_miss_reward_amount" value="' +
-      (amount > 0 ? amount : 1000) + '"' + dis + " />" +
+      (amount > 0 ? amount : MISS_DEFAULT_AMOUNT) + '"' + dis + " />" +
       "</label>" +
-      '<p class="pf__note" data-miss-off-note' + (on ? " hidden" : "") + '>꽝 적립금 없이 [개봉완료]만 처리됩니다. 손님은 꽝 보상을 고르지 않아도 됩니다.</p>' +
+      '<p class="pf__note" data-miss-off-note' + (on ? " hidden" : "") + '>꽝 적립금 없이 [개봉완료]만 처리됩니다.</p>' +
       (ready
-        ? '<p class="pf__note">켜면 손님 주문서에 AR 카드 또는 꽝 적립금 선택이 나오고, 사장님 주문관리에 [적립금 지급]이 생깁니다.</p>'
+        ? '<p class="pf__note">켜면 사장님 주문관리에 [적립금 지급] 버튼이 생깁니다. 손님 주문서에는 선택창이 뜨지 않습니다.</p>'
         : '<p class="pf__note">상품별 꽝 적립금은 SQL 패치(supabase-patch-oripa-miss-per-product.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
       "</div>"
     );
@@ -363,6 +365,13 @@
     var note = box.querySelector("[data-miss-off-note]");
     if (amount) amount.hidden = !on;
     if (note) note.hidden = on;
+    /* 켤 때 금액이 비어 있으면 기본값(5,000P)을 채워 줍니다 (직접 넣은 값은 그대로 둠) */
+    if (on) {
+      var amtInput = box.querySelector('[data-field="oripa_miss_reward_amount"]');
+      if (amtInput && !(Math.floor(Number(String(amtInput.value).replace(/[^0-9]/g, "")) || 0) > 0)) {
+        amtInput.value = MISS_DEFAULT_AMOUNT;
+      }
+    }
   }
 
   /* 오리파 총 구수 · 번호판 현황 */
@@ -371,7 +380,7 @@
     var show = p.type === "oripa";
     var missOn = p.missRewardEnabled !== false;
     var missAmt = Number(p.missRewardAmount);
-    if (!isFinite(missAmt) || missAmt < 0) missAmt = 1000;
+    if (!isFinite(missAmt) || missAmt < 0) missAmt = MISS_DEFAULT_AMOUNT;
     var missReady = (function () {
       var s = window.APOStore;
       if (!s) return false;
@@ -383,10 +392,15 @@
       '<p class="oripa-box__title">오리파 번호판</p>' +
       missRewardMarkup(missOn, missAmt, missReady) +
       '<div class="oripa-box__row">' +
-      '<label class="pf"><span>총 구수 (1~N번)</span>' +
-      '<input type="number" inputmode="numeric" min="1" max="500" data-field="total_slots" value="' +
-      (total > 0 ? total : "") + '" placeholder="예: 100" /></label>' +
-      '<p class="oripa-box__status" data-seat-status>총 구수를 입력하고 [저장]하면 1~N번 번호판이 만들어집니다. (이미 팔린·입금대기 번호는 유지)</p>' +
+      '<div class="pf"><span>총 구수 (1~N번)</span>' +
+      '<p class="oripa-miss__readonly" data-seat-total>' +
+      (total > 0 ? "총 " + total + "구 (1~" + total + "번)" : "새 상품은 재고 수만큼 1~N번이 만들어집니다") +
+      "</p></div>" +
+      '<p class="oripa-box__status" data-seat-status>' +
+      (total > 0
+        ? "재고를 바꿔도 번호판 총 구수는 그대로예요. (총 구수를 늘이려면 상품을 새로 등록)"
+        : "새 오리파는 [재고] 수만큼 1~N번 번호판이 만들어집니다. (기존 번호는 유지)") +
+      "</p>" +
       "</div>" +
       '<div class="oripa-seats" data-seat-map hidden></div>' +
       "</div>"
@@ -403,7 +417,7 @@
       if (!mapEl) return;
       if (!b || !b.ready) {
         mapEl.hidden = true;
-        if (statusEl) statusEl.textContent = "아직 번호판이 없습니다. 총 구수를 입력하고 [저장]하면 1~N번이 만들어집니다.";
+        if (statusEl) statusEl.textContent = "아직 번호판이 없습니다. [재고] 수만큼 저장하면 1~N번이 만들어집니다.";
         return;
       }
       var pick = {};
@@ -1545,15 +1559,24 @@
       earnBadgeMarkup(p) +
       hiddenBadgeMarkup(p) +
       "</div>" +
-      '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
-      (p.hidden === true
-        ? '<button class="btn btn--gold btn--xs" type="button" data-quick-unhide style="margin-left:auto;">숨김 해제</button>' +
-          '<button class="btn btn--danger btn--xs" type="button" data-quick-delete>삭제</button>'
-        : '<button class="btn btn--ghost btn--xs" type="button" data-quick-hide style="margin-left:auto;">숨김</button>') +
+      '<div class="prow__topbtns">' +
       '<button class="btn btn--ghost btn--xs" type="button" data-edit-toggle>수정</button>' +
+      (p.hidden === true
+        ? '<button class="btn btn--gold btn--xs" type="button" data-quick-unhide>숨김 해제</button>' +
+          '<button class="btn btn--danger btn--xs" type="button" data-quick-delete>삭제</button>'
+        : '<button class="btn btn--ghost btn--xs" type="button" data-quick-hide>숨김</button>') +
+      "</div>" +
+      "</div>" +
+      /* 판매 상태 배지는 카드 아래로 (상단은 [수정][숨김]만) */
+      '<div class="prow__foot">' +
+      '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
       "</div>" +
 
       '<div class="prow__edit" hidden>' +
+      '<div class="prow__editbar">' +
+      '<span>상품 수정</span>' +
+      '<button class="btn btn--gold btn--xs" type="button" data-product-save>저장</button>' +
+      "</div>" +
       '<div class="prow__grid">' +
       '<label class="pf pf--wide"><span>상품명</span>' +
       '<input type="text" data-field="name" maxlength="60" value="' + esc(p.name) + '" /></label>' +
@@ -1722,6 +1745,22 @@
     if (btn) btn.hidden = false;
   }
 
+  /* 새 상품 폼의 읽기 전용 총 구수 안내 — 재고 숫자를 그대로 따라갑니다. */
+  function paintNewProductSeatTotal() {
+    var host = $("newProductForm");
+    if (!host || host.hidden) return;
+    var totalEl = host.querySelector("[data-seat-total]");
+    if (!totalEl) return;
+    var typeSel = $("npType");
+    var stockEl = $("npStock");
+    var n = Math.floor(Number(String(stockEl ? stockEl.value : "").replace(/[^0-9]/g, "")) || 0);
+    var isOripa = !typeSel || typeSel.value === "oripa";
+    n = Math.min(n, 500);
+    totalEl.textContent = (isOripa && n > 0)
+      ? "총 " + n + "구 (1~" + n + "번)"
+      : "새 상품은 재고 수만큼 1~N번이 만들어집니다";
+  }
+
   function saveNewProduct() {
     var s = window.APOStore;
     if (!s) return;
@@ -1755,11 +1794,11 @@
     }
 
     var isOripa = type === "oripa";
-    var slotsEl = host ? host.querySelector('[data-field="total_slots"]') : null;
-    var slots = slotsEl ? Math.floor(Number(slotsEl.value) || 0) : 0;
-    if (isOripa && slotsEl && (slots < 1 || slots > 500)) {
-      toast("오리파는 총 구수를 1 ~ 500 사이로 입력해 주세요.", "warn");
-      if (slotsEl) slotsEl.focus();
+    /* 총 구수 입력칸은 없어졌습니다 — 오리파는 재고(stock)가 곰 1~N번 번호판 총 구수가 됩니다. */
+    var slots = isOripa ? Math.floor(Number(data.stock) || 0) : 0;
+    if (isOripa && (slots < 1 || slots > 500)) {
+      toast("오리파는 재고를 1 ~ 500 사이로 입력해 주세요. (재고 = 번호판 총 구수)", "warn");
+      if ($("npStock")) $("npStock").focus();
       return;
     }
     if (isOripa) {
@@ -1768,7 +1807,7 @@
       var missOnVal = missBox ? !!missBox.checked : true;
       var missAmtVal = missInput
         ? Math.max(0, Math.min(1000000, Math.floor(Number(String(missInput.value).replace(/[^0-9]/g, "")) || 0)))
-        : 1000;
+        : MISS_DEFAULT_AMOUNT;
       if (missOnVal && missAmtVal < 1) {
         toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
         return;
@@ -1844,7 +1883,7 @@
       })(),
       oripa_miss_reward_amount: (function () {
         var input = row.querySelector('[data-field="oripa_miss_reward_amount"]');
-        if (!input) return 1000;
+        if (!input) return MISS_DEFAULT_AMOUNT;
         var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0);
         return Math.max(0, Math.min(1000000, n));
       })(),
@@ -1861,14 +1900,16 @@
       return;
     }
 
-    /* 오리파: 총 구수 */
+    /* 오리파: 번호판 총 구수는 재고가 아니라 기존 상품에 저장된 total_slots 를 그대로 유지합니다.
+       (이미 팔린 수량 때문에 재고가 줄었어도 번호판 총 구수는 줄지 않게) */
     var isOripa = values.type === "oripa";
-    var slotsEl = row.querySelector('[data-field="total_slots"]');
-    var slots = slotsEl ? Math.floor(Number(slotsEl.value) || 0) : 0;
-    if (isOripa && slotsEl && (slots < 1 || slots > 500)) {
-      toast("총 구수는 1 ~ 500 사이로 입력해 주세요.", "warn");
-      if (slotsEl) slotsEl.focus();
-      return;
+    var slots = 0;
+    if (isOripa) {
+      var src = null;
+      (s.allProducts ? s.allProducts() : s.products()).forEach(function (p) {
+        if (p && p.id === id) src = p;
+      });
+      slots = Math.max(0, Math.floor(Number(src && src.totalSlots) || 0));
     }
     if (isOripa && values.oripa_miss_reward_enabled && values.oripa_miss_reward_amount < 1) {
       toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
@@ -3476,6 +3517,11 @@
       if (e.target.closest("#npCancel")) { closeNewProduct(); return; }
       if (e.target.closest("#npSave")) { saveNewProduct(); return; }
     });
+    /* 새 오리파: 재고를 입력하면 총 구수(1~N번)가 그대로 따라갑니다 (칸은 읽기 전용 안내). */
+    $("newProductForm").addEventListener("input", function (e) {
+      if (!e.target || e.target.id !== "npStock") return;
+      paintNewProductSeatTotal();
+    });
 
     /* ── 상품 행: 수정 열기 · 저장 · 삭제 ── */
     $("stockList").addEventListener("click", function (e) {
@@ -3534,6 +3580,7 @@
       if (!sel) return;
       var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
       toggleOripaBox(scope, sel.value === "oripa");
+      if (sel.id === "npType") paintNewProductSeatTotal();
       if (sel.value === "oripa" && scope !== document) {
         var id = scope.getAttribute ? scope.getAttribute("data-id") : "";
         if (id) loadSeatMap(scope, id);

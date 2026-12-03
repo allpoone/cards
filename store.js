@@ -858,11 +858,7 @@
       if (it.oripa_miss_reward_amount > 0) missQty += it.qty;
     });
     var rewardPick = String(form.oripaReward || oripaRewardChoice || "");
-    if (missQty > 0 && rewardPick !== "ar_card" && rewardPick !== "points_1000") {
-      var pickErr = new Error("오리파 꽝 보상을 선택해 주세요. (AR 카드 1장 또는 꽝 적립금)");
-      pickErr.code = "ORIPA_REWARD";
-      throw pickErr;
-    }
+    if (rewardPick !== "ar_card") rewardPick = "points_1000";
 
     /* 재고 차감 + 0 이 되면 자동 품절 */
     items.forEach(function (it) {
@@ -1325,9 +1321,10 @@
   var shipInfo = { loaded: false, at: 0, hasPaid: false, regularTotal: 0, loading: null };
 
   /* 오리파 꽝 상품 보상 — 'ar_card'(일본판 AR 카드 1장 실물 배송) | 'points_1000'(1구당 1,000P).
-     기본값은 빈 값(미선택)입니다. 손님이 반드시 하나를 골라야 주문할 수 있고,
-     고르기 전에는 배송비를 정할 수 없으므로 견적도 '선택 시 자동 계산'으로 내려 줍니다. */
-  var oripaRewardChoice = "";
+     2026-12-04부터 손님은 고르지 않습니다: 기본값은 꽝 적립금 지급('points_1000')이고,
+     사장님이 주문관리에서 [적립금 지급]을 직접 누릅니다.
+     배송비는 꽝 적립금 기준(일반 상품 금액만)으로 계산됩니다. */
+  var oripaRewardChoice = "points_1000";
 
   function oripaReward() {
     return oripaRewardChoice;
@@ -1335,7 +1332,7 @@
 
   function setOripaReward(v) {
     var pick = String(v == null ? "" : v);
-    oripaRewardChoice = (pick === "ar_card" || pick === "points_1000") ? pick : "";
+    oripaRewardChoice = pick === "ar_card" ? "ar_card" : "points_1000";
     return oripaRewardChoice;
   }
 
@@ -1448,9 +1445,9 @@
     });
 
     /* 오리파 꽝 보상에 따라 배송비 기준이 달라집니다.
-       · 미선택        : 배송비를 정할 수 없어 '선택 시 자동 계산' (금액은 상품 합계만)
-       · AR 카드       : AR 카드도 보내야 하므로 오리파 금액까지 합산
-       · 적립금/보상 없음 : 오리파는 보낼 물건이 없어 일반 상품 금액만으로 계산 */
+       · 기본(꽝 적립금 지급) : 오리파는 보낼 물건이 없어 일반 상품 금액만으로 계산
+       · AR 카드            : (사장님 내부 처리) AR 카드도 보내야 하므로 오리파 금액까지 합산
+       손님이 보상을 고르지 않으므로 미선택(pending) 상태는 생기지 않습니다. */
     var missQty = oripaMissQuote(list).qty;
     var rewardPending = missQty > 0 && oripaRewardChoice !== "ar_card" && oripaRewardChoice !== "points_1000";
     var arCard = missQty > 0 && oripaRewardChoice === "ar_card";
@@ -1719,8 +1716,8 @@
       return rpc("place_order", args).then(done);
     }
 
-    /* 꽝 적립금이 켜진 오리파가 담긴 주문은 꽝 보상(AR 카드 / 적립금)을 서버에 알려 배송비를 정확히 계산합니다.
-       꽝 적립금이 꺼진(OFF) 오리파는 보상 선택 없이 주문합니다. */
+    /* 꽝 적립금이 켜진 오리파가 담긴 주문은 서버에 꽝 보상을 알려 배송비를 정확히 계산합니다.
+       손님은 더 이상 고르지 않으므로 기본값 'points_1000'(꽝 적립금 지급)을 보냅니다. */
     var missQty = oripaMissQuote(lines).qty;
 
     /* 적립금을 쓰지 않는 주문은 예전 2개 인자 함수만 있는 DB에서도 그대로 됩니다. */
@@ -1728,12 +1725,7 @@
     if (couponId) args.p_coupon_id = couponId;
     if (missQty > 0) {
       var rewardPick = String(form.oripaReward || oripaRewardChoice || "");
-      /* 꽝 보상을 고르지 않으면 주문하지 않습니다 (서버 place_order 도 같은 검사를 합니다). */
-      if (rewardPick !== "ar_card" && rewardPick !== "points_1000") {
-        var pickErr = new Error("오리파 꽝 보상을 선택해 주세요. (AR 카드 1장 또는 꽝 적립금)");
-        pickErr.code = "ORIPA_REWARD";
-        return Promise.reject(pickErr);
-      }
+      if (rewardPick !== "ar_card") rewardPick = "points_1000";
       args.p_oripa_reward = rewardPick;
     }
     return call(args)
