@@ -712,11 +712,14 @@
         '<button class="btn btn--ghost btn--xs" type="button" data-act="reopen" data-no="' + no + '">개봉완료 되돌리기</button>' +
         shipBtn;
     }
+    /* 발송완료: 송장 수정·숨기기와 함께, 실수로 넘겼을 때를 위한
+       [발송준비중 되돌리기](힛 개수는 그대로 보존)도 둔다. */
     if (o.status === "shipped") {
       return (
         unhide +
         '<span class="aorder__done">발송 처리 완료</span>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">송장 수정</button>' +
+        '<button class="btn btn--ghost btn--xs" type="button" data-act="backprep" data-no="' + no + '">발송준비중 되돌리기</button>' +
         '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>'
       );
     }
@@ -1328,6 +1331,32 @@
       return loadOrders();
     }).catch(function (err) {
       toast((err && err.message) || "개봉완료로 되돌리지 못했습니다.", "warn");
+    });
+  }
+
+  /* ── 실수 복구: 발송완료 → 발송준비중 ───────────────────
+     송장을 잘못 넣었거나 실수로 [발송완료]를 눌렀을 때 되돌립니다.
+     hit_count 는 넘기지 않아(null) 이미 차감된 힛 개수를 그대로 보존하고,
+     적립금 지급/회수 함수는 부르지 않습니다(중복 지급·회수 방지). */
+  function askBackPreparing(orderNo) {
+    var s = window.APOStore;
+    if (!s) return;
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    var hit = target ? Number(target.hit_count) || 0 : 0;
+    var track = target && (target.shipping_company || target.tracking_no)
+      ? "\n송장(" + [target.shipping_company, target.tracking_no].filter(Boolean).join(" ") + ")은 그대로 남습니다."
+      : "";
+    var msg = "이 주문을 발송준비중 상태로 되돌리시겠어요?\n\n" + orderNo + " 주문을 [발송완료] → [발송준비중]으로 되돌립니다.\n" +
+      "차감된 힛 " + hit + "개는 그대로 보존되고, 적립금도 건드리지 않습니다." + track;
+    if (!window.confirm(msg)) return;
+
+    s.setOrderStatus(orderNo, "preparing").then(function () {
+      filter = "preparing";
+      toast(orderNo + " · [발송준비중]으로 되돌렸습니다 — 힛 " + hit + "개 그대로", "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      toast((err && err.message) || "발송준비중으로 되돌리지 못했습니다.", "warn");
     });
   }
 
@@ -3359,6 +3388,7 @@
       if (act === "hide") { toggleOrderHidden(no, true); return; }
       if (act === "unhide") { toggleOrderHidden(no, false); return; }
       if (act === "reopen") { askReopen(no); return; }
+      if (act === "backprep") { askBackPreparing(no); return; }
       changeStatus(no, act);
     });
 
