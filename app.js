@@ -704,8 +704,8 @@
     );
   }
 
-  /* ── 오리파 선착순 첫 5구 보너스 띠 ─────────────────────
-     DB(oripa_bonus_programs)의 남은 구간을 그대로 보여 주고, 5구가 모두 나가면 지웁니다.
+  /* ── 오리파 선착순 첫 9구 보너스 띠 ─────────────────────
+     DB(oripa_bonus_programs)의 남은 구간을 그대로 보여 주고, 모든 구간이 나가면 지웁니다.
      보너스는 회원 적립금으로만 들어가므로 비회원에게는 그 문구를 함께 알려 줍니다. */
   function bonusBandMarkup() {
     return '<div class="bonus-band" data-bonus-band hidden></div>';
@@ -1127,7 +1127,7 @@
         ? '<span class="unit-price">' + seatWon(seat.price) + " × " + picked.length + "</span> · " + seatWon(picked.length * seat.price)
         : "0구 · " + seatWon(0)) + "</span>" +
       (function () {
-        /* 선착순 첫 5구 보너스 — 남은 구간까지만 계산해 보여 줍니다. */
+        /* 선착순 첫 9구 보너스 — 남은 구간까지만 계산해 보여 줍니다. */
         var b = seat.bonus;
         if (!b || !picked.length) return "";
         var qty = Math.min(picked.length, b.remaining);
