@@ -2798,7 +2798,12 @@
 
     var user = (res && res.user) || currentUser();
     navClose("auth");
-    toast((userLabel(user) || "회원") + "님 " + (isSignup ? "환영합니다!" : "로그인했습니다."), "ok");
+    var welcome = (userLabel(user) || "회원") + "님 " + (isSignup ? "환영합니다!" : "로그인했습니다.");
+    if (isSignup) {
+      var bonus = signupBonusPoints();
+      if (bonus > 0) welcome += " 가입 축하 " + bonus.toLocaleString("ko-KR") + "P가 적립됐어요.";
+    }
+    toast(welcome, "ok");
 
     if (authNext === "checkout") openCheckout();
     authNext = "";
