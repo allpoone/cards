@@ -1481,6 +1481,7 @@
         : (o.oripa_miss_reward === "ar_card" ? "ar_card" : ""),
       oripa_qty: Number(o.oripa_qty) || 0,
       oripa_amount: Number(o.oripa_amount) || 0,
+      hit_count: Number(o.hit_count) || 0,
       miss_points: Number(o.miss_points) || 0,
       miss_points_awarded: !!o.miss_points_awarded,
       miss_points_awarded_at: o.miss_points_awarded_at || null,
@@ -1723,7 +1724,7 @@
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
   var STATUS_ORDER = ["pending_payment", "paid", "opened", "preparing", "shipped", "cancelled"];
 
-  function localSetStatus(orderNo, status, shipping) {
+  function localSetStatus(orderNo, status, shipping, hitCount) {
     var orders = readOrders();
     var target = null;
     for (var i = 0; i < orders.length; i++) {
@@ -1777,17 +1778,27 @@
         if (shipping.tracking) target.tracking_no = String(shipping.tracking);
       }
     }
+    /* 힛 개수: 개봉완료·발송준비중·발송완료로 옮길 때만 기록합니다.
+       (발송준비중 → 개봉완료 되돌리기는 0으로 초기화) */
+    if (hitCount !== null && hitCount !== undefined && hitCount !== "" &&
+        (status === "opened" || status === "preparing" || status === "shipped")) {
+      target.hit_count = Math.max(0, Math.min(200, Math.floor(Number(hitCount)) || 0));
+    }
     saveOrders(orders);
     return target;
   }
 
-  function setOrderStatus(orderNo, status, shipping) {
+  /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/발송준비중/발송완료에서만) */
+  function setOrderStatus(orderNo, status, shipping, hitCount) {
     var company = shipping && shipping.company ? String(shipping.company).trim() : "";
     var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
+    var hit = (hitCount === null || hitCount === undefined || hitCount === "")
+      ? null
+      : Math.max(0, Math.min(200, Math.floor(Number(hitCount)) || 0));
 
     if (mode !== "db") {
       try {
-        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }));
+        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }, hit));
       } catch (err) {
         return Promise.reject(err);
       }
@@ -1810,9 +1821,10 @@
       p_pin: null,
       p_shipping_company: company || null,
       p_tracking_no: tracking || null,
+      p_hit_count: hit,
     }).then(done).catch(function (err) {
       /* 송장번호 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
-      if (rpcMissing(err) && !company && !tracking) {
+      if (rpcMissing(err) && !company && !tracking && hit === null) {
         return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
       }
       throw err;
