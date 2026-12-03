@@ -404,7 +404,7 @@
     text-shadow:0 0 16px rgba(255,214,120,.6), 0 2px 0 rgba(0,0,0,.4);
   }
 
-  /* ── 선착순 첫 5구 보너스 띠 (5구 소진 시 자동 숨김) ── */
+  /* ── 선착순 첫 9구 보너스 띠 (구간 소진 시 자동 숨김) ── */
   .promo{
     display:flex;align-items:center;gap:1.6vw;
     margin-bottom:1.1vh;padding:1.15vh 2.4vw;
@@ -526,10 +526,10 @@
       <div class="promo" id="bonusBand" hidden>
         <span class="p-ico">🔥</span>
         <div class="p-txt">
-          <div class="p-l1" id="bonusL1">선착순 첫 5구 한정</div>
+          <div class="p-l1" id="bonusL1">선착순 첫 9구 한정</div>
           <div class="p-l2" id="bonusL2">구당 <em>3,000P</em> 보너스</div>
         </div>
-        <span class="p-left">남은 <b id="bonusLeft">5</b> / <b id="bonusTotal">5</b>구</span>
+        <span class="p-left">남은 <b id="bonusLeft">9</b> / <b id="bonusTotal">9</b>구</span>
       </div>
       <div class="banner">
         <span class="ico">🎟️</span>
@@ -805,7 +805,7 @@
     el.liveTxt.textContent = ok ? "실시간" : "연결 중";
   }
 
-  /* 선착순 첫 5구 보너스 띠 — 남은 구간을 실시간으로 채우고, 5구가 다 나가면 숨깁니다. */
+  /* 선착순 첫 9구 보너스 띠 — 남은 구간을 실시간으로 채우고, 구간이 다 나가면 숨깁니다. */
   function paintBonus(b) {
     if (!el.bonusBand) return;
     var total = Math.floor(Number(b && b.total_slots) || 0);

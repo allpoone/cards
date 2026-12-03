@@ -1,11 +1,11 @@
 -- ============================================================
--- ALL PO ONE — 오리파 "선착순 첫 5구 · 구당 3,000P 보너스"
+-- ALL PO ONE — 오리파 "선착순 첫 9구 · 구당 3,000P 보너스"
 --   · 대상 상품: db-268f35abe3 (200구 2만원 오리파!!)
---   · 전체 선착순(모든 손님 통틀어) 유효 주문 1~5번째 구에 구당 3,000P 추가 적립
+--   · 전체 선착순(모든 손님 통틀어) 유효 주문 1~9번째 구에 구당 3,000P 추가 적립
 --     (기본 적립률로 쌓이는 적립금과 별도로 더해 줍니다)
---   · 입금완료 등 적립 처리 시점에 지급 → 5구를 넘는 구간은 자동으로 보너스 없음
+--   · 입금완료 등 적립 처리 시점에 지급 → 9구를 넘는 구간은 자동으로 보너스 없음
 --   · 주문 취소 → 보너스 회수 + 선착순 구간 반환(뒤에 산 주문이 덜 받았으면 그 주문에 채워 줌)
---   · 5구가 모두 나가면 사이트·방송 오버레이 안내가 자동으로 사라집니다.
+--   · 9구가 모두 나가면 사이트·방송 오버레이 안내가 자동으로 사라집니다.
 --
 --   1) oripa_bonus_programs : 상품별 보너스 프로그램(총 구수·구당 포인트·지급된 구수)
 --   2) oripa_bonus_awards   : 주문별 보너스 지급 내역(회수·재계산용)
@@ -18,7 +18,7 @@
 -- ── 1) 보너스 프로그램 표 ───────────────────────────────────
 create table if not exists public.oripa_bonus_programs (
   product_id      text primary key references public.products(id) on delete cascade,
-  total_slots     integer not null default 5,
+  total_slots     integer not null default 9,
   points_per_slot integer not null default 3000,
   awarded_slots   integer not null default 0,
   is_active       boolean not null default true,
@@ -75,7 +75,7 @@ alter table public.point_transactions add constraint point_transactions_kind_che
 
 -- ── 4) 프로그램 등록(대상 상품) ────────────────────────────
 insert into public.oripa_bonus_programs (product_id, total_slots, points_per_slot, is_active, note)
-values ('db-268f35abe3', 5, 3000, true, '선착순 첫 5구 · 구당 3,000P 보너스')
+values ('db-268f35abe3', 9, 3000, true, '선착순 첫 9구 · 구당 3,000P 보너스')
 on conflict (product_id) do update
   set total_slots     = excluded.total_slots,
       points_per_slot = excluded.points_per_slot,
@@ -182,7 +182,7 @@ begin
 
     insert into public.point_transactions (user_id, amount, kind, order_no, memo)
     values (v_order.user_id, v_amount, 'oripa_bonus', v_order.order_no,
-            '오리파 선착순 첫 5구 보너스 ' || v_slots || '구');
+            '오리파 선착순 보너스 ' || v_slots || '구');
   end if;
 
   update public.orders
@@ -198,7 +198,7 @@ end;
 $function$;
 
 comment on function private.award_oripa_bonus(uuid) is
-  '오리파 선착순 첫 5구 보너스(구당 3,000P) 지급. 회원 주문만 대상이며, 남은 구간까지만 지급하고 주문에 지급 구수·금액을 남깁니다.';
+  '오리파 선착순 첫 9구 보너스(구당 3,000P) 지급. 회원 주문만 대상이며, 남은 구간까지만 지급하고 주문에 지급 구수·금액을 남깁니다.';
 
 -- ── 6) 보너스 회수 + 비워진 구간 다시 채우기 ───────────────
 create or replace function private.revoke_oripa_bonus(p_order_id uuid)
@@ -341,7 +341,7 @@ begin
 
       insert into public.point_transactions (user_id, amount, kind, order_no, memo)
       values (v_cand.user_id, v_add * v_prog.points_per_slot, 'oripa_bonus', v_cand.order_no,
-              '오리파 선착순 첫 5구 보너스 ' || v_add || '구 (취소분 재배정)');
+              '오리파 선착순 보너스 ' || v_add || '구 (취소분 재배정)');
 
       update public.orders
          set bonus_points = coalesce(bonus_points, 0) + v_add * v_prog.points_per_slot,

@@ -233,7 +233,7 @@
       out.description = row.description || "";
       out.earnPoints = row.earn_points !== false;
       out.totalSlots = row.total_slots || 0;
-      /* 오리파 선착순 보너스(첫 5구 구당 3,000P) — 프로그램이 걸린 상품만 값이 있습니다. */
+      /* 오리파 선착순 보너스(첫 9구 구당 3,000P) — 프로그램이 걸린 상품만 값이 있습니다. */
       if (row.bonus) out.bonus = row.bonus;
       if (row.lineup && row.lineup.length) out.lineup = row.lineup;
     }
@@ -341,7 +341,7 @@
     return d ? view(d) : null;
   }
 
-  /* 오리파 선착순 보너스(첫 5구 구당 3,000P) — 프로그램이 없으면 null */
+  /* 오리파 선착순 보너스(첫 9구 구당 3,000P) — 프로그램이 없으면 null */
   function bonusOf(id) {
     var row = dbRowById[String(id || "")];
     return row && row.bonus ? row.bonus : null;
@@ -1053,9 +1053,9 @@
     });
   }
 
-  /* 오리파 선착순 보너스 프로그램(첫 5구 · 구당 3,000P)
+  /* 오리파 선착순 보너스 프로그램(첫 9구 · 구당 3,000P)
      · 표가 없거나(패치 전 DB) 읽지 못하면 조용히 넘어갑니다 — 보너스 띠만 안 나옵니다.
-     · 남은 구수 = 총 구수 - 이미 지급한 구수. 5구가 다 나가면 프론트에서 자동으로 숨깁니다. */
+     · 남은 구수 = 총 구수 - 이미 지급한 구수. 모든 구간이 나가면 프론트에서 자동으로 숨깁니다. */
   function fetchBonusPrograms(c) {
     return c.from("oripa_bonus_programs")
       .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")

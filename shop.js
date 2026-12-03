@@ -781,7 +781,7 @@
     repaintCheckout();
   }
 
-  /* ── 오리파 선착순 첫 5구 보너스 ───────────────────────
+  /* ── 오리파 선착순 첫 9구 보너스 ───────────────────────
      주문 상품 중 보너스 프로그램이 걸린 오리파의 구수를 모아, 남은 선착순 구간 안에서만
      지급 예정액을 계산합니다. (지급 자체는 서버가 입금확인 때 처리) */
   function oripaBonusFor(lines) {
@@ -852,12 +852,12 @@
     var bonus = oripaBonusFor(lines);
     if (bonus && bonus.points > 0) {
       if (st) {
-        rows.push('<div class="co-summary__row co-summary__row--bonus"><span>🔥 선착순 첫 5구 보너스 <em>(' +
+        rows.push('<div class="co-summary__row co-summary__row--bonus"><span>🔥 선착순 첫 ' + bonus.total + '구 보너스 <em>(' +
           bonus.eligible + "구 × " + pts(bonus.per) + ')</em></span><b id="coBonus">+' + pts(bonus.points) + "</b></div>");
         rows.push('<p class="co-summary__note">입금 확인되면 기본 적립과 따로 더해집니다 · 남은 선착순 ' +
           bonus.remaining + "구 / " + bonus.total + "구</p>");
       } else {
-        rows.push('<p class="co-summary__note">🔥 선착순 첫 5구 보너스 ' + pts(bonus.points) +
+        rows.push('<p class="co-summary__note">🔥 선착순 첫 ' + bonus.total + '구 보너스 ' + pts(bonus.points) +
           "는 로그인 회원에게 적립됩니다.</p>");
       }
     }
@@ -1859,7 +1859,7 @@
               : "<p><b>입금 확인되면 " + pts(earnedPt) + " 적립</b>됩니다.</p>")
             : "") +
           (bonusPt > 0
-            ? "<p><b>🔥 선착순 첫 5구 보너스 " + pts(bonusPt) + "도 함께 적립되었습니다.</b> (" +
+            ? "<p><b>🔥 선착순 보너스 " + pts(bonusPt) + "도 함께 적립되었습니다.</b> (" +
               (Number(order.bonus_slots) || 0) + "구)</p>"
             : "") +
           "</div>"

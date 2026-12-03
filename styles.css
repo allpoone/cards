@@ -3479,7 +3479,7 @@ body.auth-pending #headerUser { visibility: hidden; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 오리파 선착순 첫 5구 보너스 ─────────────────────────── */
+/* ── 오리파 선착순 첫 9구 보너스 ─────────────────────────── */
 .bonus-band {
   display: flex;
   align-items: center;
