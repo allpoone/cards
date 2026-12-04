@@ -3905,17 +3905,21 @@
     var round = d.round || null;
     var last = d.last_round || null;
     var n = Number(d.entry_count) || 0;
+    var cand = Math.max(0, Number(d.candidates) || 0);
+    var running = round && ceSecondsLeft() > 0;
 
-    if (round && ceSecondsLeft() > 0) {
-      return "🟢 " + round.round_no + "회차 진행 중 · " + n + "명 응모 · 00:00이 되면 응모 마감 후 [🎲 추첨 돌리기]";
+    if (round && cand >= 2) {
+      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
+        + " · 추첨 가능 " + cand + "명(응모 " + n + "명) · [🎲 추첨 돌리기]로 " + (running ? "지금 바로 " : "") + "추첨하거나 [▶ 30분 시작]으로 새 회차";
     }
     if (round) {
-      return "⏰ " + round.round_no + "회차 타이머 종료 — 응모 마감(" + n + "명) · [🎲 추첨 돌리기]로 추첨하거나 [▶ 30분 시작]으로 새 회차를 시작하세요.";
+      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
+        + " · 응모 " + n + "명이라 아직 추첨 불가(최소 2명) — [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]을 누르면 이 응모자 그대로 30분 더 진행합니다.";
     }
     if (last && last.status === "drawn") {
       return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 완료"
         + (last.winner_name ? "(" + last.winner_name + " 님)" : "")
-        + ". [▶ 30분 시작]을 누르면 다음 30분이 시작됩니다.";
+        + ". [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.";
     }
     return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.";
   }
@@ -4020,6 +4024,18 @@
 
     $("ceDrawBtn").disabled = !round;
     $("ceDrawBtn").classList.toggle("is-ready", !!round && ceSecondsLeft() <= 0);
+
+    var cand = Math.max(0, Number(d && d.candidates) || 0);
+    var startBtn = $("ceStartBtn");
+    if (startBtn) {
+      startBtn.textContent = round && (Number(d.entry_count) || 0) === 1
+        ? "▶ 1명 유지 · 30분 다시 시작"
+        : "▶ 30분 시작";
+    }
+    if (round) {
+      var n = Number(d.entry_count) || 0;
+      if (n < 2 && chatEvent.resultKind !== "err") ceSetResult("응모 " + n + "명 — 추첨은 최소 2명부터입니다.", "");
+    }
   }
 
   function ceBusy(on) {
@@ -4036,8 +4052,13 @@
       .then(function (res) {
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
-        ceSetResult("▶ " + no + "회차 30분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
-        toast("▶ " + no + "회차 30분 타이머 시작!", "ok");
+        if (res && res.extended) {
+          ceSetResult("▶ " + no + "회차 30분 연장 — 응모자 " + (Number(res.kept_entries) || 0) + "명 그대로 이어서 다음 30분이 시작되었습니다.", "ok");
+          toast("▶ " + no + "회차 30분 연장(응모자 유지)", "ok");
+        } else {
+          ceSetResult("▶ " + no + "회차 30분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+          toast("▶ " + no + "회차 30분 타이머 시작!", "ok");
+        }
         return loadChatEvent();
       })
       .catch(function (err) {
@@ -4062,7 +4083,15 @@
     var d = chatEvent.data;
     if (!d || !d.round) { toast("추첨할 회차가 없습니다. [▶ 30분 시작]을 먼저 눌러 주세요.", "err"); return; }
     var n = Number(d.entry_count) || 0;
-    if (n === 0) { toast("아직 응모자가 없습니다.", "err"); return; }
+    var cand = 0;
+    var entries = Array.isArray(d.entries) ? d.entries : [];
+    entries.forEach(function (e) { if ((Number(e.wins_today) || 0) < 2) cand++; });
+    if (!entries.length) cand = Math.max(0, Number(d.candidates) || 0);
+    if (cand < 2) {
+      toast("최소 2명 이상 참여해야 추첨할 수 있습니다. (현재 응모 " + n + "명)", "err");
+      ceSetResult("추첨은 최소 2명 이상 참여해야 할 수 있습니다. (응모 " + n + "명 · 추첨 가능 " + cand + "명) [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]으로 이어서 모아 주세요.", "err");
+      return;
+    }
     if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)")) return;
     ceBusy(true);
     s.drawChatEventWinner()
