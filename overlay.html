@@ -173,30 +173,9 @@
   .panel.right .p-title .u{color:var(--cyan-2);text-shadow:0 0 18px rgba(110,231,249,.3),0 2px 0 rgba(0,0,0,.35);}
   .p-title .n{font-size:2.75vh;font-weight:900;color:#fff;letter-spacing:-0.035em;white-space:nowrap;text-shadow:0 2px 12px rgba(0,0,0,.45);}
 
-  .p-guar{
-    display:inline-flex;align-items:center;gap:.45vw;
-    margin-top:.75vh;
-    padding:.3vh 1vw;
-    border-radius:999px;
-    font-size:1.6vh;font-weight:900;letter-spacing:-0.01em;
-    white-space:nowrap;
-    align-self:flex-start;
-  }
-  .panel.left .p-guar{
-    color:#ffe7ad;background:rgba(245,196,81,.15);
-    border:1px solid rgba(245,196,81,.55);
-    box-shadow:0 0 14px rgba(245,196,81,.16), inset 0 1px 0 rgba(255,255,255,.08);
-  }
-  .panel.right .p-guar{
-    color:#d9fbff;background:rgba(110,231,249,.14);
-    border:1px solid rgba(110,231,249,.5);
-    box-shadow:0 0 14px rgba(110,231,249,.16), inset 0 1px 0 rgba(255,255,255,.08);
-  }
-  .p-guar b{font-variant-numeric:tabular-nums;}
-
   .p-bonus{
     display:inline-flex;align-items:center;gap:.35vw;
-    margin-top:.45vh;
+    margin-top:.75vh;
     padding:.22vh .85vw;
     border-radius:999px;
     font-size:1.45vh;font-weight:900;letter-spacing:-0.02em;
@@ -390,7 +369,6 @@
           <span class="u" id="unitL">1구 5만원</span>
           <span class="n" id="nameL">100구 오리파</span>
         </div>
-        <div class="p-guar">★ 최소보장 <b>10,000P</b></div>
         <div class="p-bonus" id="bonusL" hidden></div>
         <div class="remain">
           <span class="k">잔여 구수</span>
@@ -405,7 +383,6 @@
           <span class="u" id="unitR">1구 3만원</span>
           <span class="n" id="nameR">100구 이브이오리파</span>
         </div>
-        <div class="p-guar">★ 최소보장 <b>5,000P</b></div>
         <div class="p-bonus" id="bonusR" hidden></div>
         <div class="remain">
           <span class="k">잔여 구수</span>
@@ -448,10 +425,11 @@
   /* ── Supabase (사이트와 동일한 공개 키) ───────────────── */
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
-  var FALLBACK_LEFT_ID = "db-b921a371c2";
+  var LEFT_ID = "db-b921a371c2";   /* 왼쪽: 4만원 100구 오리파 */
+  var RIGHT_ID = "db-d115e5adf7";  /* 오른쪽: 2.5만원 100구 이브이오리파 */
 
-  var PRICE_LEFT = 50000;   /* 왼쪽: 1구 5만원 오리파 */
-  var PRICE_RIGHT = 30000;  /* 오른쪽: 1구 3만원 이브이오리파 */
+  var PRICE_LEFT = 40000;   /* 왼쪽: 1구 4만원 오리파 (기본값) */
+  var PRICE_RIGHT = 25000;  /* 오른쪽: 1구 2.5만원 이브이오리파 (기본값) */
   var DEFAULT_SLOTS = 100;  /* 상품이 아직 없어도 100구로 표시 */
   var POLL_MS = 3000;
 
@@ -543,7 +521,8 @@
 
   function formatPrice(n) {
     n = Number(n) || 0;
-    if (n >= 10000 && n % 10000 === 0) return (n / 10000) + "만원";
+    /* 40000 → 4만원, 25000 → 2.5만원 */
+    if (n >= 10000 && n % 1000 === 0) return (n / 10000) + "만원";
     return n.toLocaleString("ko-KR") + "원";
   }
 
@@ -552,7 +531,7 @@
     el.liveTxt.textContent = ok ? "실시간" : "연결 중";
   }
 
-  /* ── 상품 매칭: price=50000 → 왼쪽, price=30000 → 오른쪽 ── */
+  /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
     var s = state[side];
     if (!p) return;
@@ -572,16 +551,23 @@
         rows = Array.isArray(rows) ? rows : [];
         var left = null, right = null, i;
         for (i = 0; i < rows.length; i++) {
-          var pr = Number(rows[i].price);
-          if (!left && pr === PRICE_LEFT) left = rows[i];
-          if (!right && pr === PRICE_RIGHT) right = rows[i];
+          if (rows[i].id === LEFT_ID) left = rows[i];
+          if (rows[i].id === RIGHT_ID) right = rows[i];
         }
-        if (!left) left = rows[0] || null;
+        if (!left || !right) {
+          var rest = [];
+          for (i = 0; i < rows.length; i++) {
+            if (rows[i] !== left && rows[i] !== right) rest.push(rows[i]);
+          }
+          rest.sort(function (a, b) { return (Number(b.price) || 0) - (Number(a.price) || 0); });
+          if (!left) left = rest.shift() || rows[0] || null;
+          if (!right) right = rest.shift() || null;
+        }
         if (left) applyProduct("left", left);
         if (right) applyProduct("right", right);
         state.productsLoaded = true;
         if (left) return;
-        return api("/rest/v1/products?id=eq." + FALLBACK_LEFT_ID +
+        return api("/rest/v1/products?id=eq." + LEFT_ID +
           "&select=id,name,type,price,stock,total_slots,status,is_hidden&limit=1")
           .then(function (r2) { if (r2 && r2[0]) applyProduct("left", r2[0]); });
       })
@@ -790,6 +776,8 @@
 
     state.left.total = 100; state.left.remain = 100; state.left.price = PRICE_LEFT;
     state.right.total = 100; state.right.remain = 100; state.right.price = PRICE_RIGHT;
+    state.left.bonus = { active: true, total_slots: 10, points_per_slot: 4000, remaining: 6 };
+    state.right.bonus = { active: true, total_slots: 10, points_per_slot: 2500, remaining: 5 };
     paintSide("left", false);
     paintSide("right", false);
 
