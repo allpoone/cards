@@ -36,12 +36,28 @@
 
   /* 1,000,000 처럼 천 단위 쉰표 — 입력칸은 숫자만 받고 화면에는 쉼표를 보여 줍니다.
      맨 앞의 -(마이너스)는 적립금 차감처럼 음수 금액에 쓰기 위해 남겨 둡니다. */
+  function groupDigits(d) {
+    return String(d).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* 화면에 값을 넣을 때 쓰는 금액 문자열(앞자리 0은 정리). */
   function commaNum(v) {
     var raw = String(v == null ? "" : v);
     var neg = /^\s*-/.test(raw);
     var d = raw.replace(/[^0-9]/g, "");
     if (d === "") return neg ? "-" : "";
-    return (neg ? "-" : "") + String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + groupDigits(String(Number(d)));
+  }
+
+  /* 입력 중에 쓰는 금액 문자열 — 사용자가 친 숫자는 하나도 합치지 않고 쉼표만 끼워 넣습니다.
+     예) "30,000"에서 앞의 "30"을 지우면 "000"이 그대로 남아, 이어서 "25"를 치면 "25,000"이 됩니다.
+     Number()로 바꾸면 "000"이 "0"이 되어 뒤자리까지 사라지므로 입력 중에는 쓰지 않습니다. */
+  function commaTyping(v) {
+    var raw = String(v == null ? "" : v);
+    var neg = /^\s*-/.test(raw);
+    var d = raw.replace(/[^0-9]/g, "");
+    if (d === "") return neg ? "-" : "";
+    return (neg ? "-" : "") + groupDigits(d);
   }
 
   /* 화면의 쉼표·문자 섞인 금액 문자열에서 숫자만 뽑습니다. */
@@ -50,14 +66,19 @@
     return d === "" ? 0 : Number(d);
   }
 
-  /* [data-comma] 입력칸을 치는 동안에도 바로 쉼표를 붙입니다(카트 위치 유지). */
-  function formatCommaInput(el) {
-    if (!el || !el.value) return;
+  /* [data-comma] 입력칸에 쉼표를 붙입니다.
+     커서는 '커서 앞에 있던 숫자 개수'를 기준으로 되돌려, 앞·중간·뒤 어디를 지우고 쳐도
+     커서가 끝으로 튀지 않게 합니다. normalize를 주면(칸을 벗어날 때) 앞자리 0까지 정리합니다. */
+  function formatCommaInput(el, opts) {
+    if (!el) return;
     var before = el.value;
-    var caret = el.selectionStart == null ? before.length : el.selectionStart;
-    var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
-    var next = commaNum(before);
+    if (before == null || before === "") return;
+    var next = (opts && opts.normalize) ? commaNum(before) : commaTyping(before);
     if (next === before) return;
+    var caret = el.selectionStart;
+    /* 커서 위치를 읽을 수 없는 입력칸은 값을 다시 쓰지 않습니다(다시 쓰면 커서가 끝으로 튐). */
+    if (caret == null) return;
+    var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
     el.value = next;
     var pos = 0;
     var seen = 0;
@@ -3610,14 +3631,16 @@
       if (e.key === "Enter") { e.preventDefault(); saveShippingSettings(); }
     });
 
-    /* 금액 입력칸([data-comma])은 치는 즉시 천 단위 쉬표 */
+    /* 금액 입력칸([data-comma])은 치는 즉시 천 단위 쉼표 — 단, 친 숫자는 건드리지 않습니다 */
     document.addEventListener("input", function (e) {
       var el = e.target;
-      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+      if (!el || !el.matches || !el.matches("[data-comma]")) return;
+      if (e.isComposing) return; /* 한글 조합 중에는 값을 다시 쓰지 않음 */
+      formatCommaInput(el);
     });
     document.addEventListener("blur", function (e) {
       var el = e.target;
-      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el);
+      if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el, { normalize: true });
     }, true);
 
     /* ── 발송완료: 택배사 · 송장번호 창 ── */
