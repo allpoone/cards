@@ -249,7 +249,7 @@
   .panel.sold-out .sold-note{display:block;}
   .panel.sold-out .remain .v b{color:#ff7a8a;}
 
-  /* ── 하단 반반 2열 (MVP + 대기열) ───────────── */
+  /* ── 하단 반반 2열 (대기열) ───────────── */
   .split-bottom{
     flex:1 1 auto;min-height:0;
     margin-top:1.3vh;
@@ -257,44 +257,10 @@
   }
   .col{display:flex;flex-direction:column;min-width:0;min-height:0;}
 
-  .mvp{
-    flex:none;
-    display:flex;align-items:center;gap:1vw;
-    min-height:5.4vh;
-    padding:.55vh 1.3vw;
-    border-radius:12px;
-    font-size:2.25vh;line-height:1.15;
-    box-shadow:0 8px 22px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.22);
-    overflow:hidden;
-  }
-  .mvp .chip{
-    flex:none;
-    font-size:1.35vh;font-weight:900;letter-spacing:.1em;
-    padding:.35vh .8vw;border-radius:7px;
-    background:rgba(22,15,2,.82);color:#ffe8b3;
-  }
-  .mvp .who{
-    flex:0 1 auto;min-width:0;
-    font-weight:900;color:#211703;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .mvp .qty{flex:none;font-weight:900;color:#211703;font-variant-numeric:tabular-nums;}
-  .mvp.left{background:linear-gradient(180deg,#ffe9b4 0%,#f7c95a 52%,#e2ac35 100%);}
-  .mvp.right{background:linear-gradient(180deg,#e2faff 0%,#9cebfb 52%,#63cdea 100%);}
-  .mvp.right .chip{background:rgba(4,32,44,.82);color:#d8fbff;}
-  .mvp.empty{
-    background:rgba(0,0,0,.3);
-    border:1.2px dashed rgba(255,255,255,.22);
-    box-shadow:none;
-  }
-  .mvp.empty .chip{background:transparent;color:var(--gold-2);border:1px solid rgba(245,196,81,.45);padding:.25vh .7vw;}
-  .mvp.right.empty .chip{color:var(--cyan-2);border-color:rgba(110,231,249,.45);}
-  .mvp.empty .who{color:rgba(255,255,255,.66);font-weight:700;font-size:1.95vh;}
-
   .queue{
     flex:1 1 auto;min-height:0;
     display:flex;flex-direction:column;
-    margin-top:.85vh;
+    margin-top:0;
     padding:.35vh .45vw 0;
     background:transparent;
     text-shadow:0 1px 5px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.7);
@@ -452,10 +418,6 @@
 
     <main class="split-bottom">
       <section class="col left" id="colL">
-        <div class="mvp left" id="mvpL">
-          <span class="chip">MVP</span>
-          <span class="who">아직 집계 중...</span>
-        </div>
         <div class="queue" id="queueL" aria-live="polite">
           <div class="q-head">
             <span class="q-title">실시간 주문 대기열</span>
@@ -467,10 +429,6 @@
       </section>
 
       <section class="col right" id="colR">
-        <div class="mvp right" id="mvpR">
-          <span class="chip">MVP</span>
-          <span class="who">아직 집계 중...</span>
-        </div>
         <div class="queue" id="queueR" aria-live="polite">
           <div class="q-head">
             <span class="q-title">실시간 주문 대기열</span>
@@ -527,7 +485,6 @@
       remain: document.getElementById("remainL"),
       remainWrap: document.getElementById("remainWrapL"),
       meter: document.getElementById("meterL"),
-      mvp: document.getElementById("mvpL"),
       queue: document.getElementById("queueL"),
       qList: document.getElementById("qListL"),
       qEmpty: document.getElementById("qEmptyL"),
@@ -541,7 +498,6 @@
       remain: document.getElementById("remainR"),
       remainWrap: document.getElementById("remainWrapR"),
       meter: document.getElementById("meterR"),
-      mvp: document.getElementById("mvpR"),
       queue: document.getElementById("queueR"),
       qList: document.getElementById("qListR"),
       qEmpty: document.getElementById("qEmptyR"),
@@ -801,49 +757,6 @@
     return row;
   }
 
-  /* ── 🏆 MVP 1명 (상품별 1위) ─────────────────── */
-  function fetchMvp(side) {
-    var s = state[side];
-    if (!s.id) { renderMvp(side, []); return Promise.resolve(); }
-    return api("/rest/v1/rpc/get_oripa_mvp", { p_product_id: s.id })
-      .then(function (items) {
-        items = Array.isArray(items) ? items : [];
-        /* 상품별 집계만 쓴다. 전체(p_product_id=null) 집계로 물러나지 않는다 —
-           예전 2만원 오리파 주문까지 다시 섮이는 것을 막는다. */
-        renderMvp(side, items);
-      })
-      .catch(function () { /* 실패 시 직전 값 유지 */ });
-  }
-
-  function renderMvp(side, items) {
-    var box = el[side].mvp;
-    items = Array.isArray(items) ? items : [];
-    box.textContent = "";
-
-    var chip = document.createElement("span");
-    chip.className = "chip";
-    chip.textContent = "MVP";
-    box.appendChild(chip);
-
-    var who = document.createElement("span");
-    who.className = "who";
-
-    if (!items.length) {
-      box.classList.add("empty");
-      who.textContent = "아직 집계 중...";
-      box.appendChild(who);
-      return;
-    }
-    box.classList.remove("empty");
-    var top = items[0] || {};
-    who.textContent = String(top.name || "고객");
-    var qty = document.createElement("span");
-    qty.className = "qty";
-    qty.textContent = (Number(top.qty) || 0) + "구";
-    box.appendChild(who);
-    box.appendChild(qty);
-  }
-
   /* ── 폴링 ─────────────────────────────────── */
   function refresh() {
     if (state.busy) return;
@@ -866,8 +779,6 @@
       markLive(false);
     }).then(function () {
       fetchQueue();
-      fetchMvp("left");
-      fetchMvp("right");
       state.busy = false;
     });
   }
@@ -881,9 +792,6 @@
     state.right.total = 100; state.right.remain = 100; state.right.price = PRICE_RIGHT;
     paintSide("left", false);
     paintSide("right", false);
-
-    renderMvp("left", [{ name: "이*근", qty: 16 }]);
-    renderMvp("right", [{ name: "박*현", qty: 5 }]);
 
     renderQueue({
       left: {
