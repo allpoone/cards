@@ -3885,11 +3885,39 @@
   function ceTwo(n) { return (n < 10 ? "0" : "") + n; }
 
   function ceClockText() {
-    if (!chatEvent.data || !chatEvent.data.round) return "--:--";
+    if (!chatEvent.data || !chatEvent.data.round) return "00:00";
     var left = Number(chatEvent.data.round.seconds_left) || 0;
     left -= Math.round((Date.now() - chatEvent.at) / 1000);
     if (left < 0) left = 0;
     return ceTwo(Math.floor(left / 60)) + ":" + ceTwo(left % 60);
+  }
+
+  function ceSecondsLeft() {
+    if (!chatEvent.data || !chatEvent.data.round) return 0;
+    var left = Number(chatEvent.data.round.seconds_left) || 0;
+    left -= Math.round((Date.now() - chatEvent.at) / 1000);
+    return left > 0 ? left : 0;
+  }
+
+  function ceStateText() {
+    var d = chatEvent.data;
+    if (!d) return "이벤트 정보를 불러오는 중입니다.";
+    var round = d.round || null;
+    var last = d.last_round || null;
+    var n = Number(d.entry_count) || 0;
+
+    if (round && ceSecondsLeft() > 0) {
+      return "🟢 " + round.round_no + "회차 진행 중 · " + n + "명 응모 · 00:00이 되면 응모 마감 후 [🎲 추첨 돌리기]";
+    }
+    if (round) {
+      return "⏰ " + round.round_no + "회차 타이머 종료 — 응모 마감(" + n + "명) · [🎲 추첨 돌리기]로 추첨하거나 [▶ 30분 시작]으로 새 회차를 시작하세요.";
+    }
+    if (last && last.status === "drawn") {
+      return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 완료"
+        + (last.winner_name ? "(" + last.winner_name + " 님)" : "")
+        + ". [▶ 30분 시작]을 누르면 다음 30분이 시작됩니다.";
+    }
+    return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.";
   }
 
   function ceSetResult(text, kind) {
@@ -3930,6 +3958,8 @@
 
     $("ceRound").textContent = round ? (round.round_no + "회차") : "없음";
     $("ceClock").textContent = ceClockText();
+    var st = $("ceState");
+    if (st) st.textContent = ceStateText();
     $("ceCount").textContent = d ? String(d.entry_count || 0) : "0";
     $("ceCount2").textContent = d ? String(d.entry_count || 0) : "0";
     $("ceDraws").textContent = d ? String(d.draws_today || 0) : "0";
@@ -3989,6 +4019,7 @@
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
 
     $("ceDrawBtn").disabled = !round;
+    $("ceDrawBtn").classList.toggle("is-ready", !!round && ceSecondsLeft() <= 0);
   }
 
   function ceBusy(on) {
@@ -3997,26 +4028,30 @@
     $("ceReloadBtn").disabled = !!on;
   }
 
-  function startChatEventRound() {
+  function startChatEventRound(force) {
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
-    var d = chatEvent.data;
-    var n = d ? Number(d.entry_count) || 0 : 0;
-    if (d && d.round && n > 0) {
-      if (!window.confirm("지금 " + n + "명이 응모한 회차를 닫고 새 30분 회차를 시작합니다. 계속할까요?")) return;
-    }
     ceBusy(true);
-    s.startChatEventRound(30, 10000)
+    s.startChatEventRound(30, 10000, !!force)
       .then(function (res) {
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
-        ceSetResult("🎉 " + no + "회차 30분 이벤트를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
-        toast("새 30분 회차를 시작했습니다.", "ok");
+        ceSetResult("▶ " + no + "회차 30분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+        toast("▶ " + no + "회차 30분 타이머 시작!", "ok");
         return loadChatEvent();
       })
       .catch(function (err) {
         ceBusy(false);
-        ceSetResult((err && err.message) || "회차를 시작하지 못했습니다.", "err");
+        var msg = (err && err.message) || "회차를 시작하지 못했습니다.";
+        if (!force && msg.indexOf("아직 추첨하지 않은") === 0) {
+          if (window.confirm(msg + "\n\n그래도 닫고 새 30분 회차를 시작할까요?")) {
+            startChatEventRound(true);
+            return;
+          }
+          ceSetResult("새 회차 시작을 취소했습니다. [🎲 추첨 돌리기]로 먼저 추첨해 주세요.", "");
+          return;
+        }
+        ceSetResult(msg, "err");
         toast("회차를 시작하지 못했습니다.", "err");
       });
   }
@@ -4025,7 +4060,7 @@
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
     var d = chatEvent.data;
-    if (!d || !d.round) { toast("진행 중인 회차가 없습니다. 새 회차를 먼저 시작해 주세요.", "err"); return; }
+    if (!d || !d.round) { toast("추첨할 회차가 없습니다. [▶ 30분 시작]을 먼저 눌러 주세요.", "err"); return; }
     var n = Number(d.entry_count) || 0;
     if (n === 0) { toast("아직 응모자가 없습니다.", "err"); return; }
     if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)")) return;
@@ -4036,7 +4071,7 @@
         var name = res && res.name ? res.name : "당첨자";
         var pts = res && res.points ? Number(res.points) : 10000;
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)", "ok");
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) · 다음 회차는 [▶ 30분 시작]을 누르면 시작됩니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();
@@ -4051,7 +4086,7 @@
   function wireChatEvent() {
     if (!$("chatEventPanel")) return;
     $("ceReloadBtn").addEventListener("click", function () { loadChatEvent(); });
-    $("ceStartBtn").addEventListener("click", startChatEventRound);
+    $("ceStartBtn").addEventListener("click", function () { startChatEventRound(false); });
     $("ceDrawBtn").addEventListener("click", drawChatEventWinner);
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();
