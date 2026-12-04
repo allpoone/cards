@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>관리자 화면 미리보기(검증용)</title>
+<title>ALL PO ONE — 주문·재고 관리</title>
 <meta name="theme-color" content="#07080b" />
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202611160148" />
-<link rel="stylesheet" href="admin.css?v=202611160148" />
+<link rel="stylesheet" href="styles.css?v=202612040842" />
+<link rel="stylesheet" href="preview-admin.css" />
 </head>
 <body class="admin-body">
 
@@ -39,8 +40,14 @@
 
 <main class="wrap admin-main">
 
+  <!-- 관리자 확인 중 (로그인 창이 번쩍이지 않게) -->
+  <div class="admin-loading" id="adminLoading" role="status" aria-live="polite">
+    <span class="admin-loading__spin" aria-hidden="true"></span>
+    <span class="admin-loading__text">사장님 페이지 확인 중…</span>
+  </div>
+
   <!-- ── 잠금 화면 ─────────────────────────────────────── -->
-  <section class="lock" id="adminLock">
+  <section class="lock" id="adminLock" hidden>
     <div class="lock__card">
       <p class="lock__eyebrow">OWNER ONLY</p>
       <h1 class="lock__title">사장님 페이지</h1>
@@ -88,117 +95,420 @@
   <!-- ── 관리 화면 ─────────────────────────────────────── -->
   <div id="adminApp" hidden>
 
-    <section class="admin-stats" aria-label="요약">
-      <div class="admin-stat">
-        <span class="admin-stat__label">입금대기</span>
-        <strong id="statPending">0</strong>
-      </div>
-      <div class="admin-stat">
-        <span class="admin-stat__label">입금완료</span>
-        <strong id="statPaid">0</strong>
-      </div>
-      <div class="admin-stat">
-        <span class="admin-stat__label">발송완료</span>
-        <strong id="statShipped">0</strong>
-      </div>
-      <div class="admin-stat admin-stat--money">
-        <span class="admin-stat__label">입금 확인 매출</span>
-        <strong id="statRevenue">₩0</strong>
-      </div>
-    </section>
+    <nav class="admin-tabs" role="tablist" aria-label="사장님 메뉴">
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="orders" aria-selected="true">주문 관리</button>
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="products" aria-selected="false">상품 관리</button>
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="manage" aria-selected="false">회원 관리</button>
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="events" aria-selected="false">입금 로그</button>
+    </nav>
 
-    <section class="panel" id="settingsPanel">
-      <header class="panel__head">
-        <div>
-          <h2 class="panel__title">주문 설정</h2>
-          <p class="panel__desc">손님이 로그인 없이 주문할 수 있는지 정합니다. 바꾸면 손님 화면에 바로 적용됩니다.</p>
-        </div>
-      </header>
-      <div class="set-row">
-        <div class="set-row__text">
-          <b id="requireLoginTitle">비로그인(게스트) 주문 허용</b>
-          <p id="requireLoginDesc">지금은 누구나 로그인 없이 주문할 수 있습니다. 회원만 주문하게 하려면 스위치를 켜세요.</p>
-        </div>
-        <button class="switch" type="button" id="requireLoginSwitch" role="switch" aria-checked="false" aria-labelledby="requireLoginTitle" disabled>
-          <span class="switch__knob" aria-hidden="true"></span>
-          <span class="switch__state" id="requireLoginState">OFF</span>
-        </button>
-      </div>
-      <p class="set-hint" id="requireLoginHint" hidden></p>
-    </section>
+    <!-- ── 1. 주문 관리 ──────────────────────────────── -->
+    <div class="admin-pane" data-admin-pane="orders">
 
-    <section class="panel" id="ordersPanel">
-      <header class="panel__head">
-        <div>
-          <h2 class="panel__title">주문 관리</h2>
-          <p class="panel__desc">입금이 확인되면 [입금확인 완료], 발송하면 [발송완료]를 눌러 주세요. 미입금 취소는 재고를 자동 복구합니다.</p>
+      <section class="admin-stats" aria-label="매출 요약">
+        <div class="admin-stat">
+          <span class="admin-stat__label">입금대기</span>
+          <strong id="statPending">0</strong>
+          <span class="admin-stat__amt" id="statPendingAmt">₩0</span>
         </div>
-        <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
-      </header>
+        <div class="admin-stat">
+          <span class="admin-stat__label">입금완료</span>
+          <strong id="statPaid">0</strong>
+          <span class="admin-stat__amt" id="statPaidAmt">₩0</span>
+        </div>
+        <div class="admin-stat">
+          <span class="admin-stat__label">발송완료</span>
+          <strong id="statShipped">0</strong>
+          <span class="admin-stat__amt" id="statShippedAmt">₩0</span>
+        </div>
+        <div class="admin-stat admin-stat--money">
+          <span class="admin-stat__label">확정 매출 합계</span>
+          <strong id="statRevenue">₩0</strong>
+          <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
+        </div>
+      </section>
 
-      <div class="filters filters--admin" role="group" aria-label="주문 상태 필터">
-        <div class="chips" id="orderFilter">
-          <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
-          <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
-          <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
-          <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
-          <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
-        </div>
-      </div>
+      <section class="panel" id="ordersPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">주문 관리</h2>
+            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 미입금 취소는 재고를 자동 복구합니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
+        </header>
 
-      <div class="aorder-list" id="orderList"></div>
-      <div class="admin-empty" id="orderEmpty" hidden>
-        <p>아직 주문이 없습니다.</p>
-        <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
-      </div>
-    </section>
+        <div class="filters filters--admin" role="group" aria-label="주문 상태 필터">
+          <div class="chips" id="orderFilter">
+            <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
+            <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
+            <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
+            <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
+            <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
+            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
+            <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
+            <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
+          </div>
+        </div>
 
-    <section class="panel" id="eventPanel">
-      <header class="panel__head">
-        <div>
-          <h2 class="panel__title">자동 입금 확인 로그</h2>
-          <p class="panel__desc">은행 입금 알림(MacroDroid)으로 자동 처리된 결과입니다. <b>ambiguous</b>(동명이인·같은 금액 2건 이상)·<b>unmatched</b>(금액·입금자명 불일치)는 자동 확정하지 않으니 주문 관리에서 직접 확인해 주세요.</p>
+        <!-- 개봉완료 · 발송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
+        <div class="adate" id="dateFilter" hidden>
+          <div class="adate__row">
+            <span class="adate__label">기간</span>
+            <div class="adate__quick" role="group" aria-label="기간 빠른 선택">
+              <button class="chip chip--sm" type="button" data-range="all" aria-pressed="true">전체</button>
+              <button class="chip chip--sm" type="button" data-range="today" aria-pressed="false">오늘</button>
+              <button class="chip chip--sm" type="button" data-range="7d" aria-pressed="false">7일</button>
+              <button class="chip chip--sm" type="button" data-range="30d" aria-pressed="false">30일</button>
+            </div>
+          </div>
+          <div class="adate__row adate__row--dates">
+            <input class="adate__input" type="date" id="dateFrom" aria-label="시작일" />
+            <span class="adate__tilde" aria-hidden="true">~</span>
+            <input class="adate__input" type="date" id="dateTo" aria-label="종료일" />
+            <button class="btn btn--ghost btn--sm adate__reset" type="button" id="dateReset">초기화</button>
+          </div>
+          <p class="adate__sum" id="dateFilterCount"></p>
         </div>
-        <button class="btn btn--ghost btn--sm" type="button" id="eventReloadBtn">로그 새로고침</button>
-      </header>
-      <div class="event-list" id="eventList"></div>
-      <p class="admin-empty__desc" id="eventHint" hidden></p>
-    </section>
 
-    <section class="panel" id="stockPanel">
-      <header class="panel__head">
-        <div>
-          <h2 class="panel__title">상품 관리</h2>
-          <p class="panel__desc">상품명·가격·재고·사진을 고치고 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 재고가 0이면 자동 품절 처리됩니다.</p>
+        <div class="aorder-list" id="orderList"></div>
+        <div class="admin-empty" id="orderEmpty" hidden>
+          <p>아직 주문이 없습니다.</p>
+          <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
         </div>
-        <div class="panel__actions">
-          <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
-          <button class="btn btn--ghost btn--sm" type="button" id="stockReloadBtn">새로고침</button>
+      </section>
+    </div>
+
+    <!-- ── 2. 상품 관리 ──────────────────────────────── -->
+    <div class="admin-pane" data-admin-pane="products" hidden>
+
+      <section class="panel" id="settingsPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">주문 설정</h2>
+            <p class="panel__desc">손님이 로그인 없이 주문할 수 있는지 정합니다. 바꾸면 손님 화면에 바로 적용됩니다.</p>
+          </div>
+        </header>
+        <div class="set-row">
+          <div class="set-row__text">
+            <b id="requireLoginTitle">비로그인(게스트) 주문 허용</b>
+            <p id="requireLoginDesc">지금은 누구나 로그인 없이 주문할 수 있습니다. 회원만 주문하게 하려면 스위치를 켜세요.</p>
+          </div>
+          <button class="switch" type="button" id="requireLoginSwitch" role="switch" aria-checked="false" aria-labelledby="requireLoginTitle" disabled>
+            <span class="switch__knob" aria-hidden="true"></span>
+            <span class="switch__state" id="requireLoginState">OFF</span>
+          </button>
         </div>
-      </header>
-      <div class="new-product" id="newProductForm" hidden></div>
-      <div class="stock-list" id="stockList"></div>
-    </section>
+        <p class="set-hint" id="requireLoginHint" hidden></p>
+
+        <div class="set-sep" aria-hidden="true"></div>
+
+        <div class="ship-set" id="shipSetBox">
+          <b class="rate-grades__title">배송비 설정</b>
+          <p class="rate-grades__desc">
+            <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(미개봉 박스·낱팩 등)이 섞이면 아래 기준으로 계산합니다.
+            일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미발송 주문</b>이 있으면 합배송으로 무료입니다.
+            나중에 그 합계가 무료배송 기준을 넘으면 앞서 낸 배송비를 회원 <b>적립금</b>으로 자동 돌려줍니다.
+          </p>
+          <div class="ship-set__grid">
+            <label class="pf"><span>기본 택배비 <em>(원)</em></span>
+              <input type="text" id="shipFeeInput" inputmode="numeric" autocomplete="off" data-comma value="4,000" aria-label="기본 택배비(원)" />
+            </label>
+            <label class="pf"><span>무료배송 기준 금액 <em>(원 이상)</em></span>
+              <input type="text" id="freeShipInput" inputmode="numeric" autocomplete="off" data-comma value="100,000" aria-label="무료배송 기준 금액(원)" />
+            </label>
+          </div>
+          <div class="ship-set__save">
+            <button class="btn btn--gold btn--sm" type="button" id="shipSaveBtn">배송비 저장</button>
+          </div>
+          <p class="set-hint" id="shipHint" hidden></p>
+        </div>
+      </section>
+
+      <section class="panel" id="stockPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">상품 관리</h2>
+            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(다이아·골드·실버·브론즈·라스트원상)을 함께 저장할 수 있습니다.</p>
+          </div>
+          <div class="panel__actions">
+            <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="stockReloadBtn">새로고침</button>
+          </div>
+        </header>
+        <div class="new-product" id="newProductForm" hidden></div>
+        <div class="filters filters--admin" role="group" aria-label="상품 필터">
+          <div class="chips" id="productGameFilter">
+            <button class="chip" type="button" data-pgame="all" aria-pressed="true">전체<span class="chip__n" id="pgAll">0</span></button>
+            <button class="chip" type="button" data-pgame="pokemon" aria-pressed="false">포켓몬<span class="chip__n" id="pgPokemon">0</span></button>
+            <button class="chip" type="button" data-pgame="onepiece" aria-pressed="false">원피스<span class="chip__n" id="pgOnepiece">0</span></button>
+            <button class="chip" type="button" data-pgame="other" aria-pressed="false">기타<span class="chip__n" id="pgOther">0</span></button>
+          </div>
+          <div class="chips" id="productTypeFilter">
+            <button class="chip" type="button" data-ptype="all" aria-pressed="true">전체<span class="chip__n" id="ptAll">0</span></button>
+            <button class="chip" type="button" data-ptype="box" aria-pressed="false">미개봉 박스<span class="chip__n" id="ptBox">0</span></button>
+            <button class="chip" type="button" data-ptype="oripa" aria-pressed="false">오리파<span class="chip__n" id="ptOripa">0</span></button>
+            <button class="chip" type="button" data-ptype="etc" aria-pressed="false">기타<span class="chip__n" id="ptEtc">0</span></button>
+            <button class="chip" type="button" data-ptype="hidden" aria-pressed="false">숨긴 상품<span class="chip__n" id="ptHidden">0</span></button>
+          </div>
+        </div>
+        <div class="stock-list" id="stockList"></div>
+      </section>
+    </div>
+
+    <!-- ── 3. 회원 관리 (적립금 · 차단 번호 · 회원 번호 변경 · 계정 삭제) ── -->
+    <div class="admin-pane" data-admin-pane="manage" hidden>
+
+      <section class="panel" id="ratePanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">기본 적립률</h2>
+            <p class="panel__desc">계좌이체 주문은 회원등급과 상관없이 아래 적립률을 그대로 적용하고, 카드결제 주문만 회원등급별 적립률을 적용합니다. 100원 단위로 반올림됩니다. (0 ~ 50%)</p>
+          </div>
+        </header>
+        <div class="rate-rows">
+          <div class="set-row set-row--rate">
+            <div class="set-row__text">
+              <b id="pointRateTitle">계좌입금 기본 적립률(%)</b>
+              <p id="pointRateDesc">계좌이체 주문에 적용됩니다. 회원등급과 무관합니다.</p>
+            </div>
+            <div class="rate-edit">
+              <input type="number" id="pointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="2" aria-label="계좌입금 기본 적립률(%)" />
+              <span class="rate-edit__unit">%</span>
+              <button class="btn btn--gold btn--sm" type="button" id="pointRateSave">저장</button>
+            </div>
+          </div>
+        </div>
+        <p class="set-hint" id="pointRateHint" hidden></p>
+
+        <div class="set-sep" aria-hidden="true"></div>
+
+        <div class="rate-grades" id="cardGradeBox" hidden>
+          <b class="rate-grades__title">카드결제 등급별 기본 적립률(%) · 자동등업 기준</b>
+          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다. <b>자동등업 기준</b>은 회원의 누적 결제(입금완료·발송완료) 금액이 그 금액 이상이 되면 자동으로 그 등급까지 올려 줍니다. 0원이면 그 등급은 자동등업에 쓰지 않고, 등급은 내려가지 않습니다.</p>
+          <div class="rate-grades__list">
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="bronze"><i aria-hidden="true">◆</i>브론즈</span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="0.5" data-grade-input="bronze" aria-label="브론즈 카드결제 적립률(%)" />
+                </label>
+                <div class="rate-field"><span>자동등업 기준</span>
+                  <span class="rate-field__fixed">기본 등급 (0원)</span>
+                </div>
+              </div>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="silver"><i aria-hidden="true">◆</i>실버</span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1" data-grade-input="silver" aria-label="실버 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="silver" aria-label="실버 자동등업 기준 금액(원)" />
+                </label>
+              </div>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="gold"><i aria-hidden="true">◆</i>골드</span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="1.5" data-grade-input="gold" aria-label="골드 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="gold" aria-label="골드 자동등업 기준 금액(원)" />
+                </label>
+              </div>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="diamond"><i aria-hidden="true">◆</i>다이아</span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="2" data-grade-input="diamond" aria-label="다이아 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="diamond" aria-label="다이아 자동등업 기준 금액(원)" />
+                </label>
+              </div>
+            </div>
+            <div class="rate-grade">
+              <span class="grade-badge" data-grade="red_diamond"><i aria-hidden="true">◆</i>레드다이아</span>
+              <div class="rate-grade__fields">
+                <label class="rate-field"><span>적립률(%)</span>
+                  <input type="number" inputmode="decimal" min="0" max="50" step="0.1" value="3" data-grade-input="red_diamond" aria-label="레드다이아 카드결제 적립률(%)" />
+                </label>
+                <label class="rate-field"><span>자동등업 기준(원 이상)</span>
+                  <input type="text" inputmode="numeric" autocomplete="off" data-comma value="0" data-grade-threshold="red_diamond" aria-label="레드다이아 자동등업 기준 금액(원)" />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="rate-grades__foot">
+            <span>5개 등급의 적립률과 자동등업 기준을 한 번에 저장합니다.</span>
+            <button class="btn btn--gold btn--sm" type="button" id="cardGradeSave">저장</button>
+          </div>
+        </div>
+        <p class="set-hint" id="cardGradeHint" hidden></p>
+
+        <div class="set-row set-row--rate" id="cardBaseRow" hidden>
+          <div class="set-row__text">
+            <b id="cardPointRateTitle">카드결제 기본 적립률(%)</b>
+            <p id="cardPointRateDesc">카드결제(PG) 주문에 일괄 적용됩니다.</p>
+          </div>
+          <div class="rate-edit">
+            <input type="number" id="cardPointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="1" aria-label="카드결제 기본 적립률(%)" />
+            <span class="rate-edit__unit">%</span>
+            <button class="btn btn--gold btn--sm" type="button" id="cardPointRateSave">저장</button>
+          </div>
+        </div>
+        <p class="set-hint" id="cardPointRateHint" hidden></p>
+      </section>
+
+      <section class="panel" id="managePanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">회원 관리</h2>
+            <p class="panel__desc">회원마다 <b>보유 적립금</b>을 보고 <b>[적립금 조정]</b>으로 지급(+)·차감(-)하고 <b>[내역 보기]</b>로 적립·사용 내역을 확인합니다. 등급과 카드결제 적립률을 정하고, <b>[회원 수정]</b>으로 이름·닉네임·아이디·휴대폰 번호·등급을 한 번에 고치거나 번호를 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 로그인 계정과 적립금을 지우고 주문 기록은 남기며, <b>그 번호를 자동으로 차단</b>합니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="manageReloadBtn">새로고침</button>
+        </header>
+        <div class="member-search">
+          <input type="search" id="manageSearch" placeholder="아이디 · 이름 · 휴대폰 번호로 검색" aria-label="회원 검색" autocomplete="off" />
+          <button class="btn btn--ghost btn--sm" type="button" id="manageSearchBtn">검색</button>
+        </div>
+        <div class="member-list" id="manageList"></div>
+        <p class="memprow-loading" id="manageLoading" role="status" aria-live="polite" hidden>회원 목록을 불러오는 중…</p>
+        <p class="admin-empty__desc" id="manageEmpty" hidden>아직 가입한 회원이 없습니다.</p>
+      </section>
+
+      <section class="panel" id="blockPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">차단된 번호 관리</h2>
+            <p class="panel__desc">미입금 허위 주문이 들어온 휴대폰 번호를 차단합니다. 차단된 번호는 <b>회원가입도 주문도 모두 막힙니다.</b> 회원이 아닌 주문자의 번호도 바로 입력해 차단할 수 있습니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="blockReloadBtn">새로고침</button>
+        </header>
+        <div class="block-form">
+          <label class="pf"><span>휴대폰 번호</span>
+            <input type="tel" id="blockPhoneInput" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="010-0000-0000" />
+          </label>
+          <label class="pf pf--wide"><span>사유 <em>(선택)</em></span>
+            <input type="text" id="blockReasonInput" maxlength="60" placeholder="예: 미입금 허위 주문 반복" />
+          </label>
+          <button class="btn btn--danger btn--sm" type="button" id="blockPhoneBtn">번호 차단</button>
+        </div>
+        <p class="set-hint" id="blockHint" hidden></p>
+        <ul class="block-list" id="blockList"></ul>
+        <p class="admin-empty__desc" id="blockEmpty" hidden>차단된 번호가 없습니다.</p>
+      </section>
+
+      <section class="panel" id="kakaoPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">차단된 카카오 계정</h2>
+            <p class="panel__desc">회원 계정을 삭제할 때 그 회원이 카카오로 로그인한 계정이면 <b>카카오 계정도 자동으로 차단</b>됩니다. 차단된 카카오 계정은 다시 로그인해도 바로 막히며, 여기서 해제할 수 있습니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="kakaoReloadBtn">새로고침</button>
+        </header>
+        <ul class="block-list" id="kakaoList"></ul>
+        <p class="admin-empty__desc" id="kakaoEmpty" hidden>차단된 카카오 계정이 없습니다.</p>
+      </section>
+    </div>
+
+    <!-- ── 5. 입금 로그 ──────────────────────────────── -->
+    <div class="admin-pane" data-admin-pane="events" hidden>
+      <section class="panel" id="eventPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">자동 입금 확인 로그</h2>
+            <p class="panel__desc">은행 입금 알림(MacroDroid)으로 자동 처리된 결과입니다. <b>ambiguous</b>(동명이인·같은 금액 2건 이상)·<b>unmatched</b>(금액·입금자명 불일치)는 자동 확정하지 않으니 주문 관리에서 직접 확인해 주세요.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="eventReloadBtn">로그 새로고침</button>
+        </header>
+        <div class="event-list" id="eventList"></div>
+        <p class="admin-empty__desc" id="eventHint" hidden></p>
+      </section>
+    </div>
 
     <p class="admin-foot">
-      주문 상태: <b>입금대기</b> → <b>입금완료</b> → <b>발송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
+      주문 상태: <b>입금대기</b> → <b>입금완료</b> → (오리파) <b>개봉완료</b>·<b>발송준비중</b> → <b>발송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
     </p>
   </div>
 </main>
 
+<!-- ── 발송완료: 택배사 · 송장번호 입력 ─────────────────── -->
+<div class="modal" id="shipModal" hidden role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
+  <div class="modal__backdrop" data-close-ship aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-ship aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="shipModalTitle">발송완료 처리</h2>
+      <p class="shipmodal__desc" id="shipModalDesc">택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. 보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.</p>
+      <form class="shipmodal__form" id="shipForm" novalidate>
+        <label class="pf"><span>택배사</span>
+          <select id="shipCompanyInput" aria-label="택배사">
+            <option value="">선택 안 함</option>
+            <option value="CJ대한통운">CJ대한통운</option>
+            <option value="우체국택배">우체국택배</option>
+            <option value="한진택배">한진택배</option>
+            <option value="롯데택배">롯데택배</option>
+            <option value="로젠택배">로젠택배</option>
+            <option value="CU편의점택배">CU편의점택배</option>
+            <option value="GS25편의점택배">GS25편의점택배</option>
+            <option value="경동택배">경동택배</option>
+            <option value="대신택배">대신택배</option>
+            <option value="합동택배">합동택배</option>
+            <option value="__custom">직접 입력</option>
+          </select>
+        </label>
+        <label class="pf" id="shipCompanyCustomWrap" hidden><span>택배사 이름</span>
+          <input type="text" id="shipCompanyCustom" maxlength="20" autocomplete="off" placeholder="예: 편의점택배" />
+        </label>
+        <label class="pf"><span>송장번호 <em>(선택)</em></span>
+          <input type="text" id="shipTrackingInput" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="예: 123456789012" />
+        </label>
+        <div class="shipmodal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-close-ship>취소</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="shipSubmitBtn">발송완료</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── 발송준비중: 이번 주문에서 나온 힛 개수 선택 ───────────── -->
+<div class="modal" id="hitModal" hidden role="dialog" aria-modal="true" aria-labelledby="hitModalTitle">
+  <div class="modal__backdrop" data-close-hit aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-hit aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="hitModalTitle">이번 주문에서 나온 힛 개수</h2>
+      <p class="shipmodal__desc" id="hitModalDesc">이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요.</p>
+      <form class="shipmodal__form" id="hitForm" novalidate>
+        <div class="hitpick" id="hitPick" role="group" aria-label="힛 개수 빠른 선택">
+          <button class="hitpick__btn" type="button" data-hit="0">0개<em>꽝 AR카드 등</em></button>
+          <button class="hitpick__btn" type="button" data-hit="1">1개<em>기본</em></button>
+          <button class="hitpick__btn" type="button" data-hit="2">2개</button>
+          <button class="hitpick__btn" type="button" data-hit="3">3개</button>
+          <button class="hitpick__btn hitpick__btn--custom" type="button" data-hit="custom">직접입력</button>
+        </div>
+        <label class="pf" id="hitCustomWrap" hidden><span>힛 개수</span>
+          <input type="number" id="hitCustomInput" min="0" max="200" inputmode="numeric" autocomplete="off" placeholder="숫자 (0~200)" />
+        </label>
+        <p class="hitpreview" id="hitPreview"></p>
+        <div class="shipmodal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-close-hit>취소</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">발송준비중으로</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script>
-var SITE_CONFIG = { shopName: "ALL PO ONE", supabaseUrl: "", supabaseAnonKey: "" };
-var PRODUCTS = [
-  { id: "box-terastal-festival-jp", type: "box", game: "pokemon", name: "테라스탈 페스티벌 ex 박스",
-    series: "테라스탈 페스티벌 ex", setCode: "SV8a", language: "JP", shrink: "O",
-    stock: 4, remaining: 4, price: 320000, status: "available", c1: "#1a1040", c2: "#7c3aed", accent: "#c4b5fd", glyph: "💎" },
-  { id: "oripa-op05-jp", type: "oripa", game: "onepiece", name: "OP-05 오리파", series: "새 시대의 주인공",
-    language: "JP", stock: 7, price: 19900, status: "low", c1: "#5c0f14", c2: "#ef4444", accent: "#fca5a5", glyph: "🎰" }
-];
-</script>
-<script src="store.js?v=202611160148"></script>
-<script src="admin.js?v=202611160148"></script>
+<script src="cards.js?v=202612040842"></script>
+<script src="store.js?v=202612040842"></script>
+<script src="preview-admin.js"></script>
 </body>
 </html>
