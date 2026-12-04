@@ -818,6 +818,41 @@
     return '<div class="co-settle" id="coSettle">' + settleRowsMarkup(subtotal, quote, st, lines) + "</div>";
   }
 
+  /* 주문서 오리파 꽝 적립금 지급 안내 칸 (다른 선택지 없이 적립금 지급만 표시) */
+  function missCheckoutBoxMarkup(lines) {
+    var missLines = [];
+    var totalQty = 0;
+    var totalMax = 0;
+    var mins = null;
+    var maxs = null;
+    (lines || []).forEach(function (l) {
+      if (!l || !l.product || l.product.type !== "oripa") return;
+      if (l.product.missRewardEnabled === false) return;
+      var per = Math.max(0, Math.floor(Number(l.product.missRewardAmount) || 0));
+      var qty = Math.max(0, Math.floor(Number(l.qty) || 0));
+      if (per <= 0 || qty <= 0) return;
+      missLines.push({ qty: qty, per: per, sub: qty * per });
+      totalQty += qty;
+      totalMax += qty * per;
+      if (mins === null || per < mins) mins = per;
+      if (maxs === null || per > maxs) maxs = per;
+    });
+    if (!missLines.length) return "";
+    var f = function (n) { return (Number(n) || 0).toLocaleString("ko-KR"); };
+    var mainLine = mins === maxs
+      ? "꽝 뽑을 시 구당 <b>" + f(mins) + "P</b> 지급"
+      : "꽝 뽑을 시 상품별 구당 <b>" + f(mins) + "~" + f(maxs) + "P</b> 지급";
+    return (
+      '<div class="co-miss" role="note" aria-label="오리파 꽝 보상 안내">' +
+      '<div class="co-miss__head">' +
+      '<p class="co-miss__main">🎁 ' + mainLine + "</p>" +
+      '<span class="co-miss__badge">적립금 지급</span>' +
+      "</div>" +
+      '<p class="co-miss__sub">입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 적립해 드립니다.</p>' +
+      "</div>"
+    );
+  }
+
   /* 통합 박스 안쪽 — 상품 목록 + (회원) 적립금 영역 + 정산 요약
      다시 그릴 때(배송비가 늦게 올 때) 적립금 입력칸과 [전액 사용] 버튼의
      입력값·이벤트가 살아 있도록 상품 목록과 정산 요약만 부분 갱신합니다. */
@@ -825,6 +860,7 @@
     var st = pointsOn(user) ? pointsCalcState() : null;
     return (
       '<div id="coSummaryItems">' + summaryItemsMarkup(lines) + "</div>" +
+      missCheckoutBoxMarkup(lines) +
       pointsSectionMarkup(st) +
       '<div id="coCouponSlot"></div>' +
       settleMarkup(subtotal, quote, st, lines)

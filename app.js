@@ -829,11 +829,27 @@
     host.innerHTML = buySummaryFields(p, n);
   }
 
+  function detailMissMarkup(p, isOripa) {
+    if (!isOripa || !p || p.missRewardEnabled === false) return "";
+    var per = Math.max(0, Math.floor(Number(p.missRewardAmount) || 0));
+    if (per <= 0) return "";
+    return (
+      '<div class="co-miss co-miss--detail" role="note" aria-label="오리파 꽝 보상 안내">' +
+      '<div class="co-miss__head">' +
+      '<p class="co-miss__main">🎁 꽝 뽑을 시 구당 <b>' + per.toLocaleString("ko-KR") + "P</b> 지급</p>" +
+      '<span class="co-miss__badge">적립금 지급</span>' +
+      "</div>" +
+      '<p class="co-miss__sub">입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 적립해 드립니다.</p>' +
+      "</div>"
+    );
+  }
+
   function buyMarkup(p, isOripa) {
     /* 오리파는 번호판을 불러온 뒤에야 누를 수 있게 두고, 번호판이 채워지면 풀립니다.
        (불러오기 전에 차례 되면 번호 없는 바로구매가 만들어지지 않게) */
     var wait = isOripa ? " disabled" : "";
     return (
+      detailMissMarkup(p, isOripa) +
       '<div class="detail__buy' + (isOripa ? "" : " detail__buy--qty") + '">' +
       stepperMarkup(p, isOripa) +
       '<div class="detail__buy-actions">' +
