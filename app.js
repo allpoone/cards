@@ -869,7 +869,7 @@
       '<ul class="seat__legend" data-seat-legend hidden>' +
       '<li><span class="seat__dot seat__dot--on"></span>선택 가능</li>' +
       '<li><span class="seat__dot seat__dot--picked"></span>내가 선택</li>' +
-      '<li><span class="seat__dot seat__dot--off"></span>팔림</li>' +
+      '<li><span class="seat__dot seat__dot--off"></span>판매완료</li>' +
       '<li><span class="seat__dot seat__dot--off seat__dot--lock"></span>입금대기</li>' +
       "</ul>" +
       '<div class="seat__sum" data-seat-sum hidden></div>' +
@@ -1097,7 +1097,7 @@
         var lock = st === "held";
         html +=
           '<button class="seat__btn is-off' + (lock ? " is-lock" : "") + '" type="button" data-seat-num="' + n +
-          '" disabled aria-label="' + n + "번 " + (lock ? "입금대기" : "팔림") + '">' + n + "</button>";
+          '" disabled aria-label="' + n + "번 " + (lock ? "입금대기" : "판매완료") + '">' + n + "</button>";
       }
     }
     host.innerHTML = html;
