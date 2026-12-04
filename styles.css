@@ -3562,7 +3562,58 @@ body.auth-pending #headerUser { visibility: hidden; }
   line-height: 1.55;
   text-align: center;
 }
+.detail__buy .seat__note {
+  flex: 1 1 100%;
+  margin: -2px 0 0;
+  text-align: left;
+  line-height: 1.45;
+}
 .seat__note--warn { color: #ffd08a; }
+
+/* 주문서·상세 모달 오리파 꽝 적립금 지급 안내 칸 (컴팩트) */
+.co-miss {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(93, 217, 193, 0.32);
+  background: rgba(93, 217, 193, 0.08);
+}
+.co-miss--detail { margin-top: 10px; }
+.co-miss__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.co-miss__main {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+.co-miss__main b {
+  color: #67f3d5;
+  font-weight: 900;
+}
+.co-miss__badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #67f3d5;
+  border: 1px solid rgba(103, 243, 213, 0.4);
+  background: rgba(103, 243, 213, 0.14);
+}
+.co-miss__sub {
+  margin: 0;
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  line-height: 1.35;
+}
 
 /* 장바구니 · 주문서 · 주문 카드의 선택 번호 표시 */
 .seat-tags {
