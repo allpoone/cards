@@ -3913,6 +3913,10 @@
         + " · 추첨 가능 " + cand + "명(응모 " + n + "명) · [🎲 추첨 돌리기]로 " + (running ? "지금 바로 " : "") + "추첨하거나 [▶ 30분 시작]으로 새 회차";
     }
     if (round) {
+      if (n === 0) {
+        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
+          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하고, 추첨은 2명부터 가능합니다.";
+      }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
         + " · 응모 " + n + "명이라 아직 추첨 불가(최소 2명) — [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]을 누르면 이 응모자 그대로 30분 더 진행합니다.";
     }
@@ -4053,7 +4057,8 @@
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
         if (res && res.extended) {
-          ceSetResult("▶ " + no + "회차 30분 연장 — 응모자 " + (Number(res.kept_entries) || 0) + "명 그대로 이어서 다음 30분이 시작되었습니다.", "ok");
+          var kept = Number(res.kept_entries) || 0;
+          ceSetResult("▶ " + no + "회차 30분 연장 — 응모자 " + kept + "명 그대로 이어서 다음 30분이 시작되었습니다.", "ok");
           toast("▶ " + no + "회차 30분 연장(응모자 유지)", "ok");
         } else {
           ceSetResult("▶ " + no + "회차 30분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
