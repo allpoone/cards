@@ -658,6 +658,46 @@
 .memprow__fields .pf--wide { flex: 2 1 220px; }
 .memprow__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .memprow__hist { padding: 4px 13px 13px; border-top: 1px solid var(--line); }
+/* 회원 카드: 보유 적립금 (회원등급 바로 위) */
+.memprow__points {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 13px 10px;
+}
+.memprow__points .memprow__pick { flex: 1 1 120px; }
+.memprow__points-val {
+  font-size: 1.04rem;
+  font-weight: 850;
+  line-height: 1.15;
+  color: #8ff7cc;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.memprow__points-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.memprow__ptedit { padding: 4px 13px 13px; border-top: 1px solid var(--line); }
+/* 목록을 기다리는 동안 보여 주는 자리 카드 */
+.memprow--skel { pointer-events: none; }
+.skel {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  background-size: 220% 100%;
+  animation: skelShine 1.1s linear infinite;
+}
+.skel--name { width: 96px; height: 12px; }
+.skel--sub { width: 62%; height: 9px; margin-top: 7px; }
+.skel--label { width: 62px; height: 9px; }
+.skel--val { width: 92px; height: 17px; margin-top: 7px; }
+.skel--input { width: 100%; height: 38px; border-radius: 10px; }
+.skel--btn { width: 56px; height: 34px; border-radius: 10px; }
+@keyframes skelShine {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.memprow-loading { margin: 8px 0 0; font-size: 0.72rem; color: var(--text-faint); }
 .phist {
   margin: 6px 0 0;
   padding: 0;

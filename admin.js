@@ -98,10 +98,17 @@
 
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
-  var TAB_KEYS = ["orders", "products", "members", "manage", "events"];
+  var TAB_KEYS = ["orders", "products", "manage", "events"];
+  /* 예전 '회원 적립금' 탭(#members)은 회원 관리 탭으로 이어 줍니다. */
+  var TAB_ALIASES = { members: "manage" };
   var TAB_MEMORY_KEY = "apo.admin.tab.v1";
 
-  function isTabKey(key) { return TAB_KEYS.indexOf(String(key || "")) >= 0; }
+  function tabKey(raw) {
+    var k = String(raw == null ? "" : raw).trim().toLowerCase();
+    return TAB_ALIASES[k] || k;
+  }
+
+  function isTabKey(key) { return TAB_KEYS.indexOf(tabKey(key)) >= 0; }
 
   /* 새로고침해도 보던 탭으로 열리도록 sessionStorage 에도 남깁니다. */
   function rememberTab(key) {
@@ -111,7 +118,7 @@
   function rememberedTab() {
     try {
       var v = sessionStorage.getItem(TAB_MEMORY_KEY);
-      return isTabKey(v) ? v : "";
+      return isTabKey(v) ? tabKey(v) : "";
     } catch (e) {
       return "";
     }
@@ -120,7 +127,7 @@
   /* 주소(#products · #manage …)에 적힌 탭 */
   function tabFromHash() {
     var raw = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
-    return isTabKey(raw) ? raw : "";
+    return isTabKey(raw) ? tabKey(raw) : "";
   }
 
   /* 지금 탭을 주소 해시로 남깁니다 — /cards/admin.html#products 처럼 열면 늘 그 탭입니다. */
@@ -152,19 +159,26 @@
     }
   }
 
-  function setAdminTab(key) {
-    adminTab = isTabKey(key) ? key : "orders";
-    rememberTab(adminTab);
-    syncTabHash(adminTab);
-    renderTabs();
-    if (adminTab === "orders") loadOrders();
-    else if (adminTab === "products") renderProducts();
-    else if (adminTab === "members") loadMembers();
-    else if (adminTab === "manage") {
+  /* 탭 하나에 필요한 데이터만 부릅니다 (보지 않는 탭은 뒤에서 프리패치) */
+  function loadTabData(key) {
+    if (key === "orders") loadOrders();
+    else if (key === "products") renderProducts();
+    else if (key === "manage") {
       renderSettings();
       loadManage();
     }
-    else if (adminTab === "events") loadEvents();
+    else if (key === "events") loadEvents();
+  }
+
+  function setAdminTab(key) {
+    var k = tabKey(key);
+    adminTab = isTabKey(k) ? k : "orders";
+    rememberTab(adminTab);
+    syncTabHash(adminTab);
+    renderTabs();
+    loadTabData(adminTab);
+    /* 회원 관리를 보는 중이 아니면 뒤에서 미리 받아 둡니다 — 탭을 누르면 바로 뜨도록 */
+    if (adminTab !== "manage") prefetchManage();
   }
 
   /* ── 상세 설명 블록 에디터 (products.description 에 문자열로 저장) ── */
@@ -2456,44 +2470,7 @@
       });
   }
 
-  /* ── 회원 적립금 관리 ──────────────────────────────── */
-  var memberQuery = "";
   var memberBusy = false;
-
-  function memberRow(m) {
-    var sub = [
-      m.name && m.username ? m.name : "",
-      m.phone ? phoneText(m.phone) : "",
-      m.joined_at ? stamp(m.joined_at) + " 가입" : "",
-    ].filter(Boolean).join(" · ");
-
-    return (
-      '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' + esc(m.username || m.name || "") + '">' +
-      '<div class="memprow__top">' +
-      '<div class="memprow__who">' +
-      '<b>' + esc(m.username || m.name || "회원") + "</b>" +
-      '<span>' + esc(sub || "-") + "</span>" +
-      "</div>" +
-      '<div class="memprow__bal"><span>보유</span><b data-balance>' + pts(m.balance) + "</b></div>" +
-      '<button class="btn btn--ghost btn--xs" type="button" data-point-history>내역 보기</button>' +
-      '<button class="btn btn--ghost btn--xs" type="button" data-point-toggle>적립금 조정</button>' +
-      "</div>" +
-      '<div class="memprow__edit" hidden>' +
-      '<div class="memprow__fields">' +
-      '<label class="pf"><span>지급(+) / 차감(-) P</span>' +
-      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-pt-amount placeholder="예: 1,000 / -500" /></label>' +
-      '<label class="pf pf--wide"><span>사유 <em>(선택)</em></span>' +
-      '<input type="text" maxlength="60" data-pt-memo placeholder="예: 이벤트 적립" /></label>' +
-      "</div>" +
-      '<div class="memprow__actions">' +
-      '<button class="btn btn--gold btn--sm" type="button" data-pt-apply>적용</button>' +
-      '<button class="btn btn--text btn--xs" type="button" data-point-toggle>닫기</button>' +
-      "</div>" +
-      "</div>" +
-      '<div class="memprow__hist" data-pt-hist hidden></div>' +
-      "</article>"
-    );
-  }
 
   /* ── 회원별 적립금 내역 (적립 · 사용 · 환불 · 관리자 조정) ── */
   var POINT_KIND = {
@@ -2503,6 +2480,7 @@
     admin: { label: "관리자 조정", cls: "admin" },
     shipping_refund: { label: "배송비 환급", cls: "refund" },
     oripa_miss: { label: "오리파 꽝 보상", cls: "earn" },
+    oripa_bonus: { label: "오리파 선착순 보너스", cls: "earn" },
     signup: { label: "가입 축하", cls: "earn" },
   };
 
@@ -2556,45 +2534,6 @@
       });
   }
 
-  function renderMembers(list) {
-    var host = $("memberList");
-    var empty = $("memberEmpty");
-    if (!host) return;
-    if (!list || !list.length) {
-      host.innerHTML = "";
-      if (empty) {
-        empty.textContent = memberQuery
-          ? "‘" + memberQuery + "’ 와 맞는 회원이 없습니다."
-          : "아직 가입한 회원이 없습니다.";
-        empty.hidden = false;
-      }
-      return;
-    }
-    if (empty) empty.hidden = true;
-    host.innerHTML = list.map(memberRow).join("");
-  }
-
-  function loadMembers() {
-    var s = window.APOStore;
-    if (!s || !s.listMemberPoints) return Promise.resolve([]);
-    if (s.isDemo()) { renderMembers([]); return Promise.resolve([]); }
-    var empty = $("memberEmpty");
-    if (empty) empty.hidden = true;
-    return s.listMemberPoints(memberQuery)
-      .then(function (list) { renderMembers(list); return list; })
-      .catch(function (err) {
-        renderMembers([]);
-        var empty2 = $("memberEmpty");
-        if (empty2) {
-          empty2.textContent = (err && err.code === "NEED_UPGRADE")
-            ? "회원 적립금은 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다."
-            : ((err && err.message) || "회원 목록을 불러오지 못했습니다.");
-          empty2.hidden = false;
-        }
-        return [];
-      });
-  }
-
   function applyMemberPoints(row) {
     var s = window.APOStore;
     if (!s || !s.adjustPoints || memberBusy) return;
@@ -2623,6 +2562,11 @@
         if (bal) bal.textContent = pts(res.balance);
         if (amountEl) amountEl.value = "";
         if (memoEl) memoEl.value = "";
+        /* 다음에 열 때도 새 잔액으로 바로 보이도록 캐시도 맞춰 둡니다. */
+        for (var i = 0; i < manageMembers.length; i++) {
+          if (manageMembers[i].user_id === userId) { manageMembers[i].balance = res.balance; break; }
+        }
+        writeManageCache();
         toast(name + " 님 " + label + " 완료 · 보유 " + pts(res.balance), "ok");
       })
       .catch(function (err) {
@@ -2783,10 +2727,32 @@
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
       '<span>' + esc(sub) + "</span></div>" +
       '<div class="memprow__spent" title="입금완료된 주문의 실결제 금액 합계">' +
-      '<span>총 결제</span><b>' + won(m.total_spent) + "</b></div>" +
+      '<span>총 결제</span><b data-spent>' + won(m.total_spent) + "</b></div>" +
       (gradeReady && grade ? gradeBadge(grade) : "") +
       (blocked ? '<span class="tag tag--danger">차단된 번호</span>' : "") +
       "</div>" +
+      /* ── 보유 적립금 (회원등급 바로 위) ── */
+      '<div class="memprow__points">' +
+      '<div class="memprow__pick"><span class="memprow__label">보유 적립금</span>' +
+      '<b class="memprow__points-val" data-balance>' + pts(m.balance) + "</b></div>" +
+      '<div class="memprow__points-actions">' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-point-toggle>적립금 조정</button>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-point-history>내역 보기</button>' +
+      "</div>" +
+      "</div>" +
+      '<div class="memprow__ptedit" hidden>' +
+      '<div class="memprow__fields">' +
+      '<label class="pf"><span>지급(+) / 차감(-) P</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-pt-amount placeholder="예: 1,000 / -500" /></label>' +
+      '<label class="pf pf--wide"><span>사유 <em>(선택)</em></span>' +
+      '<input type="text" maxlength="60" data-pt-memo placeholder="예: 이벤트 적립" /></label>' +
+      "</div>" +
+      '<div class="memprow__actions">' +
+      '<button class="btn btn--gold btn--sm" type="button" data-pt-apply>적용</button>' +
+      '<button class="btn btn--text btn--xs" type="button" data-point-toggle>닫기</button>' +
+      "</div>" +
+      "</div>" +
+      '<div class="memprow__hist" data-pt-hist hidden></div>' +
       '<div class="memprow__grade">' +
       '<div class="memprow__pick"><span class="memprow__label">회원등급</span>' +
       '<select data-grade-select aria-label="회원등급"' + (gradeReady ? "" : " disabled") + ">" +
@@ -2846,6 +2812,40 @@
     );
   }
 
+  /* ── 회원 관리 목록 ──────────────────────────────────────
+     · 회원 목록 · 차단 번호 · 차단 카카오를 한꺼번에(병렬) 부릅니다.
+       (예전에는 차단 목록 두 개를 다 받은 뒤에야 회원 목록을 불렀습니다.)
+     · sessionStorage 에 마지막 목록을 남겨, 다시 열면 기다림 없이 먼저 그립니다. */
+  var MANAGE_CACHE_KEY = "apo.admin.manage.v2";
+  var manageLoadedAt = 0;
+  var managePrefetching = false;
+
+  function readManageCache() {
+    try {
+      var raw = window.sessionStorage.getItem(MANAGE_CACHE_KEY);
+      if (!raw) return null;
+      var v = JSON.parse(raw);
+      if (!v || !Array.isArray(v.members)) return null;
+      return v;
+    } catch (e) { return null; }
+  }
+
+  function writeManageCache() {
+    if (manageQuery) return;
+    try {
+      window.sessionStorage.setItem(MANAGE_CACHE_KEY, JSON.stringify({
+        members: manageMembers,
+        phones: blockedPhones,
+        kakao: blockedKakao,
+        at: Date.now(),
+      }));
+    } catch (e) { /* 저장 공간이 없으면 캐시 없이 진행 */ }
+  }
+
+  function clearManageCache() {
+    try { window.sessionStorage.removeItem(MANAGE_CACHE_KEY); } catch (e) { /* 무시 */ }
+  }
+
   function renderManage(list) {
     var host = $("manageList");
     var empty = $("manageEmpty");
@@ -2864,7 +2864,72 @@
     host.innerHTML = list.map(manageRow).join("");
   }
 
-  function loadManage() {
+  /* 카드를 다시 그리지 않고 숫자만 바꿉니다 (편집 중일 때) */
+  function updateManageNumbers(list) {
+    var host = $("manageList");
+    if (!host) return;
+    (list || []).forEach(function (m) {
+      var row = host.querySelector('[data-user="' + m.user_id + '"]');
+      if (!row) return;
+      var bal = row.querySelector("[data-balance]");
+      if (bal) bal.textContent = pts(m.balance);
+      var spent = row.querySelector("[data-spent]");
+      if (spent) spent.textContent = won(m.total_spent);
+    });
+  }
+
+  /* 회원 카드를 편집 중인가 — 다시 그리면 입력 중인 값이 날아갑니다. */
+  function manageRowBusy() {
+    var host = $("manageList");
+    if (!host) return false;
+    return !!host.querySelector(
+      ".memprow__edit:not([hidden]), .memprow__ptedit:not([hidden]), .memprow__hist:not([hidden])"
+    );
+  }
+
+  /* 목록을 기다리는 동안 자리만 잡아 두는 회색 카드 */
+  function manageSkeleton() {
+    var one = '<article class="memprow memprow--skel" aria-hidden="true">' +
+      '<div class="memprow__top"><div class="memprow__who">' +
+      '<b class="skel skel--name"></b><span class="skel skel--sub"></span></div></div>' +
+      '<div class="memprow__points"><div class="memprow__pick">' +
+      '<span class="skel skel--label"></span><b class="skel skel--val"></b></div></div>' +
+      '<div class="memprow__grade"><div class="memprow__pick">' +
+      '<span class="skel skel--label"></span><span class="skel skel--input"></span></div>' +
+      '<span class="skel skel--btn"></span></div>' +
+      "</article>";
+    return one + one + one;
+  }
+
+  function setManageLoading(on) {
+    var host = $("manageList");
+    var note = $("manageLoading");
+    var empty = $("manageEmpty");
+    if (on) {
+      if (host && !host.querySelector(".memprow")) host.innerHTML = manageSkeleton();
+      if (note) note.hidden = false;
+      if (empty) empty.hidden = true;
+      return;
+    }
+    if (note) note.hidden = true;
+  }
+
+  /* 마지막으로 받아 둔 목록을 먼저 그립니다 (0초 표시) */
+  function paintManageCache() {
+    if (manageQuery) return false;
+    var cached = readManageCache();
+    if (!cached) return false;
+    blockedPhones = Array.isArray(cached.phones) ? cached.phones : [];
+    blockedKakao = Array.isArray(cached.kakao) ? cached.kakao : [];
+    manageMembers = cached.members;
+    renderBlockedPhones();
+    renderBlockedKakao();
+    renderManage(manageMembers);
+    return true;
+  }
+
+  function loadManage(opts) {
+    opts = opts || {};
     var s = window.APOStore;
     if (!s || !s.listMemberPoints) return Promise.resolve();
     if (s.isDemo()) {
@@ -2874,33 +2939,53 @@
       loadBlockedKakao();
       return Promise.resolve();
     }
-    /* 차단 목록을 먼저 받아야 각 회원 카드에 [차단됨 · 해제] 를 맞게 그립니다. */
-    return Promise.all([loadBlockedPhones(), loadBlockedKakao()]).then(function () {
-      return s.listMemberPoints(manageQuery)
-        .then(function (list) {
-          manageMembers = list || [];
-          renderManage(manageMembers);
-          return manageMembers;
-        })
-        .catch(function (err) {
-          manageMembers = [];
-          renderManage([]);
-          var empty = $("manageEmpty");
-          if (empty) {
-            empty.textContent = (err && err.code === "NEED_UPGRADE")
-              ? "회원 관리는 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다."
-              : ((err && err.message) || "회원 목록을 불러오지 못했습니다.");
-            empty.hidden = false;
-          }
-          return [];
-        });
+
+    var painted = opts.force ? false : paintManageCache();
+    if (!painted) setManageLoading(true);
+
+    /* 세 요청을 동시에 — 회원 목록이 차단 목록을 기다리지 않습니다. */
+    var pMembers = s.listMemberPoints(manageQuery).then(function (list) {
+      manageMembers = list || [];
+      if (!manageRowBusy()) renderManage(manageMembers);
+      else updateManageNumbers(manageMembers);
+      return manageMembers;
     });
+
+    return Promise.all([pMembers, loadBlockedPhones(), loadBlockedKakao()])
+      .then(function (out) {
+        setManageLoading(false);
+        if (!manageRowBusy()) renderManage(manageMembers);
+        writeManageCache();
+        manageLoadedAt = Date.now();
+        return out[0] || [];
+      })
+      .catch(function (err) {
+        setManageLoading(false);
+        clearManageCache();
+        manageMembers = [];
+        renderManage([]);
+        var empty = $("manageEmpty");
+        if (empty) {
+          empty.textContent = (err && err.code === "NEED_UPGRADE")
+            ? "회원 관리는 supabase-upgrade-v3.sql 을 실행한 뒤에 쓸 수 있습니다."
+            : ((err && err.message) || "회원 목록을 불러오지 못했습니다.");
+          empty.hidden = false;
+        }
+        return [];
+      });
+  }
+
+  /* 회원 관리를 보는 중이 아니면 뒤에서 미리 받아 둡니다 — 탭을 누르면 바로 뜨도록 */
+  function prefetchManage() {
+    if (managePrefetching) return;
+    if (manageMembers.length && Date.now() - manageLoadedAt < 60000) return;
+    if (!window.APOStore || !window.APOStore.listMemberPoints || window.APOStore.isDemo()) return;
+    managePrefetching = true;
+    loadManage().then(function () { managePrefetching = false; }, function () { managePrefetching = false; });
   }
 
   function refreshManageAll() {
-    return loadManage().then(function () {
-      return Promise.all([loadBlockedPhones(), loadBlockedKakao()]);
-    });
+    return loadManage({ force: true });
   }
 
   function blockPhoneFromPanel() {
@@ -3337,7 +3422,7 @@
 
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
-    /* ── 탭 (주문 관리 · 상품 관리 · 회원 적립금 · 입금 로그) ── */
+    /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 입금 로그) ── */
     document.addEventListener("click", function (e) {
       var tab = e.target.closest("[data-admin-tab]");
       if (!tab) return;
@@ -3439,46 +3524,7 @@
       $("cardGradeSave").addEventListener("click", saveCardGradeRates);
     }
 
-    /* ── 회원 적립금 ── */
-    $("memberReloadBtn").addEventListener("click", function () {
-      loadMembers().then(function () { toast("회원 적립금을 다시 불러왔습니다.", "ok"); });
-    });
-    $("memberSearchBtn").addEventListener("click", function () {
-      memberQuery = ($("memberSearch").value || "").trim();
-      loadMembers();
-    });
-    $("memberSearch").addEventListener("keydown", function (e) {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
-      memberQuery = ($("memberSearch").value || "").trim();
-      loadMembers();
-    });
-    $("memberList").addEventListener("click", function (e) {
-      var row = e.target.closest(".memprow");
-      if (!row) return;
-      if (e.target.closest("[data-point-toggle]")) {
-        var box = row.querySelector(".memprow__edit");
-        var open = box.hidden;
-        box.hidden = !open;
-        if (open) {
-          var amt = box.querySelector("[data-pt-amount]");
-          if (amt) amt.focus();
-        }
-        return;
-      }
-      if (e.target.closest("[data-pt-apply]")) { applyMemberPoints(row); return; }
-      if (e.target.closest("[data-point-history]")) { loadMemberHistory(row); return; }
-    });
-    $("memberList").addEventListener("keydown", function (e) {
-      if (e.key !== "Enter") return;
-      var input = e.target.closest("[data-pt-amount], [data-pt-memo]");
-      if (!input) return;
-      e.preventDefault();
-      var row = input.closest(".memprow");
-      if (row) applyMemberPoints(row);
-    });
-
-    /* ── 회원 관리 (차단 번호 · 차단 카카오 · 번호 변경 · 계정 삭제) ── */
+    /* ── 회원 관리 (적립금 · 차단 번호 · 차단 카카오 · 번호 변경 · 계정 삭제) ── */
     $("blockPhoneBtn").addEventListener("click", blockPhoneFromPanel);
     $("blockPhoneInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); blockPhoneFromPanel(); }
@@ -3517,6 +3563,19 @@
     $("manageList").addEventListener("click", function (e) {
       var row = e.target.closest(".memprow");
       if (!row) return;
+      if (e.target.closest("[data-point-toggle]")) {
+        var box = row.querySelector(".memprow__ptedit");
+        if (!box) return;
+        var open = box.hidden;
+        box.hidden = !open;
+        if (open) {
+          var amt = box.querySelector("[data-pt-amount]");
+          if (amt) amt.focus();
+        }
+        return;
+      }
+      if (e.target.closest("[data-pt-apply]")) { applyMemberPoints(row); return; }
+      if (e.target.closest("[data-point-history]")) { loadMemberHistory(row); return; }
       if (e.target.closest("[data-member-edit]")) { openMemberEdit(row); return; }
       if (e.target.closest("[data-member-save]")) { saveMemberEdit(row); return; }
       if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }
@@ -3526,6 +3585,13 @@
     });
     $("manageList").addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
+      var pt = e.target.closest("[data-pt-amount], [data-pt-memo]");
+      if (pt) {
+        e.preventDefault();
+        var prow = pt.closest(".memprow");
+        if (prow) applyMemberPoints(prow);
+        return;
+      }
       var input = e.target.closest("[data-edit-name], [data-edit-nickname], [data-edit-username], [data-edit-phone], [data-card-rate]");
       if (!input) return;
       e.preventDefault();
@@ -3771,7 +3837,10 @@
 
     window.addEventListener("apo:products", renderProducts);
     window.addEventListener("apo:settings", renderSettings);
-    window.addEventListener("apo:points", loadMembers);
+    window.addEventListener("apo:points", function () {
+      /* 적립금이 바뀌면 회원 관리 화면의 보유 적립금을 최신으로 맞춥니다. */
+      if (adminTab === "manage" || manageMembers.length) loadManage();
+    });
 
     /* 다른 탭(손님 화면)에서 주문이 들어오면 자동 반영 */
     window.addEventListener("storage", function (e) {
@@ -3789,11 +3858,11 @@
     rememberTab(adminTab);
     syncTabHash(adminTab);
     renderTabs();
-    loadOrders();
-    renderProducts();
-    renderSettings();
-    loadEvents();
-    loadMembers();
+    /* 보던 탭 데이터만 바로 부르고, 나머지는 잠깐 뒤에 미리 받아 둡니다. */
+    loadTabData(adminTab);
+    if (adminTab !== "manage") {
+      setTimeout(prefetchManage, 900);
+    }
   }
 
   function boot() {
