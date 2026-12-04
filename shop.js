@@ -2636,7 +2636,7 @@
     var bonus = signupBonusPoints();
     var enabled = loaded ? !!(s && s.couponEnabled && s.couponEnabled()) : true;
     var disc = enabled ? (s && s.couponDiscount ? Number(s.couponDiscount()) || 0 : 10000) : 0;
-    var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) : 100000;
+    var min = s && s.couponMinSubtotal ? Number(s.couponMinSubtotal()) : 90000;
     var next = enabled ? (s && s.couponNextDiscount ? Number(s.couponNextDiscount()) || 0 : 5000) : 0;
     if (!(bonus > 0) && !(disc > 0)) return "";
     var num = function (n) { return Number(n).toLocaleString("ko-KR"); };
