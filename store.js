@@ -4356,6 +4356,40 @@
   }
 
 
+  /* ── 30분 게릴라 채팅 이벤트 (!손) ───────────────────── */
+  function chatEventState() {
+    return rpc("get_chat_event_state", {});
+  }
+
+  function chatEventAdminState() {
+    if (mode !== "db") {
+      var e = new Error("이벤트는 DB 연동 후에 쓸 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_chat_event_state", {}).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  function startChatEventRound(durationMinutes, rewardPoints) {
+    return rpc("admin_start_chat_event_round", {
+      p_duration_minutes: Number(durationMinutes) || 30,
+      p_reward_points: Number(rewardPoints) || 10000
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  function drawChatEventWinner() {
+    return rpc("admin_draw_chat_event_winner", {}).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
   /* 테스트 모드 화면 잠금 (비밀번호 없음 — 같은 브라우저 로컬 데이터 전용) */
   function demoUnlocked() {
     try { return sessionStorage.getItem(LS_ADMIN) === "1"; } catch (e) { return false; }
@@ -4585,6 +4619,12 @@
     currentUser: currentUser,
     isAdminUser: isAdminUser,
     isAdminSession: isAdminSession,
+
+    /* 30분 채팅 이벤트 (!손) */
+    chatEventState: chatEventState,
+    chatEventAdminState: chatEventAdminState,
+    startChatEventRound: startChatEventRound,
+    drawChatEventWinner: drawChatEventWinner,
 
     /* 테스트 모드 화면 잠금 */
     unlock: demoUnlock,

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612040842" />
-<link rel="stylesheet" href="admin.css?v=202612041945" />
+<link rel="stylesheet" href="admin.css?v=202612050748" />
 </head>
 <body class="admin-body">
 
@@ -104,6 +104,43 @@
 
     <!-- ── 1. 주문 관리 ──────────────────────────────── -->
     <div class="admin-pane" data-admin-pane="orders">
+
+      <!-- ── 30분 채팅 이벤트 (!손) ───────────────────── -->
+      <section class="panel ce" id="chatEventPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">🎉 30분 채팅 이벤트 (!손)</h2>
+            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. 30분마다 1명을 추첨해 <b>10,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. 추첨 결과와 당첨자는 라이브 오버레이에 바로 반영됩니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
+        </header>
+
+        <div class="ce-top">
+          <div class="ce-stat"><span>현재 회차</span><strong id="ceRound">없음</strong></div>
+          <div class="ce-stat"><span>남은 시간</span><strong id="ceClock">--:--</strong></div>
+          <div class="ce-stat"><span>응모자</span><strong id="ceCount">0</strong></div>
+          <div class="ce-stat"><span>오늘 추첨</span><strong id="ceDraws">0</strong></div>
+          <div class="ce-actions">
+            <button class="btn btn--ghost btn--sm" type="button" id="ceStartBtn">새 30분 회차 시작</button>
+            <button class="btn btn--gold btn--sm" type="button" id="ceDrawBtn">🎲 추첨 돌리기</button>
+          </div>
+        </div>
+
+        <p class="ce-result" id="ceResult" hidden></p>
+
+        <div class="ce-grid">
+          <div class="ce-col">
+            <h3 class="ce-h">응모자 <span id="ceCount2">0</span>명</h3>
+            <ul class="ce-list" id="ceEntries"></ul>
+            <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
+          </div>
+          <div class="ce-col">
+            <h3 class="ce-h">오늘 당첨자</h3>
+            <ul class="ce-list" id="ceWinners"></ul>
+            <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
+          </div>
+        </div>
+      </section>
 
       <section class="admin-stats" aria-label="매출 요약">
         <div class="admin-stat">
@@ -508,7 +545,7 @@
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <script src="cards.js?v=202612040842"></script>
-<script src="store.js?v=202612040842"></script>
-<script src="admin.js?v=202612050655"></script>
+<script src="store.js?v=202612050748"></script>
+<script src="admin.js?v=202612050748"></script>
 </body>
 </html>
