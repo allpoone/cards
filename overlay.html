@@ -194,6 +194,21 @@
   }
   .p-guar b{font-variant-numeric:tabular-nums;}
 
+  .p-bonus{
+    display:inline-flex;align-items:center;gap:.35vw;
+    margin-top:.45vh;
+    padding:.22vh .85vw;
+    border-radius:999px;
+    font-size:1.45vh;font-weight:900;letter-spacing:-0.02em;
+    white-space:nowrap;
+    align-self:flex-start;
+    color:#a7f3d0;background:rgba(16,185,129,.18);
+    border:1px solid rgba(52,211,153,.55);
+    box-shadow:0 0 12px rgba(16,185,129,.18);
+  }
+  .p-bonus[hidden]{display:none;}
+  .p-bonus b{color:#6ee7b7;font-variant-numeric:tabular-nums;}
+
   .remain{
     display:flex;align-items:baseline;justify-content:space-between;gap:1vw;
     margin-top:1.05vh;
@@ -410,6 +425,7 @@
           <span class="n" id="nameL">100구 오리파</span>
         </div>
         <div class="p-guar">★ 최소보장 <b>10,000P</b></div>
+        <div class="p-bonus" id="bonusL" hidden></div>
         <div class="remain">
           <span class="k">잔여 구수</span>
           <span class="v" id="remainWrapL"><b id="remainL">100</b><span class="u">구</span></span>
@@ -424,6 +440,7 @@
           <span class="n" id="nameR">100구 이브이오리파</span>
         </div>
         <div class="p-guar">★ 최소보장 <b>5,000P</b></div>
+        <div class="p-bonus" id="bonusR" hidden></div>
         <div class="remain">
           <span class="k">잔여 구수</span>
           <span class="v" id="remainWrapR"><b id="remainR">100</b><span class="u">구</span></span>
@@ -506,6 +523,7 @@
       panel: document.getElementById("panelL"),
       unit: document.getElementById("unitL"),
       name: document.getElementById("nameL"),
+      bonus: document.getElementById("bonusL"),
       remain: document.getElementById("remainL"),
       remainWrap: document.getElementById("remainWrapL"),
       meter: document.getElementById("meterL"),
@@ -519,6 +537,7 @@
       panel: document.getElementById("panelR"),
       unit: document.getElementById("unitR"),
       name: document.getElementById("nameR"),
+      bonus: document.getElementById("bonusR"),
       remain: document.getElementById("remainR"),
       remainWrap: document.getElementById("remainWrapR"),
       meter: document.getElementById("meterR"),
@@ -532,8 +551,8 @@
 
   var state = {
     productsLoaded: false,
-    left:  { id: null, price: PRICE_LEFT,  total: DEFAULT_SLOTS, remain: DEFAULT_SLOTS, painted: null },
-    right: { id: null, price: PRICE_RIGHT, total: DEFAULT_SLOTS, remain: DEFAULT_SLOTS, painted: null },
+    left:  { id: null, price: PRICE_LEFT,  total: DEFAULT_SLOTS, remain: DEFAULT_SLOTS, bonus: null, painted: null },
+    right: { id: null, price: PRICE_RIGHT, total: DEFAULT_SLOTS, remain: DEFAULT_SLOTS, bonus: null, painted: null },
     busy: false,
     timer: null,
     lastOkAt: 0
@@ -625,6 +644,7 @@
       var avail = Number(b.available);
       if (isFinite(total) && total > 0) s.total = total;
       if (isFinite(avail)) s.remain = avail;
+      s.bonus = b.bonus && b.bonus.active !== false ? b.bonus : null;
       paintSide(side, true);
     });
   }
@@ -637,6 +657,19 @@
 
     setText(e.unit, "1구 " + formatPrice(price));
     setText(e.name, total + "구 " + (side === "left" ? "오리파" : "이브이오리파"));
+
+    if (e.bonus) {
+      var bn = s.bonus;
+      var bTotal = bn ? Math.max(0, Number(bn.total_slots) || 0) : 0;
+      var bPer = bn ? Math.max(0, Number(bn.points_per_slot) || 0) : 0;
+      var bRem = bn && bn.remaining != null ? Math.max(0, Number(bn.remaining) || 0) : Math.max(0, bTotal - (Number(bn && bn.awarded_slots) || 0));
+      if (bn && bTotal > 0 && bPer > 0 && bRem > 0) {
+        e.bonus.hidden = false;
+        e.bonus.innerHTML = "🔥 선착순 " + bTotal + "구 +<b>" + bPer.toLocaleString("ko-KR") + "P</b> (남은 " + bRem + "구)";
+      } else {
+        e.bonus.hidden = true;
+      }
+    }
 
     var changed = e.remain.textContent !== String(remain);
     setText(e.remain, remain);
