@@ -628,6 +628,8 @@
   }
 
   function couponSectionMarkup() {
+    var s0 = store();
+    if (s0 && s0.couponEnabled && !s0.couponEnabled()) return "";   /* 첫주문 할인 쿠폰 2026-12-05 폐지 */
     var list = checkoutCoupons || [];
     if (!list.length) return "";
     var usable = list.filter(function (c) { return c.usable; });
@@ -692,6 +694,8 @@
     var s = store();
     var slot = $("coCouponSlot");
     if (!s || !slot || !s.myCoupons) return;
+    /* 첫주문 할인 쿠폰은 2026-12-05 폐지 — 사장님이 다시 켜면(coupon_enabled=true) 그대로 살아납니다. */
+    if (s.couponEnabled && !s.couponEnabled()) { checkoutCoupons = []; slot.innerHTML = ""; return; }
     var sub = s.checkoutTotal ? s.checkoutTotal() : 0;
     slot.innerHTML = '<div class="co-coupon co-coupon--loading"><span class="co-coupon__label">쿠폰</span> 확인 중…</div>';
     s.myCoupons(sub)
