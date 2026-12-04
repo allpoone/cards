@@ -52,7 +52,7 @@
   var extraProducts = [];  // 테스트 모드에서 추가한 상품
   var extraById = {};
   var dbColumns = "none";  // "hidden" | "point_rate" | "points" | "full" | "v1" | "min" | "none"
-  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 5000, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 100000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
+  var settings = { requireLogin: false, pointRate: 2, cardPointRate: 1, cardGradeRates: null, gradeThresholds: null, ready: false, pointsReady: false, cardRateReady: false, gradeRatesReady: false, thresholdsReady: false, shippingFee: 4000, freeThreshold: 100000, shippingReady: false, signupBonus: 5000, couponReady: false, couponEnabled: true, couponDiscount: 10000, couponMinSubtotal: 90000, couponNextDiscount: 5000, couponNextMinSubtotal: 0 };  // 사장님 공개 설정
   var readyPromise = null;
   var pointsCache = null;   // { balance, rate, transactions, at }
   var pointsPromise = null;
@@ -1312,7 +1312,7 @@
         settings.couponDiscount = row && row.coupon_discount != null
           ? clampInt(row.coupon_discount, 0, 100000000) : 10000;
         settings.couponMinSubtotal = row && row.coupon_min_subtotal != null
-          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 100000;
+          ? clampInt(row.coupon_min_subtotal, 0, 100000000) : 90000;
         settings.couponNextDiscount = row && row.coupon_next_discount != null
           ? clampInt(row.coupon_next_discount, 0, 100000000) : 5000;
         settings.couponNextMinSubtotal = row && row.coupon_next_min_subtotal != null
