@@ -68,7 +68,7 @@
   .topbar{
     flex:none;
     display:flex;align-items:center;justify-content:center;
-    height:4.7vh;padding:0 1.2vw;
+    height:4.9vh;padding:0 .7vw;
     border-radius:12px;
     background:linear-gradient(120deg,rgba(30,22,8,.94),rgba(13,15,24,.92) 55%,rgba(10,14,24,.92));
     border:1.6px solid var(--line);
@@ -84,7 +84,9 @@
   }
   @keyframes sheen{0%,72%{left:-40%;}100%{left:130%;}}
   .topbar b{
-    font-size:2.4vh;font-weight:900;letter-spacing:-0.035em;color:#fff8e6;
+    flex:0 0 auto;display:block;
+    /* JS가 폭에 맞춰 자동으로 키운다. (JS 불가 시 대비 책임값) */
+    font-size:min(2.45vh,3.28vw);font-weight:900;letter-spacing:-0.05em;color:#fff8e6;
     white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 18px rgba(255,214,140,.4);
   }
   .topbar b em{font-style:normal;color:#ffdf7a;}
@@ -93,9 +95,8 @@
   .split-top{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1.3vw;}
   .panel{
     position:relative;min-width:0;
-    display:grid;grid-template-columns:1fr auto;
-    align-items:start;column-gap:1.3vw;
-    padding:1.1vh 1.3vw 1.2vh;border-radius:12px;
+    display:flex;flex-direction:column;gap:.45vh;
+    padding:1.0vh 1.15vw 1.05vh;border-radius:12px;
     box-shadow:0 12px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
     backdrop-filter:blur(14px) saturate(120%);
     -webkit-backdrop-filter:blur(14px) saturate(120%);
@@ -116,16 +117,17 @@
   .panel.right::before{background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));}
   .panel.right::after{background:radial-gradient(closest-side, rgba(245,196,81,.16), transparent 70%);}
 
-  .p-title{display:flex;flex-direction:column;gap:.1vh;line-height:1;min-width:0;}
-  .p-title .u{font-size:1.95vh;font-weight:900;letter-spacing:-0.035em;white-space:nowrap;}
-  .panel.left .p-title .u{color:var(--cyan-2);text-shadow:0 0 18px rgba(110,231,249,.3),0 2px 0 rgba(0,0,0,.35);}
-  .panel.right .p-title .u{color:var(--gold-2);text-shadow:0 0 18px rgba(245,196,81,.28),0 2px 0 rgba(0,0,0,.35);}
-  .p-title .n{font-size:2.05vh;font-weight:900;color:#fff;letter-spacing:-0.04em;white-space:nowrap;min-width:0;
-    overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 10px rgba(0,0,0,.45);}
+  /* 제목 1줄(1구 2.5만 · 100구) — 패널 폭 전체를 쓰고 JS가 폭에 맞춰 최대 크기로 키운다 */
+  .p-title{display:block;width:100%;min-width:0;line-height:1;overflow:hidden;}
+  .p-title .t{display:inline-block;white-space:nowrap;
+    font-size:min(2.75vh,5.85vw);font-weight:900;letter-spacing:-0.05em;line-height:1;
+    font-variant-numeric:tabular-nums;}
+  .panel.left .p-title .t{color:var(--cyan-2);text-shadow:0 0 20px rgba(110,231,249,.32),0 2px 0 rgba(0,0,0,.4);}
+  .panel.right .p-title .t{color:var(--gold-2);text-shadow:0 0 20px rgba(245,196,81,.3),0 2px 0 rgba(0,0,0,.4);}
+  .p-title .t b{color:#fff;font-weight:900;}
 
   .p-bonus{
-    grid-column:1 / -1;
-    display:inline-flex;align-items:center;justify-content:center;gap:.35vw;margin-top:.55vh;
+    display:inline-flex;align-items:center;justify-content:center;gap:.35vw;
     padding:.28vh .7vw;border-radius:999px;
     font-size:1.8vh;font-weight:900;letter-spacing:-0.03em;white-space:nowrap;
     align-self:stretch;
@@ -136,7 +138,7 @@
   .p-bonus[hidden]{display:none;}
   .p-bonus b{color:#7ff0c0;font-variant-numeric:tabular-nums;}
 
-  .remain{display:flex;flex-direction:column;align-items:flex-end;gap:0;}
+  .remain{display:flex;align-items:flex-end;justify-content:flex-end;gap:0;}
   .remain .v{display:flex;align-items:baseline;gap:.3vw;transform-origin:right bottom;}
   .remain .v b{
     font-size:5.0vh;font-weight:900;letter-spacing:-0.05em;line-height:1;
@@ -154,8 +156,8 @@
 
   /* 현재 진행 (개봉중인 주문) */
   .current{
-    grid-column:1 / -1;display:flex;align-items:center;gap:.6vw;
-    margin-top:.6vh;padding:.3vh .7vw;border-radius:9px;
+    display:flex;align-items:center;gap:.6vw;
+    padding:.3vh .7vw;border-radius:9px;
     background:linear-gradient(90deg,rgba(255,143,200,.2),rgba(255,143,200,.04));
     border:1.3px solid rgba(255,143,200,.5);
   }
@@ -173,7 +175,7 @@
   .current.idle .who{color:rgba(255,255,255,.6);font-weight:800;}
 
 
-  .sold-note{display:none;grid-column:1 / -1;margin-top:.45vh;font-size:1.7vh;font-weight:900;color:#ffb3bd;}
+  .sold-note{display:none;font-size:1.7vh;font-weight:900;color:#ffb3bd;}
   .panel.sold-out .sold-note{display:block;}
   .panel.sold-out .remain .v b{color:#ff7a8a;}
 
@@ -189,7 +191,7 @@
     font-size:1.7vh;font-weight:900;line-height:2.0vh;color:#fff;background:rgba(0,0,0,.5);
     border:1.2px solid rgba(255,255,255,.3);font-variant-numeric:tabular-nums;
   }
-  .q-list{display:flex;flex-direction:column;gap:.3vh;margin-top:.3vh;height:9.7vh;overflow:hidden;}
+  .q-list{display:flex;flex-direction:column;gap:.3vh;margin-top:.3vh;height:10.1vh;overflow:hidden;}
   .q-row{
     display:flex;align-items:center;gap:.55vw;flex:0 0 auto;
     height:2.28vh;padding:0 .8vw;border-radius:8px;
@@ -216,7 +218,7 @@
   .q-name{flex:1 1 auto;min-width:0;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .q-qty{flex:none;font-weight:900;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .q-qty .u{font-size:1.6vh;font-weight:800;color:rgba(255,255,255,.8);}
-  .q-empty{height:5.4vh;display:flex;align-items:flex-start;justify-content:center;padding-top:1.2vh;
+  .q-empty{height:8.0vh;display:flex;align-items:flex-start;justify-content:center;padding-top:1.2vh;
     font-size:1.9vh;font-weight:800;color:rgba(255,255,255,.62);}
   .queue.has-list .q-empty{display:none;}
   .queue:not(.has-list) .q-list{display:none;}
@@ -271,7 +273,7 @@
     display:flex;align-items:center;gap:.5vw;min-width:0;
     padding:.25vh .55vw;border-radius:9px;
     background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
-    font-size:2.0vh;font-weight:900;color:#fff;letter-spacing:-0.03em;
+    font-size:min(2.0vh,3.8vw);font-weight:900;color:#fff;letter-spacing:-0.03em;
     white-space:nowrap;overflow:hidden;text-shadow:0 2px 8px rgba(0,0,0,.5);
   }
   .step .num{
@@ -285,15 +287,14 @@
     font-size:1.95vh;font-weight:900;color:#2a1206;
     background:linear-gradient(180deg,#ffe6b8,#f5c451);}
 
-  .ev-body{position:relative;display:grid;grid-template-columns:1.12fr 1fr;gap:1vw;margin-top:.65vh;}
-  .ev-col{min-width:0;display:flex;flex-direction:column;}
-  .ev-col + .ev-col{padding-left:1.1vw;border-left:1px dashed rgba(255,255,255,.16);}
+  .ev-body{position:relative;display:block;margin-top:.65vh;}
+  .ev-col{min-width:0;}
 
   .c-head{display:flex;align-items:center;gap:.5vw;}
   .c-title{font-size:1.95vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:2.0vh;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
 
-  .roll{display:flex;flex-direction:column;gap:.28vh;margin-top:.4vh;min-height:0;}
+  .roll{display:grid;grid-template-columns:1fr 1fr;gap:.3vh .8vw;margin-top:.4vh;min-height:0;}
   .roll.empty .roll-row{display:none;}
   .roll-row{
     display:flex;align-items:center;gap:.55vw;height:2.25vh;padding:0 .7vw 0 .3vw;border-radius:8px;
@@ -313,27 +314,7 @@
     background:linear-gradient(180deg,#ffe6b8,var(--gold));
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
-  .roll-name{flex:1 1 auto;min-width:0;font-size:2.0vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-
-  .w-main{display:flex;align-items:baseline;gap:.6vw;margin-top:.55vh;min-width:0;}
-  .w-main .crown{flex:none;font-size:2.4vh;line-height:1;}
-  .w-name{flex:1 1 auto;min-width:0;font-size:2.3vh;font-weight:900;letter-spacing:-0.03em;color:#fff;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .w-prize{flex:none;font-size:2.0vh;font-weight:900;color:#ffd76a;font-variant-numeric:tabular-nums;}
-  .w-time{font-size:1.7vh;font-weight:800;color:rgba(255,255,255,.6);margin-left:auto;white-space:nowrap;}
-  .w-prevs{display:flex;flex-direction:column;gap:.25vh;margin-top:auto;padding-top:.5vh;border-top:1px dashed rgba(245,196,81,.28);}
-  .w-prev{display:flex;align-items:center;gap:.5vw;font-size:1.72vh;font-weight:800;color:rgba(255,255,255,.7);white-space:nowrap;}
-  .w-prev .tm{font-variant-numeric:tabular-nums;color:rgba(255,255,255,.5);}
-  .w-prev b{color:rgba(255,214,120,.98);font-weight:900;overflow:hidden;text-overflow:ellipsis;}
-  .w-prev .amt{margin-left:auto;color:rgba(255,214,120,.9);font-variant-numeric:tabular-nums;}
-
-  /* 새 당첨자 강조 */
-  .card-win.flash{animation:winFlash 1.15s ease-in-out 6;}
-  @keyframes winFlash{
-    0%,100%{box-shadow:0 0 0 rgba(245,196,81,0);}
-    50%{box-shadow:0 0 30px rgba(245,196,81,.55), inset 0 0 26px rgba(245,196,81,.25);}
-  }
-  .card-win.flash .w-name{color:#ffe6a8;text-shadow:0 0 18px rgba(255,214,120,.8);}
+  .roll-name{flex:1 1 auto;min-width:0;font-size:2.1vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
   @media (prefers-reduced-motion:reduce){
     *{animation:none !important;transition:none !important;}
@@ -342,20 +323,17 @@
 </head>
 <body>
   <div class="stage" id="stage">
-    <div class="topbar">
-      <b>📌 프로필 링크 구매 · 🎁 가입 즉시 <em>5,000P</em></b>
+    <div class="topbar" id="topbar">
+      <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
     </div>
 
     <div class="split-top">
       <section class="panel left" id="panelL" aria-live="polite">
-        <div class="p-title">
-          <span class="u" id="unitL">1구 2.5만원</span>
-          <span class="n" id="nameL">100구 이브이오리파</span>
-          <span class="p-bonus" id="bonusL" hidden></span>
-        </div>
+        <div class="p-title" id="titleBoxL"><span class="t" id="titleL">1구 2.5만 · 100구</span></div>
         <div class="remain">
           <span class="v" id="remainWrapL"><b id="remainL">95</b><span class="u">구</span></span>
         </div>
+        <span class="p-bonus" id="bonusL" hidden></span>
         <div class="current idle" id="currentL">
           <span class="dot"></span>
           <span class="k">현재 진행</span>
@@ -366,14 +344,11 @@
       </section>
 
       <section class="panel right" id="panelR" aria-live="polite">
-        <div class="p-title">
-          <span class="u" id="unitR">1구 4만원</span>
-          <span class="n" id="nameR">100구 오리파</span>
-          <span class="p-bonus" id="bonusR" hidden></span>
-        </div>
+        <div class="p-title" id="titleBoxR"><span class="t" id="titleR">1구 4만 · 100구</span></div>
         <div class="remain">
           <span class="v" id="remainWrapR"><b id="remainR">96</b><span class="u">구</span></span>
         </div>
+        <span class="p-bonus" id="bonusR" hidden></span>
         <div class="current idle" id="currentR">
           <span class="dot"></span>
           <span class="k">현재 진행</span>
@@ -424,16 +399,6 @@
           <div class="c-head"><span class="c-title">🖐 지금 참여 중</span><b id="evCount">0</b><span class="c-title">명</span></div>
           <div class="roll" id="evRoll"></div>
         </div>
-
-        <div class="ev-col card-win" id="evWinCard">
-          <div class="c-head"><span class="c-title">🏆 최근 당첨자</span><span class="w-time" id="evWinTime"></span></div>
-          <div class="w-main">
-            <span class="crown">👑</span>
-            <span class="w-name" id="evWinName">아직 없음</span>
-            <span class="w-prize" id="evWinPrize">10,000P</span>
-          </div>
-          <div class="w-prevs" id="evPrevs"></div>
-        </div>
       </div>
     </section>
   </div>
@@ -452,12 +417,14 @@
   var PRICE_RIGHT = 40000;
   var DEFAULT_SLOTS = 100;
   var POLL_MS = 3000;
-  var EVENT_ROLL_MS = 4000; /* 참여자 3줄 롤링 간격 */
-  var ROLL_ROWS = 3;
+  var EVENT_ROLL_MS = 4000; /* 참여자 롤링 간격 */
+  var ROLL_ROWS = 3;        /* 참여자 3행 */
+  var ROLL_COLS = 2;        /* 참여자 2열 — 한 페이지 6명 */
 
   var QUEUE_ROWS = 4;       /* 열마다 대기열 최대 4줄 */
 
   var params = new URLSearchParams(location.search);
+  var SHOW_NAME = params.get("name") === "1"; /* &name=1 이면 왼쪽 제목에 ' 이브이'를 붙인다 */
   if (params.get("preview") === "1" || params.get("preview") === "true") {
     document.body.classList.add("preview");
   }
@@ -476,8 +443,8 @@
   var el = {
     left: {
       panel: document.getElementById("panelL"),
-      unit: document.getElementById("unitL"),
-      name: document.getElementById("nameL"),
+      title: document.getElementById("titleL"),
+      titleBox: document.getElementById("titleBoxL"),
       bonus: document.getElementById("bonusL"),
       remain: document.getElementById("remainL"),
       remainWrap: document.getElementById("remainWrapL"),
@@ -491,8 +458,8 @@
     },
     right: {
       panel: document.getElementById("panelR"),
-      unit: document.getElementById("unitR"),
-      name: document.getElementById("nameR"),
+      title: document.getElementById("titleR"),
+      titleBox: document.getElementById("titleBoxR"),
       bonus: document.getElementById("bonusR"),
       remain: document.getElementById("remainR"),
       remainWrap: document.getElementById("remainWrapR"),
@@ -507,12 +474,7 @@
     evCount: document.getElementById("evCount"),
     evRoll: document.getElementById("evRoll"),
     evClock: document.getElementById("evClock"),
-    evClockLabel: document.getElementById("evClockLabel"),
-    evWinCard: document.getElementById("evWinCard"),
-    evWinName: document.getElementById("evWinName"),
-    evWinTime: document.getElementById("evWinTime"),
-    evWinPrize: document.getElementById("evWinPrize"),
-    evPrevs: document.getElementById("evPrevs")
+    evClockLabel: document.getElementById("evClockLabel")
   };
 
   var state = {
@@ -529,7 +491,6 @@
     pages: 1,
     count: 0,
     lastWinAt: null,
-    flashUntil: 0,
     offset: 0,
     endsAt: 0,
     secondsLeft: 0
@@ -567,6 +528,67 @@
     if (n >= 10000 && n % 1000 === 0) return (n / 10000) + "만원";
     return n.toLocaleString("ko-KR") + "원";
   }
+
+  /* 제목용 짧은 가격: 25000 → "2.5만", 40000 → "4만" */
+  function formatPriceShort(n) {
+    n = Number(n) || 0;
+    if (n >= 10000) {
+      var v = Math.round((n / 10000) * 100) / 100;
+      return v + "만";
+    }
+    return n.toLocaleString("ko-KR") + "원";
+  }
+
+  /* 제목을 패널 폭에 꽉 차게 — 넘치지 않는 최대 글자 크기를 찾는다 */
+  function maxFitSize(node, box, maxPx, minPx) {
+    if (!node || !box) return maxPx;
+    var avail = box.clientWidth - 1;
+    if (avail <= 0) return maxPx;
+    var lo = minPx, hi = maxPx, mid, i;
+    node.style.fontSize = hi + "px";
+    if (node.getBoundingClientRect().width <= avail) return hi;
+    for (i = 0; i < 12; i++) {
+      mid = (lo + hi) / 2;
+      node.style.fontSize = mid + "px";
+      if (node.getBoundingClientRect().width <= avail) lo = mid; else hi = mid;
+    }
+    node.style.fontSize = lo + "px";
+    return lo;
+  }
+
+  /* 좌·우 제목은 같은 크기로 맞춘다 (한쪽만 작아 보이지 않게) */
+  function fitTitles() {
+    var vh = (window.innerHeight || 0) / 100;
+    if (!vh) return;
+    var max = 4.0 * vh, min = 1.3 * vh;
+    var a = maxFitSize(el.left.title, el.left.titleBox, max, min);
+    var b = maxFitSize(el.right.title, el.right.titleBox, max, min);
+    var s = Math.min(a, b);
+    el.left.title.style.fontSize = s + "px";
+    el.right.title.style.fontSize = s + "px";
+  }
+
+  /* 상단 바 문구도 폭에 맞춰 최대한 키운다 */
+  function fitTopbar() {
+    var vh = (window.innerHeight || 0) / 100;
+    var text = document.getElementById("topText");
+    var bar = document.getElementById("topbar");
+    if (!vh || !text || !bar) return;
+    var cs = getComputedStyle(bar);
+    var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+    var max = 2.9 * vh, min = 0.9 * vh;
+    var lo = min, hi = max, mid, i;
+    text.style.fontSize = hi + "px";
+    if (text.getBoundingClientRect().width <= avail) return;
+    for (i = 0; i < 12; i++) {
+      mid = (lo + hi) / 2;
+      text.style.fontSize = mid + "px";
+      if (text.getBoundingClientRect().width <= avail) lo = mid; else hi = mid;
+    }
+    text.style.fontSize = lo + "px";
+  }
+
+  function fitAll() { fitTitles(); fitTopbar(); }
 
   /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
@@ -623,14 +645,34 @@
     });
   }
 
+  function paintTitle(side, price, total) {
+    var e = el[side], t = e.title;
+    if (!t) return;
+    t.textContent = "";
+    t.appendChild(document.createTextNode("1구 "));
+    var pb = document.createElement("b");
+    pb.textContent = formatPriceShort(price);
+    t.appendChild(pb);
+    t.appendChild(document.createTextNode(" · "));
+    var qb = document.createElement("b");
+    qb.textContent = total + "구";
+    t.appendChild(qb);
+    if (SHOW_NAME && side === "left") t.appendChild(document.createTextNode(" 이브이"));
+    fitTitles();
+  }
+
   function paintSide(side, animate) {
     var s = state[side], e = el[side];
     var total = s.total != null && s.total > 0 ? s.total : DEFAULT_SLOTS;
     var remain = s.remain != null ? s.remain : DEFAULT_SLOTS;
     var price = s.price || (side === "left" ? PRICE_LEFT : PRICE_RIGHT);
 
-    setText(e.unit, "1구 " + formatPrice(price));
-    setText(e.name, total + "구 " + (side === "left" ? "이브이오리파" : "오리파"));
+    /* 제목: 한 줄 「1구 2.5만 · 100구」（가격·구수는 DB에서） */
+    var titleKey = price + "/" + total;
+    if (e._titleKey !== titleKey) {
+      e._titleKey = titleKey;
+      paintTitle(side, price, total);
+    }
 
     if (e.bonus) {
       var bn = s.bonus;
@@ -748,7 +790,7 @@
     if (first) {
       e.current.classList.remove("idle");
       setText(e.currentWho, String(first.name || "고객"));
-      setText(e.currentQty, (Number(first.qty) || 1) + "구 · 개봉중");
+      setText(e.currentQty, (Number(first.qty) || 1) + "구");
     } else {
       e.current.classList.add("idle");
       setText(e.currentWho, "대기 없음");
@@ -797,7 +839,6 @@
     data = data && typeof data === "object" ? data : {};
     var round = data.round || null;
     var entries = Array.isArray(data.entries) ? data.entries : [];
-    var winners = Array.isArray(data.winners) ? data.winners : [];
 
     ev.entries = entries;
     ev.count = data.entry_count != null ? Number(data.entry_count) || 0 : entries.length;
@@ -812,62 +853,22 @@
     }
 
     el.evRoll.classList.toggle("empty", entries.length === 0);
-    var pages = Math.max(1, Math.ceil(entries.length / ROLL_ROWS));
+    var perPage = ROLL_ROWS * ROLL_COLS;
+    var pages = Math.max(1, Math.ceil(entries.length / perPage));
     if (ev.page >= pages) ev.page = 0;
     ev.pages = pages;
     paintRoll();
     setText(el.evCount, ev.count);
     paintClock();
-
-    var top = winners[0] || null;
-    if (top) {
-      setText(el.evWinName, String(top.name || "당첨자"));
-      setText(el.evWinTime, String(top.time || ""));
-      setText(el.evWinPrize, (Number(top.points) || 10000).toLocaleString("ko-KR") + "P");
-    } else {
-      setText(el.evWinName, "아직 없음");
-      setText(el.evWinTime, "");
-      setText(el.evWinPrize, "10,000P");
-    }
-
-    el.evPrevs.textContent = "";
-    var i;
-    for (i = 1; i < winners.length && i < 3; i++) {
-      var w = winners[i] || {};
-      var row = document.createElement("div");
-      row.className = "w-prev";
-      var tm = document.createElement("span");
-      tm.className = "tm";
-      tm.textContent = String(w.time || "");
-      var nm = document.createElement("b");
-      nm.textContent = String(w.name || "");
-      var amt = document.createElement("span");
-      amt.className = "amt";
-      amt.textContent = (Number(w.points) || 10000).toLocaleString("ko-KR") + "P";
-      row.appendChild(tm);
-      row.appendChild(nm);
-      row.appendChild(amt);
-      el.evPrevs.appendChild(row);
-    }
-
-    var lastAt = data.last_win_at ? String(data.last_win_at) : null;
-    if (lastAt && lastAt !== ev.lastWinAt) {
-      if (ev.lastWinAt !== null) {
-        ev.flashUntil = Date.now() + 15000;
-        el.evWinCard.classList.add("flash");
-      }
-      ev.lastWinAt = lastAt;
-    } else if (!lastAt) {
-      ev.lastWinAt = null;
-    }
   }
 
   function paintRoll() {
     el.evRoll.textContent = "";
-    var start = ev.page * ROLL_ROWS;
-    var slice = ev.entries.slice(start, start + ROLL_ROWS);
+    var perPage = ROLL_ROWS * ROLL_COLS;
+    var start = ev.page * perPage;
+    var slice = ev.entries.slice(start, start + perPage);
     var i;
-    for (i = 0; i < ROLL_ROWS; i++) {
+    for (i = 0; i < perPage; i++) {
       var it = slice[i];
       var row = document.createElement("div");
       row.className = "roll-row" + (i === 0 ? " top" : "") + (it ? "" : " ghost");
@@ -896,10 +897,6 @@
 
   function tickClock() {
     paintClock();
-    if (ev.flashUntil && Date.now() > ev.flashUntil) {
-      el.evWinCard.classList.remove("flash");
-      ev.flashUntil = 0;
-    }
   }
 
   function rollEvent() {
@@ -977,6 +974,15 @@
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
   }
+
+  /* ── 글자 크기 맞춤 (폭에 꽉 차게) ─────────────── */
+  fitAll();
+  window.addEventListener("resize", fitAll);
+  window.addEventListener("orientationchange", fitAll);
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(function () { fitAll(); }, function () {});
+  }
+  setTimeout(fitAll, 350);
 
   if (DEMO) {
     paintDemo();
