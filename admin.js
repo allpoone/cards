@@ -182,7 +182,7 @@
 
   /* 탭 하나에 필요한 데이터만 부릅니다 (보지 않는 탭은 뒤에서 프리패치) */
   function loadTabData(key) {
-    if (key === "orders") loadOrders();
+    if (key === "orders") { loadOrders(); loadChatEvent(); }
     else if (key === "products") renderProducts();
     else if (key === "manage") {
       renderSettings();
@@ -3872,6 +3872,194 @@
       loadOrders();
       loadEvents();
     });
+
+    /* 30분 채팅 이벤트 패널 */
+    wireChatEvent();
+  }
+
+  /* ============================================================
+     30분 게릴라 채팅 이벤트 (!손) — 응모 현황 · 회차 시작 · 추첨
+     ============================================================ */
+  var chatEvent = { data: null, at: 0, loading: false, error: "", result: null, resultKind: "" };
+
+  function ceTwo(n) { return (n < 10 ? "0" : "") + n; }
+
+  function ceClockText() {
+    if (!chatEvent.data || !chatEvent.data.round) return "--:--";
+    var left = Number(chatEvent.data.round.seconds_left) || 0;
+    left -= Math.round((Date.now() - chatEvent.at) / 1000);
+    if (left < 0) left = 0;
+    return ceTwo(Math.floor(left / 60)) + ":" + ceTwo(left % 60);
+  }
+
+  function ceSetResult(text, kind) {
+    chatEvent.result = text || "";
+    chatEvent.resultKind = kind || "";
+    var box = $("ceResult");
+    if (!box) return;
+    box.textContent = chatEvent.result;
+    box.hidden = !chatEvent.result;
+    box.classList.toggle("err", chatEvent.resultKind === "err");
+  }
+
+  function loadChatEvent() {
+    var s = store();
+    if (!s || !dbMode() || !loggedIn()) return Promise.resolve();
+    if (chatEvent.loading) return Promise.resolve();
+    chatEvent.loading = true;
+    return s.chatEventAdminState()
+      .then(function (data) {
+        chatEvent.data = data && typeof data === "object" ? data : null;
+        chatEvent.at = Date.now();
+        chatEvent.error = "";
+      })
+      .catch(function (err) {
+        chatEvent.error = (err && err.message) || "이벤트 정보를 불러오지 못했습니다.";
+      })
+      .then(function () {
+        chatEvent.loading = false;
+        renderChatEvent();
+      });
+  }
+
+  function renderChatEvent() {
+    var panel = $("chatEventPanel");
+    if (!panel) return;
+    var d = chatEvent.data;
+    var round = d && d.round ? d.round : null;
+
+    $("ceRound").textContent = round ? (round.round_no + "회차") : "없음";
+    $("ceClock").textContent = ceClockText();
+    $("ceCount").textContent = d ? String(d.entry_count || 0) : "0";
+    $("ceCount2").textContent = d ? String(d.entry_count || 0) : "0";
+    $("ceDraws").textContent = d ? String(d.draws_today || 0) : "0";
+
+    var entries = d && Array.isArray(d.entries) ? d.entries : [];
+    var list = $("ceEntries");
+    list.textContent = "";
+    entries.forEach(function (e) {
+      var li = document.createElement("li");
+      li.className = "ce-item";
+      var no = document.createElement("span");
+      no.className = "ce-no";
+      no.textContent = String(e.no != null ? e.no : "");
+      var nm = document.createElement("span");
+      nm.className = "ce-name";
+      nm.textContent = String(e.name || "시청자");
+      li.appendChild(no);
+      li.appendChild(nm);
+      var wins = Number(e.wins_today) || 0;
+      if (wins > 0) {
+        var tag = document.createElement("span");
+        tag.className = "ce-tag" + (wins >= 2 ? " warn" : "");
+        tag.textContent = "오늘 " + wins + "회 당첨";
+        li.appendChild(tag);
+      }
+      list.appendChild(li);
+    });
+    $("ceEntriesEmpty").hidden = entries.length > 0;
+
+    var winners = d && Array.isArray(d.winners_today) ? d.winners_today : [];
+    var wl = $("ceWinners");
+    wl.textContent = "";
+    winners.forEach(function (w) {
+      var li = document.createElement("li");
+      li.className = "ce-item";
+      var nm = document.createElement("span");
+      nm.className = "ce-name";
+      nm.textContent = String(w.name || "당첨자");
+      var cnt = document.createElement("span");
+      cnt.className = "ce-tag" + (Number(w.wins) >= 2 ? " warn" : "");
+      cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
+      var tm = document.createElement("span");
+      tm.className = "ce-tm";
+      tm.textContent = String(w.time || "");
+      var pt = document.createElement("span");
+      pt.className = "ce-pt";
+      pt.textContent = (Number(w.points) || 10000).toLocaleString("ko-KR") + "P";
+      li.appendChild(nm);
+      li.appendChild(cnt);
+      li.appendChild(tm);
+      li.appendChild(pt);
+      wl.appendChild(li);
+    });
+    $("ceWinnersEmpty").hidden = winners.length > 0;
+
+    if (chatEvent.error) ceSetResult(chatEvent.error, "err");
+    else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
+
+    $("ceDrawBtn").disabled = !round;
+  }
+
+  function ceBusy(on) {
+    $("ceStartBtn").disabled = !!on;
+    $("ceDrawBtn").disabled = !!on;
+    $("ceReloadBtn").disabled = !!on;
+  }
+
+  function startChatEventRound() {
+    var s = store();
+    if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    var d = chatEvent.data;
+    var n = d ? Number(d.entry_count) || 0 : 0;
+    if (d && d.round && n > 0) {
+      if (!window.confirm("지금 " + n + "명이 응모한 회차를 닫고 새 30분 회차를 시작합니다. 계속할까요?")) return;
+    }
+    ceBusy(true);
+    s.startChatEventRound(30, 10000)
+      .then(function (res) {
+        ceBusy(false);
+        var no = res && res.round_no ? res.round_no : "";
+        ceSetResult("🎉 " + no + "회차 30분 이벤트를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+        toast("새 30분 회차를 시작했습니다.", "ok");
+        return loadChatEvent();
+      })
+      .catch(function (err) {
+        ceBusy(false);
+        ceSetResult((err && err.message) || "회차를 시작하지 못했습니다.", "err");
+        toast("회차를 시작하지 못했습니다.", "err");
+      });
+  }
+
+  function drawChatEventWinner() {
+    var s = store();
+    if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    var d = chatEvent.data;
+    if (!d || !d.round) { toast("진행 중인 회차가 없습니다. 새 회차를 먼저 시작해 주세요.", "err"); return; }
+    var n = Number(d.entry_count) || 0;
+    if (n === 0) { toast("아직 응모자가 없습니다.", "err"); return; }
+    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)")) return;
+    ceBusy(true);
+    s.drawChatEventWinner()
+      .then(function (res) {
+        ceBusy(false);
+        var name = res && res.name ? res.name : "당첨자";
+        var pts = res && res.points ? Number(res.points) : 10000;
+        var wins = res && res.wins_today ? Number(res.wins_today) : 1;
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)", "ok");
+        toast("@" + name + " 님 당첨!", "ok");
+        if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
+        return loadChatEvent();
+      })
+      .catch(function (err) {
+        ceBusy(false);
+        ceSetResult((err && err.message) || "추첨하지 못했습니다.", "err");
+        toast("추첨하지 못했습니다.", "err");
+      });
+  }
+
+  function wireChatEvent() {
+    if (!$("chatEventPanel")) return;
+    $("ceReloadBtn").addEventListener("click", function () { loadChatEvent(); });
+    $("ceStartBtn").addEventListener("click", startChatEventRound);
+    $("ceDrawBtn").addEventListener("click", drawChatEventWinner);
+    setInterval(function () {
+      if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();
+    }, 15000);
+    setInterval(function () {
+      var c = $("ceClock");
+      if (c && chatEvent.data && chatEvent.data.round) c.textContent = ceClockText();
+    }, 1000);
   }
 
   /* ── 시작 ─────────────────────────────────────────────── */
