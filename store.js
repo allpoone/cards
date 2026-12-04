@@ -4373,10 +4373,11 @@
     });
   }
 
-  function startChatEventRound(durationMinutes, rewardPoints) {
+  function startChatEventRound(durationMinutes, rewardPoints, force) {
     return rpc("admin_start_chat_event_round", {
       p_duration_minutes: Number(durationMinutes) || 30,
-      p_reward_points: Number(rewardPoints) || 10000
+      p_reward_points: Number(rewardPoints) || 10000,
+      p_force: !!force
     }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;

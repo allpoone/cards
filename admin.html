@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612040842" />
-<link rel="stylesheet" href="admin.css?v=202612050748" />
+<link rel="stylesheet" href="admin.css?v=202612050825" />
 </head>
 <body class="admin-body">
 
@@ -110,7 +110,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🎉 30분 채팅 이벤트 (!손)</h2>
-            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. 30분마다 1명을 추첨해 <b>10,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. 추첨 결과와 당첨자는 라이브 오버레이에 바로 반영됩니다.</p>
+            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>[▶ 30분 시작]</b>을 눌렀을 때만 30분 타이머가 흐르고, 00:00이 되면 응모가 마감됩니다. <b>[🎲 추첨 돌리기]</b>로 1명을 추첨해 <b>10,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. 추첨 후에는 타이머가 저절로 돌지 않습니다 — 다시 [▶ 30분 시작]을 눌러 주세요.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
         </header>
@@ -121,10 +121,12 @@
           <div class="ce-stat"><span>응모자</span><strong id="ceCount">0</strong></div>
           <div class="ce-stat"><span>오늘 추첨</span><strong id="ceDraws">0</strong></div>
           <div class="ce-actions">
-            <button class="btn btn--ghost btn--sm" type="button" id="ceStartBtn">새 30분 회차 시작</button>
-            <button class="btn btn--gold btn--sm" type="button" id="ceDrawBtn">🎲 추첨 돌리기</button>
+            <button class="btn btn--gold btn--sm" type="button" id="ceStartBtn">▶ 30분 시작</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="ceDrawBtn">🎲 추첨 돌리기</button>
           </div>
         </div>
+
+        <p class="ce-state" id="ceState">⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.</p>
 
         <p class="ce-result" id="ceResult" hidden></p>
 
@@ -545,7 +547,7 @@
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <script src="cards.js?v=202612040842"></script>
-<script src="store.js?v=202612050748"></script>
-<script src="admin.js?v=202612050748"></script>
+<script src="store.js?v=202612050825"></script>
+<script src="admin.js?v=202612050825"></script>
 </body>
 </html>
