@@ -344,8 +344,8 @@
       "</div>" +
       '<label class="pf oripa-miss__amount" data-miss-amount' + (on ? "" : " hidden") + '>' +
       '<span>구당 꽝 적립금(P)</span>' +
-      '<input type="number" inputmode="numeric" min="0" max="1000000" step="100" data-field="oripa_miss_reward_amount" value="' +
-      (amount > 0 ? amount : MISS_DEFAULT_AMOUNT) + '"' + dis + " />" +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="11" data-field="oripa_miss_reward_amount" value="' +
+      esc(commaNum(amount > 0 ? amount : MISS_DEFAULT_AMOUNT)) + '"' + dis + " />" +
       "</label>" +
       '<p class="pf__note" data-miss-off-note' + (on ? " hidden" : "") + '>꽝 적립금 없이 [개봉완료]만 처리됩니다.</p>' +
       (ready
@@ -369,7 +369,7 @@
     if (on) {
       var amtInput = box.querySelector('[data-field="oripa_miss_reward_amount"]');
       if (amtInput && !(Math.floor(Number(String(amtInput.value).replace(/[^0-9]/g, "")) || 0) > 0)) {
-        amtInput.value = MISS_DEFAULT_AMOUNT;
+        amtInput.value = commaNum(MISS_DEFAULT_AMOUNT);
       }
     }
   }
