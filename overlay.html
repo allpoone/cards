@@ -216,7 +216,7 @@
   .q-name{flex:1 1 auto;min-width:0;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .q-qty{flex:none;font-weight:900;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .q-qty .u{font-size:1.6vh;font-weight:800;color:rgba(255,255,255,.8);}
-  .q-empty{height:9.7vh;display:flex;align-items:flex-start;justify-content:center;padding-top:2.6vh;
+  .q-empty{height:5.4vh;display:flex;align-items:flex-start;justify-content:center;padding-top:1.2vh;
     font-size:1.9vh;font-weight:800;color:rgba(255,255,255,.62);}
   .queue.has-list .q-empty{display:none;}
   .queue:not(.has-list) .q-list{display:none;}
@@ -293,7 +293,8 @@
   .c-title{font-size:1.95vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:2.0vh;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
 
-  .roll{display:flex;flex-direction:column;gap:.28vh;margin-top:.4vh;min-height:6.9vh;}
+  .roll{display:flex;flex-direction:column;gap:.28vh;margin-top:.4vh;min-height:0;}
+  .roll.empty .roll-row{display:none;}
   .roll-row{
     display:flex;align-items:center;gap:.55vw;height:2.25vh;padding:0 .7vw 0 .3vw;border-radius:8px;
     background:linear-gradient(180deg,rgba(45,36,64,.85),rgba(16,14,26,.8));
@@ -810,6 +811,7 @@
       ev.secondsLeft = 0;
     }
 
+    el.evRoll.classList.toggle("empty", entries.length === 0);
     var pages = Math.max(1, Math.ceil(entries.length / ROLL_ROWS));
     if (ev.page >= pages) ev.page = 0;
     ev.pages = pages;
