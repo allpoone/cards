@@ -240,7 +240,8 @@
   /* ── 30분 게릴라 채팅 이벤트 (!손) ───────────── */
   .event{
     position:relative;flex:none;margin-top:.1vh;
-    padding:1.1vh 1.25vw 1.2vh;border-radius:13px;overflow:hidden;
+    /* v14-2 — 하단은 ③ 줄 바로 아래에서 끊는다(남는 빈 공간 제거). 위쪽 여백은 그대로 */
+    padding:1.1vh 1.25vw .8vh;border-radius:13px;overflow:hidden;
     background:
       radial-gradient(100% 160% at 4% 0%, rgba(255,143,200,.2), transparent 58%),
       radial-gradient(90% 160% at 100% 6%, rgba(110,231,249,.16), transparent 62%),
@@ -255,15 +256,18 @@
     background:linear-gradient(180deg,var(--pink-2),var(--pink) 40%,var(--gold) 100%);
   }
 
-  /* v13 — 헤더 1행 3열: [제목+!손] [오픈톡 2줄 배지] [남은 시간+시계]
-     좁은 화면에서 1행에 다 못 들어가면 JS가 .stacked 를 붙여 배지를 2번째 줄로 내린다 */
+  /* v14 — 헤더 1행 3열: [제목+!손] [오픈톡 2줄 배지] [남은 시간+시계]
+     v14: 이 한 줄(배지가 가장 높이 때문에 위·아래 여백의 기준)을
+          '이벤트 박스 맨 위 테두리 ~ ① 채팅에 !손 윗선' 사이의 정확한 세로 중앙에 앉힌다.
+          좁은 화면에서 1행에 다 못 들어가면 JS가 .stacked 를 붙여 배지를 2번째 줄로 내린다 */
   .ev-head{
     position:relative;display:grid;
     grid-template-columns:auto minmax(0,1fr) auto;
     align-items:center;column-gap:1.0vw;row-gap:.3vh;
+    padding-top:2vh;   /* v14 — [제목·배지·시계] 한 줄을 '박스 맨 위 테두리 ~ ① 채팅에 !손 윗선' 의 정중앙에 */
     --ttl:1.86vh;--key:1.72vh;--tkl:1.24vh;--tkb:3.05vh;
   }
-  .ev-head.stacked{display:flex;flex-wrap:wrap;gap:.3vh 1vw;
+  .ev-head.stacked{display:flex;flex-wrap:wrap;gap:.3vh 1vw;padding-top:0;
     --ttl:2.65vh;--key:2.45vh;--tkl:1.8vh;--tkb:4.15vh;}
   .ev-title{grid-column:1;grid-row:1;}
   .ev-clock{grid-column:3;grid-row:1;}
@@ -317,8 +321,8 @@
 
   /* ── 이벤트 본문: 왼쪽 참여자 / 오른쪽 응모 방법 (2분할)
      v13 — 왼쪽 6칸 목록과 오른쪽 ①②③ 이 행·간격까지 그대로 맞물린다.
-     위쪽 '지금 참여 중' 줄 높이(=.evh)를 양쪽 위·아래 여백으로 같이 두어
-     ①②③ 이 위 테두리와 아래 여백 사이 세로 중간에 앉는다. */
+     v14-2 — 위쪽에만 '지금 참여 중' 줄 높이(=.evh)를 여백으로 두고,
+             아래쪽 여백은 없애 박스 바닥이 ③ 줄 바로 아래(=.8vh 패딩)에서 끝난다. */
   .ev-body{
     position:relative;display:grid;grid-template-columns:1.03fr .97fr;margin-top:.45vh;align-items:stretch;
     --evr:3.3vh;   /* 참여자 칩·응모방법 한 줄 높이 */
@@ -326,12 +330,13 @@
     --evh:2.7vh;   /* 왼쪽 '지금 참여 중 N명' 제목 줄 높이(=위·아래 균형 여백) */
   }
   .ev-col{min-width:0;}
-  .ev-col.join{display:flex;flex-direction:column;justify-content:flex-start;padding-left:.35vw;padding-right:1vw;padding-bottom:var(--evh);}
+  .ev-col.join{display:flex;flex-direction:column;justify-content:flex-start;padding-left:.35vw;padding-right:1vw;padding-bottom:0;}
 
   .c-head{display:flex;align-items:center;gap:.4vw;height:var(--evh);flex:none;}
   .c-title{font-size:2.2vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:2.3vh;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
-  .c-page{margin-left:auto;flex:none;font-size:1.65vh;font-weight:900;color:rgba(235,240,250,.62);
+  /* v14 — 페이지 표시는 'N명' 바로 옆에 붙인다(양끝 벌림 해제) */
+  .c-page{margin-left:.45vw;flex:none;font-size:1.65vh;font-weight:900;color:rgba(235,240,250,.62);
     font-variant-numeric:tabular-nums;letter-spacing:0;}
 
   /* 왼쪽: 참여자 1줄 2명 × 3줄 = 6칸 고정 (인원이 적어도 칸 높이가 유지된다) */
@@ -360,8 +365,8 @@
   /* 오른쪽: 응모 방법 3줄 — 왼쪽 칸과 같은 줄 높이·간격으로 나란히 */
   .ev-col.how{
     padding-left:1.1vw;border-left:1px solid rgba(255,255,255,.14);
-    display:flex;flex-direction:column;justify-content:center;gap:var(--evg);
-    padding-top:var(--evh);padding-bottom:var(--evh);
+    display:flex;flex-direction:column;justify-content:flex-start;gap:var(--evg);
+    padding-top:var(--evh);padding-bottom:0;
   }
   .how-row{display:flex;align-items:center;gap:.5vw;min-width:0;height:var(--evr);flex:none;}
   .how-row .num{
