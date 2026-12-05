@@ -709,10 +709,28 @@
     var s = store();
     if (!s) return;
     var demo = !dbMode();
-    showLock("");
+    /* 테스트 모드 = DB 로그인이 없으므로 예전처럼 화면만 잠깐 잠깁니다. */
+    if (demo) {
+      showLock("");
+      s.signOut().then(function () {
+        setLockMessage("");
+        toast("잠겼습니다.", "ok");
+      });
+      return;
+    }
+    /* [로그아웃] → 로그인이 풀린 뒤 곧바로 손님 사이트 로그인 창(?login=1)으로 이동합니다.
+       (관리자 로그인 화면을 다시 보여 주지 않고, [사이트로]를 따로 누를 필요도 없게) */
+    setOrderState("");
     s.signOut().then(function () {
       setLockMessage("");
-      toast(demo ? "잠겼습니다." : "로그아웃했습니다.", "ok");
+      try {
+        location.replace("./?login=1");
+        return;
+      } catch (e) { /* 아주 오래된 브라우저 */ }
+      location.href = "./?login=1";
+    }, function (err) {
+      toast((err && err.message) || "로그아웃하지 못했습니다.", "warn");
+      setTimeout(function () { location.reload(); }, 900);
     });
   }
 
@@ -1620,7 +1638,7 @@
     return '<span class="prow__hide" title="손님 화면에서 숨김">숨김</span>';
   }
 
-  function productRow(p) {
+  function productRow(p, isFirst, isLast) {
     var st = stockState(p);
     var fid = "photo-" + p.id;
     return (
@@ -1634,6 +1652,11 @@
       hiddenBadgeMarkup(p) +
       "</div>" +
       '<div class="prow__topbtns">' +
+      /* 상품 순서 — 폰에서도 누르기 편한 큰 ▲ / ▼ 버튼 (누르면 바로 저장) */
+      '<span class="prow__move" role="group" aria-label="상품 순서">' +
+      '<button class="prow__movebtn" type="button" data-move="up" aria-label="위로 이동" title="위로 이동"' + (isFirst ? " disabled" : "") + '>▲</button>' +
+      '<button class="prow__movebtn" type="button" data-move="down" aria-label="아래로 이동" title="아래로 이동"' + (isLast ? " disabled" : "") + '>▼</button>' +
+      "</span>" +
       '<button class="btn btn--ghost btn--xs" type="button" data-edit-toggle>수정</button>' +
       (p.hidden === true
         ? '<button class="btn btn--gold btn--xs" type="button" data-quick-unhide>숨김 해제</button>' +
@@ -1701,12 +1724,169 @@
     return p.type === "single" ? "etc" : (p.type || "box");
   }
 
+  /* ── 상품 순서 ([▲]/[▼]) ─────────────────────────────────
+     · 화면에서는 누른 즉시 카드가 자리를 바꾸고,
+     · 0.4초 뒤에 DB(products.sort_order)에 저장합니다(연속으로 눌러도 마지막 순서만 저장).
+     · 저장하는 순서는 “필터와 상관없는 전체 상품 순서”입니다. 그래서 카테고리/숨김 필터에서
+       올리고 내려도 다른 상품의 순서가 엉키지 않습니다. */
+  var productOrderDraft = null;   /* 아직 저장하지 않은 순서 (상품 id 배열) */
+  var productOrderTimer = null;
+  var productOrderSaving = false;
+  var productOrderDirty = false;
+
+  /* 저장 전(draft) 순서까지 반영한 전체 상품 목록 */
+  function orderedProducts(s) {
+    var all = (s.allProducts ? s.allProducts() : s.products()).slice();
+    if (!productOrderDraft) return all;
+    var pos = {};
+    productOrderDraft.forEach(function (id, i) { pos[id] = i; });
+    all.sort(function (a, b) {
+      var x = pos[a.id] == null ? Number.MAX_SAFE_INTEGER : pos[a.id];
+      var y = pos[b.id] == null ? Number.MAX_SAFE_INTEGER : pos[b.id];
+      return x - y;
+    });
+    return all;
+  }
+
+  /* 지금 고른 필터에 보이는 상품만 (renderProducts 와 순서 이동이 같은 기준을 씁니다) */
+  function productFilterList(all) {
+    return all.filter(function (p) {
+      if (productTypeFilter === "hidden") {
+        if (p.hidden !== true) return false;
+      } else {
+        if (p.hidden === true) return false;
+        if (productTypeFilter !== "all" && typeKeyOf(p) !== productTypeFilter) return false;
+      }
+      if (productGameFilter !== "all" && p.game !== productGameFilter) return false;
+      return true;
+    });
+  }
+
+  function productRowEl(id) {
+    var host = $("stockList");
+    if (!host) return null;
+    var rows = host.querySelectorAll(".prow[data-id]");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-id") === id) return rows[i];
+    }
+    return null;
+  }
+
+  /* 두 카드의 자리를 화면에서 바로 바꿉니다 (이웃한 카드 기준). */
+  function swapRowEls(idA, idB) {
+    var a = productRowEl(idA);
+    var b = productRowEl(idB);
+    if (!a || !b) return;
+    var parent = a.parentNode;
+    if (!parent || b.parentNode !== parent) return;
+    var mark = document.createElement("span");
+    parent.insertBefore(mark, b);
+    parent.insertBefore(b, a);
+    parent.insertBefore(a, mark);
+    parent.removeChild(mark);
+  }
+
+  /* 맨 위 카드의 ▲, 맨 아래 카드의 ▼ 는 누를 수 없게 */
+  function paintMoveButtons() {
+    var s = window.APOStore;
+    var host = $("stockList");
+    if (!s || !host) return;
+    var list = productFilterList(orderedProducts(s));
+    var firstId = list.length ? list[0].id : "";
+    var lastId = list.length ? list[list.length - 1].id : "";
+    var rows = host.querySelectorAll(".prow[data-id]");
+    for (var i = 0; i < rows.length; i++) {
+      var id = rows[i].getAttribute("data-id");
+      var up = rows[i].querySelector('[data-move="up"]');
+      var down = rows[i].querySelector('[data-move="down"]');
+      if (up) up.disabled = (id === firstId);
+      if (down) down.disabled = (id === lastId);
+    }
+  }
+
+  function setOrderState(text) {
+    var el = $("productOrderState");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  function moveProduct(id, dir) {
+    var s = window.APOStore;
+    if (!s) return;
+    var all = orderedProducts(s);
+    var ids = all.map(function (p) { return p.id; });
+    var list = productFilterList(all).map(function (p) { return p.id; });
+    var i = list.indexOf(id);
+    if (i < 0) return;
+    var other = list[i + (dir === "up" ? -1 : 1)];
+    if (!other) return;
+    var a = ids.indexOf(id);
+    var b = ids.indexOf(other);
+    if (a < 0 || b < 0) return;
+    ids[a] = other;
+    ids[b] = id;
+
+    productOrderDraft = ids;
+    swapRowEls(id, other);
+    paintMoveButtons();
+    scheduleProductOrderSave();
+  }
+
+  function scheduleProductOrderSave() {
+    if (productOrderTimer) clearTimeout(productOrderTimer);
+    productOrderTimer = null;
+    if (productOrderSaving) {
+      /* 저장 중에 또 눌렀으면, 끝난 뒤에 마지막 순서를 다시 저장합니다. */
+      productOrderDirty = true;
+      return;
+    }
+    productOrderTimer = setTimeout(function () {
+      productOrderTimer = null;
+      saveProductOrder();
+    }, 400);
+  }
+
+  function saveProductOrder() {
+    var s = window.APOStore;
+    if (!s || !productOrderDraft) return;
+    var ids = productOrderDraft.slice();
+    productOrderSaving = true;
+    productOrderDirty = false;
+    setOrderState("순서 저장 중…");
+
+    s.reorderProducts(ids).then(function (res) {
+      productOrderSaving = false;
+      if (productOrderDraft && productOrderDraft.join("|") === ids.join("|")) productOrderDraft = null;
+      if (productOrderDirty) {
+        scheduleProductOrderSave();
+        return;
+      }
+      if (res && res.demo) {
+        setOrderState("테스트 모드에서는 순서가 저장되지 않습니다.");
+      } else {
+        setOrderState("상품 순서를 저장했습니다. 손님 사이트에도 이 순서로 보입니다.");
+      }
+      setTimeout(function () {
+        if (!productOrderDraft && !productOrderSaving) setOrderState("");
+      }, 2600);
+    }, function (err) {
+      productOrderSaving = false;
+      productOrderDirty = false;
+      productOrderDraft = null;   /* 실패하면 서버에 저장된 순서로 되돌립니다. */
+      setOrderState("");
+      toast((err && err.message) || "상품 순서를 저장하지 못했습니다.", "warn");
+      renderProducts();
+    });
+  }
+
   function renderProducts() {
     var s = window.APOStore;
     if (!s) return;
     var host = $("stockList");
     if (!host) return;
     var all = s.allProducts ? s.allProducts() : s.products();
+    all = orderedProducts(s);
 
     /* 건수: 종목·유형 칩은 공개 상품 기준, 숨긴 상품 칩은 숨김 상품 기준 */
     var gCounts = { pokemon: 0, onepiece: 0, other: 0 };
@@ -1739,19 +1919,10 @@
     markChips("#productGameFilter", "data-pgame", productGameFilter);
     markChips("#productTypeFilter", "data-ptype", productTypeFilter);
 
-    var list = all.filter(function (p) {
-      if (productTypeFilter === "hidden") {
-        if (p.hidden !== true) return false;
-      } else {
-        if (p.hidden === true) return false;
-        if (productTypeFilter !== "all" && typeKeyOf(p) !== productTypeFilter) return false;
-      }
-      if (productGameFilter !== "all" && p.game !== productGameFilter) return false;
-      return true;
-    });
+    var list = productFilterList(all);
 
     host.innerHTML = list.length
-      ? list.map(productRow).join("")
+      ? list.map(function (p, i) { return productRow(p, i === 0, i === list.length - 1); }).join("")
       : '<p class="admin-empty__desc">이 필터에 맞는 상품이 없습니다.</p>';
   }
 
@@ -3752,6 +3923,11 @@
       var row = e.target.closest(".prow");
       if (!row) return;
 
+      if (e.target.closest("[data-move]")) {
+        var mv = e.target.closest("[data-move]");
+        moveProduct(row.getAttribute("data-id"), mv.getAttribute("data-move"));
+        return;
+      }
       if (e.target.closest("[data-edit-toggle]")) {
         var box = row.querySelector(".prow__edit");
         var open = box.hidden;

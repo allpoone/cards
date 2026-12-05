@@ -1199,7 +1199,7 @@
       "</ol>" +
       accountLine +
       (demo
-        ? '<p class="co__demo">DB 연동 전 테스트 모드입니다. 주문은 이 브라우저에만 저장되고, 사장님 페이지(admin.html)에서 확인할 수 있습니다.</p>'
+        ? '<p class="co__demo">DB 연동 전 테스트 모드입니다. 주문은 이 브라우저에만 저장되고, 관리자 페이지(admin.html)에서 확인할 수 있습니다.</p>'
         : "") +
       '<form id="checkoutForm" class="co-form" novalidate>' +
       '<div class="co-step" data-co-step="1">' +
@@ -1834,7 +1834,7 @@
       "</div>" +
 
       (demo
-        ? '<p class="done__demo">DB 연동 전 테스트 모드입니다. 이 주문은 이 브라우저에만 저장되며, 사장님 페이지(admin.html)에서 상태를 바꿔 볼 수 있습니다.</p>'
+        ? '<p class="done__demo">DB 연동 전 테스트 모드입니다. 이 주문은 이 브라우저에만 저장되며, 관리자 페이지(admin.html)에서 상태를 바꿔 볼 수 있습니다.</p>'
         : "") +
 
       '<div class="done__actions">' +
@@ -4137,7 +4137,7 @@
         if (text) text.textContent = "DB에 연결하지 못해 테스트 모드로 동작 중입니다. 주문은 이 브라우저에만 저장됩니다.";
         banner.setAttribute("data-state", "error");
       } else {
-        if (text) text.textContent = "DB 연동 전 테스트 모드입니다. 지금 넣은 주문은 이 브라우저에만 저장되며, 사장님 페이지(admin.html)에서 확인할 수 있습니다.";
+        if (text) text.textContent = "DB 연동 전 테스트 모드입니다. 지금 넣은 주문은 이 브라우저에만 저장되며, 관리자 페이지(admin.html)에서 확인할 수 있습니다.";
         banner.setAttribute("data-state", "demo");
       }
       banner.hidden = false;
@@ -4154,6 +4154,15 @@
   function boot() {
     var s = store();
     if (!s) { endAuthPending(); return; }
+
+    /* 관리자 페이지 [로그아웃] 뒤 ./?login=1 로 들어온 경우 — 로그인 창을 자동으로 엽니다.
+       주소에 남은 ?login=1 은 바로 지워서, 새로고침해도 창이 또 열리지 않게 합니다. */
+    var loginWanted = false;
+    try {
+      var loginParam = new URLSearchParams(location.search).get("login");
+      loginWanted = loginParam === "1" || loginParam === "true";
+      if (loginWanted) history.replaceState(null, "", location.pathname + location.hash);
+    } catch (e) { loginWanted = false; }
 
     /* 화면 연결을 먼저 겁니다 — 아래 init() 보다 먼저 걸어야
        OAuth 복귀 직후의 apo:auth 신호(프로필 확인 포함)를 놓치지 않습니다. */
@@ -4180,6 +4189,11 @@
         endAuthPending();
         /* 카카오 로그인 복귀 등 — 이름·번호가 비었으면 즉시 입력을 강제합니다. */
         checkProfileCompletion();
+        /* 관리자 페이지에서 [로그아웃] → ./?login=1 로 들어오면 로그인 창을 바로 엽니다.
+           (이미 로그인되어 있으면 그냥 그대로 있고, 주소의 ?login=1 은 깔끔하게 지움) */
+        if (loginWanted && !currentUser()) {
+          setTimeout(function () { openAuth("login", {}); }, 120);
+        }
       };
 
       /* 페이앱 결제창에서 돌아온 경우 — ?paid=주문번호 */
