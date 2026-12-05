@@ -828,7 +828,7 @@
      ============================================================ */
   var M2 = {
     init: function(){
-      this.trail = makeTrail(0.40); this.trail.resize();
+      this.trail = makeTrail(0.55); this.trail.resize();
       this.parts = []; this.waves = []; this.pops = []; this.balls = []; this.blocks = [];
       this.score = 0; this.combo = 0; this.comboT = 0; this.stage = 1;
       this.t = 0; this.phase = "play"; this.pt = 0;
@@ -1225,12 +1225,12 @@
       for (i = 0; i < this.balls.length; i++){
         b = this.balls[i];
         var hue = b.monster ? 358 : b.hue;
-        var tg = t.x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.9);
-        tg.addColorStop(0, hsla(hue, 100, 84, 0.42));
-        tg.addColorStop(0.4, hsla(hue, 100, 68, 0.18));
+        var tg = t.x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.5);
+        tg.addColorStop(0, hsla(hue, 100, 84, 0.30));
+        tg.addColorStop(0.4, hsla(hue, 100, 68, 0.12));
         tg.addColorStop(1, hsla(hue, 100, 60, 0));
         t.x.fillStyle = tg;
-        t.x.beginPath(); t.x.arc(b.x, b.y, b.r * 1.9, 0, TAU); t.x.fill();
+        t.x.beginPath(); t.x.arc(b.x, b.y, b.r * 1.5, 0, TAU); t.x.fill();
       }
       t.x.restore();
       t.paint();
@@ -1280,7 +1280,7 @@
       var yoff = -(1 - ap) * (this.gy + this.bh * 3);
       var r0 = Math.min(k.w, k.h) * 0.26;
       if (k.dead){
-        ctx.strokeStyle = hsla(k.hue, 90, 72, 0.11 * ap);
+        ctx.strokeStyle = hsla(k.hue, 90, 72, 0.075 * ap);
         ctx.lineWidth = 1;
         roundRect(ctx, k.x, k.y + yoff, k.w, k.h, r0);
         ctx.stroke();
