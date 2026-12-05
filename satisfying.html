@@ -776,24 +776,32 @@
       ctx.restore();
     },
     drawMonsterBall: function(x, y, r, spin){
+      // 은은한 붉은 글로우(가산)
+      var glow = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4);
+      glow.addColorStop(0, "rgba(255,70,95,0.28)");
+      glow.addColorStop(1, "rgba(255,60,90,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, TAU); ctx.fill();
+
       ctx.save();
+      ctx.globalCompositeOperation = "source-over";
       ctx.translate(x, y);
       ctx.save();
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
 
-      // 위 아래
-      ctx.fillStyle = "#ff2f45";
+      // 위(빨강) 아래(흰색)
+      ctx.fillStyle = "#ff2b3d";
       ctx.beginPath(); ctx.arc(0, 0, r, Math.PI, TAU); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#f6f8fc";
+      ctx.fillStyle = "#f7f9fd";
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI); ctx.closePath(); ctx.fill();
 
       // 검은 밴드
-      ctx.fillStyle = "#14161d";
+      ctx.fillStyle = "#101218";
       ctx.fillRect(-r, -r * 0.115, r * 2, r * 0.23);
 
       // 하이라이트
       var hl = ctx.createRadialGradient(-r * 0.38, -r * 0.55, 0, -r * 0.38, -r * 0.55, r * 0.62);
-      hl.addColorStop(0, "rgba(255,255,255,0.55)");
+      hl.addColorStop(0, "rgba(255,255,255,0.45)");
       hl.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = hl;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
@@ -801,19 +809,19 @@
 
       // 가운데 버튼
       ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, TAU);
-      ctx.fillStyle = "#14161d";
+      ctx.fillStyle = "#101218";
       ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, TAU);
-      ctx.fillStyle = "#f6f8fc";
+      ctx.fillStyle = "#f7f9fd";
       ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, r * 0.16, 0, TAU);
-      ctx.fillStyle = "#d8dde8";
+      ctx.fillStyle = "#c9d0dc";
       ctx.fill();
 
       // 테두리
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU);
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = Math.max(1, r * 0.07);
+      ctx.strokeStyle = "rgba(16,18,24,0.92)";
+      ctx.lineWidth = Math.max(1.2, r * 0.085);
       ctx.stroke();
       ctx.restore();
     }
