@@ -3931,7 +3931,7 @@
   /* ============================================================
      30분 게릴라 채팅 이벤트 (!손) — 응모 현황 · 회차 시작 · 추첨
      ============================================================ */
-  var chatEvent = { data: null, at: 0, loading: false, error: "", result: null, resultKind: "" };
+  var chatEvent = { data: null, at: 0, loading: false, busy: false, error: "", result: null, resultKind: "" };
 
   /* 당첨 적립금 — 회차 시작 시 이 값으로 저장됩니다(2026-12-05 10,000P → 5,000P). */
   var CE_PRIZE_POINTS = 5000;
@@ -3987,18 +3987,18 @@
     if (round) {
       if (n === 0) {
         return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 00:00이 되면 30분이 자동으로 다시 돕니다.";
+          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
       }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 응모 " + n + "명이지만 오늘 2회 당첨이라 추첨 가능 인원이 0명 — 00:00이 되면 30분 자동 연장됩니다.";
+        + " · 응모 " + n + "명이지만 오늘 2회 당첨이라 추첨 가능 인원이 0명 — 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
     }
     if (last && last.status === "drawn") {
       var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
       return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 결과 "
         + (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"))
-        + ". [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.";
+        + ". [▶ 30분 시작]을 누르면 새 회차가 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
     }
-    return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.";
+    return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
   }
 
   function ceSetResult(text, kind) {
@@ -4329,8 +4329,9 @@
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
 
     var cand = Math.max(0, Number(d && d.candidates) || 0);
-    $("ceDrawBtn").disabled = !round || cand < 1;
-    $("ceDrawBtn").classList.toggle("is-ready", !!round && cand >= 1);
+    /* 인원(0명 포함)·남은 시간과 무관하게 항상 활성 — 서버도 0명이면 [꽝, 꽝, 꽝]으로 회차만 마감 */
+    $("ceDrawBtn").disabled = !!chatEvent.busy;
+    $("ceDrawBtn").classList.toggle("is-ready", !chatEvent.busy);
 
     var startBtn = $("ceStartBtn");
     if (startBtn) {
@@ -4340,15 +4341,16 @@
     }
     if (round) {
       var n = Number(d.entry_count) || 0;
-      if (cand < 1 && chatEvent.resultKind !== "err") {
+      if (cand < 1 && !chatEvent.busy && chatEvent.resultKind !== "err") {
         ceSetResult(n > 0
-          ? "응모 " + n + "명 — 오늘 2회 당첨이라 지금 추첨 가능한 인원이 없습니다. 00:00이 되면 30분 자동 연장됩니다."
-          : "응모 0명 — 시청자에게 !손 을 안내해 주세요.", "");
+          ? "응모 " + n + "명 — 오늘 2회 당첨이라 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다."
+          : "응모 0명 — 시청자에게 !손 을 안내하거나, [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수 있습니다.", "");
       }
     }
   }
 
   function ceBusy(on) {
+    chatEvent.busy = !!on;
     $("ceStartBtn").disabled = !!on;
     $("ceDrawBtn").disabled = !!on;
     $("ceReloadBtn").disabled = !!on;
@@ -4388,33 +4390,35 @@
       });
   }
 
-  function drawChatEventWinner() {
-    var s = store();
-    if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
-    var d = chatEvent.data;
-    if (!d || !d.round) { toast("추첨할 회차가 없습니다. [▶ 30분 시작]을 먼저 눌러 주세요.", "err"); return; }
+  /* 회차가 있을 때: 확인 → 추첨 실행 */
+  function ceConfirmAndDraw(s) {
+    var d = chatEvent.data || {};
+    if (!d.round) {
+      ceSetResult("추첨할 회차가 없습니다.", "err");
+      return;
+    }
     var n = Number(d.entry_count) || 0;
     var cand = 0;
     var entries = Array.isArray(d.entries) ? d.entries : [];
     entries.forEach(function (e) { if ((Number(e.wins_today) || 0) < 2) cand++; });
     if (!entries.length) cand = Math.max(0, Number(d.candidates) || 0);
-    if (cand < 1) {
-      toast("응모자가 없습니다.", "err");
-      ceSetResult("응모자가 없습니다. 시청자에게 !손 을 안내해 주세요.", "err");
-      return;
-    }
-    var oddsLine = cand <= 2
-      ? "\n1~2명은 복불복! [참여자 " + cand + "칸 + 꽝 " + (3 - cand) + "칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다."
-      : "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.";
-    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
+    var oddsLine = cand < 1
+      ? "\n응모자가 없어 [꽝, 꽝, 꽝] — 당첨자·적립금 없이 회차만 마감합니다."
+      : (cand <= 2
+        ? "\n1~2명은 복불복! [참여자 " + cand + "칸 + 꽝 " + (3 - cand) + "칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다."
+        : "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.");
+    if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
     ceBusy(true);
     s.drawChatEventWinner()
       .then(function (res) {
         ceBusy(false);
         var isMiss = !!(res && (res.miss || res.is_miss));
         if (isMiss) {
-          ceSetResult("😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.", "");
-          toast("😅 아쉽지만 꽝이 나왔습니다!", "");
+          var zeroLine = Number(res && res.candidates) < 1;
+          ceSetResult(zeroLine
+            ? "🎲 응모자 0명 — [꽝, 꽝, 꽝] 꽝으로 " + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + "를 마감했습니다. (당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다."
+            : "😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.", "");
+          toast(zeroLine ? "🎲 응모 0명 — 꽝으로 회차를 마감했습니다." : "😅 아쉽지만 꽝이 나왔습니다!", "");
           return loadChatEvent();
         }
         var name = res && res.name ? res.name : "당첨자";
@@ -4434,6 +4438,31 @@
         toast("추첨하지 못했습니다.", "err");
       });
   }
+
+  /* [🎲 추첨 돌리기] — 응모 인원·남은 시간과 무관하게 언제든 추첨.
+     진행 중인 회차가 없으면(대기·추첨 완료) 30분 회차를 새로 열고 바로 추첨한다. */
+  function drawChatEventWinner() {
+    var s = store();
+    if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    if (chatEvent.busy) return;
+    var d = chatEvent.data;
+    if (d && d.round) { ceConfirmAndDraw(s); return; }
+    if (!window.confirm("진행 중인 30분 회차가 없습니다.\n새 30분 회차를 시작한 뒤 바로 추첨할까요?\n(응모자가 없으면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다)")) return;
+    ceBusy(true);
+    s.startChatEventRound(30, CE_PRIZE_POINTS, true)
+      .then(function () { return loadChatEvent(); })
+      .then(function () {
+        ceBusy(false);
+        if (chatEvent.data && chatEvent.data.round) ceConfirmAndDraw(s);
+        else ceSetResult("회차를 시작하지 못했습니다.", "err");
+      })
+      .catch(function (err) {
+        ceBusy(false);
+        ceSetResult((err && err.message) || "회차를 시작하지 못했습니다.", "err");
+        toast("회차를 시작하지 못했습니다.", "err");
+      });
+  }
+
 
   function wireChatEvent() {
     if (!$("chatEventPanel")) return;
