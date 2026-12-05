@@ -419,7 +419,7 @@
   gap: 10px;
   padding: 10px 12px 6px;
 }
-/* 카드 우상단 버튼 묶음 — [수정] [출김] */
+/* 카드 우상단 버튼 묶음 — [▲][▼] [수정] [숨김] */
 .prow__topbtns {
   display: flex;
   align-items: center;
@@ -427,6 +427,45 @@
   justify-self: end;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+/* 상품 순서 [▲][▼] — 폰에서도 누르기 편하게 큼직하게 */
+.prow__move {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+.prow__movebtn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 0.66rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.prow__movebtn:active:not([disabled]) { background: rgba(255, 176, 32, 0.28); border-color: rgba(255, 176, 32, 0.6); }
+.prow__movebtn[disabled] { opacity: 0.25; cursor: default; }
+/* 순서 저장 결과 안내 (상품 목록 바로 위) */
+.stock-order-state {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffd48a;
+  border: 1px solid rgba(255, 176, 32, 0.35);
+  background: rgba(255, 176, 32, 0.1);
 }
 /* 카드 하단 — 판매 상태 배지 */
 .prow__foot {

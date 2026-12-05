@@ -2333,6 +2333,31 @@
     });
   }
 
+  /* [▲]·[▼] 상품 순서 저장 — 받은 순서대로 products.sort_order 를 다시 매깁니다.
+     · DB 모드: admin_reorder_products RPC (10, 20, 30 …)
+     · 테스트 모드: 저장할 DB가 없으므로 아무것도 바꾸지 않고 성공만 돌려줍니다. */
+  function reorderProducts(ids) {
+    var list = (Array.isArray(ids) ? ids : []).map(function (v) {
+      return String(v == null ? "" : v).trim();
+    }).filter(function (v) { return v; });
+
+    if (!list.length) return Promise.reject(new Error("순서를 바꿀 상품이 없습니다."));
+    if (mode !== "db") return Promise.resolve({ ok: false, demo: true, count: 0 });
+
+    return rpc("admin_reorder_products", { p_ids: list, p_pin: null })
+      .then(function () {
+        return fetchDbProducts();
+      })
+      .then(function () {
+        emit("products");
+        return true;
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
   /* ── 관리자: 주문 삭제 (취소 · 발송완료 주문만) ─────────── */
   function deleteOrder(orderNo) {
     var no = String(orderNo == null ? "" : orderNo).trim();
@@ -4540,6 +4565,7 @@
     setOrderStatus: setOrderStatus,
     setStock: setStock,
     setProductHidden: setProductHidden,
+    reorderProducts: reorderProducts,
     saveProduct: saveProduct,
     setProductDescription: setProductDescription,
     deleteProduct: deleteProduct,

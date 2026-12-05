@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 주문·재고 관리</title>
+<title>ALL PO ONE — 관리자 페이지</title>
 <meta name="theme-color" content="#07080b" />
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612040842" />
-<link rel="stylesheet" href="admin.css?v=202612051153" />
+<link rel="stylesheet" href="admin.css?v=202612051340" />
 </head>
 <body class="admin-body">
 
@@ -43,14 +43,14 @@
   <!-- 관리자 확인 중 (로그인 창이 번쩍이지 않게) -->
   <div class="admin-loading" id="adminLoading" role="status" aria-live="polite">
     <span class="admin-loading__spin" aria-hidden="true"></span>
-    <span class="admin-loading__text">사장님 페이지 확인 중…</span>
+    <span class="admin-loading__text">관리자 페이지 확인 중…</span>
   </div>
 
   <!-- ── 잠금 화면 ─────────────────────────────────────── -->
   <section class="lock" id="adminLock" hidden>
     <div class="lock__card">
       <p class="lock__eyebrow">OWNER ONLY</p>
-      <h1 class="lock__title">사장님 페이지</h1>
+      <h1 class="lock__title">관리자 페이지</h1>
       <p class="lock__desc" id="lockDesc">주문 확인 · 입금 처리 · 재고 수정은 관리자 계정으로 로그인해야 합니다.</p>
 
       <form id="loginForm" class="lock__form" novalidate>
@@ -274,7 +274,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">상품 관리</h2>
-            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(다이아·골드·실버·브론즈·라스트원상)을 함께 저장할 수 있습니다.</p>
+            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 각 상품 오른쪽 <b>▲ / ▼</b> 를 누르면 상품 순서가 바뀌고, <b>손님 사이트 상품 목록도 같은 순서</b>로 나옵니다(자동 저장). 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(다이아·골드·실버·브론즈·라스트원상)을 함께 저장할 수 있습니다.</p>
           </div>
           <div class="panel__actions">
             <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
@@ -297,6 +297,7 @@
             <button class="chip" type="button" data-ptype="hidden" aria-pressed="false">숨긴 상품<span class="chip__n" id="ptHidden">0</span></button>
           </div>
         </div>
+        <div class="stock-order-state" id="productOrderState" role="status" aria-live="polite" hidden></div>
         <div class="stock-list" id="stockList"></div>
       </section>
     </div>
@@ -579,7 +580,7 @@
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <script src="cards.js?v=202612040842"></script>
-<script src="store.js?v=202612050915"></script>
-<script src="admin.js?v=202612051210"></script>
+<script src="store.js?v=202612051340"></script>
+<script src="admin.js?v=202612051340"></script>
 </body>
 </html>
