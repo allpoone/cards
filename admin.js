@@ -4287,8 +4287,27 @@
   function ceHistorySignature(rounds) {
     return rounds.map(function (r) {
       return (r.round_no != null ? r.round_no : "") + "|" + (r.is_miss ? 1 : 0) + "|"
-        + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0);
+        + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0) + "|"
+        + ceEntryNames(r).join(",");
     }).join("~");
+  }
+
+  /* 회차별 실제 응모자 닉네임 — RPC today_rounds[].entries (응모 순서) */
+  function ceEntryNames(r) {
+    var list = r && Array.isArray(r.entries) ? r.entries : [];
+    return list.map(function (x) {
+      return String(x == null ? "" : x).trim();
+    }).filter(function (s) { return s !== ""; }).map(function (s) {
+      return s.charAt(0) === "@" ? s : "@" + s;
+    });
+  }
+
+  function ceEntryNamesText(r) {
+    var names = ceEntryNames(r);
+    if (!names.length) return "";
+    var head = names.slice(0, 20);
+    var rest = names.length - head.length;
+    return "(" + head.join(", ") + (rest > 0 ? " 외 " + rest + "명" : "") + ")";
   }
 
   function ceRoundResultText(r) {
@@ -4317,16 +4336,26 @@
     res.className = "ce-round__res";
     res.textContent = ceRoundResultText(r);
 
+    var cnt = Number(r.entry_count) || 0;
     var tail = document.createElement("span");
     tail.className = "ce-round__tail";
-    if (miss) tail.textContent = "응모 " + (Number(r.entry_count) || 0) + "명";
-    else if (name) tail.textContent = (Number(r.prize_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P";
-    else tail.textContent = "당첨자 없음 · 응모 " + (Number(r.entry_count) || 0) + "명";
+    if (miss) tail.textContent = cnt ? "응모 " + cnt + "명" : "응모 없음";
+    else if (name) tail.textContent = (Number(r.prize_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P · 응모 " + cnt + "명";
+    else tail.textContent = cnt ? "응모 " + cnt + "명" : "응모 없음";
 
     li.appendChild(no);
     li.appendChild(tm);
     li.appendChild(res);
     li.appendChild(tail);
+
+    /* 누가 응모했는데 꽝이 됐는지 — 실제 응모자 닉네임을 한 줄로 */
+    var namesTxt = ceEntryNamesText(r);
+    if (namesTxt) {
+      var names = document.createElement("span");
+      names.className = "ce-round__names";
+      names.textContent = namesTxt;
+      li.appendChild(names);
+    }
     return li;
   }
 
