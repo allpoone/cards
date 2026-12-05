@@ -3978,22 +3978,24 @@
     var cand = Math.max(0, Number(d.candidates) || 0);
     var running = round && ceSecondsLeft() > 0;
 
-    if (round && cand >= 2) {
+    if (round && cand >= 1) {
+      var odds = cand <= 2 ? " (1~2명은 [참여자 " + cand + " + 꽝 " + (3 - cand) + "] 복불복)" : " (3명 이상은 꽝 없이 추첨)";
       return running
-        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명) — 00:00이 되면 2명 이상이라 타이머가 멈춥니다. [🎲 추첨 돌리기]로 지금 추첨하거나 [▶ 30분 시작]으로 새 회차"
-        : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명) — [🎲 추첨 돌리기]를 눌러 추첨하세요. (2명 이상이라 자동 연장되지 않았습니다)";
+        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 추첨하거나, 00:00까지 기다리면 타이머가 멈춥니다."
+        : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]를 눌러 추첨하세요.";
     }
     if (round) {
       if (n === 0) {
         return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 추첨은 2명부터라 00:00이 되면 30분이 자동으로 다시 돕니다.";
+          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 00:00이 되면 30분이 자동으로 다시 돕니다.";
       }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 응모 " + n + "명(추첨은 최소 2명) — 00:00이 되면 이 응모자 그대로 30분 자동 연장됩니다. 급하면 [▶ 30분 다시 시작]으로 바로 연장할 수 있습니다.";
+        + " · 응모 " + n + "명이지만 오늘 2회 당첨이라 추첨 가능 인원이 0명 — 00:00이 되면 30분 자동 연장됩니다.";
     }
     if (last && last.status === "drawn") {
-      return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 완료"
-        + (last.winner_name ? "(" + last.winner_name + " 님)" : "")
+      var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
+      return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 결과 "
+        + (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"))
         + ". [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.";
     }
     return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.";
@@ -4134,7 +4136,7 @@
     input.className = "ce-link__q";
     input.type = "text";
     input.autocomplete = "off";
-    input.placeholder = "회원 이름·전화번호 검색";
+    input.placeholder = "아이디·이름·닉네임·번호 검색";
     input.value = ceLink.q[key] || "";
 
     var list = document.createElement("div");
@@ -4246,19 +4248,32 @@
     var pick = ceLink.pick[key] || null;
     row.go.disabled = !pick;
     if (!list.length) {
-      if (String(ceLink.q[key] || "").trim()) row.list.textContent = "검색 결과가 없습니다.";
+      if (String(ceLink.q[key] || "").trim()) {
+        row.list.textContent = "검색 결과가 없습니다. 아이디·이름·닉네임·전화번호로 다시 찾아보세요.";
+      }
       return;
     }
     list.forEach(function (m) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "ce-link__item" + (pick && pick.user_id === m.user_id ? " on" : "");
-      var bnm = document.createElement("b");
+      /* 왼쪽: 이름(굵게) + 아이디·닉네임 — 이름이 같아도 아이디로 구분할 수 있게 */
+      var who = document.createElement("b");
+      who.style.cssText = "display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto;font-weight:700";
+      var bnm = document.createElement("span");
       bnm.textContent = ceMemberName(m);
+      bnm.style.cssText = "color:var(--text);font-size:0.8rem;font-weight:700;overflow:hidden;text-overflow:ellipsis";
+      var ids = document.createElement("span");
+      ids.textContent = (m.username ? "아이디 " + m.username : "아이디 없음(카카오·이메일)")
+        + (m.nickname ? " · " + m.nickname : "");
+      ids.style.cssText = "color:var(--text-faint);font-size:0.7rem;font-weight:400;overflow:hidden;text-overflow:ellipsis";
+      who.appendChild(bnm);
+      who.appendChild(ids);
       var meta = document.createElement("span");
+      meta.style.flex = "0 0 auto";
       meta.textContent = (ceFmtPhone(m.phone) || "번호없음")
-        + " · 보유 " + Number(m.balance || 0).toLocaleString("ko-KR") + "P";
-      b.appendChild(bnm);
+        + " · " + Number(m.balance || 0).toLocaleString("ko-KR") + "P";
+      b.appendChild(who);
       b.appendChild(meta);
       b.addEventListener("click", function () {
         ceLink.pick[key] = m;
@@ -4313,10 +4328,10 @@
     if (chatEvent.error) ceSetResult(chatEvent.error, "err");
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
 
-    $("ceDrawBtn").disabled = !round;
-    $("ceDrawBtn").classList.toggle("is-ready", !!round && ceSecondsLeft() <= 0);
-
     var cand = Math.max(0, Number(d && d.candidates) || 0);
+    $("ceDrawBtn").disabled = !round || cand < 1;
+    $("ceDrawBtn").classList.toggle("is-ready", !!round && cand >= 1);
+
     var startBtn = $("ceStartBtn");
     if (startBtn) {
       startBtn.textContent = round && (Number(d.entry_count) || 0) === 1
@@ -4325,7 +4340,11 @@
     }
     if (round) {
       var n = Number(d.entry_count) || 0;
-      if (n < 2 && chatEvent.resultKind !== "err") ceSetResult("응모 " + n + "명 — 추첨은 최소 2명부터입니다.", "");
+      if (cand < 1 && chatEvent.resultKind !== "err") {
+        ceSetResult(n > 0
+          ? "응모 " + n + "명 — 오늘 2회 당첨이라 지금 추첨 가능한 인원이 없습니다. 00:00이 되면 30분 자동 연장됩니다."
+          : "응모 0명 — 시청자에게 !손 을 안내해 주세요.", "");
+      }
     }
   }
 
@@ -4379,16 +4398,25 @@
     var entries = Array.isArray(d.entries) ? d.entries : [];
     entries.forEach(function (e) { if ((Number(e.wins_today) || 0) < 2) cand++; });
     if (!entries.length) cand = Math.max(0, Number(d.candidates) || 0);
-    if (cand < 2) {
-      toast("최소 2명 이상 참여해야 추첨할 수 있습니다. (현재 응모 " + n + "명)", "err");
-      ceSetResult("추첨은 최소 2명 이상 참여해야 할 수 있습니다. (응모 " + n + "명 · 추첨 가능 " + cand + "명) [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]으로 이어서 모아 주세요.", "err");
+    if (cand < 1) {
+      toast("응모자가 없습니다.", "err");
+      ceSetResult("응모자가 없습니다. 시청자에게 !손 을 안내해 주세요.", "err");
       return;
     }
-    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
+    var oddsLine = cand <= 2
+      ? "\n1~2명은 복불복! [참여자 " + cand + "칸 + 꽝 " + (3 - cand) + "칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다."
+      : "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.";
+    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
     ceBusy(true);
     s.drawChatEventWinner()
       .then(function (res) {
         ceBusy(false);
+        var isMiss = !!(res && (res.miss || res.is_miss));
+        if (isMiss) {
+          ceSetResult("😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.", "");
+          toast("😅 아쉽지만 꽝이 나왔습니다!", "");
+          return loadChatEvent();
+        }
         var name = res && res.name ? res.name : "당첨자";
         var pts = res && res.points ? Number(res.points) : CE_PRIZE_POINTS;
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
