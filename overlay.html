@@ -255,45 +255,58 @@
     background:linear-gradient(180deg,var(--pink-2),var(--pink) 40%,var(--gold) 100%);
   }
 
-  .ev-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:.3vh 1vw;}
-  .ev-title{order:1;}
-  .ev-clock{order:2;}
-  /* 헤더 2번째 줄 — 오픈톡 아이디 안내 (v11) */
+  /* v13 — 헤더 1행 3열: [제목+!손] [오픈톡 2줄 배지] [남은 시간+시계]
+     좁은 화면에서 1행에 다 못 들어가면 JS가 .stacked 를 붙여 배지를 2번째 줄로 내린다 */
+  .ev-head{
+    position:relative;display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;column-gap:1.0vw;row-gap:.3vh;
+    --ttl:1.86vh;--key:1.72vh;--tkl:1.24vh;--tkb:3.05vh;
+  }
+  .ev-head.stacked{display:flex;flex-wrap:wrap;gap:.3vh 1vw;
+    --ttl:2.65vh;--key:2.45vh;--tkl:1.8vh;--tkb:4.15vh;}
+  .ev-title{grid-column:1;grid-row:1;}
+  .ev-clock{grid-column:3;grid-row:1;}
+  /* 오픈톡 아이디 안내 배지 — 1080 송출에서는 제목과 시계 사이 한 줄 가운데 */
   .ev-note{
-    order:3;flex:0 0 100%;min-width:0;
+    grid-column:2;grid-row:1;min-width:0;
     display:flex;justify-content:center;align-items:center;
   }
+  .ev-head.stacked .ev-note{order:3;flex:0 0 100%;}
+  .ev-head.stacked .ev-title{order:1;}
+  .ev-head.stacked .ev-clock{order:2;margin-left:auto;}
   .ev-note > span{
     display:inline-block;max-width:100%;
-    padding:.28vh 1.0vw;border-radius:999px;
-    font-size:min(2.35vh,4.75vw);font-weight:900;letter-spacing:-0.035em;line-height:1.24;
-    color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;
+    padding:.22vh .72vw;border-radius:999px;
+    font-size:min(1.62vh,3.1vw);font-weight:900;letter-spacing:-0.04em;line-height:1.24;color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;
     word-break:keep-all;
     background:linear-gradient(180deg,rgba(84,54,8,.86),rgba(34,18,3,.74));
     border:1.3px solid rgba(245,196,81,.78);
     box-shadow:0 0 16px rgba(245,196,81,.22), inset 0 1px 0 rgba(255,255,255,.14);
     text-shadow:0 1px 6px rgba(0,0,0,.6), 0 0 12px rgba(245,196,81,.35);
   }
-  /* JS가 한 줄에 들어간다고 판단하면 nowrap 으로 고정한다 */
-  .ev-note.fitone > span{white-space:nowrap;line-height:1.25;}
+  .ev-head.stacked .ev-note > span{
+    padding:.28vh 1.0vw;
+    font-size:min(2.35vh,4.75vw);letter-spacing:-0.035em;line-height:1.24;
+  }
   .ev-title{
-    display:flex;align-items:center;gap:.7vw;min-width:0;flex:none;
-    font-size:2.65vh;font-weight:900;letter-spacing:-0.045em;line-height:1;color:#fff;
+    display:flex;align-items:center;gap:.6vw;min-width:0;flex:none;
+    font-size:var(--ttl);font-weight:900;letter-spacing:-0.045em;line-height:1;color:#fff;
     text-shadow:0 3px 14px rgba(0,0,0,.55);white-space:nowrap;
   }
   .ev-title .hl{background:linear-gradient(180deg,#fff,#ffc7e2);-webkit-background-clip:text;background-clip:text;color:transparent;}
   .keycap{
     display:inline-flex;align-items:center;justify-content:center;
-    padding:.2vh .75vw;border-radius:8px;font-size:2.45vh;font-weight:900;letter-spacing:-0.02em;
+    padding:.16vh .62vw;border-radius:8px;font-size:var(--key);font-weight:900;letter-spacing:-0.02em;
     color:#2a1206;background:linear-gradient(180deg,#ffe6b8,#f5c451 60%,#e0a92f);
     border:1px solid rgba(255,240,200,.85);
     box-shadow:0 2px 0 #8f6415, 0 0 16px rgba(245,196,81,.4);
   }
-  .ev-clock{margin-left:auto;flex:none;display:flex;align-items:center;gap:.6vw;}
-  .ev-clock .tk{text-align:right;font-size:1.8vh;font-weight:900;letter-spacing:.06em;color:rgba(235,240,250,.8);white-space:nowrap;}
+  .ev-clock{margin-left:auto;flex:none;display:flex;align-items:center;gap:.5vw;}
+  .ev-clock .tk{text-align:right;font-size:var(--tkl);font-weight:900;letter-spacing:.05em;color:rgba(235,240,250,.8);white-space:nowrap;}
   .ev-clock b{
-    display:flex;align-items:baseline;padding:.2vh .8vw;border-radius:9px;
-    font-size:4.15vh;font-weight:900;letter-spacing:-0.05em;line-height:1.1;
+    display:flex;align-items:baseline;padding:.16vh .62vw;border-radius:9px;
+    font-size:var(--tkb);font-weight:900;letter-spacing:-0.05em;line-height:1.1;
     font-variant-numeric:tabular-nums;color:#9af0ff;
     background:linear-gradient(180deg,rgba(9,26,34,.95),rgba(6,14,22,.92));
     border:1.4px solid rgba(110,231,249,.6);
@@ -302,53 +315,55 @@
   .ev-clock b.soon{color:#ffd76a;border-color:rgba(245,196,81,.6);box-shadow:0 0 24px rgba(255,209,102,.3);}
   .ev-clock b.done{color:#ff9db0;border-color:rgba(255,120,150,.55);}
 
-  /* ── 이벤트 본문: 왼쪽 참여자 / 오른쪽 응모 방법 (2분할) ── */
-  .ev-body{position:relative;display:grid;grid-template-columns:1.03fr .97fr;margin-top:.5vh;align-items:stretch;}
+  /* ── 이벤트 본문: 왼쪽 참여자 / 오른쪽 응모 방법 (2분할)
+     v13 — 왼쪽 6칸 목록과 오른쪽 ①②③ 이 행·간격까지 그대로 맞물린다.
+     위쪽 '지금 참여 중' 줄 높이(=.evh)를 양쪽 위·아래 여백으로 같이 두어
+     ①②③ 이 위 테두리와 아래 여백 사이 세로 중간에 앉는다. */
+  .ev-body{
+    position:relative;display:grid;grid-template-columns:1.03fr .97fr;margin-top:.45vh;align-items:stretch;
+    --evr:3.3vh;   /* 참여자 칩·응모방법 한 줄 높이 */
+    --evg:.4vh;    /* 줄 사이 간격 */
+    --evh:2.7vh;   /* 왼쪽 '지금 참여 중 N명' 제목 줄 높이(=위·아래 균형 여백) */
+  }
   .ev-col{min-width:0;}
-  .ev-col.join{display:flex;flex-direction:column;justify-content:center;padding-left:.35vw;padding-right:1vw;}
+  .ev-col.join{display:flex;flex-direction:column;justify-content:flex-start;padding-left:.35vw;padding-right:1vw;padding-bottom:var(--evh);}
 
-  .c-head{display:flex;align-items:center;gap:.4vw;height:2.6vh;}
+  .c-head{display:flex;align-items:center;gap:.4vw;height:var(--evh);flex:none;}
   .c-title{font-size:2.2vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:2.3vh;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
   .c-page{margin-left:auto;flex:none;font-size:1.65vh;font-weight:900;color:rgba(235,240,250,.62);
     font-variant-numeric:tabular-nums;letter-spacing:0;}
 
-  /* 왼쪽: 참여자 1줄 2명 × 최대 3줄(6명) — 줄 수는 전체 인원 기준으로 고정 */
-  .roll{display:grid;grid-template-columns:1fr 1fr;gap:.26vh 1vw;margin-top:.3vh;}
+  /* 왼쪽: 참여자 1줄 2명 × 3줄 = 6칸 고정 (인원이 적어도 칸 높이가 유지된다) */
+  .roll{display:grid;grid-template-columns:1fr 1fr;gap:var(--evg) 1vw;margin-top:0;}
   .roll-row{
-    display:flex;align-items:center;gap:.45vw;height:2.8vh;padding:0 .55vw 0 .3vw;border-radius:8px;flex:none;
+    display:flex;align-items:center;gap:.45vw;height:var(--evr);padding:0 .55vw 0 .3vw;border-radius:8px;flex:none;
     background:linear-gradient(180deg,rgba(45,36,64,.85),rgba(16,14,26,.8));
     border:1.2px solid rgba(255,255,255,.12);min-width:0;
   }
+  .roll-row.empty{background:rgba(255,255,255,.022);border-color:rgba(255,255,255,.075);box-shadow:none;}
   .roll-row.top{
     border-color:rgba(255,143,200,.7);
     background:linear-gradient(90deg,rgba(90,32,64,.9),rgba(24,16,32,.8));
     box-shadow:0 0 14px rgba(255,143,200,.2);
   }
-  .roll-row.solo{grid-column:1 / -1;height:3.5vh;}
-  .roll.rows-1{min-height:3.5vh;}
-  .roll.rows-1 .roll-row{height:3.5vh;}
-  .roll.rows-1 .roll-name{font-size:2.5vh;}
-  .roll.rows-2{min-height:calc(2 * 3.2vh + .26vh);}
-  .roll.rows-2 .roll-row{height:3.2vh;}
-  .roll.rows-2 .roll-name{font-size:2.4vh;}
-  .roll.rows-3{min-height:calc(3 * 2.85vh + .52vh);}
   .roll-no{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:2.0vh;height:2.0vh;min-width:16px;min-height:16px;border-radius:6px;
-    font-size:1.55vh;font-weight:900;color:#2a1206;font-variant-numeric:tabular-nums;
+    width:2.15vh;height:2.15vh;min-width:16px;min-height:16px;border-radius:6px;
+    font-size:1.6vh;font-weight:900;color:#2a1206;font-variant-numeric:tabular-nums;
     background:linear-gradient(180deg,#ffe6b8,var(--gold));
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
-  .roll-name{flex:1 1 auto;min-width:0;font-size:2.3vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .roll-empty{font-size:2.0vh;font-weight:800;color:rgba(255,255,255,.55);padding:.5vh 0 .2vh;}
+  .roll-name{flex:1 1 auto;min-width:0;font-size:2.45vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .roll-empty{grid-column:1 / -1;font-size:2.0vh;font-weight:800;color:rgba(255,255,255,.55);padding:.5vh 0 .2vh;}
 
-  /* 오른쪽: 응모 방법 3줄 */
+  /* 오른쪽: 응모 방법 3줄 — 왼쪽 칸과 같은 줄 높이·간격으로 나란히 */
   .ev-col.how{
     padding-left:1.1vw;border-left:1px solid rgba(255,255,255,.14);
-    display:flex;flex-direction:column;justify-content:center;gap:.45vh;
+    display:flex;flex-direction:column;justify-content:center;gap:var(--evg);
+    padding-top:var(--evh);padding-bottom:var(--evh);
   }
-  .how-row{display:flex;align-items:center;gap:.5vw;min-width:0;height:3.35vh;}
+  .how-row{display:flex;align-items:center;gap:.5vw;min-width:0;height:var(--evr);flex:none;}
   .how-row .num{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
     width:2.65vh;height:2.65vh;min-width:18px;min-height:18px;border-radius:50%;
@@ -1002,7 +1017,8 @@
     text.style.fontSize = lo + "px";
   }
 
-  /* 이벤트 헤더 안내 배지 — 두 줄(고정 줄바꿈)로 크게. 폭을 넘으면 크기를 줄여 두 줄 안에 넣는다 */
+  /* 이벤트 헤더 안내 배지 — 1080 송출에서는 제목·시계 사이 한 줄 가운데에 2줄로.
+     좁은 화면(390 등)에서 최소 크기로도 안 들어가면 .stacked 로 2번째 줄에 전체 폭으로 내린다 */
   function fitEventNote() {
     var note = document.getElementById("evNote");
     var chip = document.getElementById("evNoteChip");
@@ -1011,23 +1027,31 @@
     var vh = (window.innerHeight || 0) / 100;
     var vw = (window.innerWidth || 0) / 100;
     if (!vh) return;
-    var maxFs = Math.min(2.6 * vh, 5.6 * vw);
-    var minFs = 1.5 * vh;
-    var room = head.clientWidth - 1;
-    if (room <= 0) return;
-    note.classList.remove("fitone");
-    var cs = getComputedStyle(chip);
-    var pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     var lh = 1.24;
-    var fs = maxFs, i, r, twoLineH;
-    for (i = 0; i < 30; i++) {
-      chip.style.fontSize = fs + "px";
-      r = chip.getBoundingClientRect();
-      /* 폭 안에 들어가고 높이가 두 줄 이하이면 채택 */
-      twoLineH = fs * lh * 2 + pad + 5;
-      if (r.width <= room && r.height <= twoLineH) return;
-      fs *= 0.96;
-      if (fs < minFs) { fs = minFs; break; }
+
+    function tryFit(maxFs, minFs) {
+      var room = note.clientWidth - 1;
+      if (room <= 0) return 0;
+      var cs = getComputedStyle(chip);
+      var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      var fs = maxFs, i, r;
+      for (i = 0; i < 26; i++) {
+        chip.style.fontSize = fs + "px";
+        r = chip.getBoundingClientRect();
+        /* 폭 안에 들어가고 높이가 정확히 두 줄이면 채택 */
+        if (r.width <= room && r.height <= fs * lh * 2 + padY + 6) return fs;
+        fs *= 0.96;
+        if (fs < minFs) return 0;
+      }
+      return 0;
+    }
+
+    head.classList.remove("stacked");
+    chip.style.fontSize = "";
+    var fs = tryFit(Math.min(1.72 * vh, 3.2 * vw), 1.16 * vh);
+    if (!fs) {
+      head.classList.add("stacked");
+      fs = tryFit(Math.min(2.35 * vh, 4.75 * vw), 1.45 * vh) || 1.45 * vh;
     }
     chip.style.fontSize = fs + "px";
   }
@@ -1383,9 +1407,8 @@
     el.evRoll.textContent = "";
     var perPage = ROLL_ROWS * ROLL_COLS;
     var total = ev.entries.length;
-    /* 칩 줄 수는 전체 인원 기준으로 고정 — 롤링 중에 박스가 들썩이지 않게 */
-    var totalRows = Math.min(ROLL_ROWS, Math.max(1, Math.ceil(total / ROLL_COLS)));
-    el.evRoll.className = "roll" + (total ? " rows-" + totalRows : "");
+    /* v13 — 인원이 적어도 6칸(3줄) 높이를 그대로 유지해 오른쪽 ①②③ 과 줄이 맞는다 */
+    el.evRoll.className = "roll";
     if (el.evEmpty) el.evEmpty.hidden = total > 0;
     if (el.evPage) {
       el.evPage.hidden = ev.pages <= 1;
@@ -1395,10 +1418,18 @@
     var start = ev.page * perPage;
     var slice = ev.entries.slice(start, start + perPage);
     var i;
-    for (i = 0; i < slice.length; i++) {
+    if (!total) return fitNames();
+    for (i = 0; i < perPage; i++) {
       var it = slice[i];
+      if (!it) {
+        /* 빈 칸: 자리만 지켜 줄 높이 유지 */
+        var blank = document.createElement("div");
+        blank.className = "roll-row empty";
+        el.evRoll.appendChild(blank);
+        continue;
+      }
       var row = document.createElement("div");
-      row.className = "roll-row" + (start + i === 0 ? " top" : "") + (total === 1 ? " solo" : "");
+      row.className = "roll-row" + (start + i === 0 ? " top" : "");
       var no = document.createElement("span");
       no.className = "roll-no";
       no.textContent = String(it.no != null ? it.no : start + i + 1);
