@@ -1210,6 +1210,21 @@
       ctx.lineWidth = Math.max(1, H * 0.003);
       ctx.beginPath(); ctx.moveTo(this.mx * 0.6, H - 3); ctx.lineTo(W - this.mx * 0.6, H - 3); ctx.stroke();
 
+      // 바닥 원근 그리드 (아래쪽 빈 공간이 휑하지 않게)
+      var fy0 = this.gy + this.rows * (this.bh + this.bgap) + this.bh * 0.5;
+      ctx.strokeStyle = "rgba(120,180,255,0.06)";
+      ctx.lineWidth = 1;
+      var rows = 4, cols = 11, vpx = W / 2;
+      for (var li = 0; li <= rows; li++){
+        var ly = fy0 + (H - fy0) * (li / rows);
+        ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(W, ly); ctx.stroke();
+      }
+      for (var lj = 0; lj <= cols; lj++){
+        var bx = (W / cols) * lj;
+        var tx = vpx + (bx - vpx) * 0.35;
+        ctx.beginPath(); ctx.moveTo(tx, fy0); ctx.lineTo(bx, H); ctx.stroke();
+      }
+
       // 은은한 도트 그리드 (빈 공간 채우기)
       var step = Math.max(15, W * 0.055);
       var y0 = this.gy + this.rows * (this.bh + this.bgap) + step * 0.9;
