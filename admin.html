@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612040842" />
-<link rel="stylesheet" href="admin.css?v=202612050915" />
+<link rel="stylesheet" href="admin.css?v=202612051145" />
 </head>
 <body class="admin-body">
 
@@ -110,7 +110,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🎉 30분 채팅 이벤트 (!손)</h2>
-            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>[▶ 30분 시작]</b>을 누르면 30분 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>5,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. <b>1명이면 [참여자 1칸 + 꽝 2칸]·2명이면 [참여자 2칸 + 꽝 1칸]</b> 중 랜덤이라 <b>꽝</b>이 나올 수 있고(3명 이상은 꽝 없이 추첨), <b>응모자 0명</b>이면 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). 00:00에 추첨 가능 인원이 <b>0명</b>일 때만 응모자를 그대로 두고 <b>30분이 자동으로 다시</b> 돌고, <b>1명 이상</b>이면 타이머가 멈춥니다. 추첨 후에는 타이머가 저절로 돌지 않으며, 대기 중에 <b>[🎲 추첨 돌리기]</b>를 누르면 회차를 새로 열어 바로 추첨합니다. 당첨자 옆에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>하면 그 유튜브 계정이 다시 당첨될 때 <b>5,000P가 자동 적립</b>됩니다.</p>
+            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>[▶ 30분 시작]</b>을 누르면 30분 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>5,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. <b>1명이면 [참여자 1칸 + 꽝 2칸]·2명이면 [참여자 2칸 + 꽝 1칸]</b> 중 랜덤이라 <b>꽝</b>이 나올 수 있고(3명 이상은 꽝 없이 추첨), <b>응모자 0명</b>이면 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>0명</b>이면 응모자를 그대로 두고 <b>30분 자동 연장</b>, <b>1명 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 30분 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 30분 회차가 자동으로 열립니다. 당첨자 옆에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>하면 그 유튜브 계정이 다시 당첨될 때 <b>5,000P가 자동 적립</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있습니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
         </header>
@@ -141,6 +141,13 @@
             <ul class="ce-list" id="ceWinners"></ul>
             <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
           </div>
+        </div>
+
+        <!-- 오늘 룰렛 내역 — 당첨자만이 아니라 꽝까지 포함한 오늘 회차 전체 -->
+        <div class="ce-history">
+          <h3 class="ce-h">오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
+          <ul class="ce-list ce-list--history" id="ceHistory"></ul>
+          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
         </div>
       </section>
 
@@ -573,6 +580,6 @@
 
 <script src="cards.js?v=202612040842"></script>
 <script src="store.js?v=202612050915"></script>
-<script src="admin.js?v=202612051015"></script>
+<script src="admin.js?v=202612051145"></script>
 </body>
 </html>

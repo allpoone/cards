@@ -3937,7 +3937,7 @@
   var CE_PRIZE_POINTS = 5000;
 
   /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
-  var ceLink = { sig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
+  var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
 
   function ceKey(w) { return String((w && (w.user_key || w.id)) || ""); }
 
@@ -3981,7 +3981,7 @@
     if (round && cand >= 1) {
       var odds = cand <= 2 ? " (1~2명은 [참여자 " + cand + " + 꽝 " + (3 - cand) + "] 복불복)" : " (3명 이상은 꽝 없이 추첨)";
       return running
-        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 추첨하거나, 00:00까지 기다리면 타이머가 멈춥니다."
+        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 바로 추첨하거나, 00:00 도달 시 자동으로 추첨되고 다음 30분 회차가 곧바로 시작됩니다."
         : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]를 눌러 추첨하세요.";
     }
     if (round) {
@@ -3996,7 +3996,7 @@
       var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
       return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 결과 "
         + (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"))
-        + ". [▶ 30분 시작]을 누르면 새 회차가 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
+        + ". [▶ 30분 시작]을 누르면 30분 회차가 다시 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
     }
     return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
   }
@@ -4283,6 +4283,69 @@
     });
   }
 
+  /* ── 오늘 룰렛 내역 (당첨 + 꽝 전부, 최신 회차부터) ───────── */
+  function ceHistorySignature(rounds) {
+    return rounds.map(function (r) {
+      return (r.round_no != null ? r.round_no : "") + "|" + (r.is_miss ? 1 : 0) + "|"
+        + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0);
+    }).join("~");
+  }
+
+  function ceRoundResultText(r) {
+    var miss = !!r.is_miss;
+    var name = String(r.winner_youtube_name || r.winner_name || "");
+    if (miss) return "💥 꽝";
+    if (!name) return "⏹ 마감";
+    return name.charAt(0) === "@" ? "🎉 " + name : "🎉 @" + name;
+  }
+
+  function ceHistoryRow(r) {
+    var miss = !!r.is_miss;
+    var name = String(r.winner_youtube_name || r.winner_name || "");
+    var li = document.createElement("li");
+    li.className = "ce-item ce-round" + (miss ? " is-miss" : (name ? " is-win" : " is-done"));
+
+    var no = document.createElement("span");
+    no.className = "ce-round__no";
+    no.textContent = "#" + (r.round_no != null ? r.round_no : "-") + "회차";
+
+    var tm = document.createElement("span");
+    tm.className = "ce-tm";
+    tm.textContent = String(r.time || "");
+
+    var res = document.createElement("span");
+    res.className = "ce-round__res";
+    res.textContent = ceRoundResultText(r);
+
+    var tail = document.createElement("span");
+    tail.className = "ce-round__tail";
+    if (miss) tail.textContent = "응모 " + (Number(r.entry_count) || 0) + "명";
+    else if (name) tail.textContent = (Number(r.prize_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P";
+    else tail.textContent = "당첨자 없음 · 응모 " + (Number(r.entry_count) || 0) + "명";
+
+    li.appendChild(no);
+    li.appendChild(tm);
+    li.appendChild(res);
+    li.appendChild(tail);
+    return li;
+  }
+
+  function ceRenderHistory(rounds) {
+    var ul = $("ceHistory");
+    if (!ul) return;
+    var list = Array.isArray(rounds) ? rounds : [];
+    var cnt = $("ceHistoryCount");
+    if (cnt) cnt.textContent = String(list.length);
+    var empty = $("ceHistoryEmpty");
+    if (empty) empty.hidden = list.length > 0;
+    /* 폴링마다 다시 그려 스크롤이 튀지 않도록, 내용이 그대로면 건드리지 않는다. */
+    var sig = ceHistorySignature(list);
+    if (sig === ceLink.histSig && ul.childElementCount === list.length) return;
+    ceLink.histSig = sig;
+    ul.textContent = "";
+    list.forEach(function (r) { ul.appendChild(ceHistoryRow(r)); });
+  }
+
   function renderChatEvent() {
     var panel = $("chatEventPanel");
     if (!panel) return;
@@ -4324,6 +4387,10 @@
 
     var winners = d && Array.isArray(d.winners_today) ? d.winners_today : [];
     ceRenderWinners(winners);
+
+    /* 오늘 룰렛 내역 — 당첨자만이 아니라 꽝까지 포함한 오늘 회차 전체 */
+    var todayRounds = d && Array.isArray(d.today_rounds) ? d.today_rounds : [];
+    ceRenderHistory(todayRounds);
 
     if (chatEvent.error) ceSetResult(chatEvent.error, "err");
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
@@ -4416,8 +4483,8 @@
         if (isMiss) {
           var zeroLine = Number(res && res.candidates) < 1;
           ceSetResult(zeroLine
-            ? "🎲 응모자 0명 — [꽝, 꽝, 꽝] 꽝으로 " + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + "를 마감했습니다. (당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다."
-            : "😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) [▶ 30분 시작]을 누르면 새 회차가 시작됩니다.", "");
+            ? "🎲 응모자 0명 — [꽝, 꽝, 꽝] 꽝으로 " + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + "를 마감했습니다. (당첨자 없음 · 적립금 0원) 다음 30분 회차가 자동으로 시작되었습니다."
+            : "😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) 다음 30분 회차가 자동으로 시작되었습니다.", "");
           toast(zeroLine ? "🎲 응모 0명 — 꽝으로 회차를 마감했습니다." : "😅 아쉽지만 꽝이 나왔습니다!", "");
           return loadChatEvent();
         }
@@ -4427,7 +4494,7 @@
         var autoLine = res && res.auto_granted
           ? " ✅ " + ((res.linked_member || "회원") + " 님께 자동 적립 완료" + (res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : ""))
           : " 오른쪽 당첨자 옆에서 회원을 검색해 연결하면 적립금을 바로 지급합니다.";
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) ·" + autoLine + " [▶ 30분 시작]을 누르면 다음 회차가 시작됩니다.", "ok");
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) ·" + autoLine + " 다음 30분 회차가 자동으로 시작되었습니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();
