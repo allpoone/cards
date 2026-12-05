@@ -4376,8 +4376,33 @@
   function startChatEventRound(durationMinutes, rewardPoints, force) {
     return rpc("admin_start_chat_event_round", {
       p_duration_minutes: Number(durationMinutes) || 30,
-      p_reward_points: Number(rewardPoints) || 10000,
+      p_reward_points: Number(rewardPoints) || 5000,
       p_force: !!force
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  /* 채팅 이벤트 당첨 기록 삭제 (당일 당첨 횟수에서 빠짐) */
+  function deleteChatEventWinner(winnerId) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_delete_chat_event_winner", {
+      p_winner_id: winnerId
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  /* 채팅 이벤트 당첨자 ↔ 회원 연결 (미지급이면 바로 적립) */
+  function linkChatEventMember(winnerId, userId, phone, grantNow) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_link_chat_event_member", {
+      p_winner_id: winnerId,
+      p_user_id: userId || null,
+      p_phone: phone ? String(phone) : null,
+      p_grant_now: grantNow !== false
     }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
@@ -4626,6 +4651,8 @@
     chatEventAdminState: chatEventAdminState,
     startChatEventRound: startChatEventRound,
     drawChatEventWinner: drawChatEventWinner,
+    linkChatEventMember: linkChatEventMember,
+    deleteChatEventWinner: deleteChatEventWinner,
 
     /* 테스트 모드 화면 잠금 */
     unlock: demoUnlock,

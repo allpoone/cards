@@ -1470,3 +1470,158 @@
   font-size: 0.74rem;
   color: var(--text-faint);
 }
+
+/* ── 채팅 이벤트 당첨자 · 회원 연결 ───────────────────────── */
+.ce-item.ce-win {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.ce-win__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ce-grant {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ce-grant.ok {
+  color: #a8f0c6;
+  background: rgba(60, 220, 140, 0.14);
+  border: 1px solid rgba(60, 220, 140, 0.42);
+}
+.ce-grant.wait {
+  color: #ffe0a3;
+  background: rgba(245, 196, 81, 0.14);
+  border: 1px solid rgba(245, 196, 81, 0.42);
+}
+.ce-grant.none {
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed var(--line);
+}
+.ce-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ce-link[hidden] { display: none; }
+.ce-link__q {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-family: inherit;
+}
+.ce-link__q::placeholder { color: var(--text-faint); }
+.ce-link__q:focus {
+  outline: none;
+  border-color: rgba(245, 196, 81, 0.6);
+}
+.ce-link__list {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+.ce-link__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0.38rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  text-align: left;
+  cursor: pointer;
+}
+.ce-link__item span {
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.ce-link__item:hover { border-color: rgba(245, 196, 81, 0.45); }
+.ce-link__item.on {
+  border-color: rgba(245, 196, 81, 0.8);
+  background: rgba(245, 196, 81, 0.14);
+}
+.ce-link__go { flex: none; }
+.ce-link__toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 0.68rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ── 회원 계정 삭제 모달 (삭제하기 / 차단+삭제) ─────────────── */
+.delmodal {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 14px;
+}
+.delmodal__opt {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+}
+.delmodal__opt .btn { justify-self: start; }
+.delmodal__hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+.delmodal__hint b { color: #ffb3ab; }
+.delmodal__line {
+  margin: 0 0 3px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.delmodal__line--warn { color: #ffb3ab; font-weight: 700; }
+
+/* 당첨자 줄이 좁은 화면에서 잘리지 않게 줄바꿈 + 삭제 버튼 */
+.ce-win__head { flex-wrap: wrap; }
+.ce-win__head .ce-name { min-width: 96px; }
+.ce-win__head .ce-pt { margin-left: auto; }
+.ce-del {
+  flex: none;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 90, 78, 0.45);
+  background: rgba(255, 90, 78, 0.12);
+  color: #ffb3ab;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ce-del:hover { background: rgba(255, 90, 78, 0.24); }
+.ce-del:disabled { opacity: 0.5; cursor: default; }
