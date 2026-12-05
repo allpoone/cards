@@ -1492,6 +1492,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ce-list--history { max-height: 280px; }
+.ce-round { flex-wrap: wrap; row-gap: 2px; }
 .ce-round__no {
   flex: none;
   min-width: 46px;
