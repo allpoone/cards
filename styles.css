@@ -3767,6 +3767,53 @@ body.auth-pending #headerUser { visibility: hidden; }
   .modal--page .modal__body > .mypage { padding-top: 10px; }
 }
 
+/* ============================================================
+   폰(좁은 화면): 전체 화면 페이지 = 일반 문서 흐름
+   — 상품 상세·마이페이지를 fixed 전체 화면 + body 잠금으로 띄우면
+     삼성 인터넷이 주소창·하단 멀티탭 바를 다시 띄우지 못합니다.
+   — 그래서 폰에서는 배경(헤더·목록·푸터)을 숨기고 페이지가 창 스크롤을
+     그대로 쓰게 합니다. 상단 바(목록으로·제목·×)는 sticky 로 따라옵니다.
+   ============================================================ */
+@media (max-width: 720px) {
+  /* 폰에서만: 전체 화면 페이지는 창 스크롤을 그대로 씀 (데스크톱은 기존처럼 잠금) */
+  body.page-open { overflow: visible; }
+  /* 그 위에 주문서·로그인 같은 작은 창이 떠 있을 때만 잠금 */
+  body.page-open.page-popup { overflow: hidden; }
+
+  body.page-open > .site-header,
+  body.page-open > main,
+  body.page-open > .site-footer,
+  body.page-open > .sample-banner,
+  body.page-open > .demo-banner,
+  body.page-open > .cartbar,
+  body.page-open > .skip-link { display: none !important; }
+  body.page-open { padding-bottom: 0 !important; }
+
+  .modal--page { position: static; inset: auto; z-index: auto; display: block; }
+  .modal--page .modal__dialog {
+    position: static;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: block;
+    overflow: visible;
+    animation: none;
+  }
+  .modal--page .modal__body {
+    display: block;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .modal--page .pagehead {
+    position: sticky;
+    top: 0;
+  }
+  .modal--page .pagehead__back:focus-visible,
+  .modal--page .pagehead__close:focus-visible { outline-offset: -2px; }
+}
+
 /* ── 카카오 로그인 버튼 (로그인·회원가입 모달) ── */
 .btn--kakao-login {
   background: #fee500;
