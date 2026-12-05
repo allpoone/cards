@@ -1199,6 +1199,17 @@
         }
       }
 
+      // 바닥 네온 라인 (패들을 지나간 공이 여기서 튕긴다)
+      var fg2 = ctx.createLinearGradient(0, H - 10, 0, H);
+      fg2.addColorStop(0, hsla(200, 100, 70, 0));
+      fg2.addColorStop(0.6, hsla(200, 100, 72, 0.22));
+      fg2.addColorStop(1, hsla(280, 100, 72, 0.05));
+      ctx.fillStyle = fg2;
+      ctx.fillRect(this.mx * 0.6, H - 10, W - this.mx * 1.2, 10);
+      ctx.strokeStyle = "rgba(190,225,255,0.30)";
+      ctx.lineWidth = Math.max(1, H * 0.003);
+      ctx.beginPath(); ctx.moveTo(this.mx * 0.6, H - 3); ctx.lineTo(W - this.mx * 0.6, H - 3); ctx.stroke();
+
       // 은은한 도트 그리드 (빈 공간 채우기)
       var step = Math.max(15, W * 0.055);
       var y0 = this.gy + this.rows * (this.bh + this.bgap) + step * 0.9;
