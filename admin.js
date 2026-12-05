@@ -3336,34 +3336,84 @@
       });
   }
 
-  function deleteMember(row) {
-    var s = window.APOStore;
-    if (!s || !s.deleteMember || manageBusy) return;
+  /* 계정 삭제 — 기본 confirm 대신 [취소] / [삭제하기] / [차단+삭제] 3버튼 모달 */
+  var delMemberTarget = null;
+
+  function closeDelMember() {
+    var m = $("delMemberModal");
+    if (m) m.hidden = true;
+    document.body.classList.remove("modal-open");
+    delMemberTarget = null;
+  }
+
+  function openDelMember(row) {
     var userId = row.getAttribute("data-user");
     var name = row.getAttribute("data-name") || "회원";
     var d = digits(row.getAttribute("data-phone"));
-    var label = d ? phoneText(d) : "등록된 번호 없음";
+    delMemberTarget = { userId: userId, name: name, phone: d };
+    var desc = $("delMemberDesc");
+    if (desc) {
+      desc.innerHTML = "";
+      var line1 = document.createElement("p");
+      line1.className = "delmodal__line";
+      line1.textContent = "[" + name + "] 회원 계정을 삭제합니다. 주문 기록은 그대로 남습니다.";
+      var line2 = document.createElement("p");
+      line2.className = "delmodal__line";
+      line2.textContent = d
+        ? "등록된 휴대폰 번호: " + phoneText(d)
+        : "등록된 휴대폰 번호가 없습니다.";
+      var line3 = document.createElement("p");
+      line3.className = "delmodal__line delmodal__line--warn";
+      line3.textContent = "삭제를 되돌릴 수 없습니다.";
+      desc.appendChild(line1);
+      desc.appendChild(line2);
+      desc.appendChild(line3);
+    }
+    var m = $("delMemberModal");
+    if (m) m.hidden = false;
+    document.body.classList.add("modal-open");
+  }
 
-    var msg = "[" + name + "] 회원 계정을 삭제하고 휴대폰 번호(" + label + ")도 자동으로 차단할까요?\n" +
-      "\n· 로그인 계정과 적립금이 삭제됩니다. 주문 기록은 그대로 남습니다." +
-      "\n· 카카오로 로그인한 회원이면 카카오 계정도 함께 차단됩니다." +
-      (d ? "" : "\n· 등록된 번호가 없어 번호 차단은 건너뜁니다.");
-    if (!window.confirm(msg)) return;
-
+  function runDelMember(alsoBlock) {
+    var t = delMemberTarget;
+    var s = window.APOStore;
+    if (!t || !s || !s.deleteMember || manageBusy) return;
     manageBusy = true;
-    s.deleteMember(userId, true, "회원 관리에서 계정 삭제")
+    closeDelMember();
+    s.deleteMember(t.userId, !!alsoBlock,
+      alsoBlock ? "회원 관리에서 계정 삭제 + 번호·카카오 차단" : "회원 관리에서 계정 삭제(차단 없음)")
       .then(function (res) {
         manageBusy = false;
         var extra = [];
         if (res && res.phone_digits) extra.push("번호 " + phoneText(res.phone_digits) + " 차단");
         if (res && res.kakao_blocked) extra.push("카카오 계정 차단");
-        toast(name + " 계정을 삭제했습니다." + (extra.length ? " (" + extra.join(" · ") + ")" : ""), "ok");
+        toast(t.name + " 계정을 삭제했습니다." + (extra.length ? " (" + extra.join(" · ") + ")" : " (차단 없음 · 재가입 가능)"), "ok");
         return refreshManageAll();
       })
       .catch(function (err) {
         manageBusy = false;
         toast((err && err.message) || "계정을 삭제하지 못했습니다.", "warn");
       });
+  }
+
+  function wireDelMemberModal() {
+    var m = $("delMemberModal");
+    if (!m) return;
+    Array.prototype.forEach.call(m.querySelectorAll("[data-close-del]"), function (el) {
+      el.addEventListener("click", closeDelMember);
+    });
+    var only = $("delMemberOnlyBtn");
+    if (only) only.addEventListener("click", function () { runDelMember(false); });
+    var block = $("delMemberBlockBtn");
+    if (block) block.addEventListener("click", function () { runDelMember(true); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !m.hidden) closeDelMember();
+    });
+  }
+
+  function deleteMember(row) {
+    if (!window.APOStore || !window.APOStore.deleteMember || manageBusy) return;
+    openDelMember(row);
   }
 
   /* ── 자동 입금 확인 로그 ──────────────────────────────── */
@@ -3875,12 +3925,32 @@
 
     /* 30분 채팅 이벤트 패널 */
     wireChatEvent();
+    wireDelMemberModal();
   }
 
   /* ============================================================
      30분 게릴라 채팅 이벤트 (!손) — 응모 현황 · 회차 시작 · 추첨
      ============================================================ */
   var chatEvent = { data: null, at: 0, loading: false, error: "", result: null, resultKind: "" };
+
+  /* 당첨 적립금 — 회차 시작 시 이 값으로 저장됩니다(2026-12-05 10,000P → 5,000P). */
+  var CE_PRIZE_POINTS = 5000;
+
+  /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
+  var ceLink = { sig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
+
+  function ceKey(w) { return String((w && (w.user_key || w.id)) || ""); }
+
+  function ceFmtPhone(p) {
+    var d = String(p || "").replace(/\D/g, "");
+    if (d.length === 11) return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+    if (d.length === 10) return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
+    return d;
+  }
+
+  function ceMemberName(m) {
+    return (m && (m.name || m.nickname || m.username)) || "회원";
+  }
 
   function ceTwo(n) { return (n < 10 ? "0" : "") + n; }
 
@@ -3909,16 +3979,17 @@
     var running = round && ceSecondsLeft() > 0;
 
     if (round && cand >= 2) {
-      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 추첨 가능 " + cand + "명(응모 " + n + "명) · [🎲 추첨 돌리기]로 " + (running ? "지금 바로 " : "") + "추첨하거나 [▶ 30분 시작]으로 새 회차";
+      return running
+        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명) — 00:00이 되면 2명 이상이라 타이머가 멈춥니다. [🎲 추첨 돌리기]로 지금 추첨하거나 [▶ 30분 시작]으로 새 회차"
+        : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명) — [🎲 추첨 돌리기]를 눌러 추첨하세요. (2명 이상이라 자동 연장되지 않았습니다)";
     }
     if (round) {
       if (n === 0) {
         return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하고, 추첨은 2명부터 가능합니다.";
+          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 추첨은 2명부터라 00:00이 되면 30분이 자동으로 다시 돕니다.";
       }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 응모 " + n + "명이라 아직 추첨 불가(최소 2명) — [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]을 누르면 이 응모자 그대로 30분 더 진행합니다.";
+        + " · 응모 " + n + "명(추첨은 최소 2명) — 00:00이 되면 이 응모자 그대로 30분 자동 연장됩니다. 급하면 [▶ 30분 다시 시작]으로 바로 연장할 수 있습니다.";
     }
     if (last && last.status === "drawn") {
       return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 완료"
@@ -3956,6 +4027,245 @@
         chatEvent.loading = false;
         renderChatEvent();
       });
+  }
+
+  /* ── 오늘 당첨자 목록 + 회원 연결 ───────────────────────── */
+  function ceWinnersSignature(winners) {
+    return winners.map(function (w) {
+      return ceKey(w) + "|" + (w.points_granted ? 1 : 0) + "|" + (w.member_user_id || "") + "|" + (w.member_name || "");
+    }).join("~");
+  }
+
+  function ceRenderWinners(winners) {
+    var wl = $("ceWinners");
+    if (!wl) return;
+    var empty = $("ceWinnersEmpty");
+    var sig = ceWinnersSignature(winners);
+    if (empty) empty.hidden = winners.length > 0;
+    /* 폴링으로 다시 그릴 때 검색 중인 입력을 지우지 않도록, 목록이 그대로면 건드리지 않는다. */
+    if (sig === ceLink.sig && wl.childElementCount === winners.length) return;
+    ceLink.sig = sig;
+    ceLink.rows = {};
+    wl.textContent = "";
+    winners.forEach(function (w) { wl.appendChild(ceWinnerRow(w)); });
+  }
+
+  function ceWinnerRow(w) {
+    var key = ceKey(w);
+    var granted = !!w.points_granted;
+    var li = document.createElement("li");
+    li.className = "ce-item ce-win";
+    li.setAttribute("data-ce-key", key);
+
+    var head = document.createElement("div");
+    head.className = "ce-win__head";
+    var nm = document.createElement("span");
+    nm.className = "ce-name";
+    nm.textContent = String(w.name || w.user_name || "당첨자");
+    var cnt = document.createElement("span");
+    cnt.className = "ce-tag" + (Number(w.wins) >= 2 ? " warn" : "");
+    cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
+    var tm = document.createElement("span");
+    tm.className = "ce-tm";
+    tm.textContent = String(w.time || "");
+    var pt = document.createElement("span");
+    pt.className = "ce-pt";
+    pt.textContent = (Number(w.points || w.reward_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P";
+    head.appendChild(nm);
+    head.appendChild(cnt);
+    head.appendChild(tm);
+    head.appendChild(pt);
+
+    /* 이 당첨 기록 삭제 — 당일 당첨 횟수에서 빠져 다시 응모할 수 있다. */
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "ce-del";
+    del.textContent = "삭제";
+    del.addEventListener("click", function () {
+      var s = store();
+      if (!s || !s.deleteChatEventWinner || ceLink.busy[key]) return;
+      var msg = "[" + (w.name || w.user_name || "당첨자") + "] 당첨 기록을 삭제할까요?\n\n"
+        + "· 오늘 당첨 횟수에서 빠지므로 이 유튜브 계정은 다시 !손 응모할 수 있습니다."
+        + (granted ? "\n· 이미 지급된 적립금은 회수되지 않습니다." : "")
+        + (w.member_user_id ? "\n· 회원 연결은 그대로 남아 다음 당첨 때 자동 적립됩니다." : "");
+      if (!window.confirm(msg)) return;
+      ceLink.busy[key] = true;
+      del.disabled = true;
+      del.textContent = "삭제 중";
+      s.deleteChatEventWinner(w.id)
+        .then(function (res) {
+          ceLink.busy[key] = false;
+          var left = res && res.wins_today_left != null ? Number(res.wins_today_left) : 0;
+          ceSetResult("🗑 " + (w.name || "당첨자") + " 당첨 기록을 삭제했습니다. 오늘 남은 당첨 " + left + "회 · 다시 응모할 수 있습니다.", "ok");
+          toast("당첨 기록을 삭제했습니다.", "ok");
+          ceLink.sig = "";
+          return loadChatEvent();
+        })
+        .catch(function (err) {
+          ceLink.busy[key] = false;
+          del.disabled = false;
+          del.textContent = "삭제";
+          ceSetResult((err && err.message) || "당첨 기록을 삭제하지 못했습니다.", "err");
+          toast("당첨 기록을 삭제하지 못했습니다.", "err");
+        });
+    });
+    head.appendChild(del);
+    li.appendChild(head);
+
+    var badge = document.createElement("span");
+    if (granted) {
+      badge.className = "ce-grant ok";
+      badge.textContent = "✅ 자동적립 완료" + (w.member_name ? " · " + w.member_name : "")
+        + (w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "");
+    } else if (w.member_user_id) {
+      badge.className = "ce-grant wait";
+      badge.textContent = "🔗 " + (w.member_name || "회원") + " 연결됨 · 미지급";
+    } else {
+      badge.className = "ce-grant none";
+      badge.textContent = "⏳ 회원 미연결";
+    }
+    li.appendChild(badge);
+
+    var box = document.createElement("div");
+    box.className = "ce-link";
+    box.hidden = granted && !ceLink.edit[key];
+
+    var input = document.createElement("input");
+    input.className = "ce-link__q";
+    input.type = "text";
+    input.autocomplete = "off";
+    input.placeholder = "회원 이름·전화번호 검색";
+    input.value = ceLink.q[key] || "";
+
+    var list = document.createElement("div");
+    list.className = "ce-link__list";
+
+    var go = document.createElement("button");
+    go.type = "button";
+    go.className = "btn btn--sm btn--gold ce-link__go";
+    go.disabled = !ceLink.pick[key];
+    go.textContent = granted ? "연결 변경" : "연결·지급";
+
+    var timer = null;
+    input.addEventListener("input", function () {
+      ceLink.q[key] = input.value;
+      ceLink.pick[key] = null;
+      go.disabled = true;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { ceSearchMembers(key); }, 250);
+    });
+
+    go.addEventListener("click", function () {
+      var pick = ceLink.pick[key];
+      if (!pick || ceLink.busy[key]) return;
+      ceLink.busy[key] = true;
+      go.disabled = true;
+      go.textContent = "처리 중…";
+      var s = store();
+      s.linkChatEventMember(w.id, pick.user_id, null, !granted)
+        .then(function (res) {
+          ceLink.busy[key] = false;
+          var g = res && res.grant;
+          var who = (res && res.member_name) || ceMemberName(pick);
+          var msg;
+          if (!granted && g && g.granted) {
+            msg = "✅ " + who + " 님께 " + Number(g.amount || 0).toLocaleString("ko-KR") + "P 적립 완료"
+              + " (잔액 " + Number(g.balance || 0).toLocaleString("ko-KR") + "P) · 이 유튜브 계정이 다시 당첨되면 자동 적립됩니다.";
+          } else {
+            msg = "🔗 " + who + " 님과 연결했습니다. 다음 당첨부터 자동 적립됩니다.";
+          }
+          ceSetResult(msg, "ok");
+          toast(granted ? "회원을 연결했습니다." : "당첨 적립금을 지급했습니다.", "ok");
+          ceLink.q[key] = "";
+          ceLink.res[key] = [];
+          ceLink.pick[key] = null;
+          ceLink.edit[key] = false;
+          ceLink.sig = "";
+          return loadChatEvent();
+        })
+        .catch(function (err) {
+          ceLink.busy[key] = false;
+          go.disabled = !ceLink.pick[key];
+          go.textContent = granted ? "연결 변경" : "연결·지급";
+          ceSetResult((err && err.message) || "연결하지 못했습니다.", "err");
+          toast("연결하지 못했습니다.", "err");
+        });
+    });
+
+    box.appendChild(input);
+    box.appendChild(list);
+    box.appendChild(go);
+    li.appendChild(box);
+
+    if (granted) {
+      var edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "ce-link__toggle";
+      edit.textContent = ceLink.edit[key] ? "닫기" : "회원 변경";
+      edit.addEventListener("click", function () {
+        ceLink.edit[key] = !ceLink.edit[key];
+        ceLink.sig = "";
+        renderChatEvent();
+      });
+      li.appendChild(edit);
+    }
+
+    ceLink.rows[key] = { li: li, input: input, list: list, go: go };
+    if (ceLink.res[key] && ceLink.res[key].length) cePaintMatches(key);
+    return li;
+  }
+
+  function ceSearchMembers(key) {
+    var row = ceLink.rows[key];
+    var s = store();
+    if (!row || !s || !s.listMemberPoints) return;
+    var q = String(ceLink.q[key] || "").trim();
+    if (!q) {
+      ceLink.res[key] = [];
+      cePaintMatches(key);
+      return;
+    }
+    row.list.textContent = "검색 중…";
+    s.listMemberPoints(q)
+      .then(function (list) {
+        if (String(ceLink.q[key] || "").trim() !== q) return;
+        ceLink.res[key] = (list || []).slice(0, 8);
+        cePaintMatches(key);
+      })
+      .catch(function (err) {
+        if (ceLink.rows[key] !== row) return;
+        row.list.textContent = (err && err.message) || "회원을 찾지 못했습니다.";
+      });
+  }
+
+  function cePaintMatches(key) {
+    var row = ceLink.rows[key];
+    if (!row) return;
+    row.list.textContent = "";
+    var list = ceLink.res[key] || [];
+    var pick = ceLink.pick[key] || null;
+    row.go.disabled = !pick;
+    if (!list.length) {
+      if (String(ceLink.q[key] || "").trim()) row.list.textContent = "검색 결과가 없습니다.";
+      return;
+    }
+    list.forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ce-link__item" + (pick && pick.user_id === m.user_id ? " on" : "");
+      var bnm = document.createElement("b");
+      bnm.textContent = ceMemberName(m);
+      var meta = document.createElement("span");
+      meta.textContent = (ceFmtPhone(m.phone) || "번호없음")
+        + " · 보유 " + Number(m.balance || 0).toLocaleString("ko-KR") + "P";
+      b.appendChild(bnm);
+      b.appendChild(meta);
+      b.addEventListener("click", function () {
+        ceLink.pick[key] = m;
+        cePaintMatches(key);
+      });
+      row.list.appendChild(b);
+    });
   }
 
   function renderChatEvent() {
@@ -3998,30 +4308,7 @@
     $("ceEntriesEmpty").hidden = entries.length > 0;
 
     var winners = d && Array.isArray(d.winners_today) ? d.winners_today : [];
-    var wl = $("ceWinners");
-    wl.textContent = "";
-    winners.forEach(function (w) {
-      var li = document.createElement("li");
-      li.className = "ce-item";
-      var nm = document.createElement("span");
-      nm.className = "ce-name";
-      nm.textContent = String(w.name || "당첨자");
-      var cnt = document.createElement("span");
-      cnt.className = "ce-tag" + (Number(w.wins) >= 2 ? " warn" : "");
-      cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
-      var tm = document.createElement("span");
-      tm.className = "ce-tm";
-      tm.textContent = String(w.time || "");
-      var pt = document.createElement("span");
-      pt.className = "ce-pt";
-      pt.textContent = (Number(w.points) || 10000).toLocaleString("ko-KR") + "P";
-      li.appendChild(nm);
-      li.appendChild(cnt);
-      li.appendChild(tm);
-      li.appendChild(pt);
-      wl.appendChild(li);
-    });
-    $("ceWinnersEmpty").hidden = winners.length > 0;
+    ceRenderWinners(winners);
 
     if (chatEvent.error) ceSetResult(chatEvent.error, "err");
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
@@ -4052,7 +4339,7 @@
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
     ceBusy(true);
-    s.startChatEventRound(30, 10000, !!force)
+    s.startChatEventRound(30, CE_PRIZE_POINTS, !!force)
       .then(function (res) {
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
@@ -4097,15 +4384,18 @@
       ceSetResult("추첨은 최소 2명 이상 참여해야 할 수 있습니다. (응모 " + n + "명 · 추첨 가능 " + cand + "명) [▶ " + (n === 1 ? "1명 유지 · " : "") + "30분 다시 시작]으로 이어서 모아 주세요.", "err");
       return;
     }
-    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)")) return;
+    if (!window.confirm("응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
     ceBusy(true);
     s.drawChatEventWinner()
       .then(function (res) {
         ceBusy(false);
         var name = res && res.name ? res.name : "당첨자";
-        var pts = res && res.points ? Number(res.points) : 10000;
+        var pts = res && res.points ? Number(res.points) : CE_PRIZE_POINTS;
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) · 다음 회차는 [▶ 30분 시작]을 누르면 시작됩니다.", "ok");
+        var autoLine = res && res.auto_granted
+          ? " ✅ " + ((res.linked_member || "회원") + " 님께 자동 적립 완료" + (res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : ""))
+          : " 오른쪽 당첨자 옆에서 회원을 검색해 연결하면 적립금을 바로 지급합니다.";
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) ·" + autoLine + " [▶ 30분 시작]을 누르면 다음 회차가 시작됩니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();

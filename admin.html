@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612040842" />
-<link rel="stylesheet" href="admin.css?v=202612050836" />
+<link rel="stylesheet" href="admin.css?v=202612050915" />
 </head>
 <body class="admin-body">
 
@@ -110,7 +110,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🎉 30분 채팅 이벤트 (!손)</h2>
-            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>[▶ 30분 시작]</b>을 눌렀을 때만 30분 타이머가 흐르고, 00:00이 되면 응모가 마감됩니다. <b>[🎲 추첨 돌리기]</b>로 1명을 추첨해 <b>10,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. <b>추첨은 최소 2명 이상 모여야</b> 할 수 있고, 1명뿐이면 타이머가 끝나도 <b>[▶ 1명 유지 · 30분 다시 시작]</b>으로 그 응모자를 그대로 두고 30분을 더 돌릴 수 있습니다. 추첨 후에는 타이머가 저절로 돌지 않습니다.</p>
+            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>[▶ 30분 시작]</b>을 눌렀을 때만 30분 타이머가 흐르고, 00:00이 되면 응모가 마감됩니다. <b>[🎲 추첨 돌리기]</b>로 1명을 추첨해 <b>5,000P</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. 00:00에 추첨 가능 인원이 <b>2명 미만</b>이면 응모자를 그대로 두고 <b>30분이 자동으로 다시</b> 돌고, <b>2명 이상</b>이면 타이머가 멈춰 <b>[🎲 추첨 돌리기]</b>로 추첨합니다. 추첨 후에는 타이머가 저절로 돌지 않습니다. 당첨자 옆에서 <b>회원을 검색해 연결</b>하면 그 유튜브 계정이 다시 당첨될 때 <b>5,000P가 자동 적립</b>됩니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
         </header>
@@ -544,10 +544,35 @@
   </div>
 </div>
 
+<!-- ── 회원 계정 삭제: 삭제만 / 차단+삭제 ───────────────────── -->
+<div class="modal" id="delMemberModal" hidden role="dialog" aria-modal="true" aria-labelledby="delMemberTitle">
+  <div class="modal__backdrop" data-close-del aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-del aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="delMemberTitle">계정 삭제</h2>
+      <p class="shipmodal__desc" id="delMemberDesc"></p>
+      <div class="delmodal">
+        <div class="delmodal__opt">
+          <button class="btn btn--danger btn--sm" type="button" id="delMemberOnlyBtn">삭제하기</button>
+          <p class="delmodal__hint">계정과 적립금만 삭제합니다. <b>전화번호·카카오는 차단하지 않아</b> 다시 가입할 수 있습니다.</p>
+        </div>
+        <div class="delmodal__opt">
+          <button class="btn btn--danger btn--sm" type="button" id="delMemberBlockBtn">차단+삭제</button>
+          <p class="delmodal__hint">계정·적립금을 삭제하고 <b>전화번호·카카오 계정도 함께 차단</b>합니다. (재가입 불가)</p>
+        </div>
+      </div>
+      <div class="shipmodal__actions">
+        <button class="btn btn--ghost btn--sm" type="button" data-close-del>취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <script src="cards.js?v=202612040842"></script>
-<script src="store.js?v=202612050836"></script>
-<script src="admin.js?v=202612050836"></script>
+<script src="store.js?v=202612050915"></script>
+<script src="admin.js?v=202612050915"></script>
 </body>
 </html>
