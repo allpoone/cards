@@ -4359,10 +4359,22 @@
     return li;
   }
 
+  /* 응모자가 1명 이상 있었던 회차인지 — 내역에는 이런 회차만 보여준다 */
+  function ceHasEntries(r) {
+    if (!r) return false;
+    var list = Array.isArray(r.entries) ? r.entries : [];
+    var hasName = list.some(function (x) {
+      return String(x == null ? "" : x).trim() !== "";
+    });
+    return hasName || (Number(r.entry_count) || 0) > 0;
+  }
+
   function ceRenderHistory(rounds) {
     var ul = $("ceHistory");
     if (!ul) return;
-    var list = Array.isArray(rounds) ? rounds : [];
+    var all = Array.isArray(rounds) ? rounds : [];
+    /* 응모자 0명(응모 없음) 회차는 내역에서 숨긴다 — 당첨이든 꽝이든 응모자가 있었던 회차만 */
+    var list = all.filter(ceHasEntries);
     var cnt = $("ceHistoryCount");
     if (cnt) cnt.textContent = String(list.length);
     var empty = $("ceHistoryEmpty");
