@@ -254,9 +254,29 @@
     background:linear-gradient(180deg,var(--pink-2),var(--pink) 40%,var(--gold) 100%);
   }
 
-  .ev-head{position:relative;display:flex;align-items:center;gap:1vw;}
+  .ev-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:.3vh 1vw;}
+  .ev-title{order:1;}
+  .ev-clock{order:2;}
+  /* 헤더 2번째 줄 — 오픈톡 아이디 안내 (v11) */
+  .ev-note{
+    order:3;flex:0 0 100%;min-width:0;
+    display:flex;justify-content:center;align-items:center;
+  }
+  .ev-note > span{
+    display:inline-block;max-width:100%;
+    padding:.24vh .95vw;border-radius:999px;
+    font-size:min(1.85vh,4.0vw);font-weight:900;letter-spacing:-0.035em;line-height:1.22;
+    color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;
+    word-break:keep-all;
+    background:linear-gradient(180deg,rgba(84,54,8,.86),rgba(34,18,3,.74));
+    border:1.3px solid rgba(245,196,81,.78);
+    box-shadow:0 0 16px rgba(245,196,81,.22), inset 0 1px 0 rgba(255,255,255,.14);
+    text-shadow:0 1px 6px rgba(0,0,0,.6), 0 0 12px rgba(245,196,81,.35);
+  }
+  /* JS가 한 줄에 들어간다고 판단하면 nowrap 으로 고정한다 */
+  .ev-note.fitone > span{white-space:nowrap;line-height:1.25;}
   .ev-title{
-    display:flex;align-items:center;gap:.7vw;min-width:0;
+    display:flex;align-items:center;gap:.7vw;min-width:0;flex:none;
     font-size:2.55vh;font-weight:900;letter-spacing:-0.045em;line-height:1;color:#fff;
     text-shadow:0 3px 14px rgba(0,0,0,.55);white-space:nowrap;
   }
@@ -630,7 +650,7 @@
       <section class="panel right" id="panelR" aria-live="polite">
         <div class="p-title" id="titleBoxR"><span class="t" id="titleR">1구 4만 · 100구</span></div>
         <div class="p-mid">
-          <span class="p-oripa" id="oripaR">올포원<span class="op">오리파</span></span>
+          <span class="p-oripa" id="oripaR">오리파</span>
           <div class="remain">
             <span class="v" id="remainWrapR"><b id="remainR">96</b><span class="u">구</span></span>
           </div>
@@ -667,12 +687,13 @@
     </div>
 
     <section class="event" aria-live="polite">
-      <div class="ev-head">
+      <div class="ev-head" id="evHead">
         <div class="ev-title"><span class="hl">30분 채팅 이벤트</span><span class="keycap">!손</span></div>
         <div class="ev-clock">
           <span class="tk" id="evClockLabel">남은 시간</span>
           <b id="evClock">28:27</b>
         </div>
+        <div class="ev-note" id="evNote"><span id="evNoteChip">당첨시 오픈톡으로 유튜브 닉네임인증 캡쳐후 아이디 보내주세요!</span></div>
       </div>
 
       <div class="ev-body">
@@ -954,8 +975,7 @@
     });
   }
 
-  /* 상단 바 문구도 폭에 맞춰 최대한 키운다 */
-  function fitTopbar() {
+  /* 상단 바 문구도 폭에 맞춰 최대한 키운다 */  function fitTopbar() {
     var vh = (window.innerHeight || 0) / 100;
     var text = document.getElementById("topText");
     var bar = document.getElementById("topbar");
@@ -974,7 +994,44 @@
     text.style.fontSize = lo + "px";
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); }
+  /* 이벤트 헤더 안내 문구 — 한 줄에 들어가면 그 크기로, 안 들어가면 두 줄로 균형 있게 */
+  function fitEventNote() {
+    var note = document.getElementById("evNote");
+    var chip = document.getElementById("evNoteChip");
+    var head = document.getElementById("evHead");
+    if (!note || !chip || !head) return;
+    var vh = (window.innerHeight || 0) / 100;
+    if (!vh) return;
+    var maxFs = 1.85 * vh, minFs = 1.42 * vh;
+    var room = head.clientWidth - 1;
+    if (room <= 0) return;
+
+    note.classList.remove("fitone");
+    chip.style.fontSize = maxFs + "px";
+    function chipW() { return chip.getBoundingClientRect().width; }
+    if (chipW() <= room) { note.classList.add("fitone"); return; }
+
+    var lo = minFs, hi = maxFs, mid, i;
+    note.classList.add("fitone");
+    for (i = 0; i < 12; i++) {
+      mid = (lo + hi) / 2;
+      chip.style.fontSize = mid + "px";
+      if (chipW() <= room) lo = mid; else hi = mid;
+    }
+    if (lo >= minFs) { chip.style.fontSize = lo + "px"; return; }
+
+    /* 최소 크기로도 한 줄이 안 되면 두 줄(균형 줄바꿈)로 내리고, 두 줄 높이에 맞춘다 */
+    note.classList.remove("fitone");
+    var fs = maxFs;
+    chip.style.fontSize = fs + "px";
+    for (i = 0; i < 14 && chip.getBoundingClientRect().height > fs * 1.22 * 2 + 6; i++) {
+      fs = fs * 0.94;
+      chip.style.fontSize = fs + "px";
+    }
+    chip.style.fontSize = Math.max(fs, 1.2 * vh) + "px";
+  }
+
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitEventNote(); }
 
   /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
