@@ -441,8 +441,8 @@
 .prow__movebtn {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
@@ -453,6 +453,12 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+/* 폰 화면에서는 더 큼직하게 (손가락으로 놓치지 않게) */
+@media (max-width: 430px) {
+  .prow__topbtns { gap: 4px; }
+  .prow__move { gap: 2px; }
+  .prow__movebtn { width: 40px; height: 38px; font-size: 0.7rem; }
 }
 .prow__movebtn:active:not([disabled]) { background: rgba(255, 176, 32, 0.28); border-color: rgba(255, 176, 32, 0.6); }
 .prow__movebtn[disabled] { opacity: 0.25; cursor: default; }
