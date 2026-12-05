@@ -4134,7 +4134,7 @@
     input.className = "ce-link__q";
     input.type = "text";
     input.autocomplete = "off";
-    input.placeholder = "회원 이름·전화번호 검색";
+    input.placeholder = "아이디·이름·닉네임·번호 검색";
     input.value = ceLink.q[key] || "";
 
     var list = document.createElement("div");
@@ -4246,19 +4246,32 @@
     var pick = ceLink.pick[key] || null;
     row.go.disabled = !pick;
     if (!list.length) {
-      if (String(ceLink.q[key] || "").trim()) row.list.textContent = "검색 결과가 없습니다.";
+      if (String(ceLink.q[key] || "").trim()) {
+        row.list.textContent = "검색 결과가 없습니다. 아이디·이름·닉네임·전화번호로 다시 찾아보세요.";
+      }
       return;
     }
     list.forEach(function (m) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "ce-link__item" + (pick && pick.user_id === m.user_id ? " on" : "");
-      var bnm = document.createElement("b");
+      /* 왼쪽: 이름(굵게) + 아이디·닉네임 — 이름이 같아도 아이디로 구분할 수 있게 */
+      var who = document.createElement("b");
+      who.style.cssText = "display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto;font-weight:700";
+      var bnm = document.createElement("span");
       bnm.textContent = ceMemberName(m);
+      bnm.style.cssText = "color:var(--text);font-size:0.8rem;font-weight:700;overflow:hidden;text-overflow:ellipsis";
+      var ids = document.createElement("span");
+      ids.textContent = (m.username ? "아이디 " + m.username : "아이디 없음(카카오·이메일)")
+        + (m.nickname ? " · " + m.nickname : "");
+      ids.style.cssText = "color:var(--text-faint);font-size:0.7rem;font-weight:400;overflow:hidden;text-overflow:ellipsis";
+      who.appendChild(bnm);
+      who.appendChild(ids);
       var meta = document.createElement("span");
+      meta.style.flex = "0 0 auto";
       meta.textContent = (ceFmtPhone(m.phone) || "번호없음")
-        + " · 보유 " + Number(m.balance || 0).toLocaleString("ko-KR") + "P";
-      b.appendChild(bnm);
+        + " · " + Number(m.balance || 0).toLocaleString("ko-KR") + "P";
+      b.appendChild(who);
       b.appendChild(meta);
       b.addEventListener("click", function () {
         ceLink.pick[key] = m;
