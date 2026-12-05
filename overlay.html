@@ -120,11 +120,24 @@
   /* 제목 1줄(1구 2.5만 · 100구) — 패널 폭 전체를 쓰고 JS가 폭에 맞춰 최대 크기로 키운다 */
   .p-title{display:block;width:100%;min-width:0;line-height:1;overflow:hidden;}
   .p-title .t{display:inline-block;white-space:nowrap;
-    font-size:min(2.75vh,5.85vw);font-weight:900;letter-spacing:-0.05em;line-height:1;
+    font-size:min(2.9vh,6.0vw);font-weight:900;letter-spacing:-0.05em;line-height:1;
     font-variant-numeric:tabular-nums;}
   .panel.left .p-title .t{color:var(--cyan-2);text-shadow:0 0 20px rgba(110,231,249,.32),0 2px 0 rgba(0,0,0,.4);}
   .panel.right .p-title .t{color:var(--gold-2);text-shadow:0 0 20px rgba(245,196,81,.3),0 2px 0 rgba(0,0,0,.4);}
   .p-title .t b{color:#fff;font-weight:900;}
+
+  /* 제목 아래 한 줄 — 왼쪽에 무슨 오리파인지, 오른쪽에 잔여 구수 */
+  .p-mid{display:flex;align-items:flex-end;justify-content:space-between;gap:.8vw;min-width:0;}
+  .p-oripa{
+    flex:0 1 auto;min-width:0;
+    display:inline-flex;align-items:baseline;gap:.3vw;
+    padding-bottom:.42vh;
+    font-size:min(2.7vh,5.0vw);font-weight:900;letter-spacing:-0.045em;line-height:1;
+    white-space:nowrap;
+  }
+  .p-oripa .op{font-size:.8em;font-weight:900;letter-spacing:0;padding-left:.14em;opacity:.94;}
+  .panel.left .p-oripa{color:#8decff;text-shadow:0 0 18px rgba(110,231,249,.55),0 2px 0 rgba(0,0,0,.45);}
+  .panel.right .p-oripa{color:#ffd76a;text-shadow:0 0 18px rgba(245,196,81,.5),0 2px 0 rgba(0,0,0,.45);}
 
   .p-bonus{
     display:inline-flex;align-items:center;justify-content:center;gap:.35vw;
@@ -268,53 +281,131 @@
   .ev-clock b.soon{color:#ffd76a;border-color:rgba(245,196,81,.6);box-shadow:0 0 24px rgba(255,209,102,.3);}
   .ev-clock b.done{color:#ff9db0;border-color:rgba(255,120,150,.55);}
 
-  .ev-steps{display:grid;grid-template-columns:.92fr 1.24fr 1fr;gap:.7vw;margin-top:.6vh;}
-  .step{
-    display:flex;align-items:center;gap:.5vw;min-width:0;
-    padding:.25vh .55vw;border-radius:9px;
-    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
-    font-size:min(2.0vh,3.8vw);font-weight:900;color:#fff;letter-spacing:-0.03em;
-    white-space:nowrap;overflow:hidden;text-shadow:0 2px 8px rgba(0,0,0,.5);
-  }
-  .step .num{
-    flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:2.15vh;height:2.15vh;min-width:20px;min-height:20px;border-radius:50%;
-    font-size:1.4vh;font-weight:900;color:#2a1206;
-    background:linear-gradient(180deg,#ffe6b8,#f5c451);box-shadow:0 0 11px rgba(245,196,81,.4);
-  }
-  .step b{color:#ffd76a;}
-  .step .kbd{display:inline-flex;align-items:center;padding:0 .35vw;border-radius:5px;
-    font-size:1.95vh;font-weight:900;color:#2a1206;
-    background:linear-gradient(180deg,#ffe6b8,#f5c451);}
-
-  .ev-body{position:relative;display:block;margin-top:.65vh;}
+  /* ── 이벤트 본문: 왼쪽 참여자 / 오른쪽 응모 방법 (2분할) ── */
+  .ev-body{position:relative;display:grid;grid-template-columns:1.03fr .97fr;margin-top:.5vh;align-items:stretch;}
   .ev-col{min-width:0;}
+  .ev-col.join{display:flex;flex-direction:column;justify-content:center;padding-left:.35vw;padding-right:1vw;}
 
-  .c-head{display:flex;align-items:center;gap:.5vw;}
-  .c-title{font-size:1.95vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
+  .c-head{display:flex;align-items:center;gap:.45vw;height:2.3vh;}
+  .c-title{font-size:1.9vh;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:2.0vh;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
+  .c-page{margin-left:auto;flex:none;font-size:1.45vh;font-weight:900;color:rgba(235,240,250,.62);
+    font-variant-numeric:tabular-nums;letter-spacing:0;}
 
-  .roll{display:grid;grid-template-columns:1fr 1fr;gap:.3vh .8vw;margin-top:.4vh;min-height:0;}
-  .roll.empty .roll-row{display:none;}
+  /* 왼쪽: 참여자 1줄 2명 × 최대 3줄(6명) — 줄 수는 전체 인원 기준으로 고정 */
+  .roll{display:grid;grid-template-columns:1fr 1fr;gap:.26vh 1vw;margin-top:.3vh;}
   .roll-row{
-    display:flex;align-items:center;gap:.55vw;height:2.25vh;padding:0 .7vw 0 .3vw;border-radius:8px;
+    display:flex;align-items:center;gap:.5vw;height:2.5vh;padding:0 .6vw 0 .35vw;border-radius:8px;flex:none;
     background:linear-gradient(180deg,rgba(45,36,64,.85),rgba(16,14,26,.8));
-    border:1.2px solid rgba(255,255,255,.12);
+    border:1.2px solid rgba(255,255,255,.12);min-width:0;
   }
   .roll-row.top{
     border-color:rgba(255,143,200,.7);
     background:linear-gradient(90deg,rgba(90,32,64,.9),rgba(24,16,32,.8));
     box-shadow:0 0 14px rgba(255,143,200,.2);
   }
-  .roll-row.ghost{opacity:0;}
+  .roll-row.solo{grid-column:1 / -1;height:3.1vh;}
+  .roll.rows-1{min-height:3.1vh;}
+  .roll.rows-1 .roll-row{height:3.1vh;}
+  .roll.rows-1 .roll-name{font-size:2.15vh;}
+  .roll.rows-2{min-height:calc(2 * 2.85vh + .26vh);}
+  .roll.rows-2 .roll-row{height:2.85vh;}
+  .roll.rows-2 .roll-name{font-size:2.05vh;}
+  .roll.rows-3{min-height:calc(3 * 2.5vh + .52vh);}
   .roll-no{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:1.7vh;height:1.7vh;min-width:16px;min-height:16px;border-radius:5px;
-    font-size:1.3vh;font-weight:900;color:#2a1206;font-variant-numeric:tabular-nums;
+    width:1.75vh;height:1.75vh;min-width:15px;min-height:15px;border-radius:5px;
+    font-size:1.35vh;font-weight:900;color:#2a1206;font-variant-numeric:tabular-nums;
     background:linear-gradient(180deg,#ffe6b8,var(--gold));
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
-  .roll-name{flex:1 1 auto;min-width:0;font-size:2.1vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .roll-name{flex:1 1 auto;min-width:0;font-size:1.95vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .roll-empty{font-size:1.75vh;font-weight:800;color:rgba(255,255,255,.55);padding:.5vh 0 .2vh;}
+
+  /* 오른쪽: 응모 방법 3줄 */
+  .ev-col.how{
+    padding-left:1.5vw;border-left:1px solid rgba(255,255,255,.14);
+    display:flex;flex-direction:column;justify-content:center;gap:.4vh;
+  }
+  .how-row{display:flex;align-items:center;gap:.6vw;min-width:0;height:3.0vh;}
+  .how-row .num{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;
+    width:2.4vh;height:2.4vh;min-width:17px;min-height:17px;border-radius:50%;
+    font-size:1.45vh;font-weight:900;color:#2a1206;
+    background:linear-gradient(180deg,#ffe6b8,#f5c451);
+    box-shadow:0 0 11px rgba(245,196,81,.4);
+  }
+  .how-tx{
+    font-size:min(2.35vh,3.9vw);font-weight:900;letter-spacing:-0.035em;color:#fff;
+    white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.5);
+  }
+  .how-tx b{color:#ffd76a;}
+  .kbd{
+    display:inline-flex;align-items:center;padding:0 .35vw;border-radius:5px;
+    font-size:min(2.15vh,3.6vw);font-weight:900;color:#2a1206;letter-spacing:-0.02em;
+    background:linear-gradient(180deg,#ffe6b8,#f5c451);
+  }
+
+  /* ── 추첨 룰렛 · 당첨 연출 (이벤트 박스 위에 겹쳐 높이 변화 없음) ── */
+  .ev-fx{
+    position:absolute;inset:0;z-index:6;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35vh;
+    border-radius:13px;overflow:hidden;
+    background:
+      radial-gradient(95% 150% at 50% -10%, rgba(255,143,200,.4), transparent 62%),
+      radial-gradient(85% 130% at 50% 110%, rgba(245,196,81,.32), transparent 62%),
+      linear-gradient(180deg,#1a0d26,#08070f);
+    opacity:0;pointer-events:none;
+    transition:opacity .2s ease;
+  }
+  .ev-fx.on{opacity:1;}
+  .ev-fx.won{border:1.6px solid rgba(245,196,81,.8);box-shadow:inset 0 0 70px rgba(245,196,81,.2);}
+  .ev-fx .fx-k{
+    font-size:2.05vh;font-weight:900;letter-spacing:.1em;color:#ffd0e8;
+    text-shadow:0 2px 10px rgba(0,0,0,.6);
+  }
+  .ev-fx.won .fx-k{color:#ffe6a8;}
+  .ev-fx .fx-name{
+    max-width:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:4.7vh;font-weight:900;letter-spacing:-0.045em;line-height:1.06;color:#fff;
+    text-shadow:0 0 26px rgba(255,143,200,.55),0 3px 0 rgba(0,0,0,.4);
+  }
+  .ev-fx.won .fx-name{
+    font-size:5.2vh;color:#fff6d2;
+    text-shadow:0 0 34px rgba(245,196,81,.8),0 3px 0 rgba(0,0,0,.45);
+    animation:fxWin .62s cubic-bezier(.18,.9,.24,1) both;
+  }
+  @keyframes fxWin{
+    0%{transform:scale(.72);opacity:.2;}
+    55%{transform:scale(1.1);}
+    100%{transform:scale(1);opacity:1;}
+  }
+  .ev-fx .fx-sub{
+    display:inline-flex;align-items:center;gap:.5vw;
+    font-size:2.05vh;font-weight:900;letter-spacing:-0.02em;color:#ffe1a1;
+  }
+  .ev-fx .fx-sub b{color:#fff;}
+  .ev-fx.won .fx-sub{
+    padding:.28vh .9vw;border-radius:999px;
+    background:rgba(245,196,81,.16);border:1.3px solid rgba(245,196,81,.72);
+    box-shadow:0 0 18px rgba(245,196,81,.28);
+  }
+  .ev-fx .fx-spark{position:absolute;inset:0;pointer-events:none;opacity:0;}
+  .ev-fx.won .fx-spark{opacity:1;animation:fxSpark 2.4s ease-in-out infinite;}
+  @keyframes fxSpark{
+    0%,100%{opacity:.35;} 50%{opacity:.95;}
+  }
+  .fx-spark i{
+    position:absolute;width:.9vh;height:.9vh;border-radius:50%;
+    background:radial-gradient(closest-side,#fff,rgba(255,215,120,.9),transparent 70%);
+    box-shadow:0 0 12px rgba(255,214,140,.9);
+  }
+  .fx-spark i:nth-child(1){left:8%;top:18%;}
+  .fx-spark i:nth-child(2){left:18%;top:74%;}
+  .fx-spark i:nth-child(3){left:84%;top:22%;}
+  .fx-spark i:nth-child(4){left:92%;top:66%;}
+  .fx-spark i:nth-child(5){left:48%;top:8%;}
+  .fx-spark i:nth-child(6){left:60%;top:88%;}
 
   @media (prefers-reduced-motion:reduce){
     *{animation:none !important;transition:none !important;}
@@ -330,8 +421,11 @@
     <div class="split-top">
       <section class="panel left" id="panelL" aria-live="polite">
         <div class="p-title" id="titleBoxL"><span class="t" id="titleL">1구 2.5만 · 100구</span></div>
-        <div class="remain">
-          <span class="v" id="remainWrapL"><b id="remainL">95</b><span class="u">구</span></span>
+        <div class="p-mid">
+          <span class="p-oripa" id="oripaL">이브이<span class="op">오리파</span></span>
+          <div class="remain">
+            <span class="v" id="remainWrapL"><b id="remainL">95</b><span class="u">구</span></span>
+          </div>
         </div>
         <span class="p-bonus" id="bonusL" hidden></span>
         <div class="current idle" id="currentL">
@@ -345,8 +439,11 @@
 
       <section class="panel right" id="panelR" aria-live="polite">
         <div class="p-title" id="titleBoxR"><span class="t" id="titleR">1구 4만 · 100구</span></div>
-        <div class="remain">
-          <span class="v" id="remainWrapR"><b id="remainR">96</b><span class="u">구</span></span>
+        <div class="p-mid">
+          <span class="p-oripa" id="oripaR">올포원<span class="op">오리파</span></span>
+          <div class="remain">
+            <span class="v" id="remainWrapR"><b id="remainR">96</b><span class="u">구</span></span>
+          </div>
         </div>
         <span class="p-bonus" id="bonusR" hidden></span>
         <div class="current idle" id="currentR">
@@ -388,17 +485,27 @@
         </div>
       </div>
 
-      <div class="ev-steps">
-        <div class="step"><span class="num">1</span>채팅에 <span class="kbd">!손</span></div>
-        <div class="step"><span class="num">2</span><b>30분</b>마다 1명 추첨</div>
-        <div class="step"><span class="num">3</span>당첨 <b>10,000P</b></div>
+      <div class="ev-body">
+        <div class="ev-col join">
+          <div class="c-head">
+            <span class="c-title">🖐 지금 참여 중</span><b id="evCount">0</b><span class="c-title">명</span>
+            <span class="c-page" id="evPage" hidden></span>
+          </div>
+          <div class="roll" id="evRoll"></div>
+          <div class="roll-empty" id="evEmpty" hidden>아직 응모 없음 — 채팅에 !손</div>
+        </div>
+        <div class="ev-col how">
+          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅에 <span class="kbd">!손</span></span></div>
+          <div class="how-row"><span class="num">2</span><span class="how-tx"><b>30분</b> 마다 1명 추첨</span></div>
+          <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b id="evPrize">5,000P</b></span></div>
+        </div>
       </div>
 
-      <div class="ev-body">
-        <div class="ev-col">
-          <div class="c-head"><span class="c-title">🖐 지금 참여 중</span><b id="evCount">0</b><span class="c-title">명</span></div>
-          <div class="roll" id="evRoll"></div>
-        </div>
+      <div class="ev-fx" id="evFx" aria-live="assertive">
+        <div class="fx-spark"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="fx-k" id="fxKicker">🎲 추첨 중</div>
+        <div class="fx-name" id="fxName">—</div>
+        <div class="fx-sub" id="fxSub">룰렛이 돌아갑니다…</div>
       </div>
     </section>
   </div>
@@ -420,6 +527,10 @@
   var EVENT_ROLL_MS = 4000; /* 참여자 롤링 간격 */
   var ROLL_ROWS = 3;        /* 참여자 3행 */
   var ROLL_COLS = 2;        /* 참여자 2열 — 한 페이지 6명 */
+  var ROULETTE_MS = 4200;   /* 추첨 룰렛이 도는 시간 */
+  var WINNER_HOLD_MS = 17000; /* 당첨 화면 유지 시간 */
+  var DRAWN_WINDOW_MS = 45000; /* 추첨 후 이 시간 안에 뜨 회차만 연출 */
+  var DEFAULT_PRIZE = 5000; /* 채팅 이벤트 당첨 적립금 기본값 */
 
   var QUEUE_ROWS = 4;       /* 열마다 대기열 최대 4줄 */
 
@@ -448,6 +559,7 @@
       bonus: document.getElementById("bonusL"),
       remain: document.getElementById("remainL"),
       remainWrap: document.getElementById("remainWrapL"),
+      oripa: document.getElementById("oripaL"),
       current: document.getElementById("currentL"),
       currentWho: document.getElementById("currentWhoL"),
       currentQty: document.getElementById("currentQtyL"),
@@ -463,6 +575,7 @@
       bonus: document.getElementById("bonusR"),
       remain: document.getElementById("remainR"),
       remainWrap: document.getElementById("remainWrapR"),
+      oripa: document.getElementById("oripaR"),
       current: document.getElementById("currentR"),
       currentWho: document.getElementById("currentWhoR"),
       currentQty: document.getElementById("currentQtyR"),
@@ -473,8 +586,15 @@
     },
     evCount: document.getElementById("evCount"),
     evRoll: document.getElementById("evRoll"),
+    evEmpty: document.getElementById("evEmpty"),
+    evPage: document.getElementById("evPage"),
+    evPrize: document.getElementById("evPrize"),
     evClock: document.getElementById("evClock"),
-    evClockLabel: document.getElementById("evClockLabel")
+    evClockLabel: document.getElementById("evClockLabel"),
+    fx: document.getElementById("evFx"),
+    fxKicker: document.getElementById("fxKicker"),
+    fxName: document.getElementById("fxName"),
+    fxSub: document.getElementById("fxSub")
   };
 
   var state = {
@@ -490,11 +610,15 @@
     page: 0,
     pages: 1,
     count: 0,
+    prize: DEFAULT_PRIZE,
     lastWinAt: null,
+    lastDrawnKey: null,
     offset: 0,
     endsAt: 0,
     secondsLeft: 0
   };
+
+  var fx = { playing: false, hold: null };
 
   /* ── 공통 유틸 ─────────────────────────────── */
   function api(path, body) {
@@ -556,16 +680,48 @@
     return lo;
   }
 
-  /* 좌·우 제목은 같은 크기로 맞춘다 (한쪽만 작아 보이지 않게) */
+  /* 좌·우 제목은 같은 크기로 맞춘다 (한쪽만 작아 보이지 않게)
+     — v9: 제목 아래에 오리파 이름·잔여 구수가 들어가므로 최대 크기를 2.9vh로 살짝 줄였다 */
   function fitTitles() {
     var vh = (window.innerHeight || 0) / 100;
     if (!vh) return;
-    var max = 4.0 * vh, min = 1.3 * vh;
+    var max = 2.9 * vh, min = 1.2 * vh;
     var a = maxFitSize(el.left.title, el.left.titleBox, max, min);
     var b = maxFitSize(el.right.title, el.right.titleBox, max, min);
     var s = Math.min(a, b);
     el.left.title.style.fontSize = s + "px";
     el.right.title.style.fontSize = s + "px";
+  }
+
+  /* 오리파 이름이 잔여 구수와 겹치지 않게 — 필요하면 글자를 줄인다 */
+  function fitOripa() {
+    ["left", "right"].forEach(function (side) {
+      var e = el[side];
+      var node = e.oripa, panel = e.panel;
+      if (!node || !panel) return;
+      node.style.fontSize = "";
+      var base = parseFloat(getComputedStyle(node).fontSize) || 0;
+      if (!base) return;
+      var cs = getComputedStyle(panel);
+      var gap = parseFloat(getComputedStyle(node.parentNode).columnGap) || 0;
+      var room = panel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var used = (e.remainWrap ? e.remainWrap.getBoundingClientRect().width : 0) + gap + 2;
+      var avail = room - used;
+      if (avail <= 0) return;
+      function textW() {
+        var r = document.createRange();
+        r.selectNodeContents(node);
+        return r.getBoundingClientRect().width;
+      }
+      if (textW() <= avail) return;
+      var lo = base * 0.6, hi = base, mid, i;
+      for (i = 0; i < 10; i++) {
+        mid = (lo + hi) / 2;
+        node.style.fontSize = mid + "px";
+        if (textW() <= avail) lo = mid; else hi = mid;
+      }
+      node.style.fontSize = lo + "px";
+    });
   }
 
   /* 상단 바 문구도 폭에 맞춰 최대한 키운다 */
@@ -588,7 +744,7 @@
     text.style.fontSize = lo + "px";
   }
 
-  function fitAll() { fitTitles(); fitTopbar(); }
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); }
 
   /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
@@ -852,35 +1008,80 @@
       ev.secondsLeft = 0;
     }
 
-    el.evRoll.classList.toggle("empty", entries.length === 0);
     var perPage = ROLL_ROWS * ROLL_COLS;
     var pages = Math.max(1, Math.ceil(entries.length / perPage));
     if (ev.page >= pages) ev.page = 0;
     ev.pages = pages;
     paintRoll();
     setText(el.evCount, ev.count);
+    paintPrize(round);
     paintClock();
+    watchDrawn(data);
+  }
+
+  /* 응모 방법 3번째 줄 — 당첨 적립금(회차 값 우선, 없으면 기본 5,000P) */
+  function paintPrize(round) {
+    var pts = Number(round && round.reward_points);
+    if (!(pts > 0)) pts = DEFAULT_PRIZE;
+    ev.prize = pts;
+    if (el.evPrize) setText(el.evPrize, pts.toLocaleString("ko-KR") + "P");
   }
 
   function paintRoll() {
     el.evRoll.textContent = "";
     var perPage = ROLL_ROWS * ROLL_COLS;
+    var total = ev.entries.length;
+    /* 칩 줄 수는 전체 인원 기준으로 고정 — 롤링 중에 박스가 들썩이지 않게 */
+    var totalRows = Math.min(ROLL_ROWS, Math.max(1, Math.ceil(total / ROLL_COLS)));
+    el.evRoll.className = "roll" + (total ? " rows-" + totalRows : "");
+    if (el.evEmpty) el.evEmpty.hidden = total > 0;
+    if (el.evPage) {
+      el.evPage.hidden = ev.pages <= 1;
+      if (ev.pages > 1) el.evPage.textContent = (ev.page + 1) + "/" + ev.pages;
+    }
+
     var start = ev.page * perPage;
     var slice = ev.entries.slice(start, start + perPage);
     var i;
-    for (i = 0; i < perPage; i++) {
+    for (i = 0; i < slice.length; i++) {
       var it = slice[i];
       var row = document.createElement("div");
-      row.className = "roll-row" + (i === 0 ? " top" : "") + (it ? "" : " ghost");
+      row.className = "roll-row" + (start + i === 0 ? " top" : "") + (total === 1 ? " solo" : "");
       var no = document.createElement("span");
       no.className = "roll-no";
-      no.textContent = it ? String(it.no != null ? it.no : start + i + 1) : String(start + i + 1);
+      no.textContent = String(it.no != null ? it.no : start + i + 1);
       var nm = document.createElement("span");
       nm.className = "roll-name";
-      nm.textContent = it ? String(it.name || "시청자") : "";
+      nm.textContent = String(it.name || "시청자");
       row.appendChild(no);
       row.appendChild(nm);
       el.evRoll.appendChild(row);
+    }
+    fitNames();
+  }
+
+  /* 긴 닉네임은 칩 폭에 맞춰 자동 축소(최대 0.7배), 그래도 넘치면 말줄임 */
+  function fitNames() {
+    var nodes = el.evRoll.querySelectorAll(".roll-name");
+    for (var k = 0; k < nodes.length; k++) {
+      var n = nodes[k];
+      n.style.fontSize = "";
+      var base = parseFloat(getComputedStyle(n).fontSize);
+      var avail = n.clientWidth;
+      if (!base || !avail) continue;
+      function textW() {
+        var r = document.createRange();
+        r.selectNodeContents(n);
+        return r.getBoundingClientRect().width;
+      }
+      if (textW() <= avail - 0.5) continue;
+      var lo = base * 0.7, hi = base, mid, i;
+      for (i = 0; i < 10; i++) {
+        mid = (lo + hi) / 2;
+        n.style.fontSize = mid + "px";
+        if (textW() <= avail - 0.5) lo = mid; else hi = mid;
+      }
+      n.style.fontSize = lo + "px";
     }
   }
 
@@ -903,6 +1104,118 @@
     if (ev.pages <= 1) return;
     ev.page = (ev.page + 1) % ev.pages;
     paintRoll();
+  }
+
+  /* ── 추첨 룰렛 · 당첨 발표 ───────────────────────
+     관리자가 추첨을 돌리면(get_chat_event_state().last_drawn) 오버레이가
+     참여자 이름을 룰렛처럼 돌린 뒤 당첨자에서 멈춘다. */
+  function watchDrawn(data) {
+    var d = data && data.last_drawn;
+    if (!d || !d.round_id || !d.winner_name) return;
+    var key = String(d.round_id) + "|" + String(d.drawn_at || "");
+    if (ev.lastDrawnKey === key) return;
+    var at = Date.parse(d.drawn_at);
+    if (!isFinite(at)) return;
+    ev.lastDrawnKey = key;
+    var age = (Date.now() + (ev.offset || 0)) - at;
+    if (age < -8000 || age > DRAWN_WINDOW_MS) return; /* 이미 지난 회차는 연출 없이 넘긴다 */
+    playRoulette(d);
+  }
+
+  function drawnPool(d) {
+    var pool = [];
+    var arr = Array.isArray(d.entries) ? d.entries : [];
+    var i, n;
+    for (i = 0; i < arr.length; i++) {
+      n = typeof arr[i] === "string" ? arr[i] : (arr[i] && arr[i].name);
+      n = String(n == null ? "" : n).trim();
+      if (n && pool.indexOf(n) < 0) pool.push(n);
+    }
+    var w = String(d.winner_name || "").trim();
+    if (w && pool.indexOf(w) < 0) pool.push(w);
+    if (!pool.length) pool.push(w || "시청자");
+    return pool;
+  }
+
+  function playRoulette(d) {
+    if (!el.fx || fx.playing) return;
+    var winner = String(d.winner_name || "시청자").trim() || "시청자";
+    var pool = drawnPool(d);
+    var prize = Number(d.prize_points);
+    if (!(prize > 0)) prize = ev.prize || DEFAULT_PRIZE;
+    var prizeText = prize.toLocaleString("ko-KR") + "P";
+
+    fx.playing = true;
+    clearTimeout(fx.hold);
+    el.fx.classList.add("on");
+    el.fx.classList.remove("won");
+    setText(el.fxKicker, "🎲 추첨 중");
+    setText(el.fxSub, "응모 " + pool.length + "명 중 추첨…");
+
+    var idx = Math.floor(Math.random() * pool.length);
+    setText(el.fxName, pool[idx]);
+    fitFxName(1);
+
+    var clock = function () {
+      return (window.performance && performance.now) ? performance.now() : Date.now();
+    };
+    var start = clock(), last = start;
+
+    function frame() {
+      if (!fx.playing) return;
+      var t = clock();
+      var p = Math.min(1, (t - start) / ROULETTE_MS);
+      var gap = 52 + Math.pow(p, 3.1) * 340;   /* 점점 느려지며 멈춘다 */
+      if (t - last >= gap) {
+        last = t;
+        idx = (idx + 1) % pool.length;
+        setText(el.fxName, pool[idx]);
+      }
+      if (p < 1) requestAnimationFrame(frame);
+      else land();
+    }
+
+    function land() {
+      el.fx.classList.add("won");
+      setText(el.fxKicker, "🎉 당첨!");
+      setText(el.fxName, winner);
+      el.fxSub.textContent = prizeText + " 지급 · 축하합니다 🎉";
+      fitFxName(0.62);
+      fx.hold = setTimeout(function () { hideRoulette(); }, WINNER_HOLD_MS);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function hideRoulette() {
+    fx.playing = false;
+    clearTimeout(fx.hold);
+    fx.hold = null;
+    if (el.fx) el.fx.classList.remove("on", "won");
+  }
+
+  /* 룰렛·당첨 이름이 상자 폭을 넘지 않게 (최대 min배까지 축소) */
+  function fitFxName(minScale) {
+    var n = el.fxName;
+    if (!n) return;
+    n.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(n).fontSize);
+    if (!base) return;
+    var avail = n.clientWidth;
+    if (!avail) return;
+    function textW() {
+      var r = document.createRange();
+      r.selectNodeContents(n);
+      return r.getBoundingClientRect().width;
+    }
+    if (textW() <= avail - 0.5) return;
+    var lo = base * (minScale || 0.62), hi = base, mid, i;
+    for (i = 0; i < 10; i++) {
+      mid = (lo + hi) / 2;
+      n.style.fontSize = mid + "px";
+      if (textW() <= avail - 0.5) lo = mid; else hi = mid;
+    }
+    n.style.fontSize = lo + "px";
   }
 
   /* ── 폴링 ─────────────────────────────────── */
@@ -954,25 +1267,42 @@
     });
 
     var names = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽", "뮤츠"];
+    var only = parseInt(params.get("entries"), 10);
+    if (isFinite(only)) names = names.slice(0, Math.max(0, only));
     renderEvent({
       now: new Date(now).toISOString(),
       round: {
-        id: "demo", round_no: 1, status: "active", reward_points: 10000,
+        id: "demo", round_no: 1, status: "active", reward_points: DEFAULT_PRIZE,
         duration_minutes: 30, ends_at: new Date(now + 18 * 60000 + 42000).toISOString(),
         seconds_left: 1122
       },
       entries: names.map(function (n, i) { return { no: i + 1, name: n }; }),
       entry_count: names.length,
       winners: [
-        { name: "감자수프", points: 10000, time: "20:00", won_at: ago(8) },
-        { name: "흑우탈출", points: 10000, time: "19:30", won_at: ago(38) },
-        { name: "카드한장", points: 10000, time: "19:00", won_at: ago(68) }
+        { name: "감자수프", points: DEFAULT_PRIZE, time: "20:00", won_at: ago(8) },
+        { name: "흑우탈출", points: DEFAULT_PRIZE, time: "19:30", won_at: ago(38) }
       ],
       last_win_at: ago(8)
     });
 
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
+
+    /* ?preview=1&demo=1&roulette=1 — 추첨 룰렛 연출 데모 */
+    if (params.get("roulette") === "1") {
+      var demoPool = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽", "뮤츠",
+                      "피카츄", "꼬부기", "잠만보", "이상해씨", "파이리"];
+      setTimeout(function () {
+        playRoulette({
+          round_id: "demo-drawn",
+          round_no: 1,
+          winner_name: "감자수프",
+          prize_points: DEFAULT_PRIZE,
+          drawn_at: new Date().toISOString(),
+          entries: demoPool
+        });
+      }, 600);
+    }
   }
 
   /* ── 글자 크기 맞춤 (폭에 꽉 차게) ─────────────── */
