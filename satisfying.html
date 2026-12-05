@@ -124,10 +124,10 @@
       this.reset();
     },
     reset: function(){
-      this.base = Math.min(W, H) * 0.335;
+      this.base = Math.min(W, H) * 0.52;
       this.cx = W / 2;
       this.cy = H / 2;
-      this.sp = this.base * 1.02;
+      this.sp = this.base * 0.74;
       this.frags.length = 0;
       this.sparks.length = 0;
       this.waves.length = 0;
@@ -142,7 +142,7 @@
     newRing: function(){
       var base = this.base;
       var b = this.ball;
-      b.r = base * 0.108;
+      b.r = base * 0.082;
       var a = rnd(0, TAU);
       b.x = this.cx + Math.cos(a) * base * 0.10;
       b.y = this.cy + Math.sin(a) * base * 0.10;
@@ -151,8 +151,8 @@
       b.a = 1;
       this.trail.clear();
       this.ring = {
-        r: base * 0.18, targetR: base * 0.63,
-        thick: Math.max(5, base * 0.055),
+        r: base * 0.24, targetR: base * 0.70,
+        thick: Math.max(5, base * 0.048),
         gapA: rnd(0, TAU), gap: 0.52,
         alpha: 0, hue: this.hue,
         rot: rnd(0, TAU)
@@ -299,12 +299,12 @@
         t.step();
         t.x.save();
         t.x.globalCompositeOperation = "lighter";
-        var tg = t.x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.2);
-        tg.addColorStop(0, hsla(this.hue, 100, 78, 0.85 * b.a));
-        tg.addColorStop(0.45, hsla(this.hue, 100, 62, 0.35 * b.a));
+        var tg = t.x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.9);
+        tg.addColorStop(0, hsla(this.hue, 100, 78, 0.8 * b.a));
+        tg.addColorStop(0.45, hsla(this.hue, 100, 62, 0.30 * b.a));
         tg.addColorStop(1, hsla(this.hue, 100, 60, 0));
         t.x.fillStyle = tg;
-        t.x.beginPath(); t.x.arc(b.x, b.y, b.r * 2.2, 0, TAU); t.x.fill();
+        t.x.beginPath(); t.x.arc(b.x, b.y, b.r * 1.9, 0, TAU); t.x.fill();
         t.x.restore();
         t.paint();
       }
@@ -381,8 +381,8 @@
 
       // 여러 겹 장식 링
       var deco = [
-        { k: 1.30, w: 0.09, spd: 0.5, al: 0.30 },
-        { k: 0.66, w: 0.08, spd: -0.9, al: 0.24 }
+        { k: 1.16, w: 0.09, spd: 0.5, al: 0.30 },
+        { k: 0.64, w: 0.08, spd: -0.9, al: 0.24 }
       ];
       for (var d = 0; d < deco.length; d++){
         var D = deco[d];
@@ -754,10 +754,9 @@
         var outK = clamp((1.9 - tt) / 0.5, 0, 1);
         var alpha = Math.min(inK, outK);
         var scale = easeOutBack(clamp(tt / 0.42, 0, 1));
-        var fs = clamp(B.w * 0.082, 11, 40);
+        var fs = clamp(B.w * 0.066, 10, 34);
         var tx = B.x + B.w / 2;
-        var ty = pf.y < B.y + B.h / 2 ? pf.y + B.h * 0.17 : pf.y - B.h * 0.13;
-        ty = clamp(ty, B.y + fs * 1.2, B.y + B.h - fs * 0.5);
+        var ty = B.y + B.h * 0.5;
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.translate(tx, ty);
@@ -780,8 +779,8 @@
       ctx.save();
       ctx.translate(x, y);
       // 글로우
-      var g = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.5);
-      g.addColorStop(0, "rgba(255,80,100,0.30)");
+      var g = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 2.3);
+      g.addColorStop(0, "rgba(255,80,100,0.22)");
       g.addColorStop(1, "rgba(255,60,90,0)");
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, r * 2.5, 0, TAU); ctx.fill();
@@ -801,8 +800,8 @@
       ctx.fillRect(-r, -r * 0.115, r * 2, r * 0.23);
 
       // 하이라이트
-      var hl = ctx.createRadialGradient(-r * 0.38, -r * 0.55, 0, -r * 0.38, -r * 0.55, r * 0.7);
-      hl.addColorStop(0, "rgba(255,255,255,0.75)");
+      var hl = ctx.createRadialGradient(-r * 0.38, -r * 0.55, 0, -r * 0.38, -r * 0.55, r * 0.62);
+      hl.addColorStop(0, "rgba(255,255,255,0.55)");
       hl.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = hl;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
@@ -841,10 +840,10 @@
       this.startCycle();
     },
     layout: function(){
-      this.cell = Math.min(W * 0.66 / this.cols, H * 0.135);
+      this.cell = Math.min(W * 0.74 / this.cols, H * 0.155);
       this.trayW = this.cell * this.cols;
       this.trayX = (W - this.trayW) / 2;
-      this.trayY = H * 0.66;
+      this.trayY = H * 0.645;
     },
     resize: function(){
       this.layout();
@@ -999,6 +998,14 @@
     draw: function(){
       var i;
       var cell = this.cell;
+
+      // 슬롯 받침판(어두운 반투명) — 빈칸이 또렷하게 보임
+      ctx.save();
+      roundRect(ctx, this.trayX - cell * 0.14, this.trayY - cell * 0.14, this.trayW + cell * 0.28, cell * 1.28, cell * 0.22);
+      ctx.fillStyle = "rgba(10,13,22,0.42)";
+      ctx.fill();
+      ctx.restore();
+
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
@@ -1130,7 +1137,7 @@
           var w2 = cell - pad2 * 2;
           // 안쪽 채움
           roundRect(ctx, x + pad2, y + pad2, w2, w2, rr);
-          ctx.fillStyle = hsla(b.hue, 90, 55, 0.26 * a + bright * 0.35);
+          ctx.fillStyle = hsla(b.hue, 90, 55, 0.34 * a + bright * 0.35);
           ctx.fill();
           // 네온 테두리
           ctx.strokeStyle = hsla(b.hue, 100, 72, (0.85 + bright * 0.15) * a);
