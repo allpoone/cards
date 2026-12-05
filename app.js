@@ -200,14 +200,64 @@
       if (regs[view] && regs[view].hide) regs[view].hide();
     }
 
+    /* 전체 화면 페이지(상품 상세 · 마이페이지)는 폰에서 일반 문서 흐름으로 열립니다.
+       — 그때는 body 스크롤을 잠그지 않아 삼성 인터넷 주소창·하단 탭 바가 그대로 남고,
+       — 목록 스크롤 위치를 기억했다가 페이지를 닫으면 그 자리로 되돌립니다. */
+    var pageFlowMq = window.matchMedia ? window.matchMedia("(max-width: 720px)") : null;
+    var pageScrollY = 0;
+    var pageOpenBefore = false;
+
+    function pageFlow() { return pageFlowMq ? pageFlowMq.matches : true; }
+
+    /* scroll-behavior: smooth 를 잠시 꺼서 즉시 이동 (페이지를 열고 닫을 때 튀지 않게) */
+    function jumpScroll(y) {
+      var de = document.documentElement;
+      var prev = de.style.scrollBehavior;
+      de.style.scrollBehavior = "auto";
+      try { window.scrollTo(0, y); } catch (e) { /* 무시 */ }
+      de.style.scrollBehavior = prev;
+    }
+
+    function currentScrollY() {
+      return window.pageYOffset ||
+        (document.scrollingElement || document.documentElement).scrollTop || 0;
+    }
+
     function refreshLock() {
-      var any = false, v;
+      var any = false, page = false, popup = false, v;
       for (v in regs) {
-        if (Object.prototype.hasOwnProperty.call(regs, v) && isOpen(v)) any = true;
+        if (!Object.prototype.hasOwnProperty.call(regs, v) || !isOpen(v)) continue;
+        any = true;
+        if (v === "product" || v === "mypage") page = true;
+        else popup = true;
       }
-      if (document.body && document.body.classList) {
-        document.body.classList.toggle("modal-open", any);
+      var b = document.body;
+      var openingPage = page && !pageOpenBefore;
+      /* 배경 목록을 숨기기 전에 스크롤 위치를 먼저 기억해야 합니다 (숨긴 뒤에는 브라우저가 위치를 보정해 버립니다). */
+      if (openingPage && pageFlow()) pageScrollY = currentScrollY();
+      if (b && b.classList) {
+        b.classList.toggle("modal-open", any);
+        b.classList.toggle("page-open", page);
+        /* 페이지 위에 주문서·로그인 같은 작은 창이 떠 있을 때만 스크롤을 잠급니다. */
+        b.classList.toggle("page-popup", page && popup);
       }
+      if (pageFlow()) {
+        var de = document.documentElement;
+        if (openingPage) {
+          /* 배경 목록이 숨고 드러날 때 브라우저가 스크롤을 멋대로 맞추지 않게 합니다. */
+          de.style.overflowAnchor = "none";
+          jumpScroll(0);
+        } else if (!page && pageOpenBefore) {
+          var backY = pageScrollY;
+          window.requestAnimationFrame(function () {
+            jumpScroll(backY);
+            window.setTimeout(function () {
+              window.requestAnimationFrame(function () { de.style.overflowAnchor = ""; });
+            }, 260);
+          });
+        }
+      }
+      pageOpenBefore = page;
     }
 
     /* 화면 열기
