@@ -1,0 +1,320 @@
+-- 오리파 꽝 보상 '필수 선택' 제거 (2026-12-05 긴급 패치)
+--
+-- 증상: 손님 주문서에 꽝 보상 선택칸이 없어진 뒤로(2026-12-04 shop.js) 오리파 주문이
+--       "오리파 꽝 상품 보상을 선택해 주세요. (AR 카드 1장 / 꽝 적립금)" 로 막힘.
+-- 원인: public.place_order 가 꽝 적립금이 켜진 오리파에 보상값을 강제했고,
+--       주문 줄 스냅샷이 상품의 oripa_miss_reward_enabled(OFF) 를 무시했음.
+-- 수정: ① 보상값이 없거나 알 수 없는 값이면 null 로 두고 주문 진행(예외 제거)
+--       ② 스냅샷이 oripa_miss_reward_enabled 를 존중(OFF 상품은 금액 0)
+--       ③ 배송비 규칙은 그대로 — 보상 없음/points_1000 은 일반 상품 기준, ar_card 만 오리파 합산.
+--
+-- 적용: Supabase SQL Editor 또는 Management API(/database/query)로 그대로 실행.
+
+CREATE OR REPLACE FUNCTION public.place_order(p_customer jsonb, p_items jsonb, p_use_points integer DEFAULT 0, p_payment_method text DEFAULT 'bank'::text, p_coupon_id text DEFAULT NULL::text, p_oripa_reward text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_uid        uuid := auth.uid();
+  v_require    boolean := false;
+  v_rate       numeric(5,2) := 2;
+  v_ship_fee   int := 4000;
+  v_threshold  int := 100000;
+  v_ship       int := 0;
+  v_ship_base  int := 0;
+  v_ship_able  boolean := false;
+  v_row        jsonb;
+  v_core       jsonb;
+  v_order_id   uuid;
+  v_order_no   text;
+  v_created    timestamptz;
+  v_subtotal   int := 0;
+  v_earn_raw   numeric := 0;
+  v_has_reg    boolean := false;
+  v_reg_total  int := 0;
+  v_oripa_qty  int := 0;
+  v_oripa_amt  int := 0;
+  v_miss_qty   int := 0;
+  v_reward     text := nullif(lower(btrim(coalesce(p_oripa_reward, ''))), '');
+  v_use        int := greatest(0, coalesce(p_use_points, 0));
+  v_balance    int := 0;
+  v_earn       int := 0;
+  v_step1      numeric;
+  v_step2      numeric;
+  v_total      int := 0;
+  v_method     text := case when lower(btrim(coalesce(p_payment_method, 'bank'))) = 'card' then 'card' else 'bank' end;
+  v_card_rate  numeric := 1;
+  v_grade_rates jsonb := '{}'::jsonb;
+  v_member_rate numeric;
+  v_member_grade text;
+  v_coupon_key text := nullif(btrim(coalesce(p_coupon_id, '')), '');
+  v_coupon     public.user_coupons;
+  v_coupon_disc int := 0;
+  v_name       text := nullif(btrim(coalesce(jsonb_extract_path_text(p_customer, 'name'), '')), '');
+  v_phone      text := regexp_replace(coalesce(jsonb_extract_path_text(p_customer, 'phone'), ''), '[^0-9]', '', 'g');
+begin
+  perform public.expire_unpaid_orders();
+
+  select require_login_to_order, coalesce(point_rate, 2),
+         coalesce(shipping_fee, 4000), coalesce(free_shipping_threshold, 100000),
+         coalesce(card_point_rate, 1), coalesce(card_grade_rates, '{}'::jsonb)
+    into v_require, v_rate, v_ship_fee, v_threshold, v_card_rate, v_grade_rates
+  from public.shop_public_settings
+  where id = 1;
+
+  if coalesce(v_require, false) and v_uid is null then
+    raise exception '이 쇼핑몰은 회원만 주문할 수 있습니다. 로그인 또는 회원가입 후 주문해 주세요.'
+      using errcode = '42501';
+  end if;
+
+  if v_name is null then
+    raise exception '주문자명을 입력해 주세요.' using errcode = '22023';
+  end if;
+  if length(v_phone) not between 9 and 11 then
+    raise exception '연락처를 정확히 입력해 주세요.' using errcode = '22023';
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception '주문할 상품이 없습니다.' using errcode = '22023';
+  end if;
+  if v_use between 1 and 100000000 and v_uid is null then
+    raise exception '적립금은 로그인한 회원만 사용할 수 있습니다.' using errcode = '42501';
+  end if;
+
+  -- 쿠폰: 같은 회원이 동시에 두 건으로 쓰지 못하게 회원 단위 잠금
+  if v_coupon_key is not null then
+    if v_uid is null then
+      raise exception '쿠폰은 로그인한 회원만 사용할 수 있습니다.' using errcode = '42501';
+    end if;
+    perform pg_advisory_xact_lock(hashtext('apo-coupon:' || v_uid::text));
+  end if;
+
+  -- 카드결제: 회원 개별 적립률 → 회원등급 기본 적립률 → 카드 기본 적립률 순서
+  if v_method = 'card' then
+    if v_uid is not null then
+      select p.card_point_rate, p.member_grade
+        into v_member_rate, v_member_grade
+      from public.profiles p
+      where p.id = v_uid;
+      v_rate := coalesce(
+        v_member_rate,
+        (v_grade_rates ->> coalesce(v_member_grade, 'bronze'))::numeric,
+        (v_grade_rates ->> 'bronze')::numeric,
+        v_card_rate,
+        1
+      );
+    else
+      v_rate := coalesce((v_grade_rates ->> 'bronze')::numeric, v_card_rate, 1);
+    end if;
+  end if;
+
+  v_row := private.create_order_row(p_customer);
+  v_order_id := (jsonb_extract_path_text(v_row, 'id'))::uuid;
+  v_order_no := jsonb_extract_path_text(v_row, 'order_no');
+  v_created := (jsonb_extract_path_text(v_row, 'created_at'))::timestamptz;
+
+  v_core := private.order_core(v_order_id, p_items, v_created, v_rate, (v_method = 'card'));
+  v_subtotal := coalesce((jsonb_extract_path_text(v_core, 'subtotal'))::int, 0);
+  v_earn_raw := coalesce((jsonb_extract_path_text(v_core, 'earn_raw'))::numeric, 0);
+  v_has_reg := coalesce((jsonb_extract_path_text(v_core, 'has_regular'))::boolean, false);
+  v_reg_total := coalesce((jsonb_extract_path_text(v_core, 'regular_amount'))::int, 0);
+
+  -- 주문 시점의 상품별 꽝 적립금 설정을 주문 줄에 snapshot 합니다.
+  -- (나중에 상품 설정을 바꿔도 이미 들어온 주문은 그대로)
+  update public.order_items i
+     set oripa_miss_reward_enabled = p.oripa_miss_reward_enabled,
+         oripa_miss_reward_amount  = case
+                                       when p.type = 'oripa'
+                                            and coalesce(p.oripa_miss_reward_enabled, true)
+                                       then greatest(0, p.oripa_miss_reward_amount)
+                                       else 0
+                                     end
+    from public.products p
+   where p.id = i.product_id
+     and i.order_id = v_order_id;
+
+  -- 오리파 구수·금액 (꽝 보상 기본값 · 배송비 계산에 씀)
+  select coalesce(sum(case when p.type = 'oripa' then i.qty else 0 end), 0),
+         coalesce(sum(case when p.type = 'oripa' then i.line_total else 0 end), 0)
+    into v_oripa_qty, v_oripa_amt
+  from public.order_items i
+  join public.products p on p.id = i.product_id
+  where i.order_id = v_order_id;
+
+  -- 꽝 적립금이 켜진(금액 > 0) 오리파 구수
+  select coalesce(sum(i.qty), 0)
+    into v_miss_qty
+  from public.order_items i
+  where i.order_id = v_order_id
+    and i.oripa_miss_reward_amount > 0;
+
+  -- 2026-12-05: 손님에게 꽝 보상 '선택'을 요구하지 않습니다(필수 체크 제거).
+  --  선택값이 없거나 알 수 없는 값이면 null(보상 없음 · 적립금 지급)로 두고 주문을 그대로 진행합니다.
+  --  꽝 적립금이 켜지지 않은 오리파뿐이면 역시 null 입니다.
+  if v_reward is not null and v_reward not in ('ar_card', 'points_1000') then
+    v_reward := null;
+  end if;
+  if v_oripa_qty = 0 or v_miss_qty = 0 then
+    v_reward := null;
+  end if;
+
+  -- ── 쿠폰 할인 ──────────────────────────────────────────────
+  if v_coupon_key is not null then
+    perform private.issue_member_coupons(v_uid);
+
+    if v_coupon_key ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      select * into v_coupon
+        from public.user_coupons c
+       where c.id = v_coupon_key::uuid
+         and c.user_id = v_uid
+       for update;
+    else
+      select * into v_coupon
+        from public.user_coupons c
+       where c.user_id = v_uid
+         and c.kind = v_coupon_key
+       for update;
+    end if;
+
+    if not found then
+      raise exception '사용할 수 없는 쿠폰입니다. 주문서를 새로 열어 주세요.' using errcode = '22023';
+    end if;
+    if v_coupon.status <> 'available' then
+      raise exception '이미 사용했거나 만료된 쿠폰입니다.' using errcode = '22023';
+    end if;
+    if v_subtotal < v_coupon.min_subtotal then
+      raise exception '이 쿠폰은 상품 합계 %원 이상일 때 사용할 수 있습니다.', v_coupon.min_subtotal
+        using errcode = '22023';
+    end if;
+
+    v_coupon_disc := least(v_coupon.discount_amount, v_subtotal);
+  end if;
+
+  -- ── 배송비 ──────────────────────────────────────────────────
+  --  · 꽝 적립금/보상 없음(null) : 오리파는 보낼 물건이 없어 제외 → 일반 상품 금액만으로 계산
+  --  · points_1000 : 위와 같음 (오리파 제외)
+  --  · ar_card     : AR 카드를 보내야 하므로 오리파 금액도 합산 → 상품 합계 전체로 계산
+  v_ship_base := v_reg_total;
+  v_ship_able := v_has_reg;
+  if v_reward = 'ar_card' then
+    v_ship_able := true;
+    v_ship_base := v_subtotal;
+  end if;
+
+  if v_ship_able then
+    v_ship := v_ship_fee;
+    if v_threshold between 1 and 1000000000
+       and v_ship_base not between 0 and v_threshold - 1 then
+      v_ship := 0;
+    elsif v_uid is not null and exists (
+      select 1 from public.orders o
+      where o.user_id = v_uid
+        and o.status in ('paid', 'opened', 'preparing')
+        and o.has_regular
+        and o.id <> v_order_id
+    ) then
+      v_ship := 0;
+    end if;
+  end if;
+
+  if v_use between 1 and 1000000000 then
+    if v_use not between 0 and greatest(0, v_subtotal - v_coupon_disc) + v_ship then
+      raise exception '적립금은 쿠폰 할인 후 결제 금액(%)보다 많이 사용할 수 없습니다.',
+        greatest(0, v_subtotal - v_coupon_disc) + v_ship
+        using errcode = '22023';
+    end if;
+
+    select balance into v_balance
+    from public.point_wallets
+    where user_id = v_uid
+    for update;
+
+    if v_balance is null or v_use not between 0 and v_balance then
+      raise exception '보유 적립금이 부족합니다. (보유 %P)', coalesce(v_balance, 0) using errcode = '22023';
+    end if;
+  end if;
+
+  -- 적립은 쿠폰 할인·적립금 사용을 뺀 실결제 상품 금액 기준
+  if v_coupon_disc > 0 or v_use between 1 and 1000000000 then
+    if v_subtotal between 1 and 1000000000 then
+      v_earn_raw := v_earn_raw * greatest(0, v_subtotal - v_coupon_disc - v_use)::numeric / v_subtotal::numeric;
+    else
+      v_earn_raw := 0;
+    end if;
+  end if;
+
+  v_step1 := round(v_earn_raw / 10.0) * 10;
+  v_step2 := round(v_step1 / 100.0) * 100;
+  v_earn := greatest(0, v_step2)::int;
+  v_total := v_subtotal - v_coupon_disc - v_use + v_ship;
+
+  -- 페이앱 최소 결제금액 1,000원
+  if v_method = 'card' and v_total between 1 and 999 then
+    raise exception '카드결제는 1,000원 이상만 가능합니다. (결제 금액 %) 계좌이체를 선택해 주세요.', v_total
+      using errcode = '22023';
+  end if;
+
+  if v_total = 0 then
+    update public.orders
+       set total_amount = v_total,
+           subtotal_amount = v_subtotal,
+           shipping_fee = v_ship,
+           has_regular = v_ship_able,
+           regular_amount = v_ship_base,
+           oripa_miss_reward = v_reward,
+           oripa_qty = v_oripa_qty,
+           oripa_amount = v_oripa_amt,
+           used_points = v_use,
+           earned_points = v_earn,
+           coupon_id = case when v_coupon_disc > 0 then v_coupon.kind else null end,
+           coupon_discount = v_coupon_disc,
+           payment_method = 'bank',
+           status = 'paid',
+           paid_at = v_created,
+           updated_at = now()
+     where id = v_order_id;
+  else
+    update public.orders
+       set total_amount = v_total,
+           subtotal_amount = v_subtotal,
+           shipping_fee = v_ship,
+           has_regular = v_ship_able,
+           regular_amount = v_ship_base,
+           oripa_miss_reward = v_reward,
+           oripa_qty = v_oripa_qty,
+           oripa_amount = v_oripa_amt,
+           used_points = v_use,
+           earned_points = v_earn,
+           coupon_id = case when v_coupon_disc > 0 then v_coupon.kind else null end,
+           coupon_discount = v_coupon_disc,
+           payment_method = v_method,
+           updated_at = now()
+     where id = v_order_id;
+  end if;
+
+  if v_coupon_disc > 0 then
+    update public.user_coupons
+       set status = 'used',
+           used_at = now(),
+           used_order_id = v_order_id
+     where id = v_coupon.id;
+  end if;
+
+  if v_use between 1 and 1000000000 then
+    update public.point_wallets
+       set balance = balance - v_use, updated_at = now()
+     where user_id = v_uid;
+
+    insert into public.point_transactions (user_id, amount, kind, order_no, memo)
+    values (v_uid, -v_use, 'use', v_order_no, '주문 적립금 사용');
+  end if;
+
+  if v_total = 0 then
+    perform private.award_order_points(v_order_id);
+    perform private.refund_shipping_for_bundle(v_uid);
+  end if;
+
+  return public.order_json(v_order_id);
+end;
+$function$
