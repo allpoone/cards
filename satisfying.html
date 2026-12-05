@@ -13,6 +13,7 @@
   /* ?bg=1 은 미리보기용 어두운 바탕입니다. 방송 송출(기본값)에서는 배경이 완전 투명합니다. */
   body.stage{background:radial-gradient(circle at 50% 45%, #171b2d 0%, #0a0c14 55%, #05060a 100%);}
   #c{display:block;width:100%;height:100%;pointer-events:none;}
+  body.fixed{display:flex;align-items:center;justify-content:center;}
 </style>
 </head>
 <body>
@@ -36,6 +37,15 @@
   if (Q.get("bg")) document.body.classList.add("stage");
 
   var canvas = document.getElementById("c");
+
+  // ?w=300&h=300 — OBS 소스 크기 그대로 미리보기(고정 크기)
+  var fixedW = parseInt(Q.get("w") || "0", 10);
+  var fixedH = parseInt(Q.get("h") || "0", 10);
+  if (fixedW > 0 && fixedH > 0){
+    document.body.classList.add("fixed");
+    canvas.style.width = fixedW + "px";
+    canvas.style.height = fixedH + "px";
+  }
   var ctx = canvas.getContext("2d");
   var W = 1, H = 1, DPR = 1;
 
