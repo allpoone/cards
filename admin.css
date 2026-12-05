@@ -1491,7 +1491,7 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.ce-list--history { max-height: 280px; }
+.ce-list--history { max-height: 340px; }
 .ce-round { flex-wrap: wrap; row-gap: 2px; }
 .ce-round__no {
   flex: none;
@@ -1517,11 +1517,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.ce-round__names {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-top: 1px;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: var(--text-faint);
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
 .ce-round.is-win { border-color: rgba(245, 196, 81, 0.35); background: rgba(245, 196, 81, 0.07); }
+.ce-round.is-win .ce-round__names { color: rgba(245, 225, 170, 0.72); }
 .ce-round.is-win .ce-round__res { color: #ffe6a8; }
 .ce-round.is-win .ce-round__tail { color: var(--gold-soft); }
 .ce-round.is-miss { border-color: var(--line); background: rgba(0, 0, 0, 0.24); }
 .ce-round.is-miss .ce-round__res { color: var(--text-faint); }
+.ce-round.is-miss .ce-round__names { color: var(--text-dim); }
 .ce-round.is-done .ce-round__res { color: var(--text-dim); }
 
 /* ── 채팅 이벤트 당첨자 · 회원 연결 ───────────────────────── */
