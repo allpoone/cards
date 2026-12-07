@@ -436,6 +436,7 @@
     var total = Number(p.totalSlots) || 0;
     var startNo = Math.max(1, Math.floor(Number(p.startNo) || 1));
     var show = p.type === "oripa";
+    var isExisting = !!p.id;
     var missOn = p.missRewardEnabled !== false;
     var missAmt = Number(p.missRewardAmount);
     if (!isFinite(missAmt) || missAmt < 0) missAmt = MISS_DEFAULT_AMOUNT;
@@ -450,13 +451,24 @@
       '<p class="oripa-box__title">오리파 번호판</p>' +
       missRewardMarkup(missOn, missAmt, missReady) +
       '<div class="oripa-box__row">' +
-      '<div class="pf"><span>번호판 범위</span>' +
-      '<p class="oripa-miss__readonly" data-seat-total>' +
-      (total > 0 ? seatRangeText(total, startNo) : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다") +
-      "</p></div>" +
+      (isExisting
+        ? '<label class="pf"><span>총 구수(번호판)</span>' +
+          '<input type="number" inputmode="numeric" min="1" max="500" step="1" data-field="total_slots" value="' +
+          (total > 0 ? total : 1) + '" />' +
+          '<span class="pf__note">재고(남은 수량)와 따로 저장됩니다</span></label>' +
+          '<div class="oripa-box__range">' +
+          '<p class="oripa-miss__readonly" data-seat-total>' +
+          (total > 0 ? seatRangeText(total, startNo) : "번호판이 아직 없습니다") +
+          '</p>' +
+          '<button class="btn btn--ghost btn--xs oripa-box__reset" type="button" data-round-reset>새 회차 초기화</button>' +
+          '</div>'
+        : '<div class="pf"><span>번호판 범위</span>' +
+          '<p class="oripa-miss__readonly" data-seat-total>' +
+          (total > 0 ? seatRangeText(total, startNo) : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다") +
+          '</p></div>') +
       '<p class="oripa-box__status" data-seat-status>' +
       (total > 0
-        ? "재고를 바꿔도 번호판 총 구수는 그대로예요. (총 구수를 늘이려면 상품을 새로 등록)"
+        ? "총 구수를 고치면 번호판 칸 수가 바뀝니다. 팔린 번호는 그대로 남고, 재고는 따로 저장됩니다."
         : "새 오리파는 [재고] 수만큼 [시작 번호]부터 번호판이 만들어집니다. (기존 번호는 유지)") +
       "</p>" +
       "</div>" +
@@ -496,14 +508,27 @@
       var html = "";
       if (nums.length) {
         nums.forEach(function (n) {
-          html += '<span data-s="' + (pick[n] || "available") + '">' + n + "</span>";
+          html += '<span data-s="' + (pick[n] || "available") + '" data-n="' + n + '">' + n + "</span>";
         });
       } else {
         for (var n2 = startNo; n2 < startNo + total; n2++) {
-          html += '<span data-s="available">' + n2 + "</span>";
+          html += '<span data-s="available" data-n="' + n2 + '">' + n2 + "</span>";
         }
       }
       mapEl.innerHTML = html || '<span class="oripa-seats__empty">번호판이 비어 있습니다.</span>';
+      /* 팔린 번호를 누르면 그 번호만 다시 판매 가능으로 복구합니다. */
+      if (!mapEl._restoreBound) {
+        mapEl._restoreBound = true;
+        mapEl.addEventListener("click", function (ev) {
+          var cell = ev.target && ev.target.closest ? ev.target.closest("span[data-n]") : null;
+          if (!cell || cell.getAttribute("data-s") !== "sold") return;
+          var hostRow = mapEl.closest(".prow");
+          var pid = hostRow ? hostRow.getAttribute("data-id") : "";
+          var seatNo = Math.floor(Number(cell.getAttribute("data-n")) || 0);
+          if (!pid || seatNo < 1) return;
+          askRestoreSeat(pid, seatNo, hostRow);
+        });
+      }
       /* 51구 이상은 미리보기가 길어지지 않게 접어서(스크롤) 보여줍니다. */
       mapEl.classList.toggle("is-scroll", total > 50);
       mapEl.hidden = false;
@@ -2010,7 +2035,7 @@
       : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다";
   }
 
-  /* 상품 수정 폼의 번호판 범위 안내 — 총 구수는 저장된 값, 시작 번호는 입력칸을 따라갑니다. */
+  /* 상품 수정 폼의 번호판 범위 안내 — 총 구수는 입력칸(없으면 저장된 값), 시작 번호도 입력칸을 따라갑니다. */
   function paintRowSeatTotal(row) {
     if (!row) return;
     var totalEl = row.querySelector("[data-seat-total]");
@@ -2018,9 +2043,14 @@
     var s = window.APOStore;
     var id = row.getAttribute("data-id");
     var total = 0;
-    (s && s.allProducts ? s.allProducts() : (s ? s.products() : [])).forEach(function (p) {
-      if (p && p.id === id) total = Math.max(0, Math.floor(Number(p.totalSlots) || 0));
-    });
+    var totalInput = row.querySelector('[data-field="total_slots"]');
+    if (totalInput) {
+      total = Math.max(0, Math.floor(Number(String(totalInput.value).replace(/[^0-9]/g, "")) || 0));
+    } else {
+      (s && s.allProducts ? s.allProducts() : (s ? s.products() : [])).forEach(function (p) {
+        if (p && p.id === id) total = Math.max(0, Math.floor(Number(p.totalSlots) || 0));
+      });
+    }
     var startEl = row.querySelector('[data-field="oripa_start_no"]');
     var startNo = Math.max(1, Math.floor(Number(String(startEl ? startEl.value : "").replace(/[^0-9]/g, "")) || 1));
     if (total > 0) {
@@ -2173,6 +2203,12 @@
         var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 1);
         return Math.max(1, Math.min(99999, n));
       })(),
+      total_slots: (function () {
+        var input = row.querySelector('[data-field="total_slots"]');
+        if (!input) return 0;
+        var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0);
+        return n > 0 ? Math.min(500, n) : 0;
+      })(),
     };
   }
 
@@ -2186,8 +2222,8 @@
       return;
     }
 
-    /* 오리파: 번호판 총 구수는 재고가 아니라 기존 상품에 저장된 total_slots 를 그대로 유지합니다.
-       (이미 팔린 수량 때문에 재고가 줄었어도 번호판 총 구수는 줄지 않게) */
+    /* 오리파: 번호판 총 구수는 [총 구수(번호판)] 입력칸을 따릅니다.
+       (칸이 없거나 비어 있으면 저장된 total_slots 를 그대로 유지 — 기존 100구 상품 보호) */
     var isOripa = values.type === "oripa";
     var slots = 0;
     if (isOripa) {
@@ -2195,7 +2231,12 @@
       (s.allProducts ? s.allProducts() : s.products()).forEach(function (p) {
         if (p && p.id === id) src = p;
       });
-      slots = Math.max(0, Math.floor(Number(src && src.totalSlots) || 0));
+      var savedSlots = Math.max(0, Math.floor(Number(src && src.totalSlots) || 0));
+      slots = values.total_slots > 0 ? values.total_slots : savedSlots;
+      if (slots < 1 || slots > 500) {
+        toast("오리파 총 구수는 1 ~ 500 사이로 입력해 주세요.", "warn");
+        return;
+      }
     }
     if (isOripa && values.oripa_miss_reward_enabled && values.oripa_miss_reward_amount < 1) {
       toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
@@ -2252,6 +2293,83 @@
         setBusy(btn, false);
         renderProducts();
         toast((err && err.message) || "저장하지 못했습니다.", "warn");
+      });
+  }
+
+  /* ── 오리파 새 회차 초기화 · 팔린 번호 복구 ─────────────── */
+  /* 복구/초기화 뒤에 카드의 재고·번호판 표시를 화면에서 바로 맞춥니다. */
+  function refreshRowAfterSeatChange(row, id) {
+    var s = window.APOStore;
+    if (!row) return;
+    var p = s && s.getProduct ? s.getProduct(id) : null;
+    if (p) {
+      var sub = row.querySelector("[data-sub]");
+      if (sub) sub.textContent = rowMeta(p);
+      var stockInput = row.querySelector('[data-field="stock"]');
+      if (stockInput && document.activeElement !== stockInput) stockInput.value = p.stock;
+    }
+    var scope = row.querySelector(".prow__edit");
+    if (scope && !scope.hidden) {
+      paintRowSeatTotal(row);
+      loadSeatMap(scope, id);
+    }
+  }
+
+  /* 팔린(sold) 번호 하나를 다시 판매 가능으로 — 주문·매출 기록은 그대로 */
+  function askRestoreSeat(id, seatNo, row) {
+    var s = window.APOStore;
+    if (!s || typeof s.restoreOripaSeat !== "function") {
+      toast("팔린 번호 복구는 DB 패치(supabase-patch-oripa-round-reset.sql)가 필요합니다.", "warn");
+      return;
+    }
+    var ok = window.confirm(
+      "#" + seatNo + "번을 다시 판매 가능 상태로 복구할까요?\n" +
+      "(기존 주문/매출 기록은 유지되고, 번호판과 재고만 다시 열립니다.)"
+    );
+    if (!ok) return;
+    s.restoreOripaSeat(id, seatNo)
+      .then(function () {
+        refreshRowAfterSeatChange(row, id);
+        toast("#" + seatNo + "번을 다시 판매 가능으로 열었습니다.", "ok");
+      })
+      .catch(function (err) {
+        toast((err && err.message) || "번호를 복구하지 못했습니다.", "warn");
+      });
+  }
+
+  /* 새 회차 초기화 — 번호판과 재고만 1번부터, 주문·매출 기록은 보존 */
+  function askResetRound(id, row) {
+    var s = window.APOStore;
+    if (!s || typeof s.resetOripaRound !== "function") {
+      toast("새 회차 초기화는 DB 패치(supabase-patch-oripa-round-reset.sql)가 필요합니다.", "warn");
+      return;
+    }
+    var name = id;
+    (s.allProducts ? s.allProducts() : s.products()).forEach(function (p) {
+      if (p && p.id === id) name = p.name || id;
+    });
+    var ok = window.confirm(
+      "[" + name + "] 새 회차로 초기화할까요?\n\n" +
+      "기존 주문·매출 기록은 그대로 두고, 번호판과 재고만 1번부터 새로 시작합니다."
+    );
+    if (!ok) return;
+    var btn = row ? row.querySelector("[data-round-reset]") : null;
+    if (btn) btn.disabled = true;
+    s.resetOripaRound(id)
+      .then(function (res) {
+        refreshRowAfterSeatChange(row, id);
+        var total = res && Number(res.total_slots) > 0 ? Number(res.total_slots) : null;
+        toast(
+          "새 회차로 초기화했습니다." +
+            (total ? " 번호판 " + (Number(res.start_no) || 1) + "~" + ((Number(res.start_no) || 1) + total - 1) + "번 · 재고 " + (res.stock != null ? res.stock : total) + "구" : ""),
+          "ok"
+        );
+      })
+      .catch(function (err) {
+        toast((err && err.message) || "새 회차로 초기화하지 못했습니다.", "warn");
+      })
+      .then(function () {
+        if (btn) btn.disabled = false;
       });
   }
 
@@ -3928,6 +4046,10 @@
         moveProduct(row.getAttribute("data-id"), mv.getAttribute("data-move"));
         return;
       }
+      if (e.target.closest("[data-round-reset]")) {
+        askResetRound(row.getAttribute("data-id"), row);
+        return;
+      }
       if (e.target.closest("[data-edit-toggle]")) {
         var box = row.querySelector(".prow__edit");
         var open = box.hidden;
@@ -3958,7 +4080,7 @@
       var row = e.target.closest(".prow");
       if (!row) return;
       var f = e.target.getAttribute && e.target.getAttribute("data-field");
-      if (f !== "stock" && f !== "oripa_start_no") return;
+      if (f !== "stock" && f !== "oripa_start_no" && f !== "total_slots") return;
       paintRowSeatTotal(row);
     });
 

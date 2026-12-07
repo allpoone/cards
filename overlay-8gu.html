@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 뮤츠 8구 오리파 오버레이</title>
+<title>ALL PO ONE — 뮤츠 오리파 오버레이</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -100,13 +100,15 @@
   /* ── 8구 상품 머리 — 상품명 · 가격 · 잔여 구수 · 현재 진행 ── */
   .kick{
     display:flex;align-items:center;gap:.55vw;min-width:0;
-    font-size:min(2.75vh,2.6vw);font-weight:900;letter-spacing:-0.045em;
+    /* 위쪽 여백을 살려 상품명을 큼직하게 (총 구수가 바뀌면 배지도 따라 바뀜) */
+    font-size:min(6vh,5.8vw);font-weight:900;line-height:1.05;letter-spacing:-0.05em;
     color:#ffd76a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    text-shadow:0 0 18px rgba(245,196,81,.42), 0 2px 0 rgba(0,0,0,.45);
+    text-shadow:0 0 22px rgba(245,196,81,.45), 0 3px 0 rgba(0,0,0,.45);
   }
+  .kick #kickName{min-width:0;overflow:hidden;text-overflow:ellipsis;}
   .kick .badge{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    padding:.14em .5em;border-radius:.32em;font-size:.78em;letter-spacing:0;
+    padding:.14em .5em;border-radius:.32em;font-size:.62em;letter-spacing:0;
     color:#2a1206;background:linear-gradient(180deg,#ffe6b8,#f5c451 60%,#e0a92f);
     border:1px solid rgba(255,240,200,.85);
     box-shadow:0 0 14px rgba(245,196,81,.4);
@@ -294,15 +296,15 @@
       <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
     </div>
 
-    <!-- 뮤츠 8구 오리파 한 상품만 -->
+    <!-- 뮤츠 오리파 한 상품만 -->
     <section class="card" id="mainCard" aria-live="polite">
-      <div class="kick" id="kick"><span class="badge">8구 한정</span><span id="kickName">메가드림 뮤츠 사르 8구 오리파!!</span></div>
+      <div class="kick" id="kick"><span class="badge" id="limitBadge">6구 한정</span><span id="kickName">메가드림 뮤츠 사르 6구 오리파!!</span></div>
 
       <div class="hrow">
-        <span class="title" id="title">1구 <b>2.5만</b> · <b>8구</b></span>
+        <span class="title" id="title">1구 <b>4만</b> · <b>6구</b></span>
         <div class="remain" id="remainBox">
           <span class="lbl">잔여 구수</span>
-          <span class="vrow"><b class="v" id="remain">8</b><span class="u">구</span></span>
+          <span class="vrow"><b class="v" id="remain">6</b><span class="u">구</span></span>
         </div>
       </div>
 
@@ -315,8 +317,8 @@
       </div>
 
       <div class="bhead">
-        <span class="btitle">🎯 1~8번 현황</span>
-        <span class="bsum" id="bSum">판매중 <b class="on">8</b> · 입금대기 <b class="held">0</b> · 판매완료 <b class="sold">0</b></span>
+        <span class="btitle" id="bTitle">🎯 1~6번 현황</span>
+        <span class="bsum" id="bSum">판매중 <b class="on">6</b> · 입금대기 <b class="held">0</b> · 판매완료 <b class="sold">0</b></span>
       </div>
       <div class="grid" id="seatGrid"></div>
     </section>
@@ -340,14 +342,14 @@
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
 
-  /* 뮤츠 8구 상품 — ?id= 로 바꿀 수 있고, ID가 바뀌어도 이름(뮤츠/8구)으로 다시 찾는다 */
+  /* 뮤츠 상품 — ?id= 로 바꿀 수 있고, ID가 바뀌어도 이름(뮤츠)으로 다시 찾는다 */
   var PRODUCT_ID = "db-7a297a82ad";
-  var NAME_HINTS = ["뮤츠", "8구"];
+  var NAME_HINTS = ["뮤츠", "사르"];
 
-  var PRICE = 25000;
-  var TOTAL = 8;
-  var REMAIN = 8;
-  var PRODUCT_NAME = "메가드림 뮤츠 사르 8구 오리파!!";
+  var PRICE = 40000;
+  var TOTAL = 6;
+  var REMAIN = 6;
+  var PRODUCT_NAME = "메가드림 뮤츠 사르 6구 오리파!!";
 
   var POLL_MS = 3000;
   var QUEUE_ROWS = 4;
@@ -372,6 +374,8 @@
   var el = {
     stage: document.getElementById("stage"),
     kick: document.getElementById("kickName"),
+    limitBadge: document.getElementById("limitBadge"),
+    bTitle: document.getElementById("bTitle"),
     title: document.getElementById("title"),
     remain: document.getElementById("remain"),
     remainBox: document.getElementById("remainBox"),
@@ -487,6 +491,11 @@
 
   function paintHead() {
     setText(el.kick, state.name);
+    /* 총 구수가 바뀌면(예: 8 → 6) 배지·번호판 제목도 따라 바뀝니다. */
+    if (state.total > 0) {
+      setText(el.limitBadge, state.total + "구 한정");
+      setText(el.bTitle, "🎯 1~" + state.total + "번 현황");
+    }
 
     var tKey = state.price + "/" + state.total;
     if (el.title._key !== tKey) {
@@ -527,6 +536,7 @@
     var sig = total + "|" + state.seats.map(function (s) { return s.n + ":" + s.s; }).join(",");
     if (el.seatGrid._sig === sig) return;
     el.seatGrid._sig = sig;
+    el.seatGrid.style.gridTemplateColumns = "repeat(" + total + ",minmax(0,1fr))";
 
     var frag = document.createDocumentFragment();
     for (i = 1; i <= total; i++) {
@@ -658,15 +668,15 @@
   /* ── 시연(?demo=1) — 화면 확인용 가짜 데이터 ───── */
   function demoOnce() {
     if (!DEMO) return false;
-    state.name = "메가드림 뮤츠 사르 8구 오리파!!";
-    state.price = 25000;
-    state.total = 8;
-    state.remain = 5;
+    state.name = "메가드림 뮤츠 사르 6구 오리파!!";
+    state.price = 40000;
+    state.total = 6;
+    state.remain = 4;
     state.held = 1;
-    state.sold = 2;
+    state.sold = 1;
     state.seats = [];
-    for (var i = 1; i <= 8; i++) {
-      state.seats.push({ n: i, s: i === 3 || i === 6 ? "sold" : (i === 7 ? "held" : "available") });
+    for (var i = 1; i <= 6; i++) {
+      state.seats.push({ n: i, s: i === 3 ? "sold" : (i === 5 ? "held" : "available") });
     }
     paintHead();
     paintSeats();
@@ -674,11 +684,11 @@
       paid_total: 2,
       pending_total: 1,
       paid: [
-        { name: "홍길동", qty: 2, seats: [3, 6], paid_at: new Date().toISOString() },
+        { name: "홍길동", qty: 1, seats: [3], paid_at: new Date().toISOString() },
         { name: "김민수", qty: 1, seats: [2], paid_at: new Date().toISOString() }
       ],
       pending: [
-        { name: "박지수", qty: 1, seats: [7], created_at: new Date().toISOString() }
+        { name: "박지수", qty: 1, seats: [5], created_at: new Date().toISOString() }
       ]
     });
     return true;

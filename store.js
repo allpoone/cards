@@ -2737,6 +2737,78 @@
       });
   }
 
+  /* 사장님: [새 회차 초기화] — 주문·매출 기록은 그대로 두고 번호판·재고만 1번부터 새로 시작 */
+  function resetOripaRound(id) {
+    var pid = String(id || "");
+    if (!pid) return Promise.reject(new Error("상품을 지정해 주세요."));
+
+    if (mode !== "db") {
+      var total0 = localSeatTotal(pid);
+      var start0 = localSeatStart(pid);
+      var st0 = productState[pid] || {};
+      st0.stock = total0;
+      st0.total_slots = total0;
+      st0.start_no = start0;
+      productState[pid] = st0;
+      if (extraById[pid]) {
+        extraById[pid].total_slots = total0;
+        extraById[pid].oripa_start_no = start0;
+      }
+      saveProductState();
+      emit("products");
+      return Promise.resolve({ product_id: pid, total_slots: total0, start_no: start0, stock: total0 });
+    }
+
+    return rpc("admin_reset_oripa_round", { p_product_id: pid })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return fetchDbProducts().then(function () {
+          emit("products");
+          return raw || { product_id: pid };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          throw new Error("새 회차 초기화는 DB 패치(supabase-patch-oripa-round-reset.sql)가 필요합니다.");
+        }
+        throw err;
+      });
+  }
+
+  /* 사장님: 팔린 번호 하나 복구 — 번호판에 다시 판매 가능으로 열고 재고를 +1 합니다. */
+  function restoreOripaSeat(id, seatNo) {
+    var pid = String(id || "");
+    var seat = Math.floor(Number(seatNo) || 0);
+    if (!pid || seat < 1) return Promise.reject(new Error("복구할 번호를 확인해 주세요."));
+
+    if (mode !== "db") {
+      var total0 = localSeatTotal(pid);
+      var st0 = productState[pid] || {};
+      var stock0 = Math.max(0, Math.floor(Number(st0.stock) || 0));
+      st0.stock = Math.min(total0, stock0 + 1);
+      st0.total_slots = total0;
+      productState[pid] = st0;
+      saveProductState();
+      emit("products");
+      return Promise.resolve({ product_id: pid, seat_no: seat, status: "available", stock: st0.stock });
+    }
+
+    return rpc("admin_restore_oripa_seat", { p_product_id: pid, p_seat_no: seat })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return fetchDbProducts().then(function () {
+          emit("products");
+          return raw || { product_id: pid, seat_no: seat, status: "available" };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          throw new Error("팔린 번호 복구는 DB 패치(supabase-patch-oripa-round-reset.sql)가 필요합니다.");
+        }
+        throw err;
+      });
+  }
+
   /* 사장님: 당첨 라인업 5등급 저장 */
   function saveOripaLineup(id, items) {
     var pid = String(id || "");
@@ -4556,6 +4628,8 @@
     /* 오리파 번호판 */
     getOripaBoard: getOripaBoard,
     syncOripaSeats: syncOripaSeats,
+    resetOripaRound: resetOripaRound,
+    restoreOripaSeat: restoreOripaSeat,
     saveOripaLineup: saveOripaLineup,
 
     /* 오리파 꽝 보상 — 상품별 꽝 적립금 ON/OFF · 구당 금액 */
