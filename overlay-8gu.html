@@ -134,7 +134,7 @@
     background:#ff5c9d;box-shadow:0 0 10px #ff5c9d;flex:none;}
   .current .k{font-size:2vw;font-weight:900;letter-spacing:.01em;color:#ffc9e2;white-space:nowrap;flex:none;}
   .current .who{
-    font-size:3vw;font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:0;
+    font-size:3vw;font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:10vw;
     text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
@@ -267,6 +267,13 @@
   }
   .qempty[hidden]{display:none;}
 
+  /* 번호 마퀴 — 번호 칸보다 긴 번호만 좌우 왕복, 짧으면 정지 */
+  .mq{display:inline-block;white-space:nowrap;will-change:transform;}
+  .nums.has-mq,.nu.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);}
+  .nums.has-mq .mq,.nu.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
+  @keyframes mqSlide{from{transform:translateX(0);}to{transform:translateX(var(--mq-x,0px));}}
+
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 
 
@@ -380,7 +387,9 @@
   var PRODUCT_NAME = "메가드림 뮤츠 사르 6구 오리파!!";
 
   var POLL_MS = 3000;
-  var QUEUE_ROWS = 4;
+  var QUEUE_ROWS = 4;          /* 한 페이지에 보이는 대기열 줄 수 */
+  var QUEUE_FETCH = 40;        /* 4건을 넘으면 여러 페이지를 돌리므로 넉넉히 받아 둔다 */
+  var QUEUE_PAGE_MS = 4000;    /* 페이지 자동 넘김 간격 */
 
   var params = new URLSearchParams(location.search);
   if (params.get("preview") === "1" || params.get("preview") === "true") {
@@ -645,7 +654,7 @@
 
   /* ── 실시간 주문 대기열 (이 상품만) ───────────── */
   function fetchQueue() {
-    return api("/rest/v1/rpc/get_oripa_live_queue_one", { p_product_id: state.id, p_limit: QUEUE_ROWS + 2 })
+    return api("/rest/v1/rpc/get_oripa_live_queue_one", { p_product_id: state.id, p_limit: QUEUE_FETCH })
       .then(function (data) { renderQueue(data); })
       .catch(function () { /* 실패 시 직전 대기열 유지 */ });
   }
@@ -683,6 +692,9 @@
     return "· " + nums.map(function (n) { return "#" + n; }).join(", ");
   }
 
+  /* ── 대기열 페이지 순환 — 전체가 4건을 넘으면 4초마다 다음 페이지 ── */
+  var qState = { all: [], total: 0, page: 0, pages: 1, timer: null };
+
   function renderQueue(data) {
     var lists = sortedLists(data);
     var paid = lists.paid, pending = lists.pending;
@@ -690,37 +702,131 @@
     var pendTotal = lists.data.pending_total != null ? Math.max(0, parseInt(lists.data.pending_total, 10) || 0) : pending.length;
     var total = paidTotal + pendTotal;
 
-    var key = JSON.stringify([paid.slice(0, QUEUE_ROWS), pending.slice(0, QUEUE_ROWS), paidTotal, pendTotal]);
-    if (el.qList._key !== key) {
-      el.qList._key = key;
-      el.qList.textContent = "";
-      var rows = [], i;
-      for (i = 0; i < paid.length && rows.length < QUEUE_ROWS; i++) {
-        rows.push(queueRow(i === 0 ? "opening" : "openwait", paid[i], i === 0 ? "개봉중" : "개봉대기"));
-      }
-      for (i = 0; i < pending.length && rows.length < QUEUE_ROWS; i++) {
-        rows.push(queueRow("pending", pending[i], "입금대기"));
-      }
-      for (i = 0; i < rows.length; i++) el.qList.appendChild(rows[i]);
+    /* 화면에 그릴 순서: 개봉중 → 개봉대기 → 입금대기 */
+    var all = [], i;
+    for (i = 0; i < paid.length; i++) {
+      all.push({ kind: i === 0 ? "opening" : "openwait", it: paid[i], badge: i === 0 ? "개봉중" : "개봉대기" });
+    }
+    for (i = 0; i < pending.length; i++) {
+      all.push({ kind: "pending", it: pending[i], badge: "입금대기" });
     }
 
-    el.qCount.hidden = total === 0;
-    setText(el.qCount, total + "건");
+    qState.all = all;
+    qState.total = total;
+    qState.pages = Math.max(1, Math.ceil(all.length / QUEUE_ROWS));
+    if (qState.page >= qState.pages) qState.page = 0;
+    startQueueCycle();
+
     el.qEmpty.hidden = total > 0;
+    paintQueuePage();
 
     /* 현재 진행 = 첫 번째 개봉중 주문 */
     var first = paid[0] || null;
     if (first) {
       el.current.classList.remove("idle");
       setText(el.curWho, String(first.name || "고객"));
-      setText(el.curNums, seatTags(first));
+      setNumbers(el.curNums, seatTags(first));
       setText(el.curQty, (Number(first.qty) || 1) + "구");
     } else {
       el.current.classList.add("idle");
       setText(el.curWho, "대기 없음");
-      setText(el.curNums, "");
+      setNumbers(el.curNums, "");
       setText(el.curQty, "");
     }
+  }
+
+  /* 지금 페이지의 4줄만 그린다 — 대기열 영역 높이는 4줄 고정이라 카드가 흔들리지 않는다 */
+  function paintQueuePage() {
+    var start = qState.page * QUEUE_ROWS;
+    var slice = qState.all.slice(start, start + QUEUE_ROWS);
+
+    var key = qState.page + "/" + qState.pages + "|" + qState.total + "|" + slice.map(function (r) {
+      return r.kind + ":" + (r.it && r.it.name) + ":" + seatList(r.it).join(",") + ":" + (r.it && r.it.qty);
+    }).join("~");
+
+    if (el.qList._key !== key) {
+      el.qList._key = key;
+      el.qList.textContent = "";
+      for (var i = 0; i < slice.length; i++) {
+        el.qList.appendChild(queueRow(slice[i].kind, slice[i].it, slice[i].badge));
+      }
+      scheduleMarquee();       /* 새로 그린 번호의 폭을 재서 넘치면 마퀴 */
+    }
+
+    el.qCount.hidden = qState.total === 0;
+    setText(el.qCount, qState.total === 0 ? "0건" :
+      qState.total + "건" + (qState.pages > 1 ? " · " + (qState.page + 1) + "/" + qState.pages : ""));
+  }
+
+  function startQueueCycle() {
+    if (qState.pages > 1) {
+      if (!qState.timer) {
+        qState.timer = setInterval(function () {
+          if (qState.pages <= 1) return;
+          qState.page = (qState.page + 1) % qState.pages;
+          paintQueuePage();
+        }, QUEUE_PAGE_MS);
+      }
+    } else if (qState.timer) {
+      clearInterval(qState.timer);
+      qState.timer = null;
+      qState.page = 0;
+    }
+  }
+
+  /* ── 오리파 번호 마퀴 — 번호 칸보다 긴 번호만 좌우로 천천히 흐른다 ── */
+  var mqRaf = 0;
+
+  function setNumbers(node, text) {
+    if (!node) return;
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1 || !s.classList || !s.classList.contains("mq")) {
+      node.textContent = "";
+      s = document.createElement("span");
+      s.className = "mq";
+      node.appendChild(s);
+    }
+    var str = String(text == null ? "" : text);
+    if (s.textContent !== str) {
+      s.textContent = str;
+      s.style.animation = "";
+      s.style.transform = "";
+      node.classList.remove("has-mq");
+      node._mqSig = null;       /* 내용이 바뀌면 다시 잰다 */
+    }
+    scheduleMarquee();
+  }
+
+  function scheduleMarquee() {
+    if (mqRaf) return;
+    mqRaf = requestAnimationFrame(function () {
+      mqRaf = 0;
+      var list = document.querySelectorAll(".nums,.nu");
+      for (var i = 0; i < list.length; i++) fitMarquee(list[i]);
+    });
+  }
+
+  /* 번호 칸(clientWidth)보다 번호 폭(sw)이 클 때만 왕복 애니메이션 */
+  function fitMarquee(node) {
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1) return;
+    if (!node.isConnected || !node.clientWidth) return;
+    var cw = node.clientWidth;
+    var sw = Math.ceil(s.getBoundingClientRect().width);
+    var sig = cw + "|" + sw + "|" + s.textContent;
+    if (node._mqSig === sig) return;           /* 폭·내용 그대로면 애니메이션을 끊지 않는다 */
+    node._mqSig = sig;
+    node.classList.remove("has-mq");
+    s.style.animation = "";
+    s.style.transform = "";
+    if (sw <= cw + 1) return;                 /* 칸에 들어가는 짧은 번호는 정지 */
+    var d = sw - cw + 2;                      /* 끝 번호까지 보이도록 조금 더 */
+    var vw = Math.max(window.innerWidth || 1080, 320);
+    var dur = Math.min(3.2, Math.max(1.8, d / (vw * 0.07)));   /* 4초 페이지 안에 끝 번호까지 */
+    s.style.setProperty("--mq-x", (-d).toFixed(1) + "px");
+    s.style.setProperty("--mq-dur", dur.toFixed(2) + "s");
+    void s.offsetWidth;
+    node.classList.add("has-mq");
   }
 
   function queueRow(kind, it, badge) {
@@ -739,7 +845,7 @@
 
     var nu = document.createElement("span");
     nu.className = "nu";
-    nu.textContent = seatTags(it);
+    setNumbers(nu, seatTags(it));
 
     var qt = document.createElement("span");
     qt.className = "qt";
@@ -793,9 +899,10 @@
   /* 시작 */
   paintShot();
   if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-    document.fonts.ready.then(function () { fitKick(); }, function () {});
+    document.fonts.ready.then(function () { fitKick(); scheduleMarquee(); }, function () {});
   }
   setTimeout(fitKick, 400);
+  setTimeout(scheduleMarquee, 500);
   if (!demoOnce()) {
     paintHead();
     paintSeats();
@@ -809,7 +916,7 @@
   /* 폭이 바뀌면(해상도 전환) 번호판 다시 그리기 */
   var lastW = window.innerWidth;
   window.addEventListener("resize", function () {
-    if (window.innerWidth !== lastW) { lastW = window.innerWidth; el.seatGrid._sig = null; paintSeats(); fitKick(); }
+    if (window.innerWidth !== lastW) { lastW = window.innerWidth; el.seatGrid._sig = null; paintSeats(); fitKick(); scheduleMarquee(); }
   });
 })();
 </script>
