@@ -90,6 +90,123 @@
     );
   }
 
+  /* ── 오리파 구성 · 당첨 확률 ──────────────────────────
+     상품 상세의 [구성 및 당첨 확률] 표에 쓰는 값입니다.
+     당첨 카드는 각 1장씩 전체 구수 안에 들어가므로
+     확률(%) = 당첨 수량 ÷ 전체 구수 × 100 입니다.
+     라인업이나 수량이 바뀌면 아래 rows 의 qty 만 고치면 됩니다. */
+  var ORIPA_ODDS = {
+    "db-b921a371c2": {
+      total: 100,
+      rows: [
+        { tier: "last", qty: 1, cards: "인페르노X 메가리자몽X ex SAR" },
+        { tier: "dia", qty: 2, cards: "메가드림 팬텀 SAR · 피카츄 SAR" },
+        { tier: "gold", qty: 3, cards: "메가드림 망나뇽 SAR · 뮤츠 SAR · 닌자스피너 개굴닌자 SAR" },
+        { tier: "silver", qty: 4, cards: "메가심포니아 메가가디안 SAR · 메가브레이 루카리오 SAR · 조로아크 SAR · 리자몽 MA" },
+        { tier: "bronze", qty: 5, cards: "배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
+      ],
+    },
+    "db-d115e5adf7": {
+      total: 100,
+      rows: [
+        { tier: "last", qty: 1, cards: "라스트원 블래키 ex SAR" },
+        { tier: "dia", qty: 2, cards: "블래키 ex (마스터볼) · 님피아 ex" },
+        { tier: "gold", qty: 2, cards: "리피아 ex · 샤미드 ex" },
+        { tier: "silver", qty: 2, cards: "에브이 ex · 글레이시아 ex" },
+        { tier: "bronze", qty: 4, cards: "쥬피썬더 ex · 부스터 ex · 이브이 ex 2종" },
+      ],
+    },
+  };
+
+  /* 상품 행의 라인업(qty 있음)으로 표를 만들 수 있으면 그 값을 먼저 씁니다. */
+  function oddsTableOf(p) {
+    var fixed = ORIPA_ODDS[p && p.id];
+    var total = Math.max(0, Math.floor(Number((fixed && fixed.total) || p.totalUnits || 0)));
+    var rows = [];
+    var use = [];
+    if (fixed && fixed.rows && fixed.rows.length) {
+      use = fixed.rows.map(function (r) { return { key: r.tier, qty: Math.max(0, Math.floor(Number(r.qty) || 0)), cards: r.cards || "" }; });
+    } else {
+      lineupOf(p).forEach(function (r) {
+        if (r.qty === null || !(r.qty > 0)) return;
+        use.push({ key: r.key, qty: r.qty, cards: r.name });
+      });
+    }
+    use = use.filter(function (r) { return r.qty > 0; });
+    if (!total || !use.length) return null;
+    var hit = 0;
+    use.forEach(function (r) { hit += r.qty; });
+    if (hit > total) return null;
+    rows = use.map(function (r) {
+      var t = TIER_BY_KEY[r.key] || {};
+      var pct = (r.qty / total) * 100;
+      return {
+        key: r.key,
+        label: r.key === "last" ? "라스트원" : (t.label || "당첨"),
+        cls: t.cls || "prize--gold",
+        cards: r.cards,
+        qty: r.qty,
+        pct: pct,
+        pctText: (Math.round(pct * 100) / 100).toString().replace(/\.0+$/, ""),
+      };
+    });
+    return { total: total, hit: hit, rest: total - hit, rows: rows };
+  }
+
+  function oddsMarkup(p) {
+    if (!p || p.type !== "oripa") return "";
+    var t = oddsTableOf(p);
+    if (!t) {
+      var totalOnly = Math.max(0, Math.floor(Number(p.totalUnits) || 0));
+      return (
+        '<section class="odds" aria-label="구성 및 당첨 확률 안내">' +
+        '<div class="odds__head"><h3 class="odds__title">구성 및 당첨 확률</h3>' +
+        (totalOnly ? '<p class="odds__sum">총 <b>' + totalOnly + '구</b></p>' : "") + "</div>" +
+        '<p class="odds__note">등급별 당첨 카드와 수량·확률은 판매 개시 전에 이 표에 표시합니다. 라이브 방송에서도 같은 라인업으로 진행합니다.</p>' +
+        refundLineMarkup() +
+        "</section>"
+      );
+    }
+    return (
+      '<section class="odds" aria-label="구성 및 당첨 확률">' +
+      '<div class="odds__head">' +
+      '<h3 class="odds__title">구성 및 당첨 확률</h3>' +
+      '<p class="odds__sum">총 <b>' + t.total + '구</b> · 당첨 <b>' + t.hit + '구</b> (' +
+      (Math.round((t.hit / t.total) * 10000) / 100) + '%) · 일반 ' + t.rest + '구</p>' +
+      "</div>" +
+      '<ul class="odds__list">' +
+      t.rows.map(function (r) {
+        return (
+          '<li class="odds__row ' + esc(r.cls) + '">' +
+          '<span class="odds__rank">' + esc(r.label) + "</span>" +
+          '<span class="odds__cards">' + esc(r.cards) + "</span>" +
+          '<span class="odds__qty">' + r.qty + "구</span>" +
+          '<span class="odds__pct">' + esc(r.pctText) + "%</span>" +
+          "</li>"
+        );
+      }).join("") +
+      '<li class="odds__row odds__row--rest">' +
+      '<span class="odds__rank">꽝</span>' +
+      '<span class="odds__cards">일반(비당첨) 팩</span>' +
+      '<span class="odds__qty">' + t.rest + "구</span>" +
+      '<span class="odds__pct">' + (Math.round((t.rest / t.total) * 10000) / 100) + "%</span>" +
+      "</li>" +
+      "</ul>" +
+      '<p class="odds__note">당첨 카드는 각 1장씩 전체 ' + t.total + '구 안에 들어 있으며, 확률은 (당첨 수량 ÷ 전체 구수) × 100 기준입니다. 라이브 방송에서도 같은 라인업으로 진행합니다.</p>' +
+      refundLineMarkup() +
+      "</section>"
+    );
+  }
+
+  /* 확률 고지 표 아래 — 청약철회 · 환불 안내 한 줄 */
+  function refundLineMarkup() {
+    return (
+      '<p class="odds__refund">미개봉 상태로 수령한 날부터 <b>7일 이내</b> 청약철회가 가능하며, ' +
+      "라이브 개봉이 진행되었거나 포장·실링을 훼손한 뒤에는 환불이 불가합니다. " +
+      '<a href="terms.html" target="_blank" rel="noopener">이용약관 제9·10조</a></p>'
+    );
+  }
+
   /* 상세 설명 (글 · 사진 블록 — 사장님이 순서대로 저장한 값) */
   function parseDescBlocks(raw) {
     var TAG = "APO_BLOCKS_V1::";
@@ -744,6 +861,8 @@
       "<dl>" + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>" +
       (isOripa ? bonusBandMarkup() : "") +
       descBlocksMarkup(p.description) +
+      /* 오리파는 전체 구수·등급별 당첨 수량과 확률, 환불 규정을 상세에 투명하게 공개합니다. */
+      (isOripa ? oddsMarkup(p) : "") +
       (isOripa ? seatSectionMarkup(p) : "") +
     /* 한줄 설명(사장님 입력)은 이 자리에 그대로 표시합니다 — 샘플 note 는 더 이상 쓰지 않습니다 */
     (p.subtitle ? '<p class="detail__note">' + esc(p.subtitle) + "</p>" : "") +

@@ -985,7 +985,9 @@
       '<em>' + esc(REFUND_AGREE_TEXT) + "</em>" +
       "</span>" +
       "</label>" +
-      '<p class="co-agree__err" id="coRefundErr" hidden>환불 불가 안내에 동의해 주세요.</p>'
+      '<p class="co-agree__err" id="coRefundErr" hidden>환불 불가 안내에 동의해 주세요.</p>' +
+      '<p class="co-agree__legal">주문하면 <a href="terms.html" target="_blank" rel="noopener">이용약관</a> 및 ' +
+      '<a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봅니다.</p>'
     );
   }
 
@@ -2761,6 +2763,10 @@
         : "비밀번호를 잊으면 사장님께 오픈톡으로 문의해 주세요.") +
       "</span>" +
       "</div>" +
+      (isSignup
+        ? '<p class="auth__legal">가입하면 <a href="terms.html" target="_blank" rel="noopener">이용약관</a> 및 ' +
+          '<a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봅니다.</p>'
+        : "") +
       "</div>"
     );
   }
