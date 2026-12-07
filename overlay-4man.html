@@ -214,13 +214,13 @@
     content:"";position:absolute;inset:5px;border-radius:50%;
     border:1.5px solid rgba(255,92,108,.55);pointer-events:none;
   }
-  .stamp .s1{font-size:14px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
+  .stamp .s1{font-size:15px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
+  /* 둘째 줄 = 금액+P 한 덩어리 — 자릿수가 늘면 JS(fitStamp)가 폰트를 줄여 원 안에 맞춘다 */
   .stamp .s2{
-    font-size:36px;font-weight:900;letter-spacing:-.05em;margin:3px 0 3px;
+    font-size:40px;font-weight:900;letter-spacing:-.05em;margin:2px 0 2px;
     color:#ff6272;white-space:nowrap;font-variant-numeric:tabular-nums;
   }
-  .stamp .s3{font-size:12px;font-weight:900;letter-spacing:.06em;color:#ffb9c0;}
-  .stamp .s3 .u{font-size:13.5px;letter-spacing:0;}
+  .stamp .s3{font-size:13.5px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
 
   .mint{
     flex:0 0 auto;min-width:0;height:64px;margin-left:auto;
@@ -300,10 +300,10 @@
     <section class="card" id="rightCard">
       <div class="rhead no-stamp" id="rhead">
         <!-- 꽝 적립금(products.oripa_miss_reward_enabled)이 켜져 있을 때만 보인다 -->
-        <div class="stamp" id="stamp" aria-label="꽝 나와도 적립금" hidden>
-          <span class="s1">꽝 나와도</span>
-          <b class="s2" id="stampAmt">1,000</b>
-          <span class="s3"><em class="u" id="stampUnit">P</em> 적립금</span>
+        <div class="stamp" id="stamp" aria-label="꽝 나오면 5,000P 적립" hidden>
+          <span class="s1">꽝 나오면</span>
+          <b class="s2" id="stampAmt">5,000P</b>
+          <span class="s3">적립</span>
         </div>
         <div class="mint">
           <span class="m-lbl">남은 구수</span>
@@ -374,6 +374,7 @@
   if (window.ResizeObserver) { try { new ResizeObserver(fitStage).observe(document.documentElement); } catch (e) {} }
 
   var DEMO = params.get("demo") === "1";
+  var DEMO_MISS = Math.max(0, Math.floor(Number(params.get("miss")) || 0)) || 5000;
 
   var el = {
     stage: stageEl,
@@ -385,7 +386,6 @@
     rhead: document.getElementById("rhead"),
     stamp: document.getElementById("stamp"),
     stampAmt: document.getElementById("stampAmt"),
-    stampUnit: document.getElementById("stampUnit"),
     current: document.getElementById("current"),
     curWho: document.getElementById("curWho"),
     curNums: document.getElementById("curNums"),
@@ -492,24 +492,25 @@
     if (el.stamp) el.stamp.hidden = !on;
     if (!on || !el.stampAmt) return;
     var amt = Math.round(Number(state.missAmt) || 0);
-    var txt = amt.toLocaleString("ko-KR");
+    var txt = amt.toLocaleString("ko-KR") + "P";   /* 금액과 P 를 한 줄에 크게 */
     setText(el.stampAmt, txt);
     el.stampAmt._amt = txt;
-    if (el.stamp) el.stamp.setAttribute("aria-label", "꽝 나와도 " + txt + "P 적립금");
+    if (el.stamp) el.stamp.setAttribute("aria-label", "꽝 나오면 " + txt + " 적립");
     fitStamp();
   }
 
   /* 금액이 길어도 원 안에 한 줄로 들어가게 글자를 줄인다 */
   function fitStamp() {
     var b = el.stampAmt;
-    if (!b) return;
+    if (!b || !el.stamp || el.stamp.hidden) return;
     b.style.fontSize = "";
     var base = parseFloat(getComputedStyle(b).fontSize) || 0;
     if (!base) return;
-    var room = 124 - 2 * 3.5 - 26;      /* 원 안쪽에서 글자가 쓸 수 있는 폭 */
+    var room = (el.stamp.clientWidth || 118) - 14;   /* 원 안쪽에서 글자가 쓸 수 있는 폭 */
     if (room <= 4) return;
     var w = measureWidth(b, b.textContent || "", base);
-    if (w > room) b.style.fontSize = Math.max(17, base * room / w).toFixed(1) + "px";
+    var fs = Math.min(base, base * room / w);
+    if (fs < base) b.style.fontSize = Math.max(13, fs).toFixed(1) + "px";
   }
 
   /* ── 오른쪽 상품 사진(products.image_url) ── */
@@ -628,7 +629,7 @@
     t.style.fontSize = fs.toFixed(2) + "px";
   }
 
-  function scheduleFit() { fitKick(); fitTitle(); scheduleMarquee(); }
+  function scheduleFit() { fitKick(); fitTitle(); fitStamp(); scheduleMarquee(); }
 
   /* ── 실시간 주문 대기열 (이 상품만 · 개봉중 제외) ───────────── */
   function fetchQueue() {
@@ -854,7 +855,7 @@
     state.sold = 10;
     state.image = "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-b921a371c2-1796340769501.jpg";
     state.missOn = true;
-    state.missAmt = 1000;
+    state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
     paintShot();
     paintMiss();
     paintHead();
