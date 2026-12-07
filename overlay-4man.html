@@ -44,14 +44,15 @@
       linear-gradient(180deg,#1b1f28 0%,#11141b 45%,#0b0d12 100%);
   }
 
-  /* ── 기준 캔버스(1080×480) — JS가 통째로 scale 한다 ─────────────── */
+  /* ── 기준 캔버스(1080×480) — JS가 통째로 scale 한다 ───────────────
+     v4 (2026-12-08) 선명화: will-change 제거(GPU 텍스처 캐시 방지) +
+     Chromium 은 zoom, 그 외 브라우저는 transform: scale 로 축소한다. */
   .stage{
     position:absolute;left:0;top:0;
     width:1080px;height:480px;
     padding:12px 14px 14px;
     display:grid;grid-template-columns:1fr 1fr;column-gap:22px;
     transform-origin:top left;
-    will-change:transform;
   }
   .lcol{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0;}
 
@@ -61,20 +62,13 @@
     display:flex;flex-direction:column;
     padding:13px 16px 13px 20px;border-radius:14px;
     border:1.6px solid rgba(245,196,81,.62);
-    background:linear-gradient(180deg,rgba(28,22,8,.95),rgba(9,11,18,.93));
-    box-shadow:0 14px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
-    backdrop-filter:blur(14px) saturate(120%);
-    -webkit-backdrop-filter:blur(14px) saturate(120%);
+    background:linear-gradient(180deg,rgba(24,20,10,.97),rgba(10,12,18,.97));
+    box-shadow:0 10px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
     overflow:hidden;
   }
   .card::before{
     content:"";position:absolute;left:0;top:0;bottom:0;width:5px;
     background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));
-  }
-  .card::after{
-    content:"";position:absolute;right:-12%;top:-70%;width:52%;height:170%;
-    pointer-events:none;
-    background:radial-gradient(closest-side, rgba(245,196,81,.16), transparent 70%);
   }
 
   /* ══ 왼쪽 위: 상품 카드 ══════════════════════════════════════════
@@ -94,7 +88,7 @@
   }
   .kick #kickName{
     min-width:0;overflow:hidden;text-overflow:ellipsis;word-spacing:.1em;
-    text-shadow:0 0 24px rgba(245,196,81,.28);
+    text-shadow:none;
   }
   /* 1구 가격 — 큼직하게, 금색 배지 */
   .price{
@@ -102,13 +96,13 @@
     padding:1px 13px 4px;border-radius:11px;
     background:linear-gradient(180deg,rgba(245,196,81,.2),rgba(245,196,81,.05));
     border:1.4px solid rgba(245,196,81,.55);
-    box-shadow:0 0 18px rgba(245,196,81,.14), inset 0 1px 0 rgba(255,255,255,.1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
   }
   .price .p-k{font-size:16px;font-weight:900;letter-spacing:-.01em;color:rgba(255,255,255,.78);}
   .price .p-v{
     font-size:32px;font-weight:900;line-height:1;letter-spacing:-.055em;
     color:#ffd76a;font-variant-numeric:tabular-nums;
-    text-shadow:0 0 22px rgba(245,196,81,.42);
+    text-shadow:none;
   }
 
   /* ── 잔여율 게이지 (민트→골드 프로그레스 바) ─────────────────── */
@@ -118,7 +112,7 @@
   .g-pct{display:flex;align-items:baseline;gap:2px;font-variant-numeric:tabular-nums;}
   .g-pct b{
     font-size:32px;font-weight:900;line-height:.8;letter-spacing:-.05em;color:#f4fffb;
-    text-shadow:0 0 20px rgba(61,220,176,.62), 0 1px 3px rgba(0,0,0,.55);
+    text-shadow:none;
   }
   .g-pct i{font-style:normal;font-size:17px;font-weight:900;color:var(--mint);letter-spacing:0;}
   .g-track{
@@ -139,7 +133,7 @@
   }
   .gauge.bump{animation:bump .75s cubic-bezier(.2,.9,.25,1);}
   @keyframes bump{0%{transform:scale(1);}22%{transform:scale(1.12);filter:brightness(1.5);}100%{transform:scale(1);}}
-  .stage.soldout .g-pct b{color:#ff8695;text-shadow:0 0 20px rgba(255,92,108,.5);}
+  .stage.soldout .g-pct b{color:#ff8695;text-shadow:none;}
   .stage.soldout .g-pct i{color:#ff8695;}
   .stage.soldout .g-fill{background:linear-gradient(90deg,#7f3540,#ff5c6c);}
 
@@ -150,11 +144,11 @@
     background:rgba(255,255,255,.055);
     border:1.3px solid rgba(255,255,255,.16);
   }
-  .current .dot{width:11px;height:11px;border-radius:50%;background:#ff5c9d;box-shadow:0 0 10px #ff5c9d;flex:none;}
+  .current .dot{width:11px;height:11px;border-radius:50%;background:#ff5c9d;box-shadow:none;flex:none;}
   .current .k{font-size:15px;font-weight:900;letter-spacing:.01em;color:#ffd3e8;white-space:nowrap;flex:none;}
   .current .who{
     font-size:20px;font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:80px;
-    text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);
+    text-shadow:0 1px 2px rgba(0,0,0,.9);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .current .nums{
@@ -173,7 +167,7 @@
   #queueCard{flex:1;}
   .qhead{display:flex;align-items:center;gap:8px;min-width:0;flex:none;}
   .qtitle{font-size:18px;font-weight:900;letter-spacing:-0.04em;color:#ffe6a8;
-    white-space:nowrap;text-shadow:0 0 16px rgba(245,196,81,.3);}
+    white-space:nowrap;text-shadow:none;}
   .qcount{
     flex:none;margin-left:auto;padding:0 10px;border-radius:999px;
     font-size:14px;font-weight:900;line-height:24px;color:#fff;
@@ -199,7 +193,7 @@
   .qrow.openwait .st{color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);}
   .qrow.pending .st{color:#d5dae3;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);}
   .qrow .nm{flex:0 0 auto;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;
-    font-weight:900;letter-spacing:.01em;text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);}
+    font-weight:900;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.9);}
   .qrow .nu{
     flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
     font-size:14px;font-weight:800;color:rgba(202,209,222,.94);
@@ -218,7 +212,7 @@
   .qempty[hidden]{display:none;}
 
   /* 번호 마퀴 — 번호 칸보다 긴 번호만 좌우 왕복, 짧으면 정지 */
-  .mq{display:inline-block;white-space:nowrap;will-change:transform;}
+  .mq{display:inline-block;white-space:nowrap;}
   .nums.has-mq,.nu.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 5%,#000 95%,transparent 100%);}
   .nums.has-mq .mq,.nu.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
@@ -258,21 +252,22 @@
     display:flex;align-items:center;justify-content:space-between;gap:16px;
     padding:0 20px;border-radius:11px;
     border:2px solid var(--mint);
-    background:linear-gradient(180deg,rgba(10,46,38,.72),rgba(6,26,24,.72));
-    box-shadow:0 0 18px rgba(61,220,176,.22), inset 0 0 18px rgba(61,220,176,.1);
+    background:linear-gradient(180deg,rgba(10,46,38,.9),rgba(6,26,24,.9));
+    box-shadow:none;
   }
   /* 도장이 없을 때는 남은 구수가 위 칸 전체 폭을 깔끔하게 채운다 */
   .rhead.no-stamp .mint{flex:1 1 auto;margin-left:0;}
   .mint .m-lbl{font-size:19px;font-weight:900;letter-spacing:-.02em;color:#eafff8;white-space:nowrap;}
   .mint .m-v{font-size:40px;font-weight:900;letter-spacing:-.04em;color:var(--mint);
     font-variant-numeric:tabular-nums;white-space:nowrap;
-    text-shadow:0 0 18px rgba(61,220,176,.45);}
+    text-shadow:none;}
 
   .shot{position:relative;flex:1;min-height:0;margin-top:10px;border-radius:10px;
     background:rgba(0,0,0,.32);overflow:hidden;}
   .shot img{
     position:absolute;inset:0;width:100%;height:100%;
     object-fit:contain;object-position:center;display:block;
+    image-rendering:-webkit-optimize-contrast;
   }
   .shot img[hidden]{display:none;}
   .shot-ph{
@@ -392,8 +387,13 @@
 
   /* ══ 전체 자동 스케일링 ══════════════════════════════════════════
      PRISM 웹 소스 박스의 innerWidth/innerHeight 에 맞춰 1080×480 을
-     비율 그대로 한 번에 축소·확대한다. resize 즉시 반응. */
+     비율 그대로 한 번에 축소·확대한다. resize 즉시 반응.
+     v4 (2026-12-08): Chromium(안드로이드 PRISM 웹뷰 포함)에서는 zoom 으로
+     레이아웃 자체를 줄여 글씨가 또렷하다(transform 은 GPU 캐시로 뭉개짐).
+     zoom 이 없거나 레이아웃이 어긋나는 환경은 transform: scale 로 되돌린다. */
   var stageEl = document.getElementById("stage");
+  var USE_ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "1"));
+  if (params.get("scale") === "transform") USE_ZOOM = false;   /* 비교·검증용 */
   var curScale = 1;
   function fitStage() {
     var vw = Math.max(1, window.innerWidth || BASE_W);
@@ -403,9 +403,20 @@
     var x = Math.max(0, (vw - BASE_W * s) / 2);
     var y = V_CENTER ? Math.max(0, (vh - BASE_H * s) / 2) : 0;
     curScale = s;
-    stageEl.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + s.toFixed(5) + ")";
+    if (USE_ZOOM) {
+      /* zoom 은 자기 자신의 left/top 도 같이 줄이므로, 먼저 나눠 둔다 */
+      stageEl.style.transform = "none";
+      stageEl.style.left = (x / s).toFixed(2) + "px";
+      stageEl.style.top = (y / s).toFixed(2) + "px";
+      stageEl.style.zoom = String(Number(s.toFixed(5)));
+    } else {
+      stageEl.style.zoom = "";
+      stageEl.style.left = "0px";
+      stageEl.style.top = "0px";
+      stageEl.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + s.toFixed(5) + ")";
+    }
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + s.toFixed(3) + " · " + Math.round(BASE_W * s) + "×" + Math.round(BASE_H * s);
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + s.toFixed(3) + " · " + Math.round(BASE_W * s) + "×" + Math.round(BASE_H * s) + " · " + (USE_ZOOM ? "zoom" : "scale");
   }
   fitStage();
   window.addEventListener("resize", function () { fitStage(); scheduleFit(); });
