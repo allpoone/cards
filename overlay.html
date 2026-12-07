@@ -176,9 +176,10 @@
   }
   .current .dot{width:.7vh;height:.7vh;min-width:8px;min-height:8px;border-radius:50%;
     background:#ff5c9d;box-shadow:0 0 10px #ff5c9d;flex:none;}
-  .current .k{font-size:1.85vh;font-weight:900;letter-spacing:.01em;color:#ffc9e2;white-space:nowrap;flex:none;}
+  .current .k{font-size:1.75vh;font-weight:900;letter-spacing:.01em;color:#ffc9e2;white-space:nowrap;flex:none;}
   .current .who{
-    font-size:2.25vh;font-weight:900;color:#fff;
+    font-size:2.8vh;font-weight:900;letter-spacing:.01em;color:#fff;
+    text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;
   }
   .current .qty{margin-left:auto;font-size:1.9vh;font-weight:900;color:#ffd76a;white-space:nowrap;flex:none;}
@@ -204,13 +205,13 @@
     font-size:1.95vh;font-weight:900;line-height:2.35vh;color:#fff;background:rgba(0,0,0,.5);
     border:1.2px solid rgba(255,255,255,.3);font-variant-numeric:tabular-nums;
   }
-  .q-list{display:flex;flex-direction:column;gap:.32vh;margin-top:.3vh;height:11.9vh;overflow:hidden;}
+  .q-list{display:flex;flex-direction:column;gap:.32vh;margin-top:.3vh;height:13.8vh;overflow:hidden;}
   .q-row{
     display:flex;align-items:center;gap:.4vw;flex:0 0 auto;
-    height:2.72vh;padding:0 .6vw;border-radius:8px;
+    height:3.16vh;padding:0 .6vw;border-radius:8px;
     background:rgba(4,7,14,.55);
     border:1.2px solid rgba(255,255,255,.1);
-    font-size:2.2vh;line-height:1.15;
+    font-size:2.55vh;line-height:1.1;
     animation:qIn .4s ease-out both;
   }
   @keyframes qIn{0%{opacity:0;transform:translateY(.5vh);}100%{opacity:1;transform:none;}}
@@ -228,8 +229,9 @@
   .q-row.opening .q-st i{width:.55vh;height:.55vh;border-radius:50%;background:#8a2f05;}
   .q-row.openwait .q-st{color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);}
   .q-row.pending .q-st{color:#ffe0b0;background:rgba(245,196,81,.14);border:1px solid rgba(245,196,81,.42);}
-  .q-name{flex:1 1 auto;min-width:0;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .q-qty{flex:none;font-weight:900;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums;
+  .q-name{flex:1 1 auto;min-width:0;font-weight:900;letter-spacing:.01em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);}
+  .q-qty{flex:none;font-size:2.2vh;font-weight:900;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums;
     padding:0 .35vw;border-radius:6px;background:rgba(255,255,255,.1);}
   .q-qty .u{font-size:1.85vh;font-weight:800;color:rgba(255,255,255,.8);}
   .q-empty{height:8.6vh;display:flex;align-items:flex-start;justify-content:center;padding-top:1.3vh;
@@ -633,8 +635,8 @@
   .q-row .nums{font-size:1.75vh;font-weight:800;letter-spacing:-.02em;color:rgba(158,242,255,.94);}
   .q-qty{margin-left:0;}
   .col.right .q-row .nums{color:rgba(255,223,148,.94);}
-  .q-row .q-name{flex:0 0 auto;max-width:38%;}
-  .current .who{flex:0 0 auto;max-width:32%;}
+  .q-row .q-name{flex:0 0 auto;max-width:48%;}
+  .current .who{flex:0 0 auto;max-width:42%;}
   /* 번호 칸은 남는 폭을 정확히 차지한다 — 이름·수량을 밀어내지 않음 */
   .q-row .nums, .current .nums{flex:1 1 0;max-width:none;}
 
