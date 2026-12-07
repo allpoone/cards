@@ -1735,3 +1735,33 @@
 }
 .ce-del:hover { background: rgba(255, 90, 78, 0.24); }
 .ce-del:disabled { opacity: 0.5; cursor: default; }
+
+/* 당첨자 상태 배지 + [지급] 버튼 — 적립금은 사장님이 눌러야 들어간다 */
+.ce-payrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ce-payrow .ce-grant { align-self: center; }
+.ce-pay {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 196, 81, 0.75);
+  background: rgba(245, 196, 81, 0.18);
+  color: #ffe6a8;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ce-pay:hover:not(:disabled) { background: rgba(245, 196, 81, 0.32); }
+.ce-pay:disabled { opacity: 0.4; cursor: default; }
+.ce-pay.done {
+  opacity: 1;
+  border-color: rgba(60, 220, 140, 0.45);
+  background: rgba(60, 220, 140, 0.12);
+  color: #a8f0c6;
+}
