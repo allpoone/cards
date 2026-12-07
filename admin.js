@@ -2297,7 +2297,21 @@
   }
 
   /* ── 오리파 새 회차 초기화 · 팔린 번호 복구 ─────────────── */
-  /* 복구/초기화 뒤에 카드의 재고·번호판 표시를 화면에서 바로 맞춥니다. */
+  /* 복구/초기화 뒤에 카드의 재고·번호판 표시를 화면에서 바로 맞춥니다.
+     상품 목록이 다시 그려지면서 수정 폼이 닫히므로, 보던 자리를 다시 열어 줍니다. */
+  function reopenRowEdit(id) {
+    var row = productRowEl(id);
+    if (!row) return;
+    var box = row.querySelector(".prow__edit");
+    if (!box || !box.hidden) return;
+    box.hidden = false;
+    var typeSel = box.querySelector('[data-field="type"]');
+    toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
+    paintRowSeatTotal(row);
+    if (!typeSel || typeSel.value === "oripa") loadSeatMap(box, id);
+    if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+  }
+
   function refreshRowAfterSeatChange(row, id) {
     var s = window.APOStore;
     if (!row) return;
@@ -2331,6 +2345,8 @@
       .then(function () {
         refreshRowAfterSeatChange(row, id);
         toast("#" + seatNo + "번을 다시 판매 가능으로 열었습니다.", "ok");
+        /* 목록이 다시 그려져 수정 폼이 닫히므로, 이어서 더 복구할 수 있게 다시 열어 줍니다. */
+        setTimeout(function () { reopenRowEdit(id); }, 60);
       })
       .catch(function (err) {
         toast((err && err.message) || "번호를 복구하지 못했습니다.", "warn");
@@ -2364,6 +2380,7 @@
             (total ? " 번호판 " + (Number(res.start_no) || 1) + "~" + ((Number(res.start_no) || 1) + total - 1) + "번 · 재고 " + (res.stock != null ? res.stock : total) + "구" : ""),
           "ok"
         );
+        setTimeout(function () { reopenRowEdit(id); }, 60);
       })
       .catch(function (err) {
         toast((err && err.message) || "새 회차로 초기화하지 못했습니다.", "warn");
