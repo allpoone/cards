@@ -641,16 +641,60 @@
   .q-row .nums, .current .nums{flex:1 1 0;max-width:none;}
 
 
-  /* ═══ 이 파일은 [1구 4만 · 100구 오리파 카드 + 실시간 주문 대기열]만 그립니다 ═══
-     overlay.html 과 똑같은 CSS/스크립트를 그대로 씁니다.
-     · 반대쪽(2.5만) 패널·대기열은 visibility:hidden — 자리(열 폭)는 그대로 두고 보이지만 않게 해서
-       오른쪽 카드가 기존 overlay.html 의 '반쪽 폭'과 같은 크기로 나옵니다. */
-  .topbar, .event{display:none;}
-  #panelL, #queueL{visibility:hidden;pointer-events:none;}
+
+  /* ══════════════════════════════════════════════════════════════════
+     분리 오버레이 v2 — [왼쪽 50%: 상품 정보 카드 + 실시간 주문 대기열]
+                        [오른쪽 50%: 상품 등록 사진(products.image_url)]
+     overlay.html 과 똑같은 CSS·스크립트를 그대로 쓰고, 배치만 바꿉니다.
+     왼쪽 카드 폭 = 1080×1920 캔버스에서 기존 overlay.html 의 '반쪽 폭'(약 514px)과 동일.
+     ══════════════════════════════════════════════════════════════════ */
+  /* 화면을 좌/우 2열로 — 왼쪽 열 = 카드+대기열(세로), 오른쪽 열 = 사진 */
+  .stage{
+    display:grid;grid-template-columns:1fr 1fr;
+    column-gap:1.3vw;row-gap:.45vh;
+    align-content:start;align-items:stretch;
+  }
+  .topbar, .event{display:none;}                 /* 이 파일은 이벤트 배너를 그리지 않는다 */
+  #panelL, #queueL{display:none;}       /* 반대쪽 상품은 그리지 않는다 */
+  .split-top{grid-column:1;grid-row:1;grid-template-columns:1fr;}
+  .queues{grid-column:1;grid-row:2;grid-template-columns:1fr;}
+
+  /* ── 오른쪽: 상품 사진 카드 ─────────────────────────── */
+  .shot{
+    grid-column:2;grid-row:1 / 3;
+    position:relative;margin:0;min-width:0;height:100%;
+    border-radius:14px;overflow:hidden;
+    border:1.6px solid rgba(245,196,81,.62);
+    background:linear-gradient(180deg,rgba(28,22,8,.94),rgba(9,11,18,.92));
+    box-shadow:0 14px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter:blur(14px) saturate(120%);
+    -webkit-backdrop-filter:blur(14px) saturate(120%);
+  }
+  .shot::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:.45vw;
+    background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));
+  }
+  .shot::after{
+    content:"";position:absolute;right:-12%;top:-70%;width:62%;height:170%;pointer-events:none;
+    background:radial-gradient(closest-side, rgba(245,196,81,.15), transparent 70%);
+  }
+  .shot img{
+    position:absolute;inset:1.1vh .9vw;
+    width:calc(100% - 1.8vw);height:calc(100% - 2.2vh);
+    object-fit:contain;object-position:center;
+    border-radius:10px;display:block;
+  }
+  .shot img[hidden]{display:none;}
+  .shot-ph{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    font-size:2.1vh;font-weight:800;color:rgba(235,240,250,.4);letter-spacing:-0.02em;
+  }
+  .shot.empty .shot-ph{display:flex;}
+
 </style>
 </head>
 <body>
-<!-- 1구 4만 · 100구 오리파 카드 + 실시간 주문 대기열 전용 오버레이(3초 실시간 폴링). -->
+<!-- 4만 오리파: 왼쪽=상품 카드+실시간 주문 대기열 / 오른쪽=상품 사진(products.image_url) -->
   <div class="stage" id="stage">
     <div class="topbar" id="topbar">
       <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
@@ -745,6 +789,11 @@
         <div class="fx-sub" id="fxSub">룰렛이 돌아갑니다…</div>
       </div>
     </section>
+
+    <figure class="shot" id="shotBox">
+      <img id="shotImg" alt="" />
+      <span class="shot-ph">상품 사진 준비 중</span>
+    </figure>
   </div>
 
 <div class="wheel-layer" id="wheelLayer" aria-hidden="true">
@@ -1083,11 +1132,13 @@
     if (isFinite(total) && total > 0) s.total = total;
     var stock = Number(p.stock);
     if (isFinite(stock)) s.remain = stock;
+    s.image = p.image_url ? String(p.image_url) : "";
+    paintShot();
   }
 
   function loadProducts() {
     return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
-      "&select=id,name,type,price,stock,total_slots,status,is_hidden&order=sort_order.asc")
+      "&select=id,name,type,price,stock,total_slots,status,is_hidden,image_url&order=sort_order.asc")
       .then(function (rows) {
         rows = Array.isArray(rows) ? rows : [];
         var left = null, right = null, i;
@@ -1110,6 +1161,25 @@
       })
       .catch(function () { /* 실패 시 기본값 유지, 다음 폴링에서 재시도 */ });
   }
+
+
+  /* ── 오른쪽 상품 사진(products.image_url) — 3초 폴링마다 자동 갱신 ──
+     관리자에서 상품 사진을 바꾸면 image_url 이 바뀌고, 다음 폴링에 바로 새 사진으로 뜬다. */
+  var shotImg = document.getElementById("shotImg");
+  var shotBox = document.getElementById("shotBox");
+  function paintShot() {
+    if (!shotImg || !shotBox) return;
+    var src = state.right.image || "";
+    if (shotImg.getAttribute("data-src") !== src) {
+      shotImg.setAttribute("data-src", src);
+      if (src) { shotImg.src = src; shotImg.hidden = false; }
+      else { shotImg.removeAttribute("src"); shotImg.hidden = true; }
+    }
+    shotBox.classList.toggle("empty", !src);
+  }
+  if (shotImg) shotImg.addEventListener("error", function () { if (shotBox) shotBox.classList.add("empty"); });
+  if (shotImg) shotImg.addEventListener("load", function () { if (shotBox) shotBox.classList.remove("empty"); });
+  paintShot();   /* 첫 조회 전에도 '사진 준비 중' 상태로 시작 */
 
   /* ── 잔여 구수 보드 ─────────────────────────── */
   function fetchBoard(side) {

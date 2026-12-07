@@ -264,9 +264,54 @@
   .qempty[hidden]{display:none;}
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
+
+
+  /* ══════════════════════════════════════════════════════════════════
+     6구 오버레이 v2 — [왼쪽 50%: 상품 카드 + 1~N번 현황판 + 대기열]
+                        [오른쪽 50%: 상품 등록 사진(products.image_url)]
+     ══════════════════════════════════════════════════════════════════ */
+  .stage{
+    display:grid;grid-template-columns:1fr 1fr;
+    column-gap:1.3vw;row-gap:.55vh;
+    align-content:start;align-items:stretch;
+  }
+  #mainCard{grid-column:1;grid-row:1;}
+  #queueCard{grid-column:1;grid-row:2;}
+
+  .shot{
+    grid-column:2;grid-row:1 / 3;
+    position:relative;margin:0;min-width:0;height:100%;
+    border-radius:14px;overflow:hidden;
+    border:1.6px solid rgba(245,196,81,.62);
+    background:linear-gradient(180deg,rgba(28,22,8,.94),rgba(9,11,18,.92));
+    box-shadow:0 14px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter:blur(14px) saturate(120%);
+    -webkit-backdrop-filter:blur(14px) saturate(120%);
+  }
+  .shot::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:.45vw;
+    background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));
+  }
+  .shot::after{
+    content:"";position:absolute;right:-12%;top:-70%;width:62%;height:170%;pointer-events:none;
+    background:radial-gradient(closest-side, rgba(245,196,81,.15), transparent 70%);
+  }
+  .shot img{
+    position:absolute;inset:1.1vh .9vw;
+    width:calc(100% - 1.8vw);height:calc(100% - 2.2vh);
+    object-fit:contain;object-position:center;
+    border-radius:10px;display:block;
+  }
+  .shot img[hidden]{display:none;}
+  .shot-ph{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    font-size:2.1vh;font-weight:800;color:rgba(235,240,250,.4);letter-spacing:-0.02em;
+  }
+  .shot.empty .shot-ph{display:flex;}
 </style>
 </head>
 <body>
+<!-- 6구 뮤츠: 왼쪽=상품 카드+번호판+대기열 / 오른쪽=상품 사진(products.image_url), 상단 이벤트 배너 없음 -->
   <div class="stage" id="stage">
     <!-- 뮤츠 오리파 한 상품만 -->
     <section class="card" id="mainCard" aria-live="polite">
@@ -304,6 +349,11 @@
       <div class="qlist" id="qList"></div>
       <div class="qempty" id="qEmpty">대기 주문 없음</div>
     </section>
+
+    <figure class="shot" id="shotBox">
+      <img id="shotImg" alt="" />
+      <span class="shot-ph">상품 사진 준비 중</span>
+    </figure>
   </div>
 
 <script>
@@ -414,7 +464,7 @@
   /* ── 상품(이름·가격·총 구수) ───────────────── */
   function loadProduct() {
     return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
-      "&select=id,name,type,price,stock,total_slots,status,is_hidden&order=sort_order.asc")
+      "&select=id,name,type,price,stock,total_slots,status,is_hidden,image_url&order=sort_order.asc")
       .then(function (rows) {
         rows = Array.isArray(rows) ? rows : [];
         var hit = null, i, j;
@@ -433,6 +483,8 @@
         if (!hit) return;
         state.id = hit.id || state.id;
         if (hit.name) state.name = String(hit.name);
+        state.image = hit.image_url ? String(hit.image_url) : "";
+        paintShot();
         var price = Number(hit.price);
         if (isFinite(price) && price > 0) state.price = price;
         var total = Number(hit.total_slots);
@@ -443,6 +495,23 @@
   }
 
   /* ── 1~8번 번호판 + 잔여 구수 ─────────────────── */
+
+  /* ── 오른쪽 상품 사진(products.image_url) — 3초 폴링마다 자동 갱신 ── */
+  var shotImg = document.getElementById("shotImg");
+  var shotBox = document.getElementById("shotBox");
+  function paintShot() {
+    if (!shotImg || !shotBox) return;
+    var src = state.image || "";
+    if (shotImg.getAttribute("data-src") !== src) {
+      shotImg.setAttribute("data-src", src);
+      if (src) { shotImg.src = src; shotImg.hidden = false; }
+      else { shotImg.removeAttribute("src"); shotImg.hidden = true; }
+    }
+    shotBox.classList.toggle("empty", !src);
+  }
+  if (shotImg) shotImg.addEventListener("error", function () { if (shotBox) shotBox.classList.add("empty"); });
+  if (shotImg) shotImg.addEventListener("load", function () { if (shotBox) shotBox.classList.remove("empty"); });
+
   function fetchBoard() {
     return api("/rest/v1/rpc/get_oripa_board", { p_product_id: state.id })
       .then(function (board) {
@@ -492,6 +561,27 @@
       el.remainBox.classList.add("bump");
     }
     state.lastRemain = state.remain;
+    fitKick();
+  }
+
+
+  /* ── 상품명: 반쪽 폭에 맞춰 글자를 줄여 한 줄로 다 보이게(… 말줄임 대신 축소) ── */
+  function fitKick() {
+    var nm = document.getElementById("kickName");
+    var badge = document.getElementById("limitBadge");
+    if (!nm) return;
+    nm.style.fontSize = "";
+    if (badge) badge.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(nm).fontSize) || 0;
+    if (!base) return;
+    var fs = base, i;
+    nm.style.fontSize = fs.toFixed(1) + "px";
+    if (badge) badge.style.fontSize = (fs * 0.62).toFixed(1) + "px";
+    for (i = 0; i < 26 && nm.scrollWidth > nm.clientWidth + 1 && fs > base * 0.34; i++) {
+      fs *= 0.95;
+      nm.style.fontSize = fs.toFixed(1) + "px";
+      if (badge) badge.style.fontSize = (fs * 0.62).toFixed(1) + "px";
+    }
   }
 
   function paintSeats() {
@@ -672,6 +762,11 @@
   }
 
   /* 시작 */
+  paintShot();
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(function () { fitKick(); }, function () {});
+  }
+  setTimeout(fitKick, 400);
   if (!demoOnce()) {
     paintHead();
     paintSeats();
@@ -685,7 +780,7 @@
   /* 폭이 바뀌면(해상도 전환) 번호판 다시 그리기 */
   var lastW = window.innerWidth;
   window.addEventListener("resize", function () {
-    if (window.innerWidth !== lastW) { lastW = window.innerWidth; el.seatGrid._sig = null; paintSeats(); }
+    if (window.innerWidth !== lastW) { lastW = window.innerWidth; el.seatGrid._sig = null; paintSeats(); fitKick(); }
   });
 })();
 </script>
