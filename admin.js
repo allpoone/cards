@@ -4107,7 +4107,7 @@
   /* ============================================================
      30분 게릴라 채팅 이벤트 (!손) — 응모 현황 · 회차 시작 · 추첨
      ============================================================ */
-  var chatEvent = { data: null, at: 0, loading: false, busy: false, error: "", result: null, resultKind: "" };
+  var chatEvent = { data: null, at: 0, loading: false, busy: false, error: "", result: null, resultKind: "", hint: false };
 
   /* 당첨 적립금 — 회차 시작 시 이 값으로 저장됩니다(2026-12-05 10,000P → 5,000P). */
   var CE_PRIZE_POINTS = 5000;
@@ -4679,6 +4679,11 @@
         ceSetResult(n > 0
           ? "응모 " + n + "명 — 오늘 2회 당첨이라 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다."
           : "응모 0명 — 시청자에게 !손 을 안내하거나, [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수 있습니다.", "");
+        chatEvent.hint = true;
+      } else if (chatEvent.hint) {
+        /* 응모자가 들어오면 “응모 0명” 안내를 지운다 */
+        chatEvent.hint = false;
+        ceSetResult("", "");
       }
     }
   }
