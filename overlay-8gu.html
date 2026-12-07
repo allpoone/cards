@@ -154,7 +154,8 @@
     background:#ff5c9d;box-shadow:0 0 10px #ff5c9d;flex:none;}
   .current .k{font-size:min(2.2vh,2.0vw);font-weight:900;letter-spacing:.01em;color:#ffc9e2;white-space:nowrap;flex:none;}
   .current .who{
-    font-size:min(2.85vh,2.6vw);font-weight:900;color:#fff;flex:0 1 auto;min-width:0;
+    font-size:min(3.3vh,3.0vw);font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:0;
+    text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .current .nums{
@@ -245,9 +246,9 @@
   .qlist{display:flex;flex-direction:column;gap:.42vh;margin-top:.75vh;}
   .qrow{
     display:flex;align-items:center;gap:.5vw;min-width:0;
-    height:min(4.0vh,3.3vw);padding:0 .75vw;border-radius:9px;
+    height:min(4.5vh,3.75vw);padding:0 .75vw;border-radius:9px;
     background:rgba(4,7,14,.55);border:1.2px solid rgba(255,255,255,.1);
-    font-size:min(2.5vh,2.35vw);font-weight:900;
+    font-size:min(2.85vh,2.65vw);font-weight:900;
     animation:qIn .4s ease-out both;
   }
   @keyframes qIn{0%{opacity:0;transform:translateY(.5vh);}100%{opacity:1;transform:none;}}
@@ -265,7 +266,8 @@
   .qrow.opening .st i{width:.6vh;height:.6vh;border-radius:50%;background:#8a2f05;}
   .qrow.openwait .st{color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);}
   .qrow.pending .st{color:#ffe0b0;background:rgba(245,196,81,.14);border:1px solid rgba(245,196,81,.42);}
-  .qrow .nm{flex:0 0 auto;max-width:34%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;}
+  .qrow .nm{flex:0 0 auto;max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;
+    font-weight:900;letter-spacing:.01em;text-shadow:0 1px 7px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.85);}
   .qrow .nu{
     flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
     font-size:min(2.1vh,2.0vw);font-weight:800;color:rgba(255,223,148,.94);
