@@ -4228,6 +4228,47 @@
     winners.forEach(function (w) { wl.appendChild(ceWinnerRow(w)); });
   }
 
+  /* [지급] — 사장님이 오픈톡에서 확인한 뒤 누르면 그때 적립금이 들어간다. */
+  function cePayWinner(w, payId, btn) {
+    var s = store();
+    var key = ceKey(w);
+    if (!s || !s.grantChatEventWinner || ceLink.busy[key]) return;
+    var who = w.member_name || "회원";
+    var phone = w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "";
+    var amt = Number(w.unpaid_points) || Number(w.reward_points || w.points) || CE_PRIZE_POINTS;
+    var n = Number(w.unpaid_count) || 1;
+    var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + phone + " 님에게 채팅 이벤트 적립금 "
+      + amt.toLocaleString("ko-KR") + "P" + (n > 1 ? " (미지급 " + n + "건)" : "") + "를 지급할까요?\n\n"
+      + "· 오픈톡에서 당첨자 본인 확인이 끝난 뒤 눌러 주세요.\n"
+      + "· 지급하면 그대로 적립되고, 같은 당첨 건에는 다시 지급되지 않습니다.";
+    if (!window.confirm(msg)) return;
+    ceLink.busy[key] = true;
+    btn.disabled = true;
+    btn.textContent = "지급 중";
+    s.grantChatEventWinner(payId)
+      .then(function (res) {
+        ceLink.busy[key] = false;
+        if (res && res.already) {
+          ceSetResult("이미 지급된 당첨 건입니다. 적립금이 다시 들어가지 않았습니다.", "");
+          toast("이미 지급된 당첨 건입니다.", "");
+        } else {
+          var amount = Number(res && res.amount != null ? res.amount : amt) || amt;
+          ceSetResult("✅ " + who + " 님께 " + amount.toLocaleString("ko-KR") + "P 지급 완료"
+            + (res && res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : ""), "ok");
+          toast(amount.toLocaleString("ko-KR") + "P 지급 완료", "ok");
+        }
+        ceLink.sig = "";
+        return loadChatEvent();
+      })
+      .catch(function (err) {
+        ceLink.busy[key] = false;
+        btn.disabled = false;
+        btn.textContent = "지급";
+        ceSetResult((err && err.message) || "적립금을 지급하지 못했습니다.", "err");
+        toast("적립금을 지급하지 못했습니다.", "err");
+      });
+  }
+
   function ceWinnerRow(w) {
     var key = ceKey(w);
     var granted = !!w.points_granted;
@@ -4264,8 +4305,8 @@
       if (!s || !s.deleteChatEventWinner || ceLink.busy[key]) return;
       var msg = "[" + (w.name || w.user_name || "당첨자") + "] 당첨 기록을 삭제할까요?\n\n"
         + "· 오늘 당첨 횟수에서 빠지므로 이 유튜브 계정은 다시 !손 응모할 수 있습니다."
-        + (granted ? "\n· 이미 지급된 적립금은 회수되지 않습니다." : "")
-        + (w.member_user_id ? "\n· 회원 연결은 그대로 남아 다음 당첨 때 자동 적립됩니다." : "");
+        + (granted ? "\n· 이미 지급된 적립금은 회수되지 않습니다." : "\n· 아직 지급하지 않은 적립금은 지급되지 않습니다.")
+        + (w.member_user_id ? "\n· 회원 연결은 그대로 남습니다." : "");
       if (!window.confirm(msg)) return;
       ceLink.busy[key] = true;
       del.disabled = true;
@@ -4290,19 +4331,35 @@
     head.appendChild(del);
     li.appendChild(head);
 
+    /* 상태 배지 + [지급] 버튼 — 적립금은 사장님이 눌러야만 들어간다. */
+    var statusRow = document.createElement("div");
+    statusRow.className = "ce-payrow";
+
     var badge = document.createElement("span");
     if (granted) {
       badge.className = "ce-grant ok";
-      badge.textContent = "✅ 자동적립 완료" + (w.member_name ? " · " + w.member_name : "")
+      badge.textContent = "✅ 지급 완료" + (w.member_name ? " · " + w.member_name : "")
         + (w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "");
     } else if (w.member_user_id) {
       badge.className = "ce-grant wait";
-      badge.textContent = "🔗 " + (w.member_name || "회원") + " 연결됨 · 미지급";
+      badge.textContent = "🔗 " + (w.member_name || "회원") + (w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "")
+        + " 연결됨 · 지급 대기";
     } else {
       badge.className = "ce-grant none";
-      badge.textContent = "⏳ 회원 미연결";
+      badge.textContent = "⏳ 회원 미연결 · 오픈톡 확인 후 연결";
     }
-    li.appendChild(badge);
+    statusRow.appendChild(badge);
+
+    var payId = w.pay_winner_id || (granted ? null : w.id);
+    var payBtn = document.createElement("button");
+    payBtn.type = "button";
+    payBtn.className = "ce-pay" + (granted ? " done" : "");
+    payBtn.textContent = granted ? "지급 완료" : "지급";
+    payBtn.disabled = granted || !w.member_user_id;
+    if (!granted && !w.member_user_id) payBtn.title = "회원을 먼저 연결하면 지급할 수 있습니다.";
+    payBtn.addEventListener("click", function () { cePayWinner(w, payId, payBtn); });
+    statusRow.appendChild(payBtn);
+    li.appendChild(statusRow);
 
     var box = document.createElement("div");
     box.className = "ce-link";
@@ -4322,7 +4379,7 @@
     go.type = "button";
     go.className = "btn btn--sm btn--gold ce-link__go";
     go.disabled = !ceLink.pick[key];
-    go.textContent = granted ? "연결 변경" : "연결·지급";
+    go.textContent = granted ? "연결 변경" : "회원 연결";
 
     var timer = null;
     input.addEventListener("input", function () {
@@ -4340,20 +4397,13 @@
       go.disabled = true;
       go.textContent = "처리 중…";
       var s = store();
-      s.linkChatEventMember(w.id, pick.user_id, null, !granted)
+      s.linkChatEventMember(w.id, pick.user_id, null, false)
         .then(function (res) {
           ceLink.busy[key] = false;
-          var g = res && res.grant;
           var who = (res && res.member_name) || ceMemberName(pick);
-          var msg;
-          if (!granted && g && g.granted) {
-            msg = "✅ " + who + " 님께 " + Number(g.amount || 0).toLocaleString("ko-KR") + "P 적립 완료"
-              + " (잔액 " + Number(g.balance || 0).toLocaleString("ko-KR") + "P) · 이 유튜브 계정이 다시 당첨되면 자동 적립됩니다.";
-          } else {
-            msg = "🔗 " + who + " 님과 연결했습니다. 다음 당첨부터 자동 적립됩니다.";
-          }
-          ceSetResult(msg, "ok");
-          toast(granted ? "회원을 연결했습니다." : "당첨 적립금을 지급했습니다.", "ok");
+          var phone = res && res.phone ? " (" + ceFmtPhone(res.phone) + ")" : "";
+          ceSetResult("🔗 " + who + phone + " 님과 연결했습니다. 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요.", "ok");
+          toast("회원을 연결했습니다.", "ok");
           ceLink.q[key] = "";
           ceLink.res[key] = [];
           ceLink.pick[key] = null;
@@ -4364,7 +4414,7 @@
         .catch(function (err) {
           ceLink.busy[key] = false;
           go.disabled = !ceLink.pick[key];
-          go.textContent = granted ? "연결 변경" : "연결·지급";
+          go.textContent = granted ? "연결 변경" : "회원 연결";
           ceSetResult((err && err.message) || "연결하지 못했습니다.", "err");
           toast("연결하지 못했습니다.", "err");
         });
@@ -4691,7 +4741,7 @@
       : (cand <= 2
         ? "\n1~2명은 복불복! [참여자 " + cand + "칸 + 꽝 " + (3 - cand) + "칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다."
         : "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.");
-    if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n회원과 이미 연결된 유튜브 계정이 당첨되면 적립금이 자동으로 지급됩니다.")) return;
+    if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
     ceBusy(true);
     s.drawChatEventWinner()
       .then(function (res) {
@@ -4708,10 +4758,10 @@
         var name = res && res.name ? res.name : "당첨자";
         var pts = res && res.points ? Number(res.points) : CE_PRIZE_POINTS;
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
-        var autoLine = res && res.auto_granted
-          ? " ✅ " + ((res.linked_member || "회원") + " 님께 자동 적립 완료" + (res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : ""))
-          : " 오른쪽 당첨자 옆에서 회원을 검색해 연결하면 적립금을 바로 지급합니다.";
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) ·" + autoLine + " 다음 30분 회차가 자동으로 시작되었습니다.", "ok");
+        var payLine = (res && res.linked_member)
+          ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
+          : " 오른쪽 [오늘 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) — 아직 지급 전입니다." + payLine + " 다음 30분 회차가 자동으로 시작되었습니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();

@@ -4420,14 +4420,25 @@
     });
   }
 
-  /* 채팅 이벤트 당첨자 ↔ 회원 연결 (미지급이면 바로 적립) */
+  /* 채팅 이벤트 당첨자 ↔ 회원 연결 (지급은 하지 않는다 — [지급] 버튼으로 따로) */
   function linkChatEventMember(winnerId, userId, phone, grantNow) {
     if (mode !== "db") return Promise.reject(demoAuthError());
     return rpc("admin_link_chat_event_member", {
       p_winner_id: winnerId,
       p_user_id: userId || null,
       p_phone: phone ? String(phone) : null,
-      p_grant_now: grantNow !== false
+      p_grant_now: grantNow === true
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  /* [지급] 버튼 — 오픈톡 확인 후 사장님이 직접 당첨 적립금을 지급한다(중복 방지) */
+  function grantChatEventWinner(winnerId) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_grant_chat_event_winner", {
+      p_winner_id: winnerId
     }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
@@ -4678,6 +4689,7 @@
     startChatEventRound: startChatEventRound,
     drawChatEventWinner: drawChatEventWinner,
     linkChatEventMember: linkChatEventMember,
+    grantChatEventWinner: grantChatEventWinner,
     deleteChatEventWinner: deleteChatEventWinner,
 
     /* 테스트 모드 화면 잠금 */
