@@ -3866,3 +3866,324 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .done--card .done__title { margin-bottom: 6px; }
 .done--card .done__meta { margin-top: 10px; }
+
+/* ============================================================
+   푸터 법적 고지 링크 (이용약관 · 개인정보처리방침)
+   ============================================================ */
+.footer-legal {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 1px;
+  white-space: nowrap;
+}
+.footer-legal:hover { color: var(--gold-soft); border-bottom-color: rgba(227, 192, 122, 0.6); }
+.footer-legal[aria-current="page"] { color: var(--gold); border-bottom-color: rgba(227, 192, 122, 0.6); }
+
+/* ============================================================
+   문서 페이지 (이용약관 · 개인정보처리방침)
+   ============================================================ */
+.doc-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(16px, 4vw, 32px);
+  background: rgba(7, 8, 11, 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.doc-top__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
+.doc-top__brand img { width: 34px; height: 34px; border-radius: 50%; flex: none; }
+.doc-top__brand span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.doc-top__brand strong { font-size: 0.84rem; letter-spacing: 0.08em; }
+.doc-top__brand small { font-size: 0.66rem; color: var(--text-faint); letter-spacing: 0.02em; }
+.doc-top__back {
+  flex: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--gold-soft);
+  text-decoration: none;
+  border: 1px solid rgba(227, 192, 122, 0.35);
+  border-radius: 999px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.doc-top__back:hover { background: rgba(227, 192, 122, 0.12); }
+
+.doc { max-width: 820px; padding-top: 30px; padding-bottom: 56px; }
+.doc__eyebrow {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+  opacity: 0.92;
+}
+.doc__title {
+  margin: 8px 0 6px;
+  font-size: clamp(1.6rem, 7vw, 2.1rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.doc__meta { margin: 0; font-size: 0.74rem; color: var(--text-faint); }
+.doc__lede {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: 0.86rem;
+  color: var(--text-dim);
+  line-height: 1.75;
+}
+.doc__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 4px;
+}
+.doc__nav a {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--text-dim);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.doc__nav a:hover { color: var(--gold-soft); border-color: rgba(227, 192, 122, 0.4); }
+
+.doc__sec {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 70px;
+}
+.doc__sec h2 {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+  line-height: 1.4;
+  color: var(--gold-soft);
+  letter-spacing: -0.01em;
+}
+.doc__sec h3 {
+  margin: 18px 0 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.doc__sec p, .doc__sec li { font-size: 0.84rem; line-height: 1.8; color: var(--text-dim); }
+.doc__sec p { margin: 0 0 10px; }
+.doc__sec ol, .doc__sec ul { margin: 0 0 10px; padding-left: 20px; }
+.doc__sec li { margin-bottom: 6px; }
+.doc__sec li > ul { margin-top: 6px; }
+.doc__sec strong { color: var(--text); font-weight: 700; }
+.doc__sec a { color: var(--gold-soft); text-decoration: underline; text-underline-offset: 2px; }
+.doc__sec--key {
+  padding: 20px 16px 4px;
+  margin-top: 24px;
+  border: 1px solid rgba(227, 192, 122, 0.28);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(227, 192, 122, 0.06), rgba(227, 192, 122, 0.01));
+}
+.doc__sec--key h2 { color: var(--gold); }
+.doc__table-wrap { margin: 4px 0 12px; overflow-x: auto; border-radius: var(--radius-sm); }
+.doc__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.doc__table th, .doc__table td {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.doc__table thead th { background: rgba(255, 255, 255, 0.04); color: var(--text); font-weight: 700; }
+.doc__table tbody th { color: var(--text); font-weight: 650; white-space: nowrap; background: rgba(255, 255, 255, 0.02); }
+.doc__note {
+  margin: 8px 0 12px;
+  font-size: 0.76rem !important;
+  color: var(--text-faint) !important;
+  line-height: 1.7;
+}
+.doc__contact {
+  margin: 30px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  line-height: 1.8;
+}
+.doc__contact a, .doc__links a { color: var(--gold-soft); }
+.doc__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 18px 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.doc__links a { color: var(--gold-soft); text-decoration: none; }
+.doc__links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.doc-body .site-footer { margin-top: 10px; }
+@media (max-width: 480px) {
+  .doc__sec p, .doc__sec li { font-size: 0.82rem; }
+  .doc__table th, .doc__table td { padding: 8px 9px; }
+}
+
+/* ============================================================
+   오리파 상세 — 구성 및 당첨 확률 고지
+   ============================================================ */
+.odds {
+  margin: 14px 0;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 192, 122, 0.28);
+  background: linear-gradient(180deg, rgba(227, 192, 122, 0.08), rgba(227, 192, 122, 0.02));
+}
+.odds__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.odds__title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--gold-soft);
+}
+.odds__sum {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.odds__sum b { color: var(--text); font-weight: 800; }
+.odds__list { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.odds__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.76rem;
+}
+.odds__rank {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--tier, var(--gold));
+  white-space: nowrap;
+}
+.odds__cards {
+  color: var(--text);
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.odds__qty {
+  font-size: 0.69rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.odds__pct {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.odds__row.prize--last {
+  --tier: var(--gold-soft);
+  border-color: rgba(227, 192, 122, 0.4);
+  background: rgba(227, 192, 122, 0.09);
+}
+.odds__row.prize--dia {
+  --tier: #a8d8ff;
+  border-color: rgba(168, 216, 255, 0.3);
+  background: linear-gradient(90deg, rgba(168, 216, 255, 0.14), rgba(168, 216, 255, 0.02));
+}
+.odds__row.prize--gold {
+  --tier: var(--gold);
+  border-color: rgba(227, 192, 122, 0.3);
+  background: linear-gradient(90deg, rgba(227, 192, 122, 0.13), rgba(227, 192, 122, 0.02));
+}
+.odds__row.prize--silver {
+  --tier: #c3ccdb;
+  border-color: rgba(195, 204, 219, 0.24);
+  background: linear-gradient(90deg, rgba(195, 204, 219, 0.11), rgba(195, 204, 219, 0.02));
+}
+.odds__row.prize--bronze {
+  --tier: #cd8f63;
+  border-color: rgba(205, 143, 99, 0.26);
+  background: linear-gradient(90deg, rgba(205, 143, 99, 0.11), rgba(205, 143, 99, 0.02));
+}
+.odds__row--rest { --tier: var(--text-faint); background: rgba(255, 255, 255, 0.02); }
+.odds__row--rest .odds__cards { color: var(--text-dim); }
+.odds__row--rest .odds__pct { color: var(--text-dim); }
+.odds__note {
+  margin: 10px 0 0;
+  font-size: 0.69rem;
+  line-height: 1.6;
+  color: var(--text-faint);
+}
+.odds__refund {
+  margin: 9px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  font-size: 0.7rem;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+.odds__refund b { color: var(--gold-soft); }
+.odds__refund a { color: var(--gold-soft); text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 400px) {
+  .odds__row { grid-template-columns: 46px minmax(0, 1fr) auto auto; gap: 6px; padding: 7px 8px; }
+  .odds__rank { font-size: 0.62rem; }
+  .odds__cards { font-size: 0.74rem; }
+  .odds__pct { min-width: 34px; }
+}
+
+/* 주문서 · 회원가입 화면의 약관 동의 안내 */
+.co-agree__legal {
+  margin: 8px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.6;
+  color: var(--text-faint);
+  text-align: center;
+}
+.co-agree__legal a,
+.auth__legal a { color: var(--text-dim); text-decoration: underline; text-underline-offset: 2px; }
+.auth__legal {
+  margin: 10px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.6;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+/* 문서 표 — 한글 단어 중간 줄바꿈 방지 */
+.doc__table th, .doc__table td { word-break: keep-all; }
