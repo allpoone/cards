@@ -1872,7 +1872,9 @@
     if (state.busy) return;
     state.busy = true;
 
-    var pre = state.productsLoaded ? Promise.resolve() : loadProducts();
+    /* 매 폴링(3초)마다 상품 정보(가격·총 구수)를 다시 읽습니다 —
+       방송 중 관리자에서 가격이나 총 구수를 고치면 PRISM 새로고침 없이 바로 반영됩니다. */
+    var pre = loadProducts();
 
     pre.then(function () {
       return Promise.all([
