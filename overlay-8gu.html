@@ -51,30 +51,6 @@
     padding:8vh 1.7vw 0;
   }
 
-  /* ── 맨 위 한 줄 바 (구매링크 + 가입 5,000P) ───────────── */
-  .topbar{
-    flex:none;display:flex;align-items:center;justify-content:center;
-    height:4.6vh;padding:0 .7vw;border-radius:12px;
-    background:linear-gradient(120deg,rgba(30,22,8,.94),rgba(13,15,24,.92) 55%,rgba(10,14,24,.92));
-    border:1.6px solid var(--line);
-    box-shadow:0 10px 24px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
-    backdrop-filter:blur(12px) saturate(120%);
-    -webkit-backdrop-filter:blur(12px) saturate(120%);
-    position:relative;overflow:hidden;
-  }
-  .topbar::after{
-    content:"";position:absolute;top:0;left:-40%;width:32%;height:100%;
-    background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);
-    transform:skewX(-14deg);animation:sheen 4.8s ease-in-out infinite;
-  }
-  @keyframes sheen{0%,72%{left:-40%;}100%{left:130%;}}
-  .topbar b{
-    flex:0 0 auto;display:block;white-space:nowrap;
-    font-size:min(2.4vh,2.95vw);font-weight:900;letter-spacing:-0.05em;color:#fff8e6;
-    text-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 18px rgba(255,214,140,.4);
-  }
-  .topbar b em{font-style:normal;color:#ffdf7a;}
-
   /* ── 공통 카드(블랙 & 골드) ─────────────────────────────── */
   .card{
     position:relative;min-width:0;
@@ -292,10 +268,6 @@
 </head>
 <body>
   <div class="stage" id="stage">
-    <div class="topbar" id="topbar">
-      <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
-    </div>
-
     <!-- 뮤츠 오리파 한 상품만 -->
     <section class="card" id="mainCard" aria-live="polite">
       <div class="kick" id="kick"><span class="badge" id="limitBadge">6구 한정</span><span id="kickName">메가드림 뮤츠 사르 6구 오리파!!</span></div>
