@@ -2854,7 +2854,7 @@
     return connectDb()
       .then(function (c) {
         return c.from("oripa_bonus_programs")
-          .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")
+          .select("product_id,total_slots,points_per_slot,awarded_slots,is_active,started_at")
           .eq("product_id", pid);
       })
       .then(function (res) {
@@ -2866,6 +2866,7 @@
           points_per_slot: Math.max(0, Math.floor(Number(r.points_per_slot) || 0)),
           awarded_slots: Math.max(0, Math.floor(Number(r.awarded_slots) || 0)),
           is_active: r.is_active !== false,
+          started_at: r.started_at || null,
         };
       })
       .catch(function () { return null; });

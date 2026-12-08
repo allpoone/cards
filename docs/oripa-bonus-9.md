@@ -41,8 +41,10 @@
 -- 이벤트 잠시 멈추기(사이트·오버레이 띠도 바로 사라짐)
 update public.oripa_bonus_programs set is_active = false where product_id = 'db-268f35abe3';
 
--- 다시 켜기
-update public.oripa_bonus_programs set is_active = true where product_id = 'db-268f35abe3';
+-- 다시 켜기 (켠 시각부터 0구로 다시 셈)
+update public.oripa_bonus_programs
+   set is_active = true, awarded_slots = 0, started_at = now(), updated_at = now()
+ where product_id = 'db-268f35abe3';
 
 -- 구당 포인트·총 구수 바꾸기
 update public.oripa_bonus_programs
@@ -50,7 +52,8 @@ update public.oripa_bonus_programs
  where product_id = 'db-268f35abe3';
 
 -- 같은 상품으로 새 라운드 시작(주의: 이미 받은 보너스는 회수되지 않습니다)
-update public.oripa_bonus_programs set awarded_slots = 0, updated_at = now()
+update public.oripa_bonus_programs
+   set awarded_slots = 0, started_at = now(), updated_at = now()
  where product_id = 'db-268f35abe3';
 
 -- 다른 오리파 상품에 걸기
@@ -66,6 +69,21 @@ select p.name, b.total_slots, b.awarded_slots, b.total_slots - b.awarded_slots a
 
 `awarded_slots`는 지급·회수가 일어날 때마다 함수가 직접 고칩니다. 손으로 고치면 실제 지급 내역
 (`oripa_bonus_awards`)과 어긋날 수 있으니, 새 라운드를 열 때만 0으로 되돌려 주세요.
+
+## 켠 시점부터 세기 (2026-12-09)
+
+`supabase-patch-oripa-bonus-round-sync.sql` 적용 이후로는 **선착순을 켠 시각이 기준**입니다.
+
+- `oripa_bonus_programs.started_at` — 이 시각 이후에 **입금완료**된 주문의 구수만 선착순 구간을 씁니다.
+  켜기 전에 팔린 구수(예: 100구 중 80구가 이미 남은 상태)는 세지 않습니다.
+- 관리자 화면에서 **꺼짐 → 켜짐**으로 저장하면 `awarded_slots = 0`, `started_at = now()` 로 바뀌어
+  바로 `남은 10구 / 총 10구`에서 시작하고, 그 뒤 1구가 팔리면 `9구 남음`이 됩니다.
+- 켜진 상태에서 구수·포인트만 고치면 진행 중 카운트는 그대로 둡니다.
+- **[새 회차 초기화]** 를 누르면 번호판·재고와 함께 선착순 남은 구수도 0구부터 다시 셉니다.
+- 이미 지급한 적립금과 `oripa_bonus_awards` 지급 내역은 회수하지 않습니다(주문 취소 시 회수만).
+
+2026-12-09 07:09(KST) 확인: `db-b921a371c2`(4만원 100구) 가 12-08 19:15 회차 초기화 이전에 지급한
+10구를 그대로 들고 있어 `남은 30구 / 30구`로 맞췄습니다. `db-d115e5adf7`(2.5만원) 정상 진행 중 6/10은 그대로 둡니다.
 
 ## 검증 기록
 
