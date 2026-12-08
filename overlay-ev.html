@@ -124,7 +124,7 @@
   /* v13 시안 — 이 줄은 이제 '선착순 배지(왼쪽) + 남은 구수(오른쪽)' 두 칸.
      배지가 없으면 오른쪽 덩어리만 남아 예전 그대로 오른쪽 끝에 붙는다. */
   .remain{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
     min-width:0;flex:none;padding:0;
   }
   /* 오른쪽 '남은 구수' 덩어리 — 라벨과 숫자는 예전 그대로 baseline 으로 붙인다 */
@@ -139,9 +139,9 @@
      높이 35px — 남은 구수 줄과 같은 높이라 카드 높이가 1px도 안 변한다.
      글씨는 JS(fitBonus)가 줄 폭에 맞춰 줄인다. */
   .bonus{
-    display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;
-    height:35px;padding:0 13px;border-radius:999px;
-    font-size:18px;line-height:1;
+    display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;
+    height:35px;padding:0 9px;border-radius:999px;
+    font-size:20px;line-height:1;
     background:linear-gradient(180deg,rgba(16,185,129,.34),rgba(6,110,82,.22));
     border:1.5px solid rgba(61,220,176,.62);
     box-shadow:0 0 14px rgba(16,185,129,.16), inset 0 1px 0 rgba(255,255,255,.10);
@@ -149,7 +149,6 @@
     font-variant-numeric:tabular-nums;
   }
   .bonus[hidden]{display:none !important;}
-  .bonus .b-fire{flex:none;width:1.22em;height:1.22em;margin-right:1px;}
   .bonus .b-txt{display:flex;align-items:baseline;gap:4px;
     font-size:1em;font-weight:900;letter-spacing:-.03em;color:#eafff8;}
   .bonus .b-txt b{font-size:1.14em;font-weight:900;letter-spacing:-.03em;}
@@ -160,14 +159,16 @@
   /* ── 시안 1 · 한 줄 구분선형 ─────────────────────────────────────────
      배지 한 줄 안에서 '|' 세로 구분선으로 끊고, 오른쪽에 '4구 남음'만 금색으로 강조.
      남은 개수(4)는 금색·살짝 크게, '구 남음'은 아이보리 — 배지 전체가 한 덩어리로 읽힌다. */
-  .bonus .b-div{flex:none;width:1.5px;height:.92em;margin:0 5px;
+  .bonus .b-div{flex:none;width:1.5px;height:.92em;margin:0 2px;
     background:linear-gradient(180deg,rgba(245,196,81,.05),rgba(245,196,81,.8) 48%,rgba(245,196,81,.05));
     border-radius:2px;}
+  /* v17 — 뒤 'N구 남음'은 앞 문구보다 작게: 배지의 0.88em 기준(숫자 0.95em · '구 남음' 0.8em).
+     앞 문구가 최대한 커지도록 뒤쪽이 차지하는 폭을 줄인다. */
   .bonus .b-left{flex:none;display:flex;align-items:baseline;
-    font-size:.96em;font-weight:900;color:#fff1d0;white-space:nowrap;}
-  .bonus .b-left b{font-size:1.34em;font-weight:900;letter-spacing:-.05em;color:#ffd76a;
-    margin-right:2px;text-shadow:0 0 12px rgba(245,196,81,.55);}
-  .bonus .b-left .b-unit{font-size:.94em;letter-spacing:-.03em;}
+    font-size:.88em;font-weight:900;color:#fff1d0;white-space:nowrap;}
+  .bonus .b-left b{font-size:.95em;font-weight:900;letter-spacing:-.04em;color:#ffd76a;
+    margin-right:1px;text-shadow:0 0 10px rgba(245,196,81,.45);}
+  .bonus .b-left .b-unit{font-size:.8em;letter-spacing:-.02em;color:#ffeabd;}
   .remain .r-lbl{
     font-size:18px;font-weight:900;letter-spacing:.01em;
     color:rgba(235,240,250,.72);white-space:nowrap;line-height:1;
@@ -339,7 +340,8 @@
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
-<!-- v16 (2026-12-09): 선착순 배지를 % 대신 포인트로 — '🔥 선착순 10구 · 2,500P 적립 │ 4구 남음'.
+<!-- v17 (2026-12-09): 앞 불꽃 아이콘 제거 · 뒤 'N구 남음' 축소(0.88em) · 앞 문구를 줄 폭 최대치까지 확대 · 'P 추가적립' 표기.
+     v16 (2026-12-09): 선착순 배지를 % 대신 포인트로 — '🔥 선착순 10구 · 2,500P 적립 │ 4구 남음'.
      v15 (2026-12-08): 오른쪽 도장 첫 줄 문구 '꽝 나오면' → '미당첨시' (둘째 줄 금액·셋째 줄 '적립'은 그대로).
      v14 (2026-12-08): 왼쪽 카드에 1번 배지 '🔥 선착순 10구 · 10% 추가적립 │ N구 남음'(N=DB remaining) · 2.5만 100구 이브이.
      오른쪽 민트 박스만 '남은 구수 94/100'(DB total_slots) — 왼쪽 카드의 남은 구수는 '94구' 그대로.
@@ -362,14 +364,6 @@
         <!-- ② 선착순 이벤트 배지(왼쪽) + 남은 구수(오른쪽) — 한 줄 (DB remain 실시간) -->
         <div class="remain" id="remainRow" aria-live="polite">
           <div class="bonus" id="bonusBadge" aria-label="선착순 이벤트" hidden>
-            <svg class="b-fire" viewBox="0 0 24 24" aria-hidden="true">
-              <defs><linearGradient id="bcFire" x1="0" y1="1" x2="0.2" y2="0">
-                <stop offset="0" stop-color="#ff5a1a"/>
-                <stop offset=".55" stop-color="#ffab1f"/>
-                <stop offset="1" stop-color="#ffe27a"/>
-              </linearGradient></defs>
-              <path fill="url(#bcFire)" d="M12.4 1.6c.5 3.4-.9 5.2-2.6 6.9-1.9 1.9-3.9 3.6-3.9 6.8 0 4.1 2.7 7 6.1 7 3.6 0 6.2-2.7 6.2-6.4 0-2.6-1.2-4.3-2.3-5.7-.7 1.4-1.6 2.3-2.7 2.8.7-3.9.1-8.2-.8-11.4z"/>
-            </svg>
             <span class="b-txt">
               <span>선착순</span><span><b class="b-n" id="bonusTotal">10</b>구</span>
               <span class="b-sep">·</span>
@@ -743,7 +737,7 @@
      (퍼센트는 한눈에 안 들어온다는 요청으로 2026-12-09 에 포인트 표기로 바꿈) */
   function bonusLabel(per) {
     var n = Math.max(0, Math.floor(Number(per) || 0));
-    return { bold: n.toLocaleString("ko-KR") + "P", tail: " 적립" };
+    return { bold: n.toLocaleString("ko-KR") + "P", tail: " 추가적립" };
   }
 
   function paintBonus() {
@@ -752,6 +746,7 @@
     if (!d) {
       if (!el.bonus.hidden) el.bonus.hidden = true;
       el.bonus._sig = "";
+      el.bonus._fitKey = "";
       return;
     }
     var lb = bonusLabel(d.per);
@@ -775,38 +770,48 @@
     fitBonus();
   }
 
-  /* 배지가 줄 폭을 넘으면 글씨만 줄인다 — 잘림·넘침 없이 한 줄 안에 끝난다. */
+  /* 배지 글씨 — 줄 폭(room) 안에 '들어가는 가장 큰 글씨'를 찾는다.
+     v17: 예전엔 20px 에서 아래로만 내려갔다. 이제 상한(BONUS_FS_MAX)에서 시작해
+          넘치면 이진 탐색으로 0.05px 단위까지 좁힌다 → 앞 문구가 최대한 커진다.
+     · 오른쪽 '남은 구수' 덩어리와 겹치거나 줄바꿈되지 않도록 room 을 넘지 않는다.
+     · 같은 조건(폭·배율·문구)이면 다시 재지 않는다(polling 마다 레이아웃 측정 방지). */
+  var BONUS_FS_MAX = 30;      /* 배지 높이 35px 안에 세로로도 들어가는 상한 */
+  var BONUS_FS_MIN = 10.5;
   function fitBonus() {
     var b = el.bonus;
-    if (!b || b.hidden) return;
+    if (!b) return;
+    if (b.hidden) { b._fitKey = ""; return; }
     var row = document.getElementById("remainRow");
     if (!row) return;
-    b.style.maxWidth = "";
-    b.style.fontSize = "";
     var gap = parseFloat(getComputedStyle(row).columnGap || getComputedStyle(row).gap) || 0;
     var side = el.rSide ? el.rSide.offsetWidth : 0;
     var room = Math.floor(row.clientWidth - side - gap - 2);
     if (room <= 30) return;
-    b.style.maxWidth = room + "px";
-    /* 시안 공통 보정: base 의 scrollWidth 판정은 오른쪽 패딩을 세지 않아
-       글자가 배지 테두리에 딱 붙는다. 마지막 조각의 오른쪽 끝이
-       배지 안쪽 패딩 안에 들어오는지로 판정해 여백을 지킨다. */
-    var cs = getComputedStyle(b);
-    var padR = parseFloat(cs.paddingRight) || 0;
     var sx = (window.__sx || 1);
+    var key = room + "|" + sx.toFixed(4) + "|" + (b.textContent || "");
+    if (!b._fitForce && b._fitKey === key) return;   /* 같은 조건이면 그대로 둔다 */
+    b._fitForce = false;
+    b._fitKey = key;
+
+    b.style.maxWidth = "";
+    b.style.fontSize = "";
+    b.style.maxWidth = room + "px";
+    /* scrollWidth 판정은 오른쪽 패딩을 세지 않아 글자가 테두리에 딱 붙는다.
+       마지막 조각의 오른쪽 끝이 배지 안쪽 여백 안에 들어오는지로 판정한다. */
     function inside() {
       var last = b.lastElementChild;
       if (!last) return true;
       var br = b.getBoundingClientRect(), lr = last.getBoundingClientRect();
-      /* ① 안쪽 스크롤 넘침 없음  ② 테두리에서 최소 3px 안쪽 */
       return b.scrollWidth <= b.clientWidth + 0.5 && lr.right <= br.right - 3 * sx;
     }
-    var fs = 18;
-    b.style.fontSize = fs.toFixed(1) + "px";
-    while (fs > 10.5 && !inside()) {
-      fs -= 0.5;
-      b.style.fontSize = fs.toFixed(1) + "px";
+    function apply(fs) { b.style.fontSize = fs.toFixed(2) + "px"; return inside(); }
+    if (apply(BONUS_FS_MAX)) return;            /* 상한에서도 들어가면 그대로 */
+    var lo = BONUS_FS_MIN, hi = BONUS_FS_MAX, i, mid;
+    for (i = 0; i < 22; i++) {
+      mid = (lo + hi) / 2;
+      if (apply(mid)) lo = mid; else hi = mid;
     }
+    apply(lo);
   }
 
   /* 글꼴·자간을 그대로 복제한 숨은 span 으로 '한 줄 폭'(레이아웃 px)을 잰다 */
@@ -844,7 +849,10 @@
     if (w > room) nm.style.fontSize = Math.max(base * 0.35, base * room / w).toFixed(2) + "px";
   }
 
-  function scheduleFit() { fitKick(); fitStamp(); fitBonus(); scheduleMarquee(); }
+  function scheduleFit() {
+    if (el.bonus) el.bonus._fitForce = true;   /* 창 크기·글꼴이 바뀌면 다시 잰다 */
+    fitKick(); fitStamp(); fitBonus(); scheduleMarquee();
+  }
 
   /* ── 실시간 주문 대기열 (이 상품만 · 개봉중 제외) ───────────── */
   function fetchQueue() {
