@@ -461,7 +461,7 @@
       '<p class="oripa-bonus__status" data-bonus-status>불러오는 중…</p>' +
       '<button class="btn btn--ghost btn--xs oripa-bonus__reset" type="button" data-bonus-reset>새 라운드 시작(0구부터)</button>' +
       "</div>" +
-      '<p class="pf__note">켜면 손님 상세 화면·방송 오버레이에 “선착순 N구 · 5,000P 적립 | K구 남음” 띠가 자동으로 뜽니다. 다 나가면 저절로 사라집니다. 적립금은 로그인 회원에게만 들어갑니다.</p>' +
+      '<p class="pf__note">켜는 순간부터 0구로 세고, 켜기 전에 팔린 구수는 세지 않습니다. 켜면 손님 상세 화면·방송 오버레이에 “선착순 N구 · 5,000P 적립 | K구 남음” 띠가 자동으로 뜨고, 다 나가면 저절로 사라집니다. [새 회차 초기화]를 하면 이 카운트도 함께 0구부터 다시 셉니다. 적립금은 로그인 회원에게만 들어갑니다.</p>' +
       "</div>"
     );
   }
@@ -473,6 +473,15 @@
     if (!scope) return;
     var fields = scope.querySelector("[data-bonus-fields]");
     if (fields) fields.hidden = !input.checked;
+  }
+
+  /* "12/09 07:05" — 선착순을 켠 시각 표시용 */
+  function bonusStartedText(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return (d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
   /* 지금 설정을 읽어 카드에 채웁니다(수정 폼을 열 때마다). */
@@ -501,9 +510,15 @@
         if (resetBtn) resetBtn.disabled = false;
         var left = Math.max(0, b.total_slots - b.awarded_slots);
         if (statusEl) {
-          statusEl.textContent = "현재 " + b.awarded_slots + "/" + b.total_slots + "구 지급 · " + left + "구 남음" +
-            (b.is_active ? " · 진행 중" : " · 꺼짐") +
-            (b.is_active && left <= 0 ? " (모두 나갔습니다 — 새 라운드를 시작하면 다시 0구부터)" : "");
+          var whenTxt = bonusStartedText(b.started_at);
+          if (b.is_active) {
+            statusEl.textContent = "남은 " + left + "구 / 총 " + b.total_slots + "구 · " + b.awarded_slots + "구 지급 · 진행 중" +
+              (whenTxt ? " (" + whenTxt + "부터 셈)" : "") +
+              (left <= 0 ? " — 모두 나갔습니다. [새 라운드 시작]을 누르면 다시 " + b.total_slots + "구" : "");
+          } else {
+            statusEl.textContent = "꺼짐 · 누적 " + b.awarded_slots + "구 지급 / 총 " + b.total_slots + "구" +
+              " (켜면 켠 시각부터 " + b.total_slots + "구로 다시 셉니다)";
+          }
         }
       } else {
         box.setAttribute("data-bonus-exists", "0");
@@ -511,7 +526,7 @@
         if (totalIn) totalIn.value = 10;
         if (perIn) perIn.value = commaNum(bonusPointsDefault(bonusPriceOf(scope)));
         if (resetBtn) resetBtn.disabled = true;
-        if (statusEl) statusEl.textContent = "아직 라운드가 없습니다. 켜고 [저장]하면 이 구수부터 시작합니다.";
+        if (statusEl) statusEl.textContent = "아직 라운드가 없습니다. 켜고 [저장]하면 그 시각부터 이 구수만큼 새로 셉니다.";
       }
       box.setAttribute("data-bonus-ready", "1");
       syncBonusToggle(chip, box);
@@ -2799,7 +2814,9 @@
               ? "번호판 " + values.oripa_start_no + "~" + (values.oripa_start_no + slots - 1) + "번으로 저장했습니다. "
               : "") +
             (bonus && bonus.is_active
-              ? "선착순 " + bonus.total_slots + "구 · 구당 " + pts(bonus.points_per_slot) + " (" + bonus.awarded_slots + "/" + bonus.total_slots + "구 지급) "
+              ? "선착순 " + bonus.total_slots + "구 · 구당 " + pts(bonus.points_per_slot) + " (남은 " +
+                Math.max(0, (Number(bonus.total_slots) || 0) - (Number(bonus.awarded_slots) || 0)) + "구 / 총 " + bonus.total_slots + "구)" +
+                (bonus.restarted ? " — 방금 켠 시각부터 0구로 다시 셉니다. " : " ")
               : (bonus ? "선착순 적립금 꺼짐. " : "")) +
             (out.bonusError ? "선착순 적립금은 저장하지 못했습니다: " + ((out.bonusError && out.bonusError.message) || "") + " " : "") +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
@@ -2883,7 +2900,8 @@
     });
     var ok = window.confirm(
       "[" + name + "] 새 회차로 초기화할까요?\n\n" +
-      "기존 주문·매출 기록은 그대로 두고, 번호판과 재고만 1번부터 새로 시작합니다."
+      "기존 주문·매출 기록은 그대로 두고, 번호판과 재고만 1번부터 새로 시작합니다.\n" +
+      "선착순 적립금 이벤트를 켜 두셨다면 남은 구수도 함께 0구부터 다시 셉니다."
     );
     if (!ok) return;
     var btn = row ? row.querySelector("[data-round-reset]") : null;
@@ -2892,9 +2910,11 @@
       .then(function (res) {
         refreshRowAfterSeatChange(row, id);
         var total = res && Number(res.total_slots) > 0 ? Number(res.total_slots) : null;
+        var rb = res && res.bonus;
         toast(
           "새 회차로 초기화했습니다." +
-            (total ? " 번호판 " + (Number(res.start_no) || 1) + "~" + ((Number(res.start_no) || 1) + total - 1) + "번 · 재고 " + (res.stock != null ? res.stock : total) + "구" : ""),
+            (total ? " 번호판 " + (Number(res.start_no) || 1) + "~" + ((Number(res.start_no) || 1) + total - 1) + "번 · 재고 " + (res.stock != null ? res.stock : total) + "구" : "") +
+            (rb ? " · 선착순 " + rb.total_slots + "구 중 " + Math.max(0, (Number(rb.total_slots) || 0) - (Number(rb.awarded_slots) || 0)) + "구 남음" : ""),
           "ok"
         );
         setTimeout(function () { reopenRowEdit(id); }, 60);
