@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 4만 100구 (선착순 배지 + 꽉 채우기 v13)</title>
+<title>ALL PO ONE — 라이브 오버레이 · 4만 100구 (v14 · 선착순 배지 + 남은 구수 90/100)</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -157,6 +157,16 @@
   .bonus .b-txt .b-rate{color:#ffd76a;}
   .bonus .b-txt .b-main b{margin-right:.1em;}
   .bonus .b-sep{font-size:.9em;color:rgba(61,220,176,.75);}
+  /* 1번 안(한 줄 구분선형): 배지 한 줄 안에서 '|' 세로 구분선으로 끊고 오른쪽 'N구 남음'을 금색 강조.
+     N 은 paintBonus() 가 DB bonusData().remaining 으로 채운다(꺼짐/소진이면 배지째 숨김). */
+  .bonus .b-div{flex:none;width:1.5px;height:.92em;margin:0 5px;
+    background:linear-gradient(180deg,rgba(245,196,81,.05),rgba(245,196,81,.8) 48%,rgba(245,196,81,.05));
+    border-radius:2px;}
+  .bonus .b-left{flex:none;display:flex;align-items:baseline;
+    font-size:.96em;font-weight:900;color:#fff1d0;white-space:nowrap;}
+  .bonus .b-left b{font-size:1.34em;font-weight:900;letter-spacing:-.05em;color:#ffd76a;
+    margin-right:2px;text-shadow:0 0 12px rgba(245,196,81,.55);}
+  .bonus .b-left .b-unit{font-size:.94em;letter-spacing:-.03em;}
   .remain .r-lbl{
     font-size:18px;font-weight:900;letter-spacing:.01em;
     color:rgba(235,240,250,.72);white-space:nowrap;line-height:1;
@@ -300,6 +310,9 @@
   .mint .m-v{font-size:40px;font-weight:900;letter-spacing:-.04em;color:var(--mint);
     font-variant-numeric:tabular-nums;white-space:nowrap;
     text-shadow:none;}
+  /* 오른쪽 민트 박스의 전체 수 — '/100' 은 연한 민트로 작게 */
+  .mint .m-v .m-tot{font-size:24px;font-weight:900;letter-spacing:-.02em;
+    color:rgba(165,245,220,.62);}
 
   .shot{position:relative;flex:1;min-height:0;margin-top:10px;border-radius:10px;
     background:rgba(0,0,0,.32);overflow:hidden;}
@@ -325,8 +338,8 @@
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
-<!-- v13 시안 (2026-12-08): 왼쪽 카드 2번째 줄(남은 구수 줄) 왼쪽에 선착순 이벤트 배지 · 4만 100구.
-     문구 = '🔥 선착순 10구 · 10% 추가적립' (DB get_oripa_board().bonus 기준 · 꺼짐/소진이면 자동 숨김).
+<!-- v14 (2026-12-08): 왼쪽 카드에 1번 배지 '🔥 선착순 10구 · 10% 추가적립 │ N구 남음'(N=DB remaining) · 4만 100구.
+     오른쪽 민트 박스만 '남은 구수 90/100'(DB total_slots) — 왼쪽 카드의 남은 구수는 '90구' 그대로.
      v13: 박스에 꽉 채우기(2축 scale). -->
 </head>
 <body>
@@ -358,6 +371,9 @@
               <span class="b-sep">·</span>
               <span class="b-main" id="bonusMain"></span>
             </span>
+            <span class="b-div" aria-hidden="true"></span>
+            <!-- 남은 선착순 구수 — paintBonus() 가 DB bonusData().remaining 으로 채운다 -->
+            <span class="b-left"><b id="bonusLeft"></b><span class="b-unit">구 남음</span></span>
           </div>
           <span class="r-side" id="rSide">
             <span class="r-lbl">남은 구수</span>
@@ -397,7 +413,7 @@
         </div>
         <div class="mint">
           <span class="m-lbl">남은 구수</span>
-          <b class="m-v"><span id="remain2">90</span>구</b>
+          <b class="m-v"><span id="remain2">90</span><span class="m-tot" id="remainTot2">/100</span></b>
         </div>
       </div>
       <div class="shot" id="shotBox">
@@ -462,7 +478,7 @@
     var sx = vw / BASE_W, sy = vh / BASE_H;
     if (!isFinite(sx) || sx <= 0) sx = 1;
     if (!isFinite(sy) || sy <= 0) sy = 1;
-    curScale = sx; curScaleY = sy;
+    curScale = sx; curScaleY = sy; window.__sx = sx;
     stageEl.style.zoom = "";              /* v12 zoom 방식 폐기 */
     stageEl.style.left = "0px";
     stageEl.style.top = "0px";
@@ -485,11 +501,13 @@
     priceShort: document.getElementById("priceShort"),
     priceBox: document.getElementById("priceBox"),
     remain1: document.getElementById("remain1"),
+    remainTot2: document.getElementById("remainTot2"),
     remain2: document.getElementById("remain2"),
     rSide: document.getElementById("rSide"),
     bonus: document.getElementById("bonusBadge"),
     bonusTotal: document.getElementById("bonusTotal"),
     bonusMain: document.getElementById("bonusMain"),
+    bonusLeft: document.getElementById("bonusLeft"),
     rhead: document.getElementById("rhead"),
     stamp: document.getElementById("stamp"),
     stampAmt: document.getElementById("stampAmt"),
@@ -686,6 +704,11 @@
     if (total > 0 && remain > total) remain = total;
 
     setText(el.remain1, remain);
+    /* 오른쪽 민트 박스 전체 구수 '/100' — 총 구수가 0(미설정)이면 숨긴다 */
+    if (el.remainTot2) {
+      if (total > 0) { setText(el.remainTot2, "/" + total); el.remainTot2.style.display = ""; }
+      else { el.remainTot2.style.display = "none"; }
+    }
     setText(el.remain2, remain);
     el.stage.classList.toggle("soldout", remain <= 0);
     state.lastRemain = remain;
@@ -740,6 +763,7 @@
     if (el.bonus._sig !== sig) {
       el.bonus._sig = sig;
       if (el.bonusTotal) setText(el.bonusTotal, d.total);
+      if (el.bonusLeft) setText(el.bonusLeft, d.remaining);
       if (el.bonusMain) {
         el.bonusMain.textContent = "";
         var b = document.createElement("b");
@@ -748,7 +772,7 @@
         el.bonusMain.appendChild(b);
         if (lb.tail) el.bonusMain.appendChild(document.createTextNode(lb.tail));
       }
-      el.bonus.setAttribute("aria-label", "선착순 " + d.total + "구 · " +
+      el.bonus.setAttribute("aria-label", "선착순 " + d.total + "구 중 " + d.remaining + "구 남음 · " +
         (lb.rate ? lb.bold + " 추가적립" : "구당 " + lb.bold));
     }
     if (el.bonus.hidden) el.bonus.hidden = false;
@@ -768,8 +792,19 @@
     var room = Math.floor(row.clientWidth - side - gap - 2);
     if (room <= 30) return;
     b.style.maxWidth = room + "px";
+    /* scrollWidth 판정은 오른쪽 패딩을 세지 않아 글자가 테두리에 딱 붙는다.
+       마지막 조각의 오른쪽 끝이 배지 안쪽 여백 안에 들어오는지로 판정한다. */
+    var sx = (window.__sx || 1);
+    function inside() {
+      var last = b.lastElementChild;
+      if (!last) return true;
+      var br = b.getBoundingClientRect(), lr = last.getBoundingClientRect();
+      /* ① 안쪽 스크롤 넘침 없음  ② 테두리에서 최소 3px 안쪽 */
+      return b.scrollWidth <= b.clientWidth + 0.5 && lr.right <= br.right - 3 * sx;
+    }
     var fs = 18;
-    while (fs > 11.5 && b.scrollWidth > b.clientWidth + 0.5) {
+    b.style.fontSize = fs.toFixed(1) + "px";
+    while (fs > 11.5 && !inside()) {
       fs -= 0.5;
       b.style.fontSize = fs.toFixed(1) + "px";
     }
