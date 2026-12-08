@@ -894,6 +894,52 @@
 .oripa-miss__title em { font-style: normal; font-weight: 700; color: var(--text-faint); }
 .oripa-miss__amount { margin-top: 6px; }
 .oripa-miss__amount[hidden] { display: none; }
+/* 오리파 선착순 적립금 이벤트 (ON/OFF · 선착순 구수 · 구당 P · 새 라운드) */
+.oripa-bonus {
+  margin: 0 0 10px;
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(227, 192, 122, 0.34);
+  background: rgba(227, 192, 122, 0.05);
+}
+.oripa-bonus--new { border-style: dashed; }
+.oripa-bonus__title {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  color: var(--gold-soft);
+}
+.oripa-bonus__title em { font-style: normal; font-weight: 700; color: var(--text-faint); }
+.oripa-bonus__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.oripa-bonus__grid[hidden] { display: none; }
+@media (min-width: 720px) {
+  .oripa-bonus__grid { grid-template-columns: 1fr 1fr; }
+}
+.oripa-bonus__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(227, 192, 122, 0.28);
+}
+.oripa-bonus__status {
+  flex: 1 1 160px;
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.oripa-bonus__reset { white-space: nowrap; }
+.oripa-bonus__reset[disabled] { opacity: 0.45; }
 .aorder__miss-preview { font-weight: 800; color: #8ff7cc; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .oripa-box__row { grid-template-columns: 160px 1fr; }

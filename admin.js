@@ -409,6 +409,135 @@
     }
   }
 
+  /* ── 선착순 적립금 이벤트 (오리파) ─────────────────────────
+     DB(oripa_bonus_programs)의 총 구수·구당 포인트·지급 구수·ON/OFF 를 사장님이 직접 다룹니다.
+     · 손님 상세(app.js)·방송 오버레이(overlay-*.html)는 이 값을 그대로 읽어 자동으로 따라갑니다.
+     · 이미 지급한 구수는 [저장]으로 값을 고쳐도 그대로 남고, [새 라운드 시작]에서만 0이 됩니다. */
+  function bonusPointsDefault(price) {
+    var p = Math.max(0, Math.floor(Number(price) || 0));
+    if (p <= 0) return 0;
+    return Math.max(0, Math.round(p * 0.1 / 100) * 100);   /* 판매가의 10% (100원 단위) */
+  }
+
+  function bonusPctText(per, price) {
+    var n = Math.max(0, Math.floor(Number(per) || 0));
+    var p = Math.max(0, Math.floor(Number(price) || 0));
+    if (n <= 0) return "구당 지급할 포인트를 넣어 주십시오";
+    if (p <= 0) return "판매가를 먼저 넣어 주십시오";
+    var pct = Math.round(n / p * 100 * 10) / 10;
+    var txt = Math.abs(pct - Math.round(pct)) < 0.05 ? String(Math.round(pct)) : pct.toFixed(1);
+    return "판매가의 " + txt + "% · " + pts(n) + " / " + won(p);
+  }
+
+  function bonusProgramMarkup(p, isExisting) {
+    var price = Math.max(0, Math.floor(Number(p && p.price) || 0));
+    var per = bonusPointsDefault(price);
+    var total = 10;
+    /* 새 상품은 아직 상품 id 가 없어 적립금 설정을 붙일 수 없습니다 — 저장 뒤 [수정]에서 켭니다. */
+    if (isExisting === false) {
+      return (
+        '<div class="oripa-bonus oripa-bonus--new">' +
+        '<p class="oripa-bonus__title">선착순 적립금 이벤트 <em>(선착순 구매 추가 적립)</em></p>' +
+        '<p class="pf__note">상품을 먼저 저장한 뒤, 상품 카드의 [수정]에서 켜고 구수·포인트를 정할 수 있습니다.</p>' +
+        "</div>"
+      );
+    }
+    return (
+      '<div class="oripa-bonus" data-bonus-box data-bonus-ready="0" data-bonus-exists="0">' +
+      '<p class="oripa-bonus__title">선착순 적립금 이벤트 <em>(선착순 구매 추가 적립)</em></p>' +
+      '<div class="pf__check">' +
+      '<label class="pf__earn"><input type="checkbox" data-field="bonus_active" data-bonus-toggle />' +
+      " <span>선착순 구매 고객에게 추가 적립금을 지급합니다</span></label>" +
+      "</div>" +
+      '<div class="oripa-bonus__grid" data-bonus-fields hidden>' +
+      '<label class="pf"><span>선착순 구수</span>' +
+      '<input type="number" inputmode="numeric" min="1" max="1000" step="1" data-field="bonus_total_slots" value="' + total + '" />' +
+      '<span class="pf__note">이 상품을 먼저 산 순서대로 이 구수까지 지급합니다</span></label>' +
+      '<label class="pf"><span>구당 지급 포인트(P)</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="bonus_points" value="' + esc(commaNum(per)) + '" />' +
+      '<span class="pf__note" data-bonus-pct>' + esc(bonusPctText(per, price)) + '</span></label>' +
+      "</div>" +
+      '<div class="oripa-bonus__now">' +
+      '<p class="oripa-bonus__status" data-bonus-status>불러오는 중…</p>' +
+      '<button class="btn btn--ghost btn--xs oripa-bonus__reset" type="button" data-bonus-reset>새 라운드 시작(0구부터)</button>' +
+      "</div>" +
+      '<p class="pf__note">켜면 손님 상세 화면·방송 오버레이에 “선착순 N구 · M% 추가적립 | K구 남음” 띠가 자동으로 뜽니다. 다 나가면 저절로 사라집니다. 적립금은 로그인 회원에게만 들어갑니다.</p>' +
+      "</div>"
+    );
+  }
+
+  /* 체크박스를 켜고 끄면 구수·포인트 칸이 따라 열립니다. */
+  function syncBonusToggle(input, box) {
+    if (!input) return;
+    var scope = box || input.closest("[data-bonus-box]");
+    if (!scope) return;
+    var fields = scope.querySelector("[data-bonus-fields]");
+    if (fields) fields.hidden = !input.checked;
+  }
+
+  /* 지금 설정을 읽어 카드에 채웁니다(수정 폼을 열 때마다). */
+  function loadBonusProgram(scope, id) {
+    var s = window.APOStore;
+    var box = scope ? scope.querySelector("[data-bonus-box]") : null;
+    if (!box || !id) return;
+    var chip = box.querySelector('[data-field="bonus_active"]');
+    var totalIn = box.querySelector('[data-field="bonus_total_slots"]');
+    var perIn = box.querySelector('[data-field="bonus_points"]');
+    var statusEl = box.querySelector("[data-bonus-status]");
+    var resetBtn = box.querySelector("[data-bonus-reset]");
+    box.setAttribute("data-bonus-ready", "0");
+    if (!s || typeof s.oripaBonusProgram !== "function") {
+      if (statusEl) statusEl.textContent = "선착순 적립금 설정을 불러오지 못했습니다.";
+      return;
+    }
+
+    s.oripaBonusProgram(id).then(function (b) {
+      if (!box.isConnected) return;
+      if (b) {
+        box.setAttribute("data-bonus-exists", "1");
+        if (chip) chip.checked = b.is_active !== false;
+        if (totalIn) totalIn.value = b.total_slots || 10;
+        if (perIn) perIn.value = commaNum(b.points_per_slot || 0);
+        if (resetBtn) resetBtn.disabled = false;
+        var left = Math.max(0, b.total_slots - b.awarded_slots);
+        if (statusEl) {
+          statusEl.textContent = "현재 " + b.awarded_slots + "/" + b.total_slots + "구 지급 · " + left + "구 남음" +
+            (b.is_active ? " · 진행 중" : " · 꺼짐") +
+            (b.is_active && left <= 0 ? " (모두 나갔습니다 — 새 라운드를 시작하면 다시 0구부터)" : "");
+        }
+      } else {
+        box.setAttribute("data-bonus-exists", "0");
+        if (chip) chip.checked = false;
+        if (totalIn) totalIn.value = 10;
+        if (perIn) perIn.value = commaNum(bonusPointsDefault(bonusPriceOf(scope)));
+        if (resetBtn) resetBtn.disabled = true;
+        if (statusEl) statusEl.textContent = "아직 라운드가 없습니다. 켜고 [저장]하면 이 구수부터 시작합니다.";
+      }
+      box.setAttribute("data-bonus-ready", "1");
+      syncBonusToggle(chip, box);
+      paintBonusPct(scope);
+    });
+  }
+
+  function bonusPriceOf(scope) {
+    var priceIn = scope ? scope.querySelector('[data-field="price"]') : null;
+    if (priceIn) return commaValue(priceIn.value);
+    var row = scope ? scope.closest(".prow") : null;
+    var id = row ? row.getAttribute("data-id") : "";
+    var s = window.APOStore;
+    var p = s && s.getProduct && id ? s.getProduct(id) : null;
+    return p ? Number(p.price) || 0 : 0;
+  }
+
+  function paintBonusPct(scope) {
+    var box = scope ? scope.querySelector("[data-bonus-box]") : null;
+    if (!box) return;
+    var perIn = box.querySelector('[data-field="bonus_points"]');
+    var pctEl = box.querySelector("[data-bonus-pct]");
+    if (!perIn || !pctEl) return;
+    pctEl.textContent = bonusPctText(commaValue(perIn.value), bonusPriceOf(scope));
+  }
+
   /* 오리파 시작 번호 입력칸 — 재고 바로 아래에 붙습니다. (새 상품 기본값 1) */
   function startNoFieldMarkup(isNew, value, visible) {
     var n = Math.max(1, Math.floor(Number(value) || 1));
@@ -450,6 +579,7 @@
       '<div class="pf pf--wide oripa-box" data-oripa-box' + (show ? "" : " hidden") + '>' +
       '<p class="oripa-box__title">오리파 번호판</p>' +
       missRewardMarkup(missOn, missAmt, missReady) +
+      bonusProgramMarkup(p, isExisting) +
       '<div class="oripa-box__row">' +
       (isExisting
         ? '<label class="pf"><span>총 구수(번호판)</span>' +
@@ -484,6 +614,8 @@
     var statusEl = scope.querySelector("[data-seat-status]");
     var mapEl = scope.querySelector("[data-seat-map]");
     var totalEl = scope.querySelector("[data-seat-total]");
+    /* 번호판이 아직 없는 오리파도 적립금 카드는 지금 설정을 보여 줍니다. */
+    loadBonusProgram(scope, id);
     s.getOripaBoard(id).then(function (b) {
       if (!mapEl) return;
       if (!b || !b.ready) {
@@ -537,6 +669,8 @@
         statusEl.textContent = seatRangeText(total, startNo) + " · 판매가능 " + (c.available || 0) +
           " · 입금대기 " + (c.held || 0) + " · 팔린 번호 " + (c.sold || 0);
       }
+      /* 같은 상품을 보고 있으니, 선착순 적립금 카드의 현재 진행률도 함께 새로 읽습니다. */
+      loadBonusProgram(scope, id);
     });
   }
 
@@ -1753,6 +1887,9 @@
     "db-7a297a82ad": "overlay-8gu.html"    /* 메가드림 뮤츠 6구 오리파 */
   };
   var pv = { id: "", tab: "shop", opener: null };
+  /* 뒤로가기 처리용 — 창을 열 때 히스토리에 한 칸을 쌓고(pushed),
+     창을 직접 닫으면(닫기·×·ESC·배경) 그 칸을 되돌립니다. */
+  var pvHist = { pushed: false, ignore: 0 };
 
   /* 오버레이 파일은 저마다 PRODUCT_ID(또는 LEFT_ID·RIGHT_ID)로 상품을 가리킵니다.
      그래서 새 오버레이를 올리면 그 상품 미리보기에 [오버레이 화면] 탭이 저절로 생깁니다.
@@ -1884,6 +2021,9 @@
     if (hiddenNote) hiddenNote.hidden = p.hidden !== true;
 
     paintPreviewTabs(p);
+    /* 열 때마다 프레임을 새 요소로 시작합니다 — 예전 문서가 남아 있으면
+       주소를 넣는 순간 히스토리 한 칸이 생겨 다음 뒤로가기를 가로채기 때문입니다. */
+    resetPreviewFrame();
     loadPreviewFrame();
     /* 오리파인데 표에 없으면 오버레이 파일들을 한 번 읽어 그 상품 오버레이를 찾습니다. */
     if (p.type === "oripa" && !previewOverlay(p)) {
@@ -1895,6 +2035,7 @@
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    pushPreviewHistory();
     var closeBtn = modal.querySelector(".pvmodal__close");
     if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }
   }
@@ -1920,13 +2061,16 @@
     })();
   }
 
-  function closePreview() {
+  function closePreview(opts) {
     var modal = $("pvModal");
     if (!modal || modal.hidden) return;
     modal.hidden = true;
-    /* 주소를 비워 오버레이의 실시간 연결까지 끊습니다. */
-    var frame = $("pvFrame");
-    if (frame) frame.removeAttribute("src");
+    /* 뒤로가기 칸 정리·프레임 비우기 순서가 중요합니다.
+       프레임 주소를 about:blank 로 바꾸면 그것도 히스토리 한 칸이 되어
+       다음 뒤로가기를 가로채기 때문에, 프레임은 “새 칸을 만들지 않는” 방법(노드 교체)으로 비웁니다. */
+    if (opts && opts.fromPopstate) pvHist.pushed = false;
+    else dropPreviewHistory();
+    resetPreviewFrame();
     var loading = $("pvLoading");
     if (loading) loading.hidden = true;
     document.body.classList.remove("modal-open");
@@ -1935,6 +2079,75 @@
     pv.tab = "shop";
     pv.opener = null;
     if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }
+  }
+
+  /* 프레임을 새 요소로 갈아 끼웁니다 — 오버레이의 실시간 연결은 끊기고,
+     about:blank 로 이동할 때 생기는 히스토리 칸은 남지 않습니다. */
+  function resetPreviewFrame() {
+    var frame = $("pvFrame");
+    if (!frame || !frame.parentNode) return;
+    var fresh = frame.cloneNode(false);
+    fresh.removeAttribute("src");
+    frame.parentNode.replaceChild(fresh, frame);
+    fresh.addEventListener("load", onPreviewFrameLoad);
+  }
+
+  /* 미리보기 프레임이 (다시) 열릴 때 — 가림막을 걷고, 안쪽 ESC·문구 숨김을 준비합니다.
+     프레임은 닫을 때 새 요소로 갈아 끼우므로(resetPreviewFrame) 열 때마다 다시 붙습니다. */
+  function onPreviewFrameLoad() {
+    /* 손님 화면은 상품 상세가 실제로 그려진 뒤에 가림막을 걷습니다(빈 목록이 잠깐 비치지 않게). */
+    hidePreviewLoading();
+
+    try {
+      var doc = $("pvFrame").contentDocument;
+      if (doc) {
+        /* 손님이 보는 화면을 보고 있을 때(포커스가 그 안에 있을 때) ESC 를 눌러도 닫히게 */
+        if (!doc.__apoEscBound) {
+          doc.__apoEscBound = true;
+          doc.addEventListener("keydown", function (ev) {
+            if (ev.key === "Escape") { ev.preventDefault(); closePreview(); }
+          });
+        }
+        /* 미리보기 안에서는 [목록으로]·[×] 로 상품 화면을 벗어나지 않게 감춥니다.
+           (닫기는 관리자 미리보기 창의 [닫기] 하나로. 실제 손님 사이트는 건드리지 않습니다.) */
+        if (!doc.getElementById("apoPvChrome")) {
+          var st = doc.createElement("style");
+          st.id = "apoPvChrome";
+          st.textContent = ".pagehead__back,.pagehead__close{display:none !important;}";
+          (doc.head || doc.documentElement).appendChild(st);
+        }
+      }
+    } catch (err) { /* 다른 출처면 그냥 둡니다 */ }
+  }
+
+  /* ── 뒤로가기: 미리보기 창만 닫기 ─────────────────────────
+     창을 열 때 현재 화면 위에 상태를 한 칸 쌓아(pushState) 두고,
+     브라우저·폰 뒤로가기(popstate)가 오면 admin.html 을 벗어나지 않고 이 창만 닫습니다.
+     탭 전환처럼 이미 열려 있는 상태에서는 다시 쌓지 않습니다(중복 push 방지). */
+  function pushPreviewHistory() {
+    if (pvHist.pushed) return;
+    if (!window.history || !history.pushState) return;
+    /* 이미 이 창 몫으로 쌓여 있으면(state 에 표시가 있으면) 중복으로 쌓지 않습니다. */
+    if (history.state && history.state.adminPreviewModal) { pvHist.pushed = true; return; }
+    try {
+      history.pushState({ adminPreviewModal: true }, "");
+      pvHist.pushed = true;
+    } catch (e) { /* 주소를 못 바꾸는 환경이면 뒤로가기 보호 없이 그대로 동작 */ }
+  }
+
+  /* 창을 직접 닫았을 때 쌓아 둔 칸을 정리합니다.
+     이 정리용 back 으로 오는 popstate 는 이미 닫힌 창의 것이라 무시합니다. */
+  function dropPreviewHistory() {
+    var stale = pvHist.pushed;
+    pvHist.pushed = false;
+    if (!window.history || !history.pushState) return;
+    /* 상태 표시나 우리가 쌓은 칸 중 하나라도 있으면 한 칸 되돌립니다.
+       (페이지 복원 등으로 내부 플래그가 엇갈렸을 때도 그대로 정리) */
+    if (!stale && !(history.state && history.state.adminPreviewModal)) return;
+    pvHist.ignore += 1;
+    /* back 이 실제로 일어나지 않는 환경에서 이 플래그가 남지 않게 잠시 뒤 풀어 둡니다. */
+    setTimeout(function () { pvHist.ignore = 0; }, 1200);
+    try { history.back(); } catch (e) { pvHist.ignore = Math.max(0, pvHist.ignore - 1); }
   }
 
   function switchPreviewTab(tab) {
@@ -2447,6 +2660,16 @@
       toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
       return;
     }
+    /* 선착순 적립금 — 켰는데 구당 포인트가 없거나, 현재 설정을 아직 못 읽었으면 저장하지 않습니다. */
+    var bonusV = isOripa ? bonusBoxValues(row) : null;
+    if (bonusV && bonusV.active && !bonusV.ready) {
+      toast("선착순 적립금 현재 설정을 불러오는 중입니다. 잠시 뒤 다시 [저장]해 주세요.", "warn");
+      return;
+    }
+    if (bonusV && bonusV.active && bonusV.points < 1) {
+      toast("구당 지급 포인트는 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
+      return;
+    }
     var payload = {
       id: id,
       name: values.name,
@@ -2483,6 +2706,15 @@
 
     saving
       .then(function (p) {
+        /* 상품 저장이 끝나면 선착순 적립금 설정도 함께 저장합니다(오리파만). */
+        if (!isOripa) return { p: p, bonus: null };
+        return saveBonusProgram(row, id).then(function (bonus) { return { p: p, bonus: bonus }; }, function (err) {
+          return { p: p, bonus: null, bonusError: err };
+        });
+      })
+      .then(function (out) {
+        var p = out.p;
+        var bonus = out.bonus;
         setBusy(btn, false);
         renderProducts();
         toast(
@@ -2490,8 +2722,12 @@
             (isOripa && slots > 0
               ? "번호판 " + values.oripa_start_no + "~" + (values.oripa_start_no + slots - 1) + "번으로 저장했습니다. "
               : "") +
+            (bonus && bonus.is_active
+              ? "선착순 " + bonus.total_slots + "구 · 구당 " + pts(bonus.points_per_slot) + " (" + bonus.awarded_slots + "/" + bonus.total_slots + "구 지급) "
+              : (bonus ? "선착순 적립금 꺼짐. " : "")) +
+            (out.bonusError ? "선착순 적립금은 저장하지 못했습니다: " + ((out.bonusError && out.bonusError.message) || "") + " " : "") +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
-          "ok"
+          out.bonusError ? "warn" : "ok"
         );
       })
       .catch(function (err) {
@@ -2593,6 +2829,99 @@
       .then(function () {
         if (btn) btn.disabled = false;
       });
+  }
+
+  /* ── 선착순 적립금 이벤트 — 저장 · 새 라운드 시작 ────────────
+     · 카드의 지금 값을 그대로 읽습니다. 아직 DB 값을 못 읽었으면(ready 0) 아무것도 바꾸지 않습니다.
+       (모두 나간 10/10 상품을 열었을 때 기본값으로 덮어써 버리는 일을 막는 장치)
+     · reset=false: 총 구수·구당 P·ON/OFF만 저장 — 이미 지급한 구수는 그대로.
+     · reset=true : 새 라운드 시작 — 지급 구수를 0으로 되돌립니다(지급한 적립금은 회수하지 않음). */
+  function bonusBoxValues(row) {
+    var box = row ? row.querySelector("[data-bonus-box]") : null;
+    if (!box) return null;
+    var chip = box.querySelector('[data-field="bonus_active"]');
+    var totalIn = box.querySelector('[data-field="bonus_total_slots"]');
+    var perIn = box.querySelector('[data-field="bonus_points"]');
+    return {
+      box: box,
+      ready: box.getAttribute("data-bonus-ready") === "1",
+      exists: box.getAttribute("data-bonus-exists") === "1",
+      active: chip ? !!chip.checked : false,
+      total: Math.max(1, Math.min(1000, Math.floor(Number(totalIn ? totalIn.value : 10) || 10))),
+      points: Math.max(0, Math.min(999999, commaValue(perIn ? perIn.value : ""))),
+      resetBtn: box.querySelector("[data-bonus-reset]"),
+    };
+  }
+
+  /* 상품 [저장]에 함께 넣는 선착순 적립금 저장 */
+  function saveBonusProgram(row, id) {
+    var s = window.APOStore;
+    var v = bonusBoxValues(row);
+    if (!s || typeof s.saveOripaBonus !== "function" || !v || !v.ready) return Promise.resolve(null);
+    /* 설정이 아예 없고 꺼져 있으면 건드리지 않습니다. */
+    if (!v.exists && !v.active) return Promise.resolve(null);
+    var btn = v.resetBtn;
+    if (btn) btn.disabled = true;
+    return s.saveOripaBonus(id, {
+      totalSlots: v.total,
+      pointsPerSlot: v.points,
+      isActive: v.active,
+      reset: false,
+    }).then(function (res) {
+      if (btn) btn.disabled = false;
+      return res;
+    }, function (err) {
+      if (btn) btn.disabled = false;
+      throw err;
+    });
+  }
+
+  /* [새 라운드 시작(0구부터)] — 지급 구수만 0으로, 지급한 적립금은 그대로 */
+  function askBonusReset(id, row) {
+    var s = window.APOStore;
+    if (!s || typeof s.saveOripaBonus !== "function") {
+      toast("선착순 적립금 설정은 DB 패치(supabase-patch-admin-oripa-bonus.sql)가 필요합니다.", "warn");
+      return;
+    }
+    var v = bonusBoxValues(row);
+    if (!v) return;
+    if (!v.ready) {
+      toast("아직 현재 설정을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.", "warn");
+      return;
+    }
+    if (!v.active) {
+      toast("먼저 [선착순 구매 고객에게 추가 적립금을 지급합니다]를 켜 주세요.", "warn");
+      return;
+    }
+    if (v.points < 1) {
+      toast("구당 지급 포인트를 1P 이상 넣어 주세요.", "warn");
+      return;
+    }
+    var ok = window.confirm(
+      "선착순 적립금을 0구부터 새로 시작할까요?\n\n" +
+      "선착순 " + v.total + "구 · 구당 " + pts(v.points) + "로 시작합니다.\n" +
+      "이미 지급한 적립금은 회수하지 않습니다(주문 기록도 그대로)."
+    );
+    if (!ok) return;
+    if (v.resetBtn) v.resetBtn.disabled = true;
+    s.saveOripaBonus(id, {
+      totalSlots: v.total,
+      pointsPerSlot: v.points,
+      isActive: true,
+      reset: true,
+    }).then(function (res) {
+      if (v.resetBtn) v.resetBtn.disabled = false;
+      var box = row ? row.querySelector(".prow__edit") : null;
+      if (box) loadBonusProgram(box, id);
+      toast(
+        "선착순 적립금 새 라운드를 열었습니다. " +
+        "선착순 " + (res && res.total_slots ? res.total_slots : v.total) + "구 · 구당 " + pts(res && res.points_per_slot != null ? res.points_per_slot : v.points) + " · 지금부터 0구",
+        "ok"
+      );
+    }).catch(function (err) {
+      if (v.resetBtn) v.resetBtn.disabled = false;
+      toast((err && err.message) || "새 라운드를 열지 못했습니다.", "warn");
+    });
   }
 
   /* [숨김]·[숨김 해제] — 폼 검사(상품명 등)를 타지 않고 이 상품의 공개 여부만 바로 바꿉니다.
@@ -4255,34 +4584,17 @@
       });
     }
     if ($("pvFrame")) {
-      $("pvFrame").addEventListener("load", function () {
-        /* 손님 화면은 상품 상세가 실제로 그려진 뒤에 가림막을 걷습니다(빈 목록이 잠깐 비치지 않게). */
-        hidePreviewLoading();
-
-        try {
-          var doc = $("pvFrame").contentDocument;
-          if (doc) {
-            /* 손님이 보는 화면을 보고 있을 때(포커스가 그 안에 있을 때) ESC 를 눌러도 닫히게 */
-            if (!doc.__apoEscBound) {
-              doc.__apoEscBound = true;
-              doc.addEventListener("keydown", function (ev) {
-                if (ev.key === "Escape") { ev.preventDefault(); closePreview(); }
-              });
-            }
-            /* 미리보기 안에서는 [목록으로]·[×] 로 상품 화면을 벗어나지 않게 감춥니다.
-               (닫기는 관리자 미리보기 창의 [닫기] 하나로. 실제 손님 사이트는 건드리지 않습니다.) */
-            if (!doc.getElementById("apoPvChrome")) {
-              var st = doc.createElement("style");
-              st.id = "apoPvChrome";
-              st.textContent = ".pagehead__back,.pagehead__close{display:none !important;}";
-              (doc.head || doc.documentElement).appendChild(st);
-            }
-          }
-        } catch (err) { /* 다른 출처면 그냥 둡니다 */ }
-      });
+      $("pvFrame").addEventListener("load", onPreviewFrameLoad);
     }
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") closePreview();
+    });
+
+    /* 브라우저·폰 뒤로가기 — 미리보기 창이 열려 있으면 창만 닫습니다. */
+    window.addEventListener("popstate", function () {
+      if (pvHist.ignore > 0) { pvHist.ignore -= 1; return; }
+      var modal = $("pvModal");
+      if (modal && !modal.hidden) closePreview({ fromPopstate: true });
     });
 
     /* ── 새 상품 추가 ── */
@@ -4309,6 +4621,10 @@
       }
       if (e.target.closest("[data-round-reset]")) {
         askResetRound(row.getAttribute("data-id"), row);
+        return;
+      }
+      if (e.target.closest("[data-bonus-reset]")) {
+        askBonusReset(row.getAttribute("data-id"), row);
         return;
       }
       if (e.target.closest("[data-edit-toggle]")) {
@@ -4376,10 +4692,20 @@
     });
 
 
+    /* 선착순 적립금: 포인트·판매가를 고치면 "판매가의 N%" 안내가 바로 바뀝니다. */
+    $("stockList").addEventListener("input", function (e) {
+      var f = e.target.getAttribute && e.target.getAttribute("data-field");
+      if (f !== "bonus_points" && f !== "price") return;
+      var scope = e.target.closest(".prow__edit");
+      if (scope) paintBonusPct(scope);
+    });
+
     /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
     document.addEventListener("change", function (e) {
       var missToggle = e.target.closest("[data-miss-toggle]");
       if (missToggle) { syncMissToggle(missToggle); return; }
+      var bonusToggle = e.target.closest("[data-bonus-toggle]");
+      if (bonusToggle) { syncBonusToggle(bonusToggle); paintBonusPct(bonusToggle.closest(".prow__edit")); return; }
       var sel = e.target.closest('[data-field="type"], #npType');
       if (!sel) return;
       var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
