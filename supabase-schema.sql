@@ -8,7 +8,7 @@
 --   2) Dashboard → SQL Editor 에 이 파일 전체를 붙여넣고 [Run].
 --   3) 사장님(관리자) 계정을 만듭니다.
 --      Dashboard → Authentication → Users → [Add user] 에서
---        이메일: acac020241@naver.com  / 비밀번호: 본인이 정하는 값
+--        이메일: admin@example.com  / 비밀번호: 본인이 정하는 값
 --        Auto Confirm User 체크
 --      로 계정을 만든 뒤, 이 파일 맨 아래(13번) '관리자 권한 부여' SQL 을 실행합니다.
 --      자동 입금확인 시크릿도 확인해 둡니다. (MacroDroid 연동에 사용)
@@ -3127,9 +3127,9 @@ on conflict (id) do nothing;
 -- 인 계정만 열립니다. 아래 순서로 관리자 계정을 준비하세요.
 --
 --   1) Dashboard → Authentication → Users → [Add user]
---        이메일 acac020241@naver.com · 비밀번호는 본인이 정함 · Auto Confirm User 체크
+--        이메일 admin@example.com · 비밀번호는 본인이 정함 · Auto Confirm User 체크
 --   2) 아래 update 실행 (계정이 아직 없으면 아무 일도 일어나지 않습니다)
---   3) 확인: select email, raw_app_meta_data from auth.users where email = 'acac020241@naver.com';
+--   3) 확인: select email, raw_app_meta_data from auth.users where email = 'admin@example.com';
 --
 -- ※ 비밀번호를 잊으면 Dashboard → Authentication → Users 에서
 --   해당 계정의 [Reset password] / 비밀번호 변경으로 다시 정하면 됩니다.
@@ -3138,7 +3138,7 @@ update auth.users
    set raw_app_meta_data =
          coalesce(raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('role', 'admin'),
        updated_at = now()
- where email = 'acac020241@naver.com';
+ where email = 'admin@example.com';
 
 -- ============================================================
 -- 13. 설치 확인 — 자동 입금 확인 시크릿 + 적립금 설정 (마지막에 실행)
