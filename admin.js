@@ -1036,8 +1036,9 @@
     var prepBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>';
     var shipBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>';
     var openBtn = '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="opened" data-no="' + no + '">개봉완료</button>';
-    /* 오리파 주문 중 꽝 적립금(보상 선택)이 없는 주문 — [개봉완료]만 누르면 적립금 없이 넘어갑니다. */
-    var oripaNoReward = isOripa && !o.oripa_miss_reward;
+    /* 오리파 주문 중 꽝 적립금(보상)이 없는 주문 — [개봉완료]만 누르면 적립금 없이 넘어갑니다.
+       보상 칸이 비어 저장된 주문도 주문 줄에 꽝 적립금이 켜진 오리파가 있으면 꽝 적립금 주문으로 봅니다. */
+    var oripaNoReward = isOripa && !missKindOf(o);
 
     if (o.status === "pending_payment") {
       if (card) {
@@ -1100,6 +1101,17 @@
     return { lines: [], qty: 0, min: 0, max: 0, totalMax: 0, uniform: true };
   }
 
+  /* 주문 1건의 꽝 보상 종류 — 'ar_card' · 'points_1000' · ''(없음)
+     orders.oripa_miss_reward 가 비어 있어도(2026-12-09 이전 주문 등)
+     주문 줄(order_items)에 꽝 적립금이 켜진 오리파가 있으면 꽝 적립금 주문으로 봅니다. */
+  function missKindOf(o) {
+    if (!o) return "";
+    if (o.oripa_miss_reward === "ar_card") return "ar_card";
+    if (o.oripa_miss_reward === "points_1000") return "points_1000";
+    var info = missInfoOf(o);
+    return info && info.qty > 0 ? "points_1000" : "";
+  }
+
   function missUnitText(info) {
     if (!info || info.qty <= 0) return "";
     var f = function (n) { return (Number(n) || 0).toLocaleString("ko-KR"); };
@@ -1122,7 +1134,7 @@
   }
 
   function rewardBadge(o) {
-    var r = o.oripa_miss_reward;
+    var r = missKindOf(o);
     if (!r || !REWARD_LABEL[r]) return "";
     var qty = Number(o.oripa_qty) || 0;
     var info = missInfoOf(o);
@@ -1190,7 +1202,7 @@
   }
 
   function missPayoutMarkup(o) {
-    if (o.oripa_miss_reward !== "points_1000") return "";
+    if (missKindOf(o) !== "points_1000") return "";
     /* [당첨]으로 표시한 주문은 꽝 적립금을 지급하지 않습니다. */
     if (o.oripa_result === "win") return "";
     var info = missInfoOf(o);

@@ -4202,7 +4202,8 @@
       var target = null;
       list.forEach(function (o) { if (o.order_no === orderNo) target = o; });
       if (!target) return Promise.reject(new Error("주문을 찾을 수 없습니다: " + orderNo));
-      if (target.oripa_miss_reward !== "points_1000") {
+      /* 보상 칸이 비어 저장된 주문도 주문 줄에 꽝 적립금이 켜진 오리파가 있으면 지급합니다. */
+      if (target.oripa_miss_reward !== "points_1000" && orderMissInfo(target).qty <= 0) {
         return Promise.reject(new Error("적립금 보상(꽝 적립금)을 고른 주문이 아닙니다."));
       }
       if (["paid", "opened", "preparing", "shipped"].indexOf(target.status) < 0) {
@@ -4222,6 +4223,7 @@
       }
       var amount = missPointsFor(target, use);
       var now = new Date().toISOString();
+      target.oripa_miss_reward = "points_1000";
       target.miss_points = amount;
       target.miss_points_awarded = true;
       target.miss_points_awarded_at = now;
