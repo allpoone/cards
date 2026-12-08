@@ -112,7 +112,7 @@
         { tier: "last", qty: 1, cards: "인페르노X 메가리자몽X ex SAR" },
         { tier: "dia", qty: 2, cards: "메가드림 팬텀 SAR · 피카츄 SAR" },
         { tier: "gold", qty: 3, cards: "메가드림 망나뇽 SAR · 뮤츠 SAR · 닌자스피너 개굴닌자 SAR" },
-        { tier: "silver", qty: 4, cards: "메가심포니아 메가가디안 SAR · 메가브레이 루카리오 SAR · 조로아크 SAR · 리자몽 MA" },
+        { tier: "silver", qty: 3, cards: "메가브레이 루카리오 SAR · 조로아크 SAR · 리자몽 MA" },
         { tier: "bronze", qty: 5, cards: "배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
       ],
     },
