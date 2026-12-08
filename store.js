@@ -2809,6 +2809,64 @@
       });
   }
 
+  /* ── 오리파 선착순 적립금 이벤트 (oripa_bonus_programs) ────────
+     · 지금 설정(총 구수·구당 P·지급 구수·ON/OFF)을 그대로 읽어 사장님 화면에 보여 줍니다.
+       (손님·오버레이가 쓰는 get_oripa_board().bonus 는 지급 구수를 총 구수까지만 자르므로
+        10/10 처럼 꽉 찬 상태도 정확히 보이게 표를 직접 읽습니다. 표는 select 공개입니다.)
+     · 표가 없거나(패치 전 DB) 읽지 못하면 null — 화면은 '설정 없음'으로 봅니다. */
+  function oripaBonusProgram(id) {
+    var pid = String(id || "");
+    if (!pid || mode !== "db") return Promise.resolve(null);
+    return connectDb()
+      .then(function (c) {
+        return c.from("oripa_bonus_programs")
+          .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")
+          .eq("product_id", pid);
+      })
+      .then(function (res) {
+        if (!res || res.error || !Array.isArray(res.data) || !res.data.length) return null;
+        var r = res.data[0];
+        return {
+          product_id: String(r.product_id),
+          total_slots: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+          points_per_slot: Math.max(0, Math.floor(Number(r.points_per_slot) || 0)),
+          awarded_slots: Math.max(0, Math.floor(Number(r.awarded_slots) || 0)),
+          is_active: r.is_active !== false,
+        };
+      })
+      .catch(function () { return null; });
+  }
+
+  /* 사장님: 선착순 적립금 이벤트 저장 — 총 구수·구당 P·ON/OFF.
+     reset=true 면 지급 구수를 0으로 되돌려 새 라운드를 시작합니다(지급한 적립금 기록은 그대로). */
+  function saveOripaBonus(id, opts) {
+    var pid = String(id || "");
+    var o = opts || {};
+    if (!pid) return Promise.reject(new Error("상품을 확인하지 못했습니다."));
+
+    if (mode !== "db") {
+      return Promise.resolve({ product_id: pid, total_slots: o.totalSlots, points_per_slot: o.pointsPerSlot, awarded_slots: 0, is_active: !!o.isActive, reset: !!o.reset });
+    }
+
+    return rpc("admin_save_oripa_bonus", {
+      p_product_id: pid,
+      p_total_slots: Math.max(1, Math.floor(Number(o.totalSlots) || 10)),
+      p_points_per_slot: Math.max(0, Math.floor(Number(o.pointsPerSlot) || 0)),
+      p_is_active: o.isActive !== false,
+      p_reset: !!o.reset,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return raw || { product_id: pid };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) {
+          throw new Error("선착순 적립금 설정은 DB 패치(supabase-patch-admin-oripa-bonus.sql)가 필요합니다.");
+        }
+        throw err;
+      });
+  }
+
   /* 사장님: 당첨 라인업 5등급 저장 */
   function saveOripaLineup(id, items) {
     var pid = String(id || "");
@@ -4631,6 +4689,10 @@
     resetOripaRound: resetOripaRound,
     restoreOripaSeat: restoreOripaSeat,
     saveOripaLineup: saveOripaLineup,
+
+    /* 오리파 선착순 적립금 이벤트 */
+    oripaBonusProgram: oripaBonusProgram,
+    saveOripaBonus: saveOripaBonus,
 
     /* 오리파 꽝 보상 — 상품별 꽝 적립금 ON/OFF · 구당 금액 */
     missRewardReady: missRewardReady,
