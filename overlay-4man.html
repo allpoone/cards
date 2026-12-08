@@ -153,8 +153,7 @@
     font-size:1em;font-weight:900;letter-spacing:-.03em;color:#eafff8;}
   .bonus .b-txt b{font-size:1.14em;font-weight:900;letter-spacing:-.03em;}
   .bonus .b-txt .b-n{color:#8ff5cd;}
-  .bonus .b-txt .b-p{color:#7ff0c0;}
-  .bonus .b-txt .b-rate{color:#ffd76a;}
+  .bonus .b-txt .b-pt{color:#ffd76a;}   /* 구당 적립 포인트 — 금색 강조 */
   .bonus .b-txt .b-main b{margin-right:.1em;}
   .bonus .b-sep{font-size:.9em;color:rgba(61,220,176,.75);}
   /* 1번 안(한 줄 구분선형): 배지 한 줄 안에서 '|' 세로 구분선으로 끊고 오른쪽 'N구 남음'을 금색 강조.
@@ -338,7 +337,8 @@
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
-<!-- v15 (2026-12-08): 오른쪽 도장 첫 줄 문구 '꽝 나오면' → '미당첨시' (둘째 줄 금액·셋째 줄 '적립'은 그대로).
+<!-- v16 (2026-12-09): 선착순 배지를 % 대신 포인트로 — '🔥 선착순 30구 · 5,000P 적립 │ 20구 남음'.
+     v15 (2026-12-08): 오른쪽 도장 첫 줄 문구 '꽝 나오면' → '미당첨시' (둘째 줄 금액·셋째 줄 '적립'은 그대로).
      v14 (2026-12-08): 왼쪽 카드에 1번 배지 '🔥 선착순 10구 · 10% 추가적립 │ N구 남음'(N=DB remaining) · 4만 100구.
      오른쪽 민트 박스만 '남은 구수 90/100'(DB total_slots) — 왼쪽 카드의 남은 구수는 '90구' 그대로.
      v13: 박스에 꽉 채우기(2축 scale). -->
@@ -736,19 +736,11 @@
     return { total: total, per: per, remaining: rem };
   }
 
-  /* 구당 P 를 1구 가격으로 나눠 딱 떨어지는 비율이면 "10% 추가적립",
-     딱 떨어지지 않으면 예전처럼 "+2,500P" 로 보여 준다. */
+  /* 구당 P 를 퍼센트(%)로 바꾸지 않고 포인트(P) 그대로 보여 준다 — "5,000P 적립".
+     (퍼센트는 한눈에 안 들어온다는 요청으로 2026-12-09 에 포인트 표기로 바꿈) */
   function bonusLabel(per) {
-    var price = Number(state.price) || 0;
-    if (price > 0) {
-      var pct = per / price * 100;
-      var r1 = Math.round(pct * 10) / 10;
-      if (r1 > 0 && Math.abs(pct - r1) <= 0.02) {
-        var txt = Math.abs(r1 - Math.round(r1)) < 0.05 ? String(Math.round(r1)) : r1.toFixed(1);
-        return { bold: txt + "%", tail: " 추가적립", rate: true };
-      }
-    }
-    return { bold: "+" + per.toLocaleString("ko-KR") + "P", tail: "", rate: false };
+    var n = Math.max(0, Math.floor(Number(per) || 0));
+    return { bold: n.toLocaleString("ko-KR") + "P", tail: " 적립" };
   }
 
   function paintBonus() {
@@ -768,13 +760,13 @@
       if (el.bonusMain) {
         el.bonusMain.textContent = "";
         var b = document.createElement("b");
-        b.className = lb.rate ? "b-rate" : "b-p";
+        b.className = "b-pt";
         b.textContent = lb.bold;
         el.bonusMain.appendChild(b);
         if (lb.tail) el.bonusMain.appendChild(document.createTextNode(lb.tail));
       }
       el.bonus.setAttribute("aria-label", "선착순 " + d.total + "구 중 " + d.remaining + "구 남음 · " +
-        (lb.rate ? lb.bold + " 추가적립" : "구당 " + lb.bold));
+        lb.bold + lb.tail);
     }
     if (el.bonus.hidden) el.bonus.hidden = false;
     fitBonus();
@@ -805,7 +797,7 @@
     }
     var fs = 18;
     b.style.fontSize = fs.toFixed(1) + "px";
-    while (fs > 11.5 && !inside()) {
+    while (fs > 10.5 && !inside()) {
       fs -= 0.5;
       b.style.fontSize = fs.toFixed(1) + "px";
     }
