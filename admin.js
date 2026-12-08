@@ -1670,7 +1670,7 @@
       '<article class="prow" data-id="' + esc(p.id) + '"' + (p.hidden === true ? ' data-hidden="true"' : "") + ">" +
       '<div class="prow__top">' +
       '<div class="prow__thumb" data-id="' + esc(p.id) + '">' + thumbMarkup(p) + "</div>" +
-      '<div class="prow__meta">' +
+      '<div class="prow__meta" role="button" tabindex="0" aria-label="' + esc(p.name) + ' 손님 화면 미리보기">' +
       '<b class="prow__title" data-title>' + esc(p.name) + "</b>" +
       '<span class="prow__sub" data-sub>' + esc(rowMeta(p)) + "</span>" +
       earnBadgeMarkup(p) +
@@ -1692,6 +1692,7 @@
       /* 판매 상태 배지는 카드 아래로 (상단은 [수정][숨김]만) */
       '<div class="prow__foot">' +
       '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
+      '<button class="prow__peek" type="button" data-pv-open="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' 손님이 보는 화면 보기">👁 손님 화면 보기</button>' +
       "</div>" +
 
       '<div class="prow__edit" hidden>' +
@@ -1739,6 +1740,157 @@
       "</div>" +
       "</article>"
     );
+  }
+
+  /* ── 상품 미리보기 ─────────────────────────────────────────
+     상품 사진·이름을 누르면 손님이 보는 화면을 그대로 띄웁니다.
+     · 손님 화면: index.html?preview=<상품id> — 숨김(비공개) 상품도 열립니다.
+     · 오리파: 위 [손님 화면] ↔ [오버레이 화면] 으로 방송에 내보내는 오버레이까지 확인.
+     · 미리보기 안에서는 주문 버튼이 눌리지 않습니다(실수로 주문이 만들어지지 않게). */
+  var PREVIEW_OVERLAY = {
+    "db-d115e5adf7": "overlay-ev.html",    /* 2.5만원 100구 이브이 오리파 */
+    "db-b921a371c2": "overlay-4man.html",  /* 4만원 100구 오리파 */
+    "db-7a297a82ad": "overlay-8gu.html"    /* 메가드림 뮤츠 6구 오리파 */
+  };
+  var pv = { id: "", tab: "shop", opener: null };
+
+  function previewOverlay(p) {
+    if (!p || p.type !== "oripa") return "";
+    return PREVIEW_OVERLAY[p.id] || "";
+  }
+
+  function previewProduct(id) {
+    var s = window.APOStore;
+    if (!s) return null;
+    var all = s.allProducts ? s.allProducts() : s.products(true);
+    for (var i = 0; i < (all || []).length; i++) {
+      if (all[i] && all[i].id === id) return all[i];
+    }
+    return null;
+  }
+
+  function previewMeta(p) {
+    var s = window.APOStore;
+    return [
+      TYPE[p.type] || (p.type === "single" ? "기타" : p.type),
+      GAME[p.game] || p.game,
+      won(p.price) + " / " + (s ? s.unitOf(p) : "개"),
+      "재고 " + p.stock,
+    ].filter(Boolean).join(" · ");
+  }
+
+  /* 그 탭에서 띄울 주소 — 손님 상세 화면 / 실제 방송 오버레이 */
+  function previewUrl(p, tab) {
+    if (tab === "overlay") {
+      var overlay = previewOverlay(p);
+      /* 오버레이도 ?preview=1 이면 투명 대신 확인용 배경이 깔립니다. */
+      if (overlay) return overlay + "?preview=1";
+    }
+    return "index.html?preview=" + encodeURIComponent(p.id);
+  }
+
+  function paintPreviewTabs(p) {
+    var tabs = $("pvTabs");
+    if (!tabs) return;
+    tabs.hidden = !previewOverlay(p);
+    var btns = tabs.querySelectorAll("[data-pv-tab]");
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute("data-pv-tab") === pv.tab;
+      btns[i].classList.toggle("is-on", on);
+      btns[i].setAttribute("aria-selected", on ? "true" : "false");
+    }
+  }
+
+  function loadPreviewFrame() {
+    var p = previewProduct(pv.id);
+    if (!p) return;
+    var frame = $("pvFrame");
+    var loading = $("pvLoading");
+    var open = $("pvOpenTab");
+    var stage = $("pvStage");
+    var tip = $("pvOverlayTip");
+    var url = previewUrl(p, pv.tab);
+    /* 오버레이 화면은 방송에 뜨는 비율(PRISM 5:4) 그대로 보여 줍니다 — 늘어나 보이지 않게. */
+    if (stage) stage.classList.toggle("is-overlay", pv.tab === "overlay");
+    if (tip) tip.hidden = pv.tab !== "overlay";
+    if (loading) loading.hidden = false;
+    if (frame) frame.src = url;
+    if (open) open.href = url;
+  }
+
+  function openPreview(id, opener) {
+    var p = previewProduct(id);
+    if (!p) {
+      toast("상품을 찾지 못했습니다. [새로고침]을 누른 뒤 다시 눌러 주세요.", "warn");
+      return;
+    }
+    var modal = $("pvModal");
+    if (!modal) return;
+    pv.id = id;
+    pv.tab = "shop";
+    pv.opener = opener || null;
+
+    var title = $("pvTitle");
+    if (title) title.textContent = p.name;
+    var meta = $("pvMeta");
+    if (meta) meta.textContent = previewMeta(p);
+    var hiddenNote = $("pvHiddenNote");
+    if (hiddenNote) hiddenNote.hidden = p.hidden !== true;
+
+    paintPreviewTabs(p);
+    loadPreviewFrame();
+
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    var closeBtn = modal.querySelector(".pvmodal__close");
+    if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }
+  }
+
+  /* 미리보기 가림막 — 손님 상세가 그려졌는지(또는 오버레이가 로드됐는지) 보고 걷습니다. */
+  function hidePreviewLoading() {
+    var frame = $("pvFrame");
+    var loading = $("pvLoading");
+    if (!frame || !loading) return;
+    var tries = 0;
+    (function tick() {
+      tries++;
+      var ready = pv.tab === "overlay";   /* 오버레이는 load 만으로 충분 */
+      if (!ready) {
+        try {
+          var doc = frame.contentDocument;
+          var modal = doc ? doc.getElementById("detailModal") : null;
+          ready = !!(modal && !modal.hidden);
+        } catch (e) { ready = false; }
+      }
+      if (ready || tries > 25) { loading.hidden = true; return; }
+      setTimeout(tick, 120);
+    })();
+  }
+
+  function closePreview() {
+    var modal = $("pvModal");
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    /* 주소를 비워 오버레이의 실시간 연결까지 끊습니다. */
+    var frame = $("pvFrame");
+    if (frame) frame.removeAttribute("src");
+    var loading = $("pvLoading");
+    if (loading) loading.hidden = true;
+    document.body.classList.remove("modal-open");
+    var back = pv.opener;
+    pv.id = "";
+    pv.tab = "shop";
+    pv.opener = null;
+    if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }
+  }
+
+  function switchPreviewTab(tab) {
+    var p = previewProduct(pv.id);
+    if (!p || !tab || tab === pv.tab) return;
+    if (tab === "overlay" && !previewOverlay(p)) return;
+    pv.tab = tab;
+    paintPreviewTabs(p);
+    loadPreviewFrame();
   }
 
   /* ── 상품 관리 필터 (종목 · 유형) ─────────────────────── */
@@ -4041,6 +4193,35 @@
       if (e.key === "Escape" && modal && !modal.hidden) closeHitModal();
     });
 
+    /* ── 상품 미리보기 창: 탭 전환 · 닫기 ── */
+    if ($("pvModal")) {
+      $("pvModal").addEventListener("click", function (e) {
+        if (e.target.closest("[data-close-pv]")) { closePreview(); return; }
+        var tab = e.target.closest("[data-pv-tab]");
+        if (tab) switchPreviewTab(tab.getAttribute("data-pv-tab"));
+      });
+    }
+    if ($("pvFrame")) {
+      $("pvFrame").addEventListener("load", function () {
+        /* 손님 화면은 상품 상세가 실제로 그려진 뒤에 가림막을 걷습니다(빈 목록이 잠깐 비치지 않게). */
+        hidePreviewLoading();
+
+        /* 손님이 보는 화면을 보고 있을 때(포커스가 그 안에 있을 때) ESC 를 눌러도 닫히게 */
+        try {
+          var doc = $("pvFrame").contentDocument;
+          if (doc && !doc.__apoEscBound) {
+            doc.__apoEscBound = true;
+            doc.addEventListener("keydown", function (ev) {
+              if (ev.key === "Escape") { ev.preventDefault(); closePreview(); }
+            });
+          }
+        } catch (err) { /* 다른 출처면 그냥 둡니다 */ }
+      });
+    }
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closePreview();
+    });
+
     /* ── 새 상품 추가 ── */
     $("newProductBtn").addEventListener("click", openNewProduct);
     $("newProductForm").addEventListener("click", function (e) {
@@ -4090,6 +4271,16 @@
       if (e.target.closest("[data-quick-delete]")) { deleteProductRow(row); return; }
       if (e.target.closest("[data-product-save]")) { saveProductRow(row); return; }
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
+
+      /* 상품 사진·이름·[👁 손님 화면 보기] 를 누르면 손님이 보는 화면을 그대로 띄웁니다.
+         ([▲][▼][수정][숨김] 같은 버튼은 위에서 먼저 잡아 원래 동작 그대로입니다.) */
+      var peekBtn = e.target.closest("[data-pv-open]");
+      if (peekBtn) { openPreview(peekBtn.getAttribute("data-pv-open"), peekBtn); return; }
+      if (e.target.closest(".prow__topbtns .btn")) return;
+      if (e.target.closest(".prow__thumb, .prow__meta, .prow__title, .prow__foot")) {
+        openPreview(row.getAttribute("data-id"), e.target.closest(".prow__thumb, .prow__meta"));
+        return;
+      }
     });
 
     /* 상품 수정 폼: 재고·시작 번호를 고치면 번호판 범위 안내가 바로 바뀝니다. */
@@ -4215,6 +4406,14 @@
     });
 
     $("stockList").addEventListener("keydown", function (e) {
+      /* 상품 이름 칸에서 Enter·스페이스 → 손님 화면 미리보기 */
+      var metaBtn = e.target.closest(".prow__meta[role='button']");
+      if (metaBtn && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) {
+        e.preventDefault();
+        var metaRow = metaBtn.closest(".prow");
+        if (metaRow) openPreview(metaRow.getAttribute("data-id"), metaBtn);
+        return;
+      }
       if (e.key !== "Enter") return;
       var input = e.target.closest("[data-field]");
       if (!input) return;

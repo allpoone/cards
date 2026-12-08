@@ -10,6 +10,16 @@
   /* ── 상태 ─────────────────────────────────────────────── */
   var state = { game: "all", type: "all", edition: "all", q: "" };
 
+  /* ── 사장님 미리보기 (?preview=<상품id>) ────────────────────
+     관리자 [상품 관리]에서 상품을 누르면 이 주소로 손님 화면을 띄웁니다.
+     · 숨김(비공개) 상품도 그대로 열립니다 — 손님 목록에는 안 나오는 상품 확인용.
+     · 미리보기에서는 주문·장바구니·번호 선택이 눌리지 않습니다(실수로 주문이 만들어지지 않게). */
+  var PREVIEW_ID = (function () {
+    var m = String(location.search || "").match(/[?&]preview=([^&]+)/);
+    if (!m) return "";
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  })();
+
   var STATUS = {
     available: { label: "판매중", order: 0 },
     low: { label: "마감임박", order: 1 },
@@ -1532,6 +1542,32 @@
     }
   }
 
+  /* ── 사장님 미리보기 화면 ─────────────────────────────────
+     숨김 상품도 그대로 그려 주고, 주문 버튼은 투명하게 잠깁니다.
+     (버튼 모양은 손님 화면 그대로 — 누르기만 안 됩니다.) */
+  function previewProduct(id) {
+    var p = window.APOStore && APOStore.getProduct ? APOStore.getProduct(id) : null;
+    if (p) return p;
+    for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i];
+    return null;
+  }
+
+  function enterPreview(p) {
+    if (!p) return false;
+    document.documentElement.classList.add("apo-preview");
+    if (!$("apoPreviewStyle")) {
+      var st = document.createElement("style");
+      st.id = "apoPreviewStyle";
+      st.textContent =
+        ".apo-preview .qty,.apo-preview .detail__buy-actions,.apo-preview .seat__grid," +
+        ".apo-preview .seat__pager,.apo-preview .seat__tools{pointer-events:none;}" +
+        ".apo-preview .detail__buy-actions .btn{opacity:.5;}";
+      document.head.appendChild(st);
+    }
+    openModal(p, true);
+    return true;
+  }
+
   /* 화면만 숨기기 (히스토리는 손대지 않음 — 다음 화면으로 갈아끼울 때) */
   function hideDetail() {
     var modal = $("detailModal");
@@ -1560,8 +1596,8 @@
   function findProduct(id) {
     if (window.APOStore) {
       var live = APOStore.getProduct(id);
-      /* 숨김(비공개) 상품은 손님 화면에서 열지 않습니다. */
-      if (live) return live.hidden ? null : live;
+      /* 숨김(비공개) 상품은 손님 화면에서 열지 않습니다(사장님 미리보기에서만 예외). */
+      if (live) return (live.hidden && !PREVIEW_ID) ? null : live;
     }
     for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i];
     return null;
@@ -2044,6 +2080,15 @@
         Nav.seed("product", pid);
         if (p0) setTimeout(function () { openModal(p0, true); }, 120);
         else history.replaceState(null, "", location.pathname + location.search);
+      }
+
+      /* 사장님 미리보기 — 관리자 상품 관리에서 ?preview=<상품id> 로 엽니다(숨김 상품 포함). */
+      if (PREVIEW_ID) {
+        var pv = previewProduct(PREVIEW_ID);
+        if (pv) {
+          Nav.seed("product", PREVIEW_ID);
+          enterPreview(pv);
+        }
       }
     });
 

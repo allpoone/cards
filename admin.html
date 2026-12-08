@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="styles.css?v=202612071545" />
-<link rel="stylesheet" href="admin.css?v=202612071650" />
+<link rel="stylesheet" href="admin.css?v=202612081720" />
 </head>
 <body class="admin-body">
 
@@ -274,7 +274,7 @@
         <header class="panel__head">
           <div>
             <h2 class="panel__title">상품 관리</h2>
-            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. 각 상품 오른쪽 <b>▲ / ▼</b> 를 누르면 상품 순서가 바뀌고, <b>손님 사이트 상품 목록도 같은 순서</b>로 나옵니다(자동 저장). 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(다이아·골드·실버·브론즈·라스트원상)을 함께 저장할 수 있습니다.</p>
+            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. <b>상품 사진·이름을 누르면 손님이 보는 화면이 그대로 뜹니다</b>(숨김 상품도 확인 가능 · 오리파는 [오버레이 화면]까지). 각 상품 오른쪽 <b>▲ / ▼</b> 를 누르면 상품 순서가 바뀌고, <b>손님 사이트 상품 목록도 같은 순서</b>로 나옵니다(자동 저장). 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(다이아·골드·실버·브론즈·라스트원상)을 함께 저장할 수 있습니다.</p>
           </div>
           <div class="panel__actions">
             <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
@@ -577,10 +577,39 @@
   </div>
 </div>
 
+<!-- ── 상품 미리보기: 손님이 보는 화면 · 오리파 오버레이 화면 ───────── -->
+<div class="modal pvmodal" id="pvModal" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+  <div class="modal__backdrop" data-close-pv aria-hidden="true"></div>
+  <div class="modal__dialog pvmodal__dialog">
+    <header class="pvmodal__head">
+      <div class="pvmodal__headtext">
+        <p class="pvmodal__eyebrow">손님이 보는 화면</p>
+        <h2 class="pvmodal__title" id="pvTitle">상품</h2>
+        <p class="pvmodal__meta" id="pvMeta"></p>
+      </div>
+      <button class="modal__close pvmodal__close" type="button" data-close-pv aria-label="미리보기 닫기">×</button>
+    </header>
+    <div class="pvmodal__tabs" id="pvTabs" role="tablist" aria-label="미리보기 화면 선택" hidden>
+      <button class="pvmodal__tab is-on" type="button" role="tab" data-pv-tab="shop" aria-selected="true">손님 화면</button>
+      <button class="pvmodal__tab" type="button" role="tab" data-pv-tab="overlay" aria-selected="false">오버레이 화면</button>
+    </div>
+    <p class="pvmodal__hide" id="pvHiddenNote" hidden>🙈 숨김 상품입니다 — 손님 사이트 목록에는 나오지 않지만, 아래 화면은 손님에게 보이는 모습 그대로입니다.</p>
+    <div class="pvmodal__stage" id="pvStage">
+      <iframe class="pvmodal__frame" id="pvFrame" title="상품 미리보기 화면" loading="lazy"></iframe>
+      <div class="pvmodal__loading" id="pvLoading">화면을 불러오는 중…</div>
+    </div>
+    <p class="pvmodal__tip" id="pvOverlayTip" hidden>방송(PRISM) 5:4 화면 비율 그대로입니다. 크게 보려면 [새 탭에서 열기]를 누르세요.</p>
+    <footer class="pvmodal__foot">
+      <a class="btn btn--ghost btn--sm" id="pvOpenTab" href="index.html" target="_blank" rel="noopener">새 탭에서 열기</a>
+      <button class="btn btn--gold btn--sm" type="button" data-close-pv>닫기</button>
+    </footer>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <script src="cards.js?v=202612071545"></script>
 <script src="store.js?v=202612071650"></script>
-<script src="admin.js?v=202612071725"></script>
+<script src="admin.js?v=202612081720"></script>
 </body>
 </html>
