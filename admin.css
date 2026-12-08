@@ -226,7 +226,7 @@
   margin-bottom: 10px;
 }
 .aorder__id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.aorder__no { font-size: 0.9rem; font-weight: 850; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+.aorder__no { font-size: 0.9rem; font-weight: 850; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .aorder__time { font-size: 0.68rem; color: var(--text-faint); }
 .aorder__items { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 4px; }
 .aorder__items li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--text-dim); }
