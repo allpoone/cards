@@ -1809,10 +1809,12 @@
     var open = $("pvOpenTab");
     var stage = $("pvStage");
     var tip = $("pvOverlayTip");
+    var shopTip = $("pvShopTip");
     var url = previewUrl(p, pv.tab);
     /* 오버레이 화면은 방송에 뜨는 비율(PRISM 5:4) 그대로 보여 줍니다 — 늘어나 보이지 않게. */
     if (stage) stage.classList.toggle("is-overlay", pv.tab === "overlay");
     if (tip) tip.hidden = pv.tab !== "overlay";
+    if (shopTip) shopTip.hidden = pv.tab !== "shop";
     if (loading) loading.hidden = false;
     if (frame) frame.src = url;
     if (open) open.href = url;
@@ -4206,14 +4208,24 @@
         /* 손님 화면은 상품 상세가 실제로 그려진 뒤에 가림막을 걷습니다(빈 목록이 잠깐 비치지 않게). */
         hidePreviewLoading();
 
-        /* 손님이 보는 화면을 보고 있을 때(포커스가 그 안에 있을 때) ESC 를 눌러도 닫히게 */
         try {
           var doc = $("pvFrame").contentDocument;
-          if (doc && !doc.__apoEscBound) {
-            doc.__apoEscBound = true;
-            doc.addEventListener("keydown", function (ev) {
-              if (ev.key === "Escape") { ev.preventDefault(); closePreview(); }
-            });
+          if (doc) {
+            /* 손님이 보는 화면을 보고 있을 때(포커스가 그 안에 있을 때) ESC 를 눌러도 닫히게 */
+            if (!doc.__apoEscBound) {
+              doc.__apoEscBound = true;
+              doc.addEventListener("keydown", function (ev) {
+                if (ev.key === "Escape") { ev.preventDefault(); closePreview(); }
+              });
+            }
+            /* 미리보기 안에서는 [목록으로]·[×] 로 상품 화면을 벗어나지 않게 감춥니다.
+               (닫기는 관리자 미리보기 창의 [닫기] 하나로. 실제 손님 사이트는 건드리지 않습니다.) */
+            if (!doc.getElementById("apoPvChrome")) {
+              var st = doc.createElement("style");
+              st.id = "apoPvChrome";
+              st.textContent = ".pagehead__back,.pagehead__close{display:none !important;}";
+              (doc.head || doc.documentElement).appendChild(st);
+            }
           }
         } catch (err) { /* 다른 출처면 그냥 둡니다 */ }
       });
