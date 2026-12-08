@@ -3054,7 +3054,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .mypage__order-filters .chip { padding: 6px 11px; font-size: 0.76rem; }
 
 /* ============================================================
-   오리파 — 당첨 라인업 5등급 (다이아 · 골드 · 실버 · 브론즈 · 라스트원상)
+   오리파 — 당첨 라인업 (라스트원 · 힛)
    ============================================================ */
 .lineup__list { gap: 6px; }
 
@@ -3151,6 +3151,12 @@ body.auth-pending #headerUser { visibility: hidden; }
   --tier: var(--gold-soft);
   border: 1px dashed rgba(227, 192, 122, 0.45);
   background: rgba(227, 192, 122, 0.05);
+}
+/* 힛 — 당첨 카드 전체(라스트원 제외) */
+.prize--hit {
+  --tier: var(--gold);
+  border-color: rgba(227, 192, 122, 0.34);
+  background: linear-gradient(90deg, rgba(227, 192, 122, 0.15), rgba(227, 192, 122, 0.02));
 }
 
 /* ============================================================
@@ -4120,6 +4126,11 @@ body.auth-pending #headerUser { visibility: hidden; }
   --tier: var(--gold-soft);
   border-color: rgba(227, 192, 122, 0.4);
   background: rgba(227, 192, 122, 0.09);
+}
+.odds__row.prize--hit {
+  --tier: var(--gold);
+  border-color: rgba(227, 192, 122, 0.3);
+  background: linear-gradient(90deg, rgba(227, 192, 122, 0.13), rgba(227, 192, 122, 0.02));
 }
 .odds__row.prize--dia {
   --tier: #a8d8ff;

@@ -1117,8 +1117,61 @@
       (qty ? " <em>오리파 " + qty + "구</em>" : "") + "</p>";
   }
 
+  /* ── 오리파 당첨 결과(당첨 · 꽝) ──────────────────────────
+     주문 카드에서 바로 고르고 바꿉니다. 상태·재고·적립금은 건드리지 않습니다.
+     [당첨]으로 표시하면 그 주문에는 꽝 적립금 지급 칸이 나오지 않습니다. */
+  var RESULT_LABEL = { win: "🏆 당첨", miss: "꽝" };
+
+  function resultPickMarkup(o) {
+    if ((Number(o.oripa_qty) || 0) <= 0) return "";
+    if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
+    var cur = o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : "");
+    var no = esc(o.order_no);
+    var badge = cur
+      ? '<span class="aorder__result-badge" data-result="' + cur + '">' + RESULT_LABEL[cur] + "</span>"
+      : '<span class="aorder__result-badge" data-result="">당첨 결과 미지정</span>';
+    return '<div class="aorder__result">' + badge +
+      '<span class="aorder__result-btns" role="group" aria-label="오리파 당첨 결과">' +
+      '<button class="aorder__rbtn" type="button" data-oripa-result="miss" data-no="' + no + '" aria-pressed="' + (cur === "miss") + '">꽝</button>' +
+      '<button class="aorder__rbtn" type="button" data-oripa-result="win" data-no="' + no + '" aria-pressed="' + (cur === "win") + '">🏆 당첨</button>' +
+      "</span></div>";
+  }
+
+  /* 사장님: 주문 카드에서 [꽝] · [🏆 당첨] 선택 — 결과만 저장합니다. */
+  function askSetResult(btn) {
+    var s = window.APOStore;
+    if (!s || !s.setOripaResult) {
+      toast("당첨 결과 표시를 사용할 수 없습니다. (DB 업그레이드 필요)", "warn");
+      return;
+    }
+    var no = btn.getAttribute("data-no");
+    var want = btn.getAttribute("data-oripa-result") === "win" ? "win" : "miss";
+    var order = null;
+    orders.forEach(function (o) { if (o.order_no === no) order = o; });
+    if (!order) return;
+    var cur = order.oripa_result || "";
+    if (cur === want) return;
+
+    if (want === "win" && order.miss_points_awarded) {
+      var ask = no + "\n\n이 주문은 이미 꽝 적립금 " + pts(Number(order.miss_points) || 0) + "P을 지급했습니다.\n" +
+        "[당첨]으로 표시해도 이미 지급한 적립금은 회수하지 않습니다.\n\n그래도 [당첨]으로 바꿀까요?";
+      if (!window.confirm(ask)) return;
+    }
+
+    btn.disabled = true;
+    s.setOripaResult(no, want).then(function () {
+      toast(no + " · [" + (want === "win" ? "당첨" : "꽝") + "]으로 표시했습니다.", "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      btn.disabled = false;
+      toast((err && err.message) || "당첨 결과를 저장하지 못했습니다.", "warn");
+    });
+  }
+
   function missPayoutMarkup(o) {
     if (o.oripa_miss_reward !== "points_1000") return "";
+    /* [당첨]으로 표시한 주문은 꽝 적립금을 지급하지 않습니다. */
+    if (o.oripa_result === "win") return "";
     var info = missInfoOf(o);
     if (info.qty <= 0) return "";
     if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
@@ -1210,6 +1263,8 @@
       statusPill(o.status) +
       (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서만 숨겨진 주문">숨김</span>' : "") +
       "</header>" +
+
+      resultPickMarkup(o) +
 
       '<ul class="aorder__items">' +
       (o.items || []).map(function (it) {
@@ -1664,13 +1719,25 @@
     var btn = $("hitSubmitBtn");
     setBusy(btn, true, "처리 중…");
 
+    /* 당첨 결과를 아직 고르지 않았다면 힛 개수로 정해 둡니다 —
+       힛이 1개 이상이면 [당첨], 0개면 [꽝]. 카드에서 언제든 바꿀 수 있습니다. */
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === no) target = o; });
+    var autoResult = (target && target.oripa_result) ? "" : (n > 0 ? "win" : "miss");
+
     s.setOrderStatus(no, "preparing", null, n).then(function () {
       hitBusy = false;
       setBusy(btn, false);
       closeHitModal();
       filter = "preparing";
-      toast(no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다.", "ok");
-      return loadOrders();
+      var auto = autoResult && s.setOripaResult
+        ? s.setOripaResult(no, autoResult).catch(function () { return null; })
+        : Promise.resolve(null);
+      return auto.then(function () {
+        toast(no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다." +
+          (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : ""), "ok");
+        return loadOrders();
+      });
     }).catch(function (err) {
       hitBusy = false;
       setBusy(btn, false);
@@ -4726,6 +4793,11 @@
       var missBtn = e.target.closest("[data-miss-award]");
       if (missBtn) {
         askMissAward(missBtn);
+        return;
+      }
+      var resultBtn = e.target.closest("[data-oripa-result]");
+      if (resultBtn) {
+        askSetResult(resultBtn);
         return;
       }
       var cardBtn = e.target.closest("[data-card-cancel]");
