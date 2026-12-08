@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 4만 100구 (왼쪽 남은 구수 v11)</title>
+<title>ALL PO ONE — 라이브 오버레이 · 4만 100구 (남은 구수 고정 v12)</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -23,6 +23,9 @@
        (v11-b: 라벨 왼쪽 끝·숫자 오른쪽 끝으로 벌려 두던 것을 붙임)
        카드가 12px 높아진 만큼 아래 대기열 줄 높이(44→42)·간격(9→8)을 살짝 줄여
        4줄이 그대로 다 보이게 맞췄다.
+     v12 (2026-12-08) — 오른쪽 카드 '남은 구수' 민트 박스 크기 고정.
+       꽝 적립금 도장이 OFF 일 때 박스가 위 칸 전체 폭으로 늘어나던 것을 없애고,
+       도장 ON 일 때와 똑같은 크기(글자 폭에 맞춘 민트 박스)로 오른쪽 끝에 붙인다.
      ══════════════════════════════════════════════════════════════════════ */
   :root{
     --gold:#f5c451;
@@ -219,7 +222,7 @@
 
   /* ══ 오른쪽: 도장 · 남은 구수 · 상품 사진(products.image_url) ═════ */
   #rightCard{padding:12px 14px 14px 18px;}
-  /* 위 칸: (꽝 적립금 ON일 때) 도장 + 남은 구수 / OFF면 남은 구수만 전체 폭 */
+  /* 위 칸: (꽝 적립금 ON일 때) 도장 + 남은 구수 / OFF면 남은 구수만 (박스 크기는 그대로) */
   .rhead{display:flex;align-items:center;justify-content:flex-start;gap:20px;height:112px;flex:none;min-width:0;}
   .rhead.no-stamp{gap:0;}
 
@@ -254,8 +257,8 @@
     background:linear-gradient(180deg,rgba(10,46,38,.9),rgba(6,26,24,.9));
     box-shadow:none;
   }
-  /* 도장이 없을 때는 남은 구수가 위 칸 전체 폭을 깔끔하게 채운다 */
-  .rhead.no-stamp .mint{flex:1 1 auto;margin-left:0;}
+  /* 도장이 없어도 민트 박스는 늘어나지 않는다 — 도장 ON 과 똑같은 크기로 오른쪽 끝에 붙임 (v12) */
+  .rhead.no-stamp .mint{flex:0 0 auto;margin-left:auto;}
   .mint .m-lbl{font-size:19px;font-weight:900;letter-spacing:-.02em;color:#eafff8;white-space:nowrap;}
   .mint .m-v{font-size:40px;font-weight:900;letter-spacing:-.04em;color:var(--mint);
     font-variant-numeric:tabular-nums;white-space:nowrap;
@@ -531,7 +534,7 @@
   }
 
   /* ── 오른쪽 도장(꽝 적립금) — 켜져 있고 금액이 있을 때만 ──────────
-     꺼져 있으면 도장을 숨기고, 남은 구수 박스가 위 칸 전체 폭을 채운다. */
+     꺼져 있으면 도장만 숨긴다. 남은 구수 박스 크기는 켜졌을 때와 같다(v12). */
   function paintMiss() {
     var on = state.missOn === true && Number(state.missAmt) > 0;
     if (el.rhead) el.rhead.classList.toggle("no-stamp", !on);
