@@ -96,6 +96,12 @@
   font-size: 0.7rem;
   color: var(--text-faint);
 }
+/* 폰 폭에서는 헤더가 좁아 로그인 이메일을 숨깁니다(브랜드 이름·버튼은 그대로). */
+@media (max-width: 600px) {
+  .site-header .whoami { display: none; }
+  .site-header__inner { gap: 10px; }
+  .brand__text small { white-space: nowrap; }
+}
 
 /* ── 요약 ───────────────────────────────────────────────── */
 .admin-stats {
