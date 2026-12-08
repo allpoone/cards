@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 2.5만 100구 이브이 (남은 구수 고정 v12)</title>
+<title>ALL PO ONE — 라이브 오버레이 · 2.5만 100구 이브이 (선착순 배지 + 꽉 채우기 v13)</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -27,6 +27,10 @@
      v12 (2026-12-08) — 오른쪽 카드 '남은 구수' 민트 박스 크기 고정.
        꽝 적립금 도장이 OFF 일 때 박스가 위 칸 전체 폭으로 늘어나던 것을 없애고,
        도장 ON 일 때와 똑같은 크기(글자 폭에 맞춘 민트 박스)로 오른쪽 끝에 붙인다.
+     v13 (2026-12-08) — 박스에 '꽉 채우기' (사장님 선택 2번).
+       비율 고정 축소(min 배율 + zoom) 대신, PRISM 소스 박스의 가로·세로에
+       100% 맞춰 transform: scale(vw/1080, vh/480) 로 2축 늘이고 줄인다.
+       → 좌우·상하 여백 0, 세로가 짧은 박스에서는 세로만 눌려 꽉 찬다.
      ══════════════════════════════════════════════════════════════════════ */
   :root{
     --gold:#f5c451;
@@ -117,10 +121,43 @@
   /* ── 남은 구수 — 예전 잔여율 게이지의 '상단 줄'과 같은 결 (막대만 없음) ──
      v11-b: '남은 구수' 라벨을 민트 숫자 바로 옆에 붙여 오른쪽 정렬로 한 덩어리.
      DB remain 값이 그대로 들어온다. */
+  /* v13 시안 — 이 줄은 이제 '선착순 배지(왼쪽) + 남은 구수(오른쪽)' 두 칸.
+     배지가 없으면 오른쪽 덩어리만 남아 예전 그대로 오른쪽 끝에 붙는다. */
   .remain{
-    display:flex;align-items:baseline;justify-content:flex-end;gap:10px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
     min-width:0;flex:none;padding:0;
   }
+  /* 오른쪽 '남은 구수' 덩어리 — 라벨과 숫자는 예전 그대로 baseline 으로 붙인다 */
+  .remain .r-side{
+    display:flex;align-items:baseline;gap:10px;
+    flex:0 0 auto;margin-left:auto;min-width:0;
+  }
+
+  /* ── 선착순 이벤트 배지 (왼쪽) ────────────────────────────────────────
+     board.bonus 가 켜져 있고(active) 남은 선착순 구수가 1 이상일 때만 보인다.
+     꺼졌거나 소진(remaining 0)이면 통째로 숨고 오른쪽 '남은 구수'만 오른쪽 끝에 남는다.
+     높이 35px — 남은 구수 줄과 같은 높이라 카드 높이가 1px도 안 변한다.
+     글씨는 JS(fitBonus)가 줄 폭에 맞춰 줄인다. */
+  .bonus{
+    display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;
+    height:35px;padding:0 13px;border-radius:999px;
+    font-size:18px;line-height:1;
+    background:linear-gradient(180deg,rgba(16,185,129,.34),rgba(6,110,82,.22));
+    border:1.5px solid rgba(61,220,176,.62);
+    box-shadow:0 0 14px rgba(16,185,129,.16), inset 0 1px 0 rgba(255,255,255,.10);
+    color:#dcfff1;white-space:nowrap;overflow:hidden;
+    font-variant-numeric:tabular-nums;
+  }
+  .bonus[hidden]{display:none !important;}
+  .bonus .b-fire{flex:none;width:1.22em;height:1.22em;margin-right:1px;}
+  .bonus .b-txt{display:flex;align-items:baseline;gap:4px;
+    font-size:1em;font-weight:900;letter-spacing:-.03em;color:#eafff8;}
+  .bonus .b-txt b{font-size:1.14em;font-weight:900;letter-spacing:-.03em;}
+  .bonus .b-txt .b-n{color:#8ff5cd;}
+  .bonus .b-txt .b-p{color:#7ff0c0;}
+  .bonus .b-txt .b-rate{color:#ffd76a;}
+  .bonus .b-txt .b-main b{margin-right:.1em;}
+  .bonus .b-sep{font-size:.9em;color:rgba(61,220,176,.75);}
   .remain .r-lbl{
     font-size:18px;font-weight:900;letter-spacing:.01em;
     color:rgba(235,240,250,.72);white-space:nowrap;line-height:1;
@@ -289,6 +326,9 @@
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
+<!-- v13 시안 (2026-12-08): 왼쪽 카드 2번째 줄(남은 구수 줄) 왼쪽에 선착순 이벤트 배지 · 2.5만 100구 이브이.
+     문구 = '🔥 선착순 10구 · 10% 추가적립' (DB get_oripa_board().bonus 기준 · 꺼짐/소진이면 자동 숨김).
+     v13: 박스에 꽉 채우기(2축 scale). -->
 </head>
 <body>
 <!-- 2.5만 100구 이브이 오리파: 왼쪽=상품 카드 + 실시간 주문 대기열(개봉중 제외) / 오른쪽=도장·남은 구수·상품 사진 -->
@@ -303,10 +343,27 @@
           </div>
         </div>
 
-        <!-- ② 남은 구수 — 게이지 바 없이 라벨·숫자 한 줄 (DB remain 실시간) -->
+        <!-- ② 선착순 이벤트 배지(왼쪽) + 남은 구수(오른쪽) — 한 줄 (DB remain 실시간) -->
         <div class="remain" id="remainRow" aria-live="polite">
-          <span class="r-lbl">남은 구수</span>
-          <span class="r-val"><b id="remain1">94</b><i>구</i></span>
+          <div class="bonus" id="bonusBadge" aria-label="선착순 이벤트" hidden>
+            <svg class="b-fire" viewBox="0 0 24 24" aria-hidden="true">
+              <defs><linearGradient id="bcFire" x1="0" y1="1" x2="0.2" y2="0">
+                <stop offset="0" stop-color="#ff5a1a"/>
+                <stop offset=".55" stop-color="#ffab1f"/>
+                <stop offset="1" stop-color="#ffe27a"/>
+              </linearGradient></defs>
+              <path fill="url(#bcFire)" d="M12.4 1.6c.5 3.4-.9 5.2-2.6 6.9-1.9 1.9-3.9 3.6-3.9 6.8 0 4.1 2.7 7 6.1 7 3.6 0 6.2-2.7 6.2-6.4 0-2.6-1.2-4.3-2.3-5.7-.7 1.4-1.6 2.3-2.7 2.8.7-3.9.1-8.2-.8-11.4z"/>
+            </svg>
+            <span class="b-txt">
+              <span>선착순</span><span><b class="b-n" id="bonusTotal">10</b>구</span>
+              <span class="b-sep">·</span>
+              <span class="b-main" id="bonusMain"></span>
+            </span>
+          </div>
+          <span class="r-side" id="rSide">
+            <span class="r-lbl">남은 구수</span>
+            <span class="r-val"><b id="remain1">94</b><i>구</i></span>
+          </span>
         </div>
 
         <!-- ③ 현재 진행 -->
@@ -383,40 +440,37 @@
   }
   if (params.get("debug") === "1") document.body.classList.add("debug");
   if (params.get("id")) PRODUCT_ID = params.get("id");
-  var V_CENTER = params.get("vcenter") === "1";
 
-  /* ══ 전체 자동 스케일링 ══════════════════════════════════════════
-     PRISM 웹 소스 박스의 innerWidth/innerHeight 에 맞춰 1080×480 을
-     비율 그대로 한 번에 축소·확대한다. resize 즉시 반응.
-     v4 (2026-12-08): Chromium(안드로이드 PRISM 웹뷰 포함)에서는 zoom 으로
-     레이아웃 자체를 줄여 글씨가 또렷하다(transform 은 GPU 캐시로 뭉개짐).
-     zoom 이 없거나 레이아웃이 어긋나는 환경은 transform: scale 로 되돌린다. */
+  /* ══ 전체 자동 스케일링 — v13 '박스에 꽉 채우기' ═════════════════════════
+     PRISM 웹 소스 박스의 가로(vw)·세로(vh)에 100% 맞춘다.
+       sx = vw / 1080            (가로 배율)
+       sy = vh / 480             (세로 배율)
+       transform: scale(sx, sy)  · transform-origin: top left · body overflow hidden
+     → 좌우·상하 여백 0. 박스가 1080×360 처럼 납작하면 세로만 눌러 채우고,
+       가로 글씨 크기는 그대로라 멀리서도 큼직하다(사장님 선택 2번).
+     · 기준 캔버스(1080×480)는 그대로 두므로 1080 폭 박스에서는 가로 1:1 —
+       글자 폭 계산(JS fit)도 예전 값 그대로 맞는다.
+     · transform 은 레이아웃을 건드리지 않는다 → v12 의 zoom 처럼 배율 때문에
+       높이가 달라져 다시 맞추는 루프가 없다(측정값이 흔들리지 않음).
+     · 화면 px 로 돌아오는 getBoundingClientRect 는 폭은 sx, 높이는 sy 로 나눈다. */
   var stageEl = document.getElementById("stage");
-  var USE_ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "1"));
-  if (params.get("scale") === "transform") USE_ZOOM = false;   /* 비교·검증용 */
-  var curScale = 1;
+  var curScale = 1;                       /* 가로 배율 sx */
+  var curScaleY = 1;                      /* 세로 배율 sy */
   function fitStage() {
+    if (!stageEl) return;
     var vw = Math.max(1, window.innerWidth || BASE_W);
     var vh = Math.max(1, window.innerHeight || BASE_H);
-    var s = Math.min(vw / BASE_W, vh / BASE_H);
-    if (!isFinite(s) || s <= 0) s = 1;
-    var x = Math.max(0, (vw - BASE_W * s) / 2);
-    var y = V_CENTER ? Math.max(0, (vh - BASE_H * s) / 2) : 0;
-    curScale = s;
-    if (USE_ZOOM) {
-      /* zoom 은 자기 자신의 left/top 도 같이 줄이므로, 먼저 나눠 둔다 */
-      stageEl.style.transform = "none";
-      stageEl.style.left = (x / s).toFixed(2) + "px";
-      stageEl.style.top = (y / s).toFixed(2) + "px";
-      stageEl.style.zoom = String(Number(s.toFixed(5)));
-    } else {
-      stageEl.style.zoom = "";
-      stageEl.style.left = "0px";
-      stageEl.style.top = "0px";
-      stageEl.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + s.toFixed(5) + ")";
-    }
+    var sx = vw / BASE_W, sy = vh / BASE_H;
+    if (!isFinite(sx) || sx <= 0) sx = 1;
+    if (!isFinite(sy) || sy <= 0) sy = 1;
+    curScale = sx; curScaleY = sy;
+    stageEl.style.zoom = "";              /* v12 zoom 방식 폐기 */
+    stageEl.style.left = "0px";
+    stageEl.style.top = "0px";
+    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + s.toFixed(3) + " · " + Math.round(BASE_W * s) + "×" + Math.round(BASE_H * s) + " · " + (USE_ZOOM ? "zoom" : "scale");
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
+      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · fill";
   }
   fitStage();
   window.addEventListener("resize", function () { fitStage(); scheduleFit(); });
@@ -433,6 +487,10 @@
     priceBox: document.getElementById("priceBox"),
     remain1: document.getElementById("remain1"),
     remain2: document.getElementById("remain2"),
+    rSide: document.getElementById("rSide"),
+    bonus: document.getElementById("bonusBadge"),
+    bonusTotal: document.getElementById("bonusTotal"),
+    bonusMain: document.getElementById("bonusMain"),
     rhead: document.getElementById("rhead"),
     stamp: document.getElementById("stamp"),
     stampAmt: document.getElementById("stampAmt"),
@@ -456,8 +514,22 @@
     seats: [],
     sold: 0,
     held: 0,
-    lastRemain: null
+    lastRemain: null,
+    bonus: null           /* get_oripa_board().bonus — 선착순 보너스 프로그램 */
   };
+
+  /* 시안·확인용 강제 배지: ?bonusdemo=10,2500,4 (총 구수, 구당 P, 남은 선착순 구수) */
+  var BONUS_DEMO = (function () {
+    var raw = params.get("bonusdemo");
+    if (!raw) return null;
+    if (raw === "off") return { off: true };     /* 꺼짐 연출용 */
+    var p = String(raw).split(",");
+    var t = Math.floor(Number(p[0]) || 0);
+    var per = Math.floor(Number(p[1]) || 0);
+    var rem = Math.floor(Number(p[2]) || 0);
+    if (!(t > 0 && per > 0 && rem > 0)) return { off: true };
+    return { total: t, per: per, remaining: rem };
+  })();
 
   /* ── 공통 유틸 ─────────────────────────────── */
   function api(path, body) {
@@ -591,6 +663,8 @@
         state.sold = Number(b.sold) || 0;
         state.held = Number(b.held) || 0;
         state.seats = Array.isArray(b.seats) ? b.seats : [];
+        /* 선착순 보너스 프로그램 — 꺼져 있으면(active:false) null 로 두어 배지를 숨긴다 */
+        state.bonus = b.bonus && b.bonus.active !== false ? b.bonus : null;
         paintHead();
       })
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
@@ -616,7 +690,90 @@
     setText(el.remain2, remain);
     el.stage.classList.toggle("soldout", remain <= 0);
     state.lastRemain = remain;
+    paintBonus();
     fitKick();
+  }
+
+  /* ── 선착순 이벤트 배지 ─────────────────────────────────────────────
+     board.bonus = { active, total_slots, points_per_slot, awarded_slots, remaining }
+     · 프로그램이 켜져 있고 총 구수·구당 P 가 있으며 '남은 선착순 구수 > 0' 일 때만 보인다.
+     · 꺼졌거나 다 나갔으면(remaining 0) 통째로 숨기고, 오른쪽 '남은 구수'는 그대로 오른쪽 끝. */
+  function bonusData() {
+    if (BONUS_DEMO) return BONUS_DEMO.off ? null : BONUS_DEMO;   /* 시안 확인용 강제값 */
+    var bn = state.bonus;
+    if (!bn || bn.active === false) return null;
+    var total = Math.max(0, Math.floor(Number(bn.total_slots) || 0));
+    var per = Math.max(0, Math.floor(Number(bn.points_per_slot) || 0));
+    var awarded = Math.max(0, Math.floor(Number(bn.awarded_slots) || 0));
+    var rem = bn.remaining != null
+      ? Math.max(0, Math.floor(Number(bn.remaining) || 0))
+      : Math.max(0, total - awarded);
+    if (total <= 0 || per <= 0 || rem <= 0) return null;
+    if (rem > total) rem = total;
+    return { total: total, per: per, remaining: rem };
+  }
+
+  /* 구당 P 를 1구 가격으로 나눠 딱 떨어지는 비율이면 "10% 추가적립",
+     딱 떨어지지 않으면 예전처럼 "+2,500P" 로 보여 준다. */
+  function bonusLabel(per) {
+    var price = Number(state.price) || 0;
+    if (price > 0) {
+      var pct = per / price * 100;
+      var r1 = Math.round(pct * 10) / 10;
+      if (r1 > 0 && Math.abs(pct - r1) <= 0.02) {
+        var txt = Math.abs(r1 - Math.round(r1)) < 0.05 ? String(Math.round(r1)) : r1.toFixed(1);
+        return { bold: txt + "%", tail: " 추가적립", rate: true };
+      }
+    }
+    return { bold: "+" + per.toLocaleString("ko-KR") + "P", tail: "", rate: false };
+  }
+
+  function paintBonus() {
+    if (!el.bonus) return;
+    var d = bonusData();
+    if (!d) {
+      if (!el.bonus.hidden) el.bonus.hidden = true;
+      el.bonus._sig = "";
+      return;
+    }
+    var lb = bonusLabel(d.per);
+    var sig = d.total + "|" + d.per + "|" + d.remaining + "|" + lb.bold + "|" + (Number(state.price) || 0);
+    if (el.bonus._sig !== sig) {
+      el.bonus._sig = sig;
+      if (el.bonusTotal) setText(el.bonusTotal, d.total);
+      if (el.bonusMain) {
+        el.bonusMain.textContent = "";
+        var b = document.createElement("b");
+        b.className = lb.rate ? "b-rate" : "b-p";
+        b.textContent = lb.bold;
+        el.bonusMain.appendChild(b);
+        if (lb.tail) el.bonusMain.appendChild(document.createTextNode(lb.tail));
+      }
+      el.bonus.setAttribute("aria-label", "선착순 " + d.total + "구 · " +
+        (lb.rate ? lb.bold + " 추가적립" : "구당 " + lb.bold));
+    }
+    if (el.bonus.hidden) el.bonus.hidden = false;
+    fitBonus();
+  }
+
+  /* 배지가 줄 폭을 넘으면 글씨만 줄인다 — 잘림·넘침 없이 한 줄 안에 끝난다. */
+  function fitBonus() {
+    var b = el.bonus;
+    if (!b || b.hidden) return;
+    var row = document.getElementById("remainRow");
+    if (!row) return;
+    b.style.maxWidth = "";
+    b.style.fontSize = "";
+    var gap = parseFloat(getComputedStyle(row).columnGap || getComputedStyle(row).gap) || 0;
+    var side = el.rSide ? el.rSide.offsetWidth : 0;
+    var room = Math.floor(row.clientWidth - side - gap - 2);
+    if (room <= 30) return;
+    b.style.maxWidth = room + "px";
+    var fs = 18;
+    while (fs > 11.5 && b.scrollWidth > b.clientWidth + 0.5) {
+      fs -= 0.5;
+      b.style.fontSize = fs.toFixed(1) + "px";
+    }
   }
 
   /* 글꼴·자간을 그대로 복제한 숨은 span 으로 '한 줄 폭'(레이아웃 px)을 잰다 */
@@ -654,7 +811,7 @@
     if (w > room) nm.style.fontSize = Math.max(base * 0.35, base * room / w).toFixed(2) + "px";
   }
 
-  function scheduleFit() { fitKick(); fitStamp(); scheduleMarquee(); }
+  function scheduleFit() { fitKick(); fitStamp(); fitBonus(); scheduleMarquee(); }
 
   /* ── 실시간 주문 대기열 (이 상품만 · 개봉중 제외) ───────────── */
   function fetchQueue() {
@@ -814,7 +971,7 @@
   }
 
   /* 번호 칸(clientWidth)보다 번호 폭(sw)이 클 때만 왕복 애니메이션.
-     화면은 scale 되어 있으므로 측정값을 curScale 로 나눠 레이아웃 px 로 맞춘다. */
+     화면은 scale(sx, sy) 되어 있으므로 폭은 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
   function fitMarquee(node) {
     var s = node.firstChild;
     if (!s || s.nodeType !== 1) return;
@@ -881,6 +1038,7 @@
     state.image = "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-d115e5adf7-1796653740596.jpg";
     state.missOn = true;
     state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
+    state.bonus = { active: true, total_slots: 10, points_per_slot: 2500, awarded_slots: 6, remaining: 4 };
     paintShot();
     paintMiss();
     paintHead();
