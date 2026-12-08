@@ -181,13 +181,13 @@ bankAccount: {
 2. **SQL Editor** 에 `supabase-schema.sql` 전체를 붙여넣고 실행합니다.
 3. **사장님 계정(관리자)을 만듭니다.**
    - **Authentication → Users → [Add user]**
-   - 이메일 `acac020241@naver.com`, 비밀번호는 본인이 정하는 값, **Auto Confirm User** 체크
+   - 이메일 `admin@example.com`, 비밀번호는 본인이 정하는 값, **Auto Confirm User** 체크
    - 다시 **SQL Editor** 에서 아래를 실행해 관리자 권한을 줍니다.
 
    ```sql
    update auth.users
       set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('role', 'admin')
-    where email = 'acac020241@naver.com';
+    where email = 'admin@example.com';
    ```
 
    > 관리자 권한은 이 `app_metadata.role = 'admin'` 하나로만 결정됩니다. 값은 서버가 서명한
@@ -292,7 +292,7 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
 
 상단 **5개 탭**으로 나뉩니다: **주문 관리**(매출 요약·주문 처리) · **상품 관리**(주문 설정·상품·오리파 번호판) · **회원 적립금**(회원별 적립금) · **회원 관리**(기본 적립률·회원 정보·차단) · **입금 로그**(자동 입금 확인).
 
-- **로그인**: Supabase Auth 이메일 + 비밀번호 (`acac020241@naver.com`)
+- **로그인**: Supabase Auth 이메일 + 비밀번호 (`admin@example.com`)
   - 로그인한 계정의 `app_metadata.role` 이 `admin` 이어야 열립니다.
   - 세션은 브라우저에 보관되어 새로고침해도 유지되고, **[로그아웃]** 으로 해제됩니다.
   - 관리자 권한이 없는 계정으로 로그인하면 "관리자 권한이 없는 계정입니다" 안내가 뜹니다.
