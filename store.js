@@ -901,6 +901,7 @@
       oripa_qty: oriQty,
       oripa_amount: oriAmt,
       oripa_miss_reward: missQty > 0 ? rewardPick : "",
+      oripa_result: "",
       miss_points: 0,
       miss_points_awarded: false,
       miss_points_awarded_at: null,
@@ -1657,6 +1658,7 @@
         : (o.oripa_miss_reward === "ar_card" ? "ar_card" : ""),
       oripa_qty: Number(o.oripa_qty) || 0,
       oripa_amount: Number(o.oripa_amount) || 0,
+      oripa_result: o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : ""),
       hit_count: Number(o.hit_count) || 0,
       miss_points: Number(o.miss_points) || 0,
       miss_points_awarded: !!o.miss_points_awarded,
@@ -1999,6 +2001,38 @@
       if (rpcMissing(err) && !company && !tracking && hit === null) {
         return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
       }
+      throw err;
+    });
+  }
+
+  /* ── 관리자: 오리파 주문 [당첨]·[꽝] 표시 ────────────────
+     상태·재고·적립금은 건드리지 않고 결과만 저장합니다.
+     result: "win"(당첨) | "miss"(꽝) | ""(미지정) */
+  function setOripaResult(orderNo, result) {
+    var val = result === "win" ? "win" : (result === "miss" ? "miss" : "");
+
+    if (mode !== "db") {
+      var list = readOrders();
+      var target = null;
+      list.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+      if (!target) return Promise.reject(new Error("주문을 찾을 수 없습니다."));
+      target.oripa_result = val;
+      target.updated_at = new Date().toISOString();
+      saveOrders(list);
+      return Promise.resolve(target);
+    }
+
+    return rpc("admin_set_oripa_result", {
+      p_order_no: orderNo,
+      p_result: val,
+      p_pin: null,
+    }).then(function (data) {
+      var raw = Array.isArray(data) ? data[0] : data;
+      var order = normalizeDbOrder(raw && raw.order ? raw.order : raw);
+      emit("orders");
+      return order;
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
     });
   }
@@ -4710,6 +4744,7 @@
     lookupOrders: lookupOrders,
     listOrders: listOrders,
     setOrderStatus: setOrderStatus,
+    setOripaResult: setOripaResult,
     setStock: setStock,
     setProductHidden: setProductHidden,
     reorderProducts: reorderProducts,

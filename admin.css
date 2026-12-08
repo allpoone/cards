@@ -1358,6 +1358,73 @@
 .aorder__hit b { font-weight: 900; }
 .aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
 
+/* ── 오리파 당총 결과 (당총 · 꽝) — 카드에서 바로 고르고 바꿈 ── */
+.aorder__result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 9px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.aorder__result-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-faint);
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.aorder__result-badge[data-result="win"] {
+  border-color: rgba(227, 192, 122, 0.55);
+  background: rgba(227, 192, 122, 0.16);
+  color: var(--gold-soft);
+}
+.aorder__result-badge[data-result="miss"] {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-dim);
+}
+.aorder__result-btns {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.aorder__rbtn {
+  min-width: 58px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.aorder__rbtn:hover { border-color: var(--gold-soft); }
+.aorder__rbtn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.aorder__rbtn:disabled { opacity: 0.5; cursor: default; }
+.aorder__rbtn[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.18);
+  color: var(--gold-soft);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.aorder__rbtn[data-oripa-result="miss"][aria-pressed="true"] {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
 /* ── 카드결제 주문 표시 (2026-11-30 페이앱) ───────────────────── */
 .aorder__card {
   margin: 6px 0 0;

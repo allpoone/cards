@@ -38,31 +38,26 @@
 
   var SHRINK = { O: "슈링크 O", X: "슈링크 X", CARTON: "카톤" };
 
-  /* ── 당첨 라인업 5등급 ────────────────────────────────── */
+  /* ── 당첨 등급: 라스트원 · 힛 ─────────────────────────────
+     당첨 카드는 [라스트원](1구)과 [힛] 두 가지로만 표시합니다.
+     예전 5등급(다이아·골드·실버·브론즈) 라벨은 모두 [힛]으로 합칩니다. */
   var TIERS = [
-    { key: "dia", label: "다이아", cls: "prize--dia" },
-    { key: "gold", label: "골드", cls: "prize--gold" },
-    { key: "silver", label: "실버", cls: "prize--silver" },
-    { key: "bronze", label: "브론즈", cls: "prize--bronze" },
-    { key: "last", label: "라스트원상", cls: "prize--last" },
+    { key: "last", label: "라스트원", cls: "prize--last" },
+    { key: "hit", label: "힛", cls: "prize--hit" },
   ];
   var TIER_BY_KEY = {};
   var TIER_ORDER = {};
   TIERS.forEach(function (t, i) { TIER_BY_KEY[t.key] = t; TIER_ORDER[t.key] = i; });
 
-  /* 예전 라벨(메인 어타리 / 어타리)도 5등급으로 옮겨 줍니다. */
+  /* 예전 라벨(다이아 / 골드 / 실버 / 브론즈 / 메인 / 어타리)은 모두 힛으로 옮겨 줍니다. */
   function tierKeyOf(item) {
-    if (item && item.tier && TIER_BY_KEY[item.tier]) return item.tier;
+    if (item && item.tier === "last") return "last";
     var s = String((item && item.label) || "");
-    if (/다이아|메인/.test(s)) return "dia";
-    if (/실버/.test(s)) return "silver";
-    if (/브론즈/.test(s)) return "bronze";
     if (/라스트/.test(s)) return "last";
-    if (/골드|어타리/.test(s)) return "gold";
-    return "gold";
+    return "hit";
   }
 
-  /* 상품의 라인업을 5등급 순서로 정리 */
+  /* 상품의 라인업을 등급 순서(라스트원 → 힛)로 정리 */
   function lineupOf(p) {
     var raw = (p && p.lineup && p.lineup.length ? p.lineup : (p && p.prizes)) || [];
     var rows = [];
@@ -110,20 +105,14 @@
       total: 100,
       rows: [
         { tier: "last", qty: 1, cards: "인페르노X 메가리자몽X ex SAR" },
-        { tier: "dia", qty: 2, cards: "메가드림 팬텀 SAR · 피카츄 SAR" },
-        { tier: "gold", qty: 3, cards: "메가드림 망나뇽 SAR · 뮤츠 SAR · 닌자스피너 개굴닌자 SAR" },
-        { tier: "silver", qty: 3, cards: "메가브레이 루카리오 SAR · 조로아크 SAR · 리자몽 MA" },
-        { tier: "bronze", qty: 5, cards: "배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
+        { tier: "hit", qty: 13, cards: "메가드림 팬텀 SAR · 피카츄 SAR · 메가드림 망나뇽 SAR · 뮤츠 SAR · 닌자스피너 개굴닌자 SAR · 메가브레이 루카리오 SAR · 조로아크 SAR · 리자몽 MA · 배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
       ],
     },
     "db-d115e5adf7": {
       total: 100,
       rows: [
         { tier: "last", qty: 1, cards: "라스트원 블래키 ex SAR" },
-        { tier: "dia", qty: 2, cards: "블래키 ex (마스터볼) · 님피아 ex" },
-        { tier: "gold", qty: 2, cards: "리피아 ex · 샤미드 ex" },
-        { tier: "silver", qty: 2, cards: "에브이 ex · 글레이시아 ex" },
-        { tier: "bronze", qty: 4, cards: "쥬피썬더 ex · 부스터 ex · 이브이 ex 2종" },
+        { tier: "hit", qty: 10, cards: "블래키 ex (마스터볼) · 님피아 ex · 리피아 ex · 샤미드 ex · 에브이 ex · 글레이시아 ex · 쥬피썬더 ex · 부스터 ex · 이브이 ex 2종" },
       ],
     },
   };
@@ -143,6 +132,18 @@
       });
     }
     use = use.filter(function (r) { return r.qty > 0; });
+    /* 같은 등급(힛)은 한 줄로 합칩니다 — 예전 5등급 라인업도 [힛 13구]처럼 한 줄. */
+    var merged = [];
+    use.forEach(function (r) {
+      var prev = merged[merged.length - 1];
+      if (prev && prev.key === r.key) {
+        prev.qty += r.qty;
+        if (r.cards) prev.cards = prev.cards ? prev.cards + " · " + r.cards : r.cards;
+      } else {
+        merged.push({ key: r.key, qty: r.qty, cards: r.cards || "" });
+      }
+    });
+    use = merged;
     if (!total || !use.length) return null;
     var hit = 0;
     use.forEach(function (r) { hit += r.qty; });
@@ -152,7 +153,7 @@
       var pct = (r.qty / total) * 100;
       return {
         key: r.key,
-        label: r.key === "last" ? "라스트원" : (t.label || "당첨"),
+        label: t.label || (r.key === "last" ? "라스트원" : "힛"),
         cls: t.cls || "prize--gold",
         cards: r.cards,
         qty: r.qty,
