@@ -340,7 +340,8 @@
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
-<!-- v14 (2026-12-08): 왼쪽 카드에 1번 배지 '🔥 선착순 10구 · 10% 추가적립 │ N구 남음'(N=DB remaining) · 2.5만 100구 이브이.
+<!-- v15 (2026-12-08): 오른쪽 도장 첫 줄 문구 '꽝 나오면' → '미당첨시' (둘째 줄 금액·셋째 줄 '적립'은 그대로).
+     v14 (2026-12-08): 왼쪽 카드에 1번 배지 '🔥 선착순 10구 · 10% 추가적립 │ N구 남음'(N=DB remaining) · 2.5만 100구 이브이.
      오른쪽 민트 박스만 '남은 구수 94/100'(DB total_slots) — 왼쪽 카드의 남은 구수는 '94구' 그대로.
      문구 = '🔥 선착순 10구 · 10% 추가적립' (DB get_oripa_board().bonus 기준 · 꺼짐/소진이면 자동 숨김).
      v13: 박스에 꽉 채우기(2축 scale). -->
@@ -409,8 +410,8 @@
     <section class="card" id="rightCard">
       <div class="rhead no-stamp" id="rhead">
         <!-- 꽝 적립금(products.oripa_miss_reward_enabled)이 켜져 있을 때만 보인다 -->
-        <div class="stamp" id="stamp" aria-label="꽝 나오면 5,000P 적립" hidden>
-          <span class="s1">꽝 나오면</span>
+        <div class="stamp" id="stamp" aria-label="미당첨시 5,000P 적립" hidden>
+          <span class="s1">미당첨시</span>
           <b class="s2" id="stampAmt">5,000P</b>
           <span class="s3">적립</span>
         </div>
@@ -637,7 +638,7 @@
     var txt = amt.toLocaleString("ko-KR") + "P";   /* 금액과 P 를 한 줄에 크게 */
     setText(el.stampAmt, txt);
     el.stampAmt._amt = txt;
-    if (el.stamp) el.stamp.setAttribute("aria-label", "꽝 나오면 " + txt + " 적립");
+    if (el.stamp) el.stamp.setAttribute("aria-label", "미당첨시 " + txt + " 적립");
     fitStamp();
   }
 
