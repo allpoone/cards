@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 이벤트(!손) · 자동 스케일링 v12</title>
+<title>ALL PO ONE — 라이브 오버레이 · 이벤트(!손) · 꽉 채우기 v13</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -21,6 +21,9 @@
          zoom = min(화면폭/1080, 화면높이/BASE_H) 로 캔버스 전체를 통째로 늘였다 줄인다.
          → 어떤 박스에 넣어도 비율 그대로, 잘림·찌그러짐 없이 들어간다.
        · Chromium 은 zoom(레이아웃 자체를 줄여 글씨가 선명), 그 외 브라우저는 transform:scale.
+     v13 (2026-12-08) — 사장님 선택 2번 '꽉 채우기'. min 배율·zoom 대신
+       transform: scale(vw/1080, vh/자연높이) 로 박스 가로·세로에 100% 맞춘다.
+       (좌우·상하 여백 0 · 세로가 짧은 박스는 세로만 눌려 꽉 참)
      선명화: backdrop-filter(유리 흐림)·큰 빛 번짐 text-shadow 제거.
      위쪽 여백은 ?top= 으로만 준다. */
   :root{
@@ -840,67 +843,44 @@
     if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
   })();
 
-  /* ══ 기준 캔버스 + 통짜 자동 스케일링 (v12) ══════════════════════════════
-     overlay-4man.html(v12) 과 같은 방식.
-       1080px 폭 고정 캔버스의 '자연 높이'(BASE_H, 실측 ≈530px)를 재서
-       zoom = min(화면폭/1080, 화면높이/BASE_H) 하나로 캔버스 전체를 통째로
-       늘였다 줄인다. → PRISM 웹소스 박스를 어떻게 줄이고 늘려도
-         잘리지 않고(콘텐츠 전체가 기준), 비율이 깨지지 않는다(배율 하나).
-       Chromium 은 zoom(레이아웃 자체 축소 → 글씨 선명),
-       zoom 이 없는 브라우저는 transform: scale 로 되돌린다. */
+  /* ══ 기준 캔버스 + 꽉 채우기 스케일링 (v13) ══════════════════════════════
+     overlay-4man.html(v13) 과 같은 방식.
+       PRISM 웹 소스 박스의 가로(vw)·세로(vh)에 100% 맞춘다.
+         sx = vw / 1080        (가로)
+         sy = vh / BASE_H      (세로 · BASE_H = 콘텐츠 자연 높이, 실측 ≈530)
+         transform: scale(sx, sy)  · transform-origin: top left · body overflow hidden
+     → 어떤 박스에서도 좌우·상하 여백 0. 박스가 납작하면 세로만 눌러 채운다
+       (가로 글씨 크기는 그대로 → 멀리서도 큼직).
+     · transform 은 레이아웃 높이를 바꾸지 않으므로 offsetHeight 로 자연 높이를
+       재도 배율 때문에 값이 흔들리지 않는다(v12 zoom 의 재계산 루프 없음).
+     · 콘텐츠 높이가 바뀌면(참여자·안내문·배지) ResizeObserver → refit 이 다시 잰다.
+     · getBoundingClientRect 는 화면 px 이므로 폭은 sx, 높이는 sy 로 나눈다. */
   var BASE_W = 1080;              /* 캔버스 폭(px) */
-  var BASE_H = 530;               /* 캔버스 높이(px) — fitStage 가 매번 실측한다 */
+  var BASE_H = 530;               /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
   var VH = 19.2, VW = 10.8;       /* 예전 1080×1920 캔버스의 1vh(px) / 1vw(px) */
   var stageEl = document.getElementById("stage");
-  var USE_ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "1"));
-  if (params.get("scale") === "transform") USE_ZOOM = false;   /* 비교·검증용 */
-  var V_CENTER = params.get("vcenter") === "1";                /* 세로도 가운데 */
-  var curScale = 1;
+  var curScale = 1, curScaleY = 1; /* 가로 배율 sx / 세로 배율 sy */
   var lastFitKey = "";
 
   function fitStage() {
     if (!stageEl) return;
     var vw = Math.max(120, window.innerWidth || BASE_W);
     var vh = Math.max(80, window.innerHeight || BASE_H);
-
-    /* 배율을 정한다: 폭·높이 중 더 빡빡한 쪽에 맞추는 배율 하나.
-       zoom 이 걸린 상태에서는 글자 줄 높이의 반올림 때문에 콘텐츠 높이가
-       배율마다 ±1% 달라진다 → 실제로 그려진 높이가 기준보다 커지면
-       기준을 그만큼 늘려 다시 맞춘다(넘침·잘림 0). 최대 4번. */
-    function place(s) {
-      if (!isFinite(s) || s <= 0) s = 1;
-      var x = Math.max(0, (vw - BASE_W * s) / 2);
-      var y = V_CENTER ? Math.max(0, (vh - BASE_H * s) / 2) : 0;
-      curScale = s;
-      if (USE_ZOOM) {
-        /* zoom 은 자기 자신의 left/top 까지 같이 줄이므로 미리 나눠 둔다 */
-        stageEl.style.transform = "none";
-        stageEl.style.left = (x / s).toFixed(2) + "px";
-        stageEl.style.top = (y / s).toFixed(2) + "px";
-        stageEl.style.zoom = String(Number(s.toFixed(5)));
-      } else {
-        stageEl.style.zoom = "";
-        stageEl.style.left = "0px";
-        stageEl.style.top = "0px";
-        stageEl.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + s.toFixed(5) + ")";
-      }
-    }
-
-    var h = stageEl.offsetHeight || 0;
+    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 */
     if (h > 40) BASE_H = h;
-    /* 실제 그려진 높이와 기준 높이가 같아질 때까지(오차 0.5px) 두세 번 맞춘다.
-       zoom 배율이 바뀌면 줄 높이 반올림으로 높이가 1% 안짝 달라지기 때문이다. */
-    for (var i = 0; i < 5; i++) {
-      place(Math.min(vw / BASE_W, vh / BASE_H));
-      var h2 = stageEl.offsetHeight || BASE_H;
-      if (Math.abs(h2 - BASE_H) <= 0.5) break;
-      BASE_H = h2;              /* 그려진 높이가 더 크면 기준도 늘리고, 작으면 줄인다 */
-    }
-    if (stageEl.offsetHeight > BASE_H + 0.5) { BASE_H = stageEl.offsetHeight + 1; place(Math.min(vw / BASE_W, vh / BASE_H)); }
-    var key = vw + "x" + vh + "@" + Math.round(BASE_H) + "|" + (USE_ZOOM ? 1 : 0) + (V_CENTER ? 1 : 0);
+    var sx = vw / BASE_W, sy = vh / BASE_H;
+    if (!isFinite(sx) || sx <= 0) sx = 1;
+    if (!isFinite(sy) || sy <= 0) sy = 1;
+    curScale = sx; curScaleY = sy;
+    stageEl.style.zoom = "";              /* v12 zoom 방식 폐기 */
+    stageEl.style.left = "0px";
+    stageEl.style.top = "0px";
+    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
+    var key = vw + "x" + vh + "@" + Math.round(BASE_H);
     if (key !== lastFitKey) { lastFitKey = key; fitWheel(); }
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + curScale.toFixed(3) + " · " + Math.round(BASE_W * curScale) + "×" + Math.round(BASE_H * curScale) + " · base " + BASE_H + " · " + (USE_ZOOM ? "zoom" : "scale");
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
+      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · base " + BASE_H + " · fill";
   }
 
   /* 추첨 원판(고정 레이어) — 캔버스가 아니라 '화면 박스' 기준으로 크기를 잡아
@@ -1034,9 +1014,9 @@
     return n.toLocaleString("ko-KR") + "원";
   }
 
-  /* zoom 이 걸려 있으면 getBoundingClientRect 는 '화면 px' 로 돌아온다.
+  /* scale 이 걸려 있으면 getBoundingClientRect 는 '화면 px' 로 돌아온다.
      clientWidth·offsetWidth 는 레이아웃 px 그대로이므로, 글자 폭을 잴 때는
-     배율로 나눠 레이아웃 px 로 맞춘다. */
+     가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. (높이는 curScaleY) */
   function lw(node) { return node ? node.getBoundingClientRect().width / (curScale || 1) : 0; }
 
   /* 제목을 패널 폭에 꽉 차게 — 넘치지 않는 최대 글자 크기를 찾는다 */
@@ -1136,7 +1116,7 @@
     chip.style.whiteSpace = "nowrap";
     chip.style.fontSize = "10px";
     var box = chip.getBoundingClientRect();
-    var base = box.width / (curScale || 1), baseH = box.height / (curScale || 1);
+    var base = box.width / (curScale || 1), baseH = box.height / (curScaleY || 1);
     chip.style.fontSize = "";
     chip.style.whiteSpace = "";
     if (!base) return;
