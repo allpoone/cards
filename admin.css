@@ -1403,13 +1403,14 @@
   white-space: nowrap;
 }
 .aorder__result-badge[data-result="win"] {
-  border-color: rgba(227, 192, 122, 0.55);
-  background: rgba(227, 192, 122, 0.16);
-  color: var(--gold-soft);
+  border-color: transparent;
+  background: linear-gradient(180deg, #f0d9a9, #e3c07a);
+  color: #241a06;
+  box-shadow: 0 4px 12px -6px rgba(227, 192, 122, 0.9);
 }
 .aorder__result-badge[data-result="miss"] {
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text-dim);
 }
 .aorder__result-btns {
