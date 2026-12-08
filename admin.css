@@ -1376,6 +1376,20 @@
   border: 1px dashed var(--line-strong);
   background: rgba(255, 255, 255, 0.03);
 }
+.aorder__result-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
+}
+.aorder__headtags {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
 .aorder__result-badge {
   padding: 3px 9px;
   border-radius: 999px;

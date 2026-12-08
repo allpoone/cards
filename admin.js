@@ -1122,15 +1122,21 @@
      [당첨]으로 표시하면 그 주문에는 꽝 적립금 지급 칸이 나오지 않습니다. */
   var RESULT_LABEL = { win: "🏆 당첨", miss: "꽝" };
 
+  /* 카드 맨 위 배지 — 결과를 골랐을 때만 보입니다. */
+  function resultBadge(o) {
+    var cur = o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : "");
+    if (!cur) return "";
+    return '<span class="aorder__result-badge" data-result="' + cur + '">' + RESULT_LABEL[cur] + "</span>";
+  }
+
+  /* 카드 안 선택 줄 — [꽝] · [🏆 당첨] */
   function resultPickMarkup(o) {
     if ((Number(o.oripa_qty) || 0) <= 0) return "";
     if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
     var cur = o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : "");
     var no = esc(o.order_no);
-    var badge = cur
-      ? '<span class="aorder__result-badge" data-result="' + cur + '">' + RESULT_LABEL[cur] + "</span>"
-      : '<span class="aorder__result-badge" data-result="">당첨 결과 미지정</span>';
-    return '<div class="aorder__result">' + badge +
+    return '<div class="aorder__result">' +
+      '<span class="aorder__result-title">당첨 결과</span>' +
       '<span class="aorder__result-btns" role="group" aria-label="오리파 당첨 결과">' +
       '<button class="aorder__rbtn" type="button" data-oripa-result="miss" data-no="' + no + '" aria-pressed="' + (cur === "miss") + '">꽝</button>' +
       '<button class="aorder__rbtn" type="button" data-oripa-result="win" data-no="' + no + '" aria-pressed="' + (cur === "win") + '">🏆 당첨</button>' +
@@ -1260,8 +1266,11 @@
       '<span class="aorder__no">' + esc(o.order_no) + "</span>" +
       '<span class="aorder__time">' + esc(stamp(o.created_at)) + "</span>" +
       "</div>" +
+      '<span class="aorder__headtags">' +
       statusPill(o.status) +
       (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서만 숨겨진 주문">숨김</span>' : "") +
+      resultBadge(o) +
+      "</span>" +
       "</header>" +
 
       resultPickMarkup(o) +
