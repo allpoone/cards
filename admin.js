@@ -1754,9 +1754,45 @@
   };
   var pv = { id: "", tab: "shop", opener: null };
 
+  /* 오버레이 파일은 저마다 PRODUCT_ID(또는 LEFT_ID·RIGHT_ID)로 상품을 가리킵니다.
+     그래서 새 오버레이를 올리면 그 상품 미리보기에 [오버레이 화면] 탭이 저절로 생깁니다.
+     (위 표는 바로 뜨게 하는 빠른 길이고, 표에 없으면 오버레이 파일들을 한 번 읽어 찾습니다.) */
+  var PREVIEW_OVERLAY_FILES = ["overlay-ev.html", "overlay-4man.html", "overlay-8gu.html", "overlay.html", "overlay-event.html"];
+  var overlayIndex = null;
+  var overlayScan = null;
+
+  function scanOverlays() {
+    if (overlayIndex) return Promise.resolve(overlayIndex);
+    if (overlayScan) return overlayScan;
+    if (!window.fetch) return Promise.resolve({});
+    overlayScan = Promise.all(PREVIEW_OVERLAY_FILES.map(function (file) {
+      return fetch(file, { cache: "no-store" })
+        .then(function (res) { return res.ok ? res.text() : ""; })
+        .then(function (txt) { return { file: file, txt: txt || "" }; })
+        .catch(function () { return { file: file, txt: "" }; });
+    })).then(function (rows) {
+      var idx = {};
+      rows.forEach(function (row) {
+        var ids = [];
+        var one = row.txt.match(/PRODUCT_ID\s*=\s*"([^"]+)"/);
+        var left = row.txt.match(/LEFT_ID\s*=\s*"([^"]+)"/);
+        var right = row.txt.match(/RIGHT_ID\s*=\s*"([^"]+)"/);
+        if (one) ids.push(one[1]);
+        if (left) ids.push(left[1]);
+        if (right) ids.push(right[1]);
+        ids.forEach(function (id) {
+          if (id && !idx[id]) idx[id] = row.file;   /* 단독 오버레이가 먼저 잡히게 순서대로 */
+        });
+      });
+      overlayIndex = idx;
+      return idx;
+    });
+    return overlayScan;
+  }
+
   function previewOverlay(p) {
     if (!p || p.type !== "oripa") return "";
-    return PREVIEW_OVERLAY[p.id] || "";
+    return PREVIEW_OVERLAY[p.id] || (overlayIndex && overlayIndex[p.id]) || "";
   }
 
   function previewProduct(id) {
@@ -1792,7 +1828,15 @@
   function paintPreviewTabs(p) {
     var tabs = $("pvTabs");
     if (!tabs) return;
-    tabs.hidden = !previewOverlay(p);
+    var overlay = previewOverlay(p);
+    tabs.hidden = !overlay;
+    /* 오리파인데 연결된 오버레이가 아직 없으면 그 사실을 알려 줍니다. */
+    var shopTip = $("pvShopTip");
+    if (shopTip) {
+      shopTip.textContent = (p && p.type === "oripa" && !overlay)
+        ? "손님에게 보이는 그대로입니다. 이 상품에 연결된 오버레이 화면은 아직 없습니다."
+        : "손님에게 보이는 그대로입니다. 미리보기에서는 주문 버튼이 눌리지 않습니다.";
+    }
     var btns = tabs.querySelectorAll("[data-pv-tab]");
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute("data-pv-tab") === pv.tab;
@@ -1841,6 +1885,13 @@
 
     paintPreviewTabs(p);
     loadPreviewFrame();
+    /* 오리파인데 표에 없으면 오버레이 파일들을 한 번 읽어 그 상품 오버레이를 찾습니다. */
+    if (p.type === "oripa" && !previewOverlay(p)) {
+      scanOverlays().then(function () {
+        if (pv.id !== id) return;
+        paintPreviewTabs(p);
+      });
+    }
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
