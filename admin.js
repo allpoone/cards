@@ -1153,7 +1153,7 @@
     if (cur === want) return;
 
     if (want === "win" && order.miss_points_awarded) {
-      var ask = no + "\n\n이 주문은 이미 꽝 적립금 " + pts(Number(order.miss_points) || 0) + "P을 지급했습니다.\n" +
+      var ask = no + "\n\n이 주문은 이미 꽝 적립금 " + pts(Number(order.miss_points) || 0) + "을 지급했습니다.\n" +
         "[당첨]으로 표시해도 이미 지급한 적립금은 회수하지 않습니다.\n\n그래도 [당첨]으로 바꿀까요?";
       if (!window.confirm(ask)) return;
     }
