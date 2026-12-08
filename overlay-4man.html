@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 4만 100구</title>
+<title>ALL PO ONE — 라이브 오버레이 · 4만 100구 (왼쪽 남은 구수 v11)</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -18,6 +18,11 @@
      transform: scale(min(vw/1080, vh/480)) 로 늘였다 줄였다 한다.
      → 글씨·카드 비율이 절대 깨지지 않고 잘리지도 않는다.
      위치: 가로 가운데, 세로 위쪽(방송 상단). ?vcenter=1 이면 세로도 가운데.
+     v11 (2026-12-08) — 왼쪽 상품 카드에 '남은 구수 90구' 한 줄 추가.
+       게이지 바는 넣지 않고, '남은 구수' 라벨을 민트 숫자 바로 옆에 붙여 오른쪽 정렬 한 덩어리로.
+       (v11-b: 라벨 왼쪽 끝·숫자 오른쪽 끝으로 벌려 두던 것을 붙임)
+       카드가 12px 높아진 만큼 아래 대기열 줄 높이(44→42)·간격(9→8)을 살짝 줄여
+       4줄이 그대로 다 보이게 맞췄다.
      ══════════════════════════════════════════════════════════════════════ */
   :root{
     --gold:#f5c451;
@@ -72,10 +77,10 @@
   }
 
   /* ══ 왼쪽 위: 상품 카드 ══════════════════════════════════════════
-     ①상품명 + 1구 가격(기존 '잔여 구수' 자리)
-     ②잔여율 퍼센트 게이지(민트→골드)
-     ③현재 진행  — 3줄 구조 */
-  #mainCard{height:186px;}
+     ①상품명 + 1구 가격(오른쪽 금색 배지)
+     ②남은 구수 — 게이지 바 없이 '남은 구수 90구' 오른쪽 정렬 한 줄 (v11)
+     ③현재 진행 — 3줄 구조 */
+  #mainCard{height:184px;justify-content:center;row-gap:10px;}
   .hrow{
     display:flex;align-items:baseline;justify-content:space-between;
     gap:12px;min-width:0;flex:none;
@@ -83,7 +88,7 @@
   /* 상품명 — 오른쪽 가격 배지와 겹치지 않는 폭에 맞춰 JS(fitKick)가 글자를 줄인다 */
   .kick{
     display:flex;align-items:center;min-width:0;flex:0 1 auto;
-    font-size:34px;font-weight:900;line-height:1.04;letter-spacing:-0.045em;
+    font-size:40px;font-weight:900;line-height:1.04;letter-spacing:-0.045em;
     color:#ffe0a3;white-space:nowrap;overflow:hidden;
   }
   .kick #kickName{
@@ -92,71 +97,65 @@
   }
   /* 1구 가격 — 큼직하게, 금색 배지 */
   .price{
-    flex:none;display:flex;align-items:baseline;gap:5px;
-    padding:1px 13px 4px;border-radius:11px;
+    flex:none;display:flex;align-items:baseline;gap:6px;
+    padding:2px 15px 6px;border-radius:12px;
     background:linear-gradient(180deg,rgba(245,196,81,.2),rgba(245,196,81,.05));
     border:1.4px solid rgba(245,196,81,.55);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
   }
-  .price .p-k{font-size:16px;font-weight:900;letter-spacing:-.01em;color:rgba(255,255,255,.78);}
+  .price .p-k{font-size:17px;font-weight:900;letter-spacing:-.01em;color:rgba(255,255,255,.78);}
   .price .p-v{
-    font-size:32px;font-weight:900;line-height:1;letter-spacing:-.055em;
+    font-size:36px;font-weight:900;line-height:1;letter-spacing:-.055em;
     color:#ffd76a;font-variant-numeric:tabular-nums;
     text-shadow:none;
   }
 
-  /* ── 잔여율 게이지 (민트→골드 프로그레스 바) ─────────────────── */
-  .gauge{margin-top:11px;min-width:0;flex:none;transform-origin:left center;}
-  .g-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}
-  .g-lbl{font-size:15px;font-weight:900;letter-spacing:.1em;color:rgba(235,240,250,.62);line-height:1;}
-  .g-pct{display:flex;align-items:baseline;gap:2px;font-variant-numeric:tabular-nums;}
-  .g-pct b{
-    font-size:32px;font-weight:900;line-height:.8;letter-spacing:-.05em;color:#f4fffb;
-    text-shadow:none;
+  /* ── 남은 구수 — 예전 잔여율 게이지의 '상단 줄'과 같은 결 (막대만 없음) ──
+     v11-b: '남은 구수' 라벨을 민트 숫자 바로 옆에 붙여 오른쪽 정렬로 한 덩어리.
+     DB remain 값이 그대로 들어온다. */
+  .remain{
+    display:flex;align-items:baseline;justify-content:flex-end;gap:10px;
+    min-width:0;flex:none;padding:0;
   }
-  .g-pct i{font-style:normal;font-size:17px;font-weight:900;color:var(--mint);letter-spacing:0;}
-  .g-track{
-    position:relative;height:24px;margin-top:7px;border-radius:999px;overflow:hidden;
-    background:rgba(255,255,255,.07);
-    border:1.3px solid rgba(255,255,255,.15);
-    box-shadow:inset 0 2px 7px rgba(0,0,0,.55);
+  .remain .r-lbl{
+    font-size:18px;font-weight:900;letter-spacing:.01em;
+    color:rgba(235,240,250,.72);white-space:nowrap;line-height:1;
   }
-  .g-fill{
-    position:absolute;left:0;top:0;right:0;bottom:0;border-radius:999px;
-    background:linear-gradient(90deg,#1faa86 0%,#3ddcb0 32%,#6fd98f 62%,#ffd166 88%,#ffc93c 100%);
-    clip-path:inset(0 calc(100% - var(--pct,90%)) 0 0 round 12px);
-    transition:clip-path .8s cubic-bezier(.2,.9,.25,1);
+  .remain .r-val{
+    display:flex;align-items:baseline;gap:3px;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
   }
-  .g-fill::after{
-    content:"";position:absolute;inset:0;border-radius:999px;
-    background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 58%);
+  .remain .r-val b{
+    font-size:38px;font-weight:900;line-height:.92;letter-spacing:-.045em;
+    color:var(--mint);text-shadow:none;
   }
-  .gauge.bump{animation:bump .75s cubic-bezier(.2,.9,.25,1);}
-  @keyframes bump{0%{transform:scale(1);}22%{transform:scale(1.12);filter:brightness(1.5);}100%{transform:scale(1);}}
-  .stage.soldout .g-pct b{color:#ff8695;text-shadow:none;}
-  .stage.soldout .g-pct i{color:#ff8695;}
-  .stage.soldout .g-fill{background:linear-gradient(90deg,#7f3540,#ff5c6c);}
+  .remain .r-val i{
+    font-style:normal;font-size:19px;font-weight:900;letter-spacing:-.02em;
+    color:var(--mint);
+  }
+  .stage.soldout .remain .r-val b,
+  .stage.soldout .remain .r-val i{color:#ff8695;}
 
   /* 현재 진행 (개봉중인 주문) */
   .current{
-    display:flex;align-items:center;gap:8px;min-width:0;
-    margin-top:auto;padding:9px 12px;border-radius:10px;
+    display:flex;align-items:center;gap:9px;min-width:0;
+    margin-top:0;padding:12px 14px;border-radius:10px;
     background:rgba(255,255,255,.055);
     border:1.3px solid rgba(255,255,255,.16);
   }
   .current .dot{width:11px;height:11px;border-radius:50%;background:#ff5c9d;box-shadow:none;flex:none;}
-  .current .k{font-size:15px;font-weight:900;letter-spacing:.01em;color:#ffd3e8;white-space:nowrap;flex:none;}
+  .current .k{font-size:16px;font-weight:900;letter-spacing:.01em;color:#ffd3e8;white-space:nowrap;flex:none;}
   .current .who{
-    font-size:20px;font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:80px;
+    font-size:22px;font-weight:900;letter-spacing:.01em;color:#fff;flex:0 1 auto;min-width:80px;
     text-shadow:0 1px 2px rgba(0,0,0,.9);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .current .nums{
     flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
-    font-size:15px;font-weight:900;letter-spacing:-.02em;color:#c6ccd8;
+    font-size:16px;font-weight:900;letter-spacing:-.02em;color:#c6ccd8;
     font-variant-numeric:tabular-nums;
   }
-  .current .qty{margin-left:auto;flex:none;font-size:16px;font-weight:900;color:#ffd76a;
+  .current .qty{margin-left:auto;flex:none;font-size:18px;font-weight:900;color:#ffd76a;
     white-space:nowrap;font-variant-numeric:tabular-nums;}
   .current.idle{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);}
   .current.idle .dot{background:rgba(255,255,255,.4);box-shadow:none;}
@@ -164,7 +163,7 @@
   .current.idle .who{color:rgba(255,255,255,.6);font-weight:800;}
 
   /* ══ 왼쪽 아래: 실시간 주문 대기열 (개봉중 제외) ═════════════════ */
-  #queueCard{flex:1;}
+  #queueCard{flex:1;padding:12px 16px 12px 20px;}
   .qhead{display:flex;align-items:center;gap:8px;min-width:0;flex:none;}
   .qtitle{font-size:18px;font-weight:900;letter-spacing:-0.04em;color:#ffe6a8;
     white-space:nowrap;text-shadow:none;}
@@ -175,7 +174,7 @@
     font-variant-numeric:tabular-nums;
   }
   .qcount[hidden]{display:none;}
-  .qbody{position:relative;flex:1;min-height:0;margin-top:10px;}
+  .qbody{position:relative;flex:1;min-height:0;margin-top:8px;}
   .qlist{display:flex;flex-direction:column;gap:8px;overflow:hidden;}
   .qrow{
     display:flex;align-items:center;gap:8px;min-width:0;
@@ -300,13 +299,10 @@
           </div>
         </div>
 
-        <!-- ② 잔여율 퍼센트 게이지 (민트→골드) -->
-        <div class="gauge" id="gaugeBox">
-          <div class="g-top">
-            <span class="g-lbl">잔여율</span>
-            <span class="g-pct"><b id="pct">90</b><i>%</i></span>
-          </div>
-          <div class="g-track"><div class="g-fill" id="gFill"></div></div>
+        <!-- ② 남은 구수 — 게이지 바 없이 라벨·숫자 한 줄 (DB remain 실시간) -->
+        <div class="remain" id="remainRow" aria-live="polite">
+          <span class="r-lbl">남은 구수</span>
+          <span class="r-val"><b id="remain1">90</b><i>구</i></span>
         </div>
 
         <!-- ③ 현재 진행 -->
@@ -431,9 +427,7 @@
     kick: document.getElementById("kickName"),
     priceShort: document.getElementById("priceShort"),
     priceBox: document.getElementById("priceBox"),
-    gaugeBox: document.getElementById("gaugeBox"),
-    pct: document.getElementById("pct"),
-    gFill: document.getElementById("gFill"),
+    remain1: document.getElementById("remain1"),
     remain2: document.getElementById("remain2"),
     rhead: document.getElementById("rhead"),
     stamp: document.getElementById("stamp"),
@@ -607,24 +601,16 @@
       el.priceBox.setAttribute("aria-label", "1구 " + priceTxt);
     }
 
-    /* 잔여율 — 총 구수 0 방어 + 소수점 없는 반올림 */
+    /* 남은 구수 — 총 구수 0 방어 */
     var total = Number(state.total);
     if (!isFinite(total) || total <= 0) total = 0;
     var remain = Number(state.remain);
     if (!isFinite(remain) || remain < 0) remain = 0;
     if (total > 0 && remain > total) remain = total;
-    var pct = total > 0 ? Math.max(0, Math.min(100, Math.round((remain / total) * 100))) : 0;
 
-    var changed = state.lastRemain !== null && Number(state.lastRemain) !== remain;
-    setText(el.pct, pct);
-    if (el.gFill) el.gFill.style.setProperty("--pct", pct + "%");
+    setText(el.remain1, remain);
     setText(el.remain2, remain);
     el.stage.classList.toggle("soldout", remain <= 0);
-    if (changed && el.gaugeBox) {
-      el.gaugeBox.classList.remove("bump");
-      void el.gaugeBox.offsetWidth;
-      el.gaugeBox.classList.add("bump");
-    }
     state.lastRemain = remain;
     fitKick();
   }
