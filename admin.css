@@ -1791,3 +1791,174 @@
   background: rgba(60, 220, 140, 0.12);
   color: #a8f0c6;
 }
+
+/* ============================================================
+   상품 미리보기 (손님 화면 · 오리파 오버레이 화면)
+   상품 관리에서 상품 사진·이름을 누르면 이 창이 뜹니다.
+   폰에서는 화면을 꽉 채우고, PC에서는 손님 화면과 같은 좁은 폭(460px)으로 뜹니다.
+   ============================================================ */
+.prow__thumb, .prow__meta { cursor: pointer; }
+.prow__top:hover .prow__thumb { outline: 1px solid rgba(245, 196, 81, 0.45); outline-offset: 1px; }
+.prow__meta:focus-visible { outline: 2px solid rgba(245, 196, 81, 0.75); outline-offset: 2px; border-radius: 8px; }
+/* 행 아래 [👁 손님 화면 보기] — 사진·이름을 눌러도 되지만, 눈에 띄게 한 번 더 */
+.prow__peek {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.prow__peek:hover, .prow__peek:active { color: #ffe6a8; border-color: rgba(245, 196, 81, 0.7); background: rgba(245, 196, 81, 0.14); }
+
+.pvmodal { padding: 0; }
+.pvmodal__dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 460px;
+  height: min(92vh, 880px);
+  max-height: min(92vh, 880px);
+  overflow: hidden;
+  border-radius: 18px;
+}
+.pvmodal__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.pvmodal__headtext { flex: 1; min-width: 0; }
+.pvmodal__eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-soft);
+}
+.pvmodal__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 850;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pvmodal__meta {
+  margin: 3px 0 0;
+  font-size: 0.67rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pvmodal__close { position: static; float: none; margin: 0; flex: none; }
+
+.pvmodal__tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.pvmodal__tabs[hidden] { display: none; }
+.pvmodal__tab {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pvmodal__tab.is-on {
+  border-color: transparent;
+  background: linear-gradient(180deg, #ffd479, #dfa32c);
+  color: #1b1203;
+}
+
+.pvmodal__hide {
+  margin: 8px 12px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 176, 32, 0.35);
+  background: rgba(255, 176, 32, 0.1);
+  color: #ffc76b;
+  font-size: 0.68rem;
+  line-height: 1.55;
+}
+.pvmodal__hide[hidden] { display: none; }
+
+.pvmodal__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #07080b;
+}
+.pvmodal__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #07080b;
+}
+.pvmodal__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #07080b;
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}
+.pvmodal__loading[hidden] { display: none; }
+
+.pvmodal__foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+}
+.pvmodal__foot .btn { flex: 1; text-align: center; }
+
+/* 폰(삼성 인터넷 390px)에서는 미리보기 창을 화면에 꽉 채웁니다 — 잘림·가로 스크롤 없이 */
+@media (max-width: 640px) {
+  .pvmodal__dialog {
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+}
+/* 오버레이 화면 — 방송(PRISM) 5:4 비율 그대로 가운데에 (늘어나 보이지 않게) */
+.pvmodal__stage.is-overlay { display: grid; place-items: center; padding: 8px; }
+.pvmodal__stage.is-overlay .pvmodal__frame {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 5 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pvmodal__tip {
+  margin: 0;
+  padding: 7px 12px 0;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+.pvmodal__tip[hidden] { display: none; }
