@@ -27,7 +27,7 @@
   };
 
   var TYPE = {
-    box: { label: "미개봉 박스", short: "박스" },
+    box: { label: "박스·팩", short: "박스" },
     oripa: { label: "오리파", short: "오리파" },
     etc: { label: "기타", short: "기타" },
     single: { label: "기타", short: "기타" },   // 예전 분류 호환
@@ -262,9 +262,8 @@
     ],
     type: [
       { key: "all", label: "전체" },
-      { key: "box", label: "미개봉 박스" },
+      { key: "box", label: "박스·팩" },
       { key: "oripa", label: "오리파" },
-      { key: "etc", label: "기타" },
     ],
     edition: [
       { key: "all", label: "전체" },
