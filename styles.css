@@ -540,8 +540,7 @@ button.badge[aria-pressed="true"]::after {
   transform: none;
 }
 .card--skel .skel-art,
-.card--skel .skel-line,
-.card--skel .skel-btn {
+.card--skel .skel-line {
   display: block;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.075);
@@ -552,19 +551,22 @@ button.badge[aria-pressed="true"]::after {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
 }
 .card--skel .skel-line {
-  height: 0.7em;
-  margin: 0.15em 0;
+  display: inline-block;
+  height: 0.5em;
+  vertical-align: baseline;
 }
-.card--skel .card__name .skel-line { height: 0.85em; margin: 0.2em 0; }
-.card--skel .card__price .skel-line { height: 0.8em; margin: 0; }
+.card--skel .card__name .skel-line { height: 0.5em; }
+.card--skel .card__price .skel-line { height: 0.45em; width: 88px; }
 .card--skel .skel-badge {
   color: transparent;
   border-color: rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
 }
+/* 버튼은 실제 버튼과 같은 여백·글줄을 그대로 쓰고 글자만 투명하게 */
 .card--skel .skel-btn {
-  height: 2.15rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: transparent;
+  line-height: normal; /* 실제 <button> 과 같은 글줄 높이 */
+  border-color: rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.05);
 }
 @media (prefers-reduced-motion: reduce) {
