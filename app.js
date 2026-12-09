@@ -655,11 +655,11 @@
   var CARD_THUMBS = {
     "db-7a297a82ad-1796715803336.jpg": "img/cards/db-7a297a82ad-1796715803336.webp",
     "db-b921a371c2-1796724822946.jpg": "img/cards/db-b921a371c2-1796724822946.webp",
-    "db-f87914fdaf-1795872334102.jpg": "img/cards/db-f87914fdaf-1795872334102.webp",
-    "db-512450abb1-1795872431184.jpg": "img/cards/db-512450abb1-1795872431184.webp",
-    "db-0fdc6cfb21-1795872408883.jpg": "img/cards/db-0fdc6cfb21-1795872408883.webp",
-    "db-90468485c0-1795872456942.jpg": "img/cards/db-90468485c0-1795872456942.webp",
-    "db-3a5ff8d375-1795872386618.jpg": "img/cards/db-3a5ff8d375-1795872386618.webp",
+    "db-f87914fdaf-1795872334102.jpg": "img/cards/db-f87914fdaf-1795872334102.webp?v=20261210",
+    "db-512450abb1-1795872431184.jpg": "img/cards/db-512450abb1-1795872431184.webp?v=20261210",
+    "db-0fdc6cfb21-1795872408883.jpg": "img/cards/db-0fdc6cfb21-1795872408883.webp?v=20261210",
+    "db-90468485c0-1795872456942.jpg": "img/cards/db-90468485c0-1795872456942.webp?v=20261210",
+    "db-3a5ff8d375-1795872386618.jpg": "img/cards/db-3a5ff8d375-1795872386618.webp?v=20261210",
     "db-d115e5adf7-1796653740596.jpg": "img/cards/db-d115e5adf7-1796653740596.webp",
   };
   function cardPhotoSrc(url) {

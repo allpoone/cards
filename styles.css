@@ -28,8 +28,9 @@
   --radius: 18px;
   --radius-sm: 12px;
   --shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.85);
-  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
-    "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+  /* 기기 기본 글꼴 — 외부 웹폰트(Pretendard)를 받지 않아 첫 화면이 가볍습니다. */
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR",
+    "Malgun Gothic", sans-serif;
   --wrap: 1140px;
 }
 
