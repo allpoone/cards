@@ -5250,8 +5250,11 @@
     if (!s || !dbMode() || !loggedIn()) return Promise.resolve();
     if (chatEvent.loading) return Promise.resolve();
     chatEvent.loading = true;
+    var my = chatEvent.req = (chatEvent.req || 0) + 1;
     return s.chatEventAdminState()
       .then(function (data) {
+        /* 저장 직후 뒤늦게 도착한 옛 응답은 버린다 — 입력한 금액·시간이 잠시 되돌아가 보이지 않게 */
+        if (my !== chatEvent.req) return;
         chatEvent.data = data && typeof data === "object" ? data : null;
         chatEvent.at = Date.now();
         chatEvent.error = "";
