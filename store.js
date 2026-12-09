@@ -4587,6 +4587,17 @@
     });
   }
 
+  /* 당첨 포인트(P) 저장 — 진행 중인 회차는 건드리지 않고 다음 회차부터 적용 (100~100,000) */
+  function setChatEventPrize(points) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_chat_event_set_prize", {
+      p_points: Math.round(Number(points) || 5000)
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
   /* 채팅 이벤트 당첨 기록 삭제 (당일 당첨 횟수에서 빠짐) */
   function deleteChatEventWinner(winnerId) {
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -4873,6 +4884,7 @@
     chatEventAdminState: chatEventAdminState,
     startChatEventRound: startChatEventRound,
     setChatEventDuration: setChatEventDuration,
+    setChatEventPrize: setChatEventPrize,
     drawChatEventWinner: drawChatEventWinner,
     linkChatEventMember: linkChatEventMember,
     grantChatEventWinner: grantChatEventWinner,

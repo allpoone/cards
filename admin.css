@@ -1645,6 +1645,19 @@
   color: var(--text-faint);
 }
 #ceDur { color: #ffc9e4; }
+
+/* ── 당첨 포인트(P) 설정 줄 ──────────────────────────────── */
+.ce-dur.ce-prize {
+  border-color: rgba(245, 196, 81, 0.38);
+  background: rgba(245, 196, 81, 0.08);
+}
+.ce-prize .ce-dur__label { color: #ffe6a8; }
+.ce-prize .ce-dur__input input:focus {
+  border-color: rgba(245, 196, 81, 0.65);
+  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.2);
+}
+.ce-prize .ce-dur__input input { width: 78px; }
+#cePrize { color: #ffe6a8; }
 .ce-result {
   margin: 0 0 12px;
   padding: 10px 13px;

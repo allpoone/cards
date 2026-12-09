@@ -1399,7 +1399,7 @@
     ev.pages = pages;
     paintRoll();
     setText(el.evCount, ev.count);
-    paintPrize(round);
+    paintPrize(round, data);
     try { paintMinutes(round, data); } catch (e) { /* 시간 표시가 실패해도 타이머·룰렛은 계속 돈다 */ }
     paintClock();
     watchDrawn(data);
@@ -1419,12 +1419,18 @@
     fitEventTitle();     /* 글자 수가 바뀌면 제목 크기를 다시 맞춘다(한 줄 유지) */
   }
 
-  /* 응모 방법 3번째 줄 — 당첨 적립금(회차 값 우선, 없으면 기본 5,000P) */
-  function paintPrize(round) {
+  /* 응모 방법 3번째 줄 — 당첨 적립금(회차 값 우선 → 설정값 default_reward_points → 기본 5,000P) */
+  function paintPrize(round, data) {
     var pts = Number(round && round.reward_points);
+    if (!(pts > 0)) pts = Number(data && data.default_reward_points);
+    if (!(pts > 0)) pts = Number(data && data.reward_points);
     if (!(pts > 0)) pts = DEFAULT_PRIZE;
+    pts = Math.round(pts);
     ev.prize = pts;
-    if (el.evPrize) setText(el.evPrize, pts.toLocaleString("ko-KR") + "P");
+    if (el.evPrize && ev.prizeShown !== pts) {
+      ev.prizeShown = pts;
+      setText(el.evPrize, pts.toLocaleString("ko-KR") + "P");
+    }
   }
 
   function paintRoll() {
