@@ -1679,7 +1679,7 @@
     }
     var w = String(d.winner_name || "").trim();
     if (w && w !== WHEEL_BLANK && pool.indexOf(w) < 0) pool.push(w);
-    if (!pool.length) pool.push("시청자");
+    /* 응모자 0명인 꽝 회차는 빈 배열로 — 룰렛은 [꽝, 꽝, 꽝] 으로 그린다(spin 에서 처리) */
     return pool;
   }
 
