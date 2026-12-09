@@ -1897,22 +1897,27 @@
     /* names: 참여자 이름 목록 / winner: 당첨자 이름(꽝이면 miss) */
     function spin(opts) {
       var people = (opts.names || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
-      if (!people.length) people = ["시청자"];
+      var miss = !!opts.miss;
 
-      /* 최소 3칸: 1명 → [참여자, 꽝, 꽝] · 2명 → [참여자, 참여자, 꽝] · 3명 이상 → 전원
-          단, 서버가 내려준 blank_slots(꽝 칸 수)가 있으면 그 값을 따른다 —
-          최소 인원 1명 + 응모 1명이면 꽝 없이(0칸) 그 1명이 바로 당첨된다. */
-      var names = people.slice();
-      var blanks = Math.max(0, 3 - names.length);
-      if (opts.blankSlots != null && isFinite(Number(opts.blankSlots))) {
-        blanks = Math.max(0, Math.min(3, Math.round(Number(opts.blankSlots))));
+      /* 참여자(추첨 가능) 1명 이상이면 인원수와 상관없이 **꽝 칸 없이** 참여자 수 그대로
+         (1명이면 1칸 · 2명이면 2칸 · 3명이면 3칸) 룰렛을 돌려 그중 1명이 당첨된다.
+         꽝 칸은 추첨 가능 인원이 0명뿐일 때만 — 응모자 0명이면 [꽝, 꽝, 꽝]. */
+      var names = miss ? [] : people.slice();
+      var blanks = 0;
+      if (!miss) {
+        if (!names.length) names = ["시청자"];
+      } else {
+        blanks = 3;
+        /* 응모자는 있으나 오늘 2회 당첨으로 추첨 가능 0명 — 서버가 준 꽝 칸 수(1)를 따른다 */
+        if (people.length && opts.blankSlots != null && isFinite(Number(opts.blankSlots))) {
+          blanks = Math.max(1, Math.min(3, Math.round(Number(opts.blankSlots))));
+        }
       }
-      if (opts.miss) blanks = Math.max(1, blanks);   /* 꽝 결과면 멈출 꽝 칸이 필요하다 */
       for (var b = 0; b < blanks; b++) names.push(WHEEL_BLANK);
 
       st.names = names;
       st.onLanded = opts.onLanded || null;
-      st.winIdx = opts.miss ? names.indexOf(WHEEL_BLANK) : Math.max(0, names.indexOf(opts.winner));
+      st.winIdx = miss ? names.indexOf(WHEEL_BLANK) : Math.max(0, names.indexOf(opts.winner));
       if (st.winIdx < 0) st.winIdx = 0;
 
       buildDisc(names, st.winIdx);
@@ -1922,7 +1927,7 @@
         ? "응모 " + people.length + "명 · 꽝 " + blanks + "칸"
         : (people.length <= 1
           ? "응모 1명 · 꽝 없이 바로 당첨"
-          : "응모 " + people.length + "명 · 1명 추첨");
+          : "응모 " + people.length + "명 · 꽝 없이 1명 추첨");
       layer.classList.remove("won", "blank");
       layer.classList.add("on");
       rot.classList.add("spinning");
@@ -2125,7 +2130,8 @@
       var demoPool = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽"];
       var demoOne = params.get("one") === "1";
       var demoMiss = params.get("miss") === "1";
-      var demoEnt = demoOne ? [demoPool[0]] : demoPool;
+      /* ?entries=2 처럼 미리보기 응모자 수와 룰렛 칸을 맞춘다 */
+      var demoEnt = demoOne ? [demoPool[0]] : (isFinite(only) && names.length ? names : demoPool);
       setTimeout(function () {
         playRoulette({
           round_id: "demo-drawn",
@@ -2136,8 +2142,9 @@
           drawn_at: new Date().toISOString(),
           entries: demoEnt,
           min_participants: demoPpl,
-          /* 서버(chat_event_draw_locked)와 같은 규칙 — 3명 이상 0칸 · 2명 1칸 · 1명(최소 인원 1명) 0칸 */
-          blank_slots: demoMiss ? 1 : (demoEnt.length >= 3 ? 0 : (demoEnt.length === 1 ? (demoPpl <= 1 ? 0 : 2) : 1))
+          /* 서버(chat_event_draw_locked)와 같은 규칙 — 참여자 1명 이상은 꽝 0칸(2명이면 2칸),
+             꽝 회차는 응모자 0명이면 3칸 · 응모자는 있으나 추첨 가능 0명이면 1칸 */
+          blank_slots: demoMiss ? (demoEnt.length ? 1 : 3) : 0
         });
       }, 600);
     }
