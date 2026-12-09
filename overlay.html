@@ -1797,6 +1797,8 @@
       var step = 360 / names.length;
       var center = st.winIdx * step + step / 2;
       var jit = (Math.random() * 2 - 1) * step * 0.22;   /* 조각 안에서 살짝 비껴 멈춘다 */
+      /* 1칸(응모 1명 · 꽝 없음)은 한 바퀴가 보이지 않으니 이름이 12시에 서도록 0도에서 멈춘다 */
+      if (names.length === 1) { center = 0; jit = 0; }
       var targetMod = mod(360 - center - jit, 360);
       var start = st.rot;
       var delta = mod(targetMod - mod(start, 360), 360);
