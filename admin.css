@@ -1658,6 +1658,19 @@
 }
 .ce-prize .ce-dur__input input { width: 78px; }
 #cePrize { color: #ffe6a8; }
+
+/* ── 최소 인원(명) 설정 줄 ──────────────────────────────── */
+.ce-dur.ce-ppl {
+  border-color: rgba(110, 231, 249, 0.32);
+  background: rgba(110, 231, 249, 0.07);
+}
+.ce-ppl .ce-dur__label { color: #9af0ff; }
+.ce-ppl .ce-dur__input input:focus {
+  border-color: rgba(110, 231, 249, 0.6);
+  box-shadow: 0 0 0 2px rgba(110, 231, 249, 0.18);
+}
+.ce-ppl .ce-dur__input input { width: 70px; }
+#ceMinPpl { color: #9af0ff; }
 .ce-result {
   margin: 0 0 12px;
   padding: 10px 13px;
