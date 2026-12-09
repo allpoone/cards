@@ -648,12 +648,32 @@
   }
 
   /* ── 아트 마크업 ──────────────────────────────────────── */
+  /* 카드용 작은 사진(WebP) — 목록에서는 상품 사진의 1/5 크기 파일을 써서
+     내려받는 양(1.2MB → 0.3MB)을 크게 줄입니다.
+     · 상세 화면과 [크게 보기]는 원본 사진을 그대로 씁니다(화질 유지).
+     · 여기에 없는 사진(새로 올린 상품)은 원본 주소를 그대로 써서 화면이 깨지지 않습니다. */
+  var CARD_THUMBS = {
+    "db-7a297a82ad-1796715803336.jpg": "img/cards/db-7a297a82ad-1796715803336.webp",
+    "db-b921a371c2-1796724822946.jpg": "img/cards/db-b921a371c2-1796724822946.webp",
+    "db-f87914fdaf-1795872334102.jpg": "img/cards/db-f87914fdaf-1795872334102.webp",
+    "db-512450abb1-1795872431184.jpg": "img/cards/db-512450abb1-1795872431184.webp",
+    "db-0fdc6cfb21-1795872408883.jpg": "img/cards/db-0fdc6cfb21-1795872408883.webp",
+    "db-90468485c0-1795872456942.jpg": "img/cards/db-90468485c0-1795872456942.webp",
+    "db-3a5ff8d375-1795872386618.jpg": "img/cards/db-3a5ff8d375-1795872386618.webp",
+    "db-d115e5adf7-1796653740596.jpg": "img/cards/db-d115e5adf7-1796653740596.webp",
+  };
+  function cardPhotoSrc(url) {
+    var u = String(url || "").split("?")[0];
+    var base = u.substring(u.lastIndexOf("/") + 1);
+    return CARD_THUMBS[base] || url;
+  }
+
   function artMarkup(p) {
     var style =
       "--c1:" + (p.c1 || "#1b2233") + ";--c2:" + (p.c2 || "#3b4a63") +
       ";--accent:" + (p.accent || "#ffffff") + ";";
     var img = p.image
-      ? '<img class="art__img" src="' + esc(p.image) + '" alt="' + esc(p.name) + ' 사진" loading="lazy" />'
+      ? '<img class="art__img" src="' + esc(cardPhotoSrc(p.image)) + '" alt="' + esc(p.name) + ' 사진" loading="lazy" decoding="async" />'
       : "";
     return (
       '<div class="art" style="' + style + '">' +
@@ -789,6 +809,9 @@
 
     grid.innerHTML = list.map(cardMarkup).join("");
     grid.hidden = list.length === 0;
+    /* 뼈대 카드를 실제 상품 카드로 다 갈아 끼웠으니 로딩 표시를 내립니다. */
+    grid.classList.remove("card-grid--loading");
+    grid.setAttribute("aria-busy", "false");
     emptyState.hidden = list.length !== 0;
     resultCount.innerHTML = '<b>' + list.length + "</b> / " + productList().length + "개";
     searchClear.hidden = !state.q;

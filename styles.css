@@ -253,6 +253,7 @@ button.badge[aria-pressed="true"]::after {
 }
 
 /* ── 히어로 ─────────────────────────────────────────────── */
+.hero__logo-pic { display: block; }
 .hero__logo {
   display: block;
   width: clamp(112px, 28vw, 128px);
@@ -472,6 +473,8 @@ button.badge[aria-pressed="true"]::after {
   -webkit-overflow-scrolling: touch;
 }
 .chips::-webkit-scrollbar { display: none; }
+/* 상품이 늦게 떠도 필터 줄이 커지며 아래를 밀지 않도록 칩 한 줄 높이를 미리 잡아 둡니다. */
+.controls .chips { min-height: 35px; }
 .chip {
   flex: none;
   padding: 7px 13px;
@@ -518,6 +521,54 @@ button.badge[aria-pressed="true"]::after {
   grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 42vw, 230px), 1fr));
   gap: clamp(12px, 2.2vw, 20px);
   padding-top: 6px;
+}
+
+/* ── 로딩 뼈대(skeleton) ─────────────────────────────────
+   상품을 불러오는 동안 실제 카드와 같은 칸·같은 클래스로 자리를 미리 잡습니다.
+   카드가 늦게 떠도 아래 섹션이 밀리지 않아 화면 밀림(CLS)이 생기지 않습니다. */
+.card-grid--loading {
+  pointer-events: none;
+  animation: skel-pulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes skel-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+.card--skel {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+.card--skel .skel-art,
+.card--skel .skel-line,
+.card--skel .skel-btn {
+  display: block;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.075);
+}
+.card--skel .skel-art {
+  aspect-ratio: 5 / 7;
+  border-radius: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+}
+.card--skel .skel-line {
+  height: 0.7em;
+  margin: 0.15em 0;
+}
+.card--skel .card__name .skel-line { height: 0.85em; margin: 0.2em 0; }
+.card--skel .card__price .skel-line { height: 0.8em; margin: 0; }
+.card--skel .skel-badge {
+  color: transparent;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+}
+.card--skel .skel-btn {
+  height: 2.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-grid--loading { animation: none; }
 }
 
 .card {
