@@ -4958,8 +4958,19 @@
   var CE_MIN_MAX = 180;
   var CE_MIN_DEF = 30;
 
-  /* 당첨 적립금 — 회차 시작 시 이 값으로 저장됩니다(2026-12-05 10,000P → 5,000P). */
-  var CE_PRIZE_POINTS = 5000;
+  /* 당첨 포인트(P) — 회차 시간과 같은 규칙으로 사장님이 직접 정한다(100~100,000, 기본 5,000).
+     · touched: 입력창을 직접 만졌는지 — 폴링이 입력값을 덮어쓰지 않게.
+     · saved: DB(chat_event_config.reward_points)에 저장된 기본값(다음 회차부터 적용). */
+  var cePrize = { touched: false, saved: 5000, saving: false };
+
+  var CE_PRIZE_MIN = 100;
+  var CE_PRIZE_MAX = 100000;
+  var CE_PRIZE_DEF = 5000;
+
+  /* 당첨 적립금 기본값 — 저장된 설정이 없을 때만 쓰인다. */
+  var CE_PRIZE_POINTS = CE_PRIZE_DEF;
+
+  function cePts(n) { return (Number(n) || 0).toLocaleString("ko-KR"); }
 
   /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
   var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
@@ -4997,6 +5008,61 @@
     return n;
   }
 
+  /* ── 당첨 포인트(P) 도우미 ──────────────────────────────────
+     지금 회차가 있으면 그 회차의 당첨금, 없으면 저장된 기본값. 둘 다 없으면 5,000P. */
+  function ceRoundPrize() {
+    var d = chatEvent.data;
+    var p = d && d.round ? Number(d.round.reward_points) : 0;
+    if (p > 0) return Math.round(p);
+    p = d ? Number(d.reward_points) : 0;
+    if (p > 0) return Math.round(p);
+    return cePrize.saved || CE_PRIZE_DEF;
+  }
+
+  /* 입력창에 지금 적힌 금액(100~100,000으로 다듬음) */
+  function cePrizeValue() {
+    var box = $("cePrizeInput");
+    var raw = String(box && box.value != null ? box.value : "").replace(/[^0-9]/g, "");
+    var n = Math.round(Number(raw));
+    if (!(n >= CE_PRIZE_MIN)) n = CE_PRIZE_MIN;
+    if (n > CE_PRIZE_MAX) n = CE_PRIZE_MAX;
+    return n;
+  }
+
+  function ceSyncPrizeUi() {
+    var box = $("cePrizeInput");
+    if (box && !cePrize.touched) box.value = String(cePrize.saved || CE_PRIZE_DEF);
+    var cur = cePrizeValue();
+    var chips = $("cePrizeChips");
+    if (chips) {
+      var btns = chips.querySelectorAll("[data-ce-prize]");
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle("is-on", Number(btns[i].getAttribute("data-ce-prize")) === cur);
+      }
+    }
+    var hint = $("cePrizeHint");
+    if (hint) {
+      hint.textContent = cePrize.touched && cur !== cePrize.saved
+        ? "저장하지 않은 금액입니다 — [금액 저장]을 누르면 다음 회차부터 " + cePts(cur) + "P로 적용됩니다. (지금 바로 바꾸려면 [▶ N분 시작])"
+        : "저장한 금액은 다음 회차부터 적용됩니다. 지금 바로 바꾸려면 [▶ N분 시작]을 누르세요.";
+    }
+    var stat = $("cePrize");
+    if (stat) stat.textContent = cePts(ceRoundPrize()) + "P";
+    ceSyncStartLabel();
+  }
+
+  /* [▶ N분 · 5,000P 시작] — 시작 버튼에는 지금 회차 시간과 저장된 당첨 포인트를 함께 */
+  function ceSyncStartLabel() {
+    var start = $("ceStartBtn");
+    if (!start) return;
+    var d = chatEvent.data || {};
+    var mins = ceMinutesValue();
+    var pts = cePts(cePrize.saved || CE_PRIZE_DEF) + "P";
+    start.textContent = d.round && (Number(d.entry_count) || 0) === 1
+      ? "▶ 1명 유지 · " + mins + "분 · " + pts
+      : "▶ " + mins + "분 · " + pts + " 시작";
+  }
+
   function ceSyncMinUi() {
     var box = $("ceMinutes");
     if (!box) return;
@@ -5009,13 +5075,69 @@
         btns[i].classList.toggle("is-on", Number(btns[i].getAttribute("data-ce-min")) === cur);
       }
     }
-    var start = $("ceStartBtn");
-    if (start && !chatEvent.busy) {
-      var d = chatEvent.data || {};
-      start.textContent = d.round && (Number(d.entry_count) || 0) === 1
-        ? "▶ 1명 유지 · " + cur + "분 다시 시작"
-        : "▶ " + cur + "분 시작";
+    ceSyncStartLabel();
+  }
+
+  /* [금액 저장] — 다음 회차부터 적용. 진행 중인 회차는 건드리지 않는다.
+     quiet=true 면 확인창 없이 조용히 저장한다([▶ 시작]이 먼저 저장할 때).
+     돌려주는 값: {ok:boolean, reward_points, cancelled?} */
+  function ceSavePrize(quiet) {
+    var s = store();
+    if (!s || !s.setChatEventPrize) {
+      toast("DB 연동 후에 쓸 수 있습니다.", "err");
+      return Promise.resolve({ ok: false });
     }
+    if (cePrize.saving) return Promise.resolve({ ok: false });
+    var n = cePrizeValue();
+    var box = $("cePrizeInput");
+    if (box) box.value = String(n);
+    if (n === cePrize.saved) {
+      cePrize.touched = false;
+      ceSyncPrizeUi();
+      if (!quiet) ceSetResult("당첨 포인트는 이미 " + cePts(n) + "P로 저장되어 있습니다. [▶ N분 시작]을 누르면 바로 적용됩니다.", "");
+      return Promise.resolve({ ok: true, reward_points: n });
+    }
+    if (!quiet) {
+      var d = chatEvent.data || {};
+      var round = d.round || null;
+      var curP = round ? cePts(Number(round.reward_points) || cePrize.saved) + "P" : "";
+      var msg = "당첨 포인트를 " + cePts(n) + "P로 저장할까요?\n\n"
+        + (round
+          ? "· 진행 중인 " + round.round_no + "회차(" + curP + ")는 그대로 두고,\n  다음 회차부터 " + cePts(n) + "P로 바뀝니다."
+          : "· 다음 회차부터 " + cePts(n) + "P로 바뀝니다.")
+        + "\n· 지금 바로 바꾸려면 저장한 뒤 [▶ " + ceMinutesValue() + "분 · " + cePts(n) + "P 시작]을 누르세요."
+        + "\n· 오버레이 [③ 당첨]과 오늘 당첨자·룰렛 내역에도 이 금액이 표시됩니다.";
+      if (!window.confirm(msg)) return Promise.resolve({ ok: false, cancelled: true });
+    }
+    cePrize.saving = true;
+    var btn = $("ceSavePrizeBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중"; }
+    return s.setChatEventPrize(n)
+      .then(function (res) {
+        cePrize.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "금액 저장"; }
+        var saved = Number(res && res.reward_points) || n;
+        cePrize.saved = saved;
+        cePrize.touched = false;
+        var active = res && res.active_round_reward_points ? Number(res.active_round_reward_points) : 0;
+        if (!quiet) {
+          ceSetResult("🎁 당첨 포인트를 " + cePts(saved) + "P로 저장했습니다."
+            + (active ? " 진행 중인 " + (res.active_round_no || "") + "회차는 " + cePts(active) + "P 그대로이고, 다음 회차부터 " + cePts(saved) + "P입니다." : " 다음 회차부터 " + cePts(saved) + "P입니다."),
+            "ok");
+          toast("당첨 포인트 " + cePts(saved) + "P 저장", "ok");
+        }
+        ceSyncPrizeUi();
+        return loadChatEvent().then(function () { return { ok: true, reward_points: saved }; });
+      })
+      .catch(function (err) {
+        cePrize.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "금액 저장"; }
+        if (!quiet) {
+          ceSetResult((err && err.message) || "당첨 포인트를 저장하지 못했습니다.", "err");
+          toast("당첨 포인트를 저장하지 못했습니다.", "err");
+        }
+        return { ok: false, error: (err && err.message) || "저장 실패" };
+      });
   }
 
   /* [시간 저장] — 다음 회차부터 적용. 진행 중인 회차는 건드리지 않는다. */
@@ -5171,7 +5293,7 @@
     if (!s || !s.grantChatEventWinner || ceLink.busy[key]) return;
     var who = w.member_name || "회원";
     var phone = w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "";
-    var amt = Number(w.unpaid_points) || Number(w.reward_points || w.points) || CE_PRIZE_POINTS;
+    var amt = Number(w.unpaid_points) || Number(w.reward_points || w.points) || ceRoundPrize();
     var n = Number(w.unpaid_count) || 1;
     var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + phone + " 님에게 채팅 이벤트 적립금 "
       + amt.toLocaleString("ko-KR") + "P" + (n > 1 ? " (미지급 " + n + "건)" : "") + "를 지급할까요?\n\n"
@@ -5230,7 +5352,7 @@
     tm.textContent = String(w.time || "");
     var pt = document.createElement("span");
     pt.className = "ce-pt";
-    pt.textContent = (Number(w.points || w.reward_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P";
+    pt.textContent = (Number(w.points || w.reward_points) || ceRoundPrize()).toLocaleString("ko-KR") + "P";
     head.appendChild(nm);
     head.appendChild(tot);
     head.appendChild(cnt);
@@ -5456,6 +5578,7 @@
     return rounds.map(function (r) {
       return (r.round_no != null ? r.round_no : "") + "|" + (r.is_miss ? 1 : 0) + "|"
         + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0) + "|"
+        + (Number(r.prize_points) || 0) + "|"
         + ceEntryNames(r).join(",");
     }).join("~");
   }
@@ -5508,7 +5631,7 @@
     var tail = document.createElement("span");
     tail.className = "ce-round__tail";
     if (miss) tail.textContent = cnt ? "응모 " + cnt + "명" : "응모 없음";
-    else if (name) tail.textContent = (Number(r.prize_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P · 응모 " + cnt + "명";
+    else if (name) tail.textContent = (Number(r.prize_points) || ceRoundPrize()).toLocaleString("ko-KR") + "P · 응모 " + cnt + "명";
     else tail.textContent = cnt ? "응모 " + cnt + "명" : "응모 없음";
 
     li.appendChild(no);
@@ -5577,8 +5700,17 @@
       }
       var durEl = $("ceDur");
       if (durEl) durEl.textContent = ceRoundMinutes() + "분";
-      ceSyncMinUi();
     } catch (e) { /* 시간 표시가 실패해도 응모·추첨 패널은 그대로 돈다 */ }
+
+    /* 당첨 포인트(P) — 저장된 기본값 + 지금 회차의 실제 당첨금 */
+    try {
+      if (d && d.default_reward_points != null) {
+        var defPt = Number(d.default_reward_points);
+        if (defPt >= CE_PRIZE_MIN) cePrize.saved = Math.round(defPt);
+      }
+    } catch (e2) { /* 금액 표시가 실패해도 패널은 그대로 돈다 */ }
+    try { ceSyncMinUi(); } catch (e3) {}
+    try { ceSyncPrizeUi(); } catch (e4) {}
 
     var entries = d && Array.isArray(d.entries) ? d.entries : [];
     var list = $("ceEntries");
@@ -5620,13 +5752,7 @@
     $("ceDrawBtn").disabled = !!chatEvent.busy;
     $("ceDrawBtn").classList.toggle("is-ready", !chatEvent.busy);
 
-    var startBtn = $("ceStartBtn");
-    if (startBtn) {
-      var nextMin = ceMinutesValue();
-      startBtn.textContent = round && (Number(d.entry_count) || 0) === 1
-        ? "▶ 1명 유지 · " + nextMin + "분 다시 시작"
-        : "▶ " + nextMin + "분 시작";
-    }
+    ceSyncStartLabel();
     if (round) {
       var n = Number(d.entry_count) || 0;
       if (cand < 1 && !chatEvent.busy && chatEvent.resultKind !== "err") {
@@ -5649,25 +5775,40 @@
     $("ceReloadBtn").disabled = !!on;
     var saveBtn = $("ceSaveMinBtn");
     if (saveBtn && !ceMin.saving) saveBtn.disabled = !!on;
+    var savePrizeBtn = $("ceSavePrizeBtn");
+    if (savePrizeBtn && !cePrize.saving) savePrizeBtn.disabled = !!on;
   }
 
   function startChatEventRound(force) {
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
     var mins = ceMinutesValue();
+    /* 입력창에 저장 안 된 금액이 남아 있으면 먼저 저장하고 시작 — 안내문 그대로 [▶ N분 시작]으로 바로 적용 */
+    if (cePrize.touched && cePrizeValue() !== cePrize.saved) {
+      var typed = cePrizeValue();
+      if (!window.confirm("당첨 포인트를 " + cePts(typed) + "P로 저장하고 " + mins + "분 회차를 시작할까요?\n\n· 저장하면 다음 회차부터도 계속 " + cePts(typed) + "P로 시작합니다.")) return;
+      ceSavePrize(true).then(function (r) {
+        if (r && r.ok) startChatEventRound(force);
+        else ceSetResult((r && r.error) || "당첨 포인트를 저장하지 못해 회차를 시작하지 않았습니다.", "err");
+      });
+      return;
+    }
+    var prize = cePrize.saved || CE_PRIZE_DEF;
     ceBusy(true);
-    s.startChatEventRound(mins, CE_PRIZE_POINTS, !!force)
+    s.startChatEventRound(mins, prize, !!force)
       .then(function (res) {
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
         var applied = Number(res && res.duration_minutes) || mins;
+        var pts = Number(res && res.reward_points) || prize;
         if (res && res.extended) {
           var kept = Number(res.kept_entries) || 0;
-          ceSetResult("▶ " + no + "회차 " + applied + "분 연장 — 응모자 " + kept + "명 그대로 이어서 다음 " + applied + "분이 시작되었습니다.", "ok");
+          ceSetResult("▶ " + no + "회차 " + applied + "분 연장 — 응모자 " + kept + "명 그대로 이어서 다음 " + applied + "분이 시작되었습니다."
+            + " (이 회차 당첨 " + cePts(pts) + "P)", "ok");
           toast("▶ " + no + "회차 " + applied + "분 연장(응모자 유지)", "ok");
         } else {
-          ceSetResult("▶ " + no + "회차 " + applied + "분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
-          toast("▶ " + no + "회차 " + applied + "분 타이머 시작!", "ok");
+          ceSetResult("▶ " + no + "회차 " + applied + "분 · 당첨 " + cePts(pts) + "P 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+          toast("▶ " + no + "회차 " + applied + "분 · " + cePts(pts) + "P 시작!", "ok");
         }
         return loadChatEvent();
       })
@@ -5720,7 +5861,7 @@
           return loadChatEvent();
         }
         var name = res && res.name ? res.name : "당첨자";
-        var pts = res && res.points ? Number(res.points) : CE_PRIZE_POINTS;
+        var pts = res && res.points ? Number(res.points) : ceRoundPrize();
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
         var payLine = (res && res.linked_member)
           ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
@@ -5748,7 +5889,7 @@
     var mins = ceMinutesValue();
     if (!window.confirm("진행 중인 " + mins + "분 회차가 없습니다.\n새 " + mins + "분 회차를 시작한 뒤 바로 추첨할까요?\n(응모자가 없으면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다)")) return;
     ceBusy(true);
-    s.startChatEventRound(mins, CE_PRIZE_POINTS, true)
+    s.startChatEventRound(mins, cePrize.saved || CE_PRIZE_DEF, true)
       .then(function () { return loadChatEvent(); })
       .then(function () {
         ceBusy(false);
@@ -5800,6 +5941,38 @@
     }
     var saveMin = $("ceSaveMinBtn");
     if (saveMin) saveMin.addEventListener("click", ceSaveMinutes);
+
+    /* 당첨 포인트 — 빠른 선택 칩 · 직접 입력 · 저장 */
+    var prizeChips = $("cePrizeChips");
+    if (prizeChips) {
+      prizeChips.addEventListener("click", function (e) {
+        var chip = e.target.closest("[data-ce-prize]");
+        if (!chip) return;
+        var n = Number(chip.getAttribute("data-ce-prize")) || CE_PRIZE_DEF;
+        var box = $("cePrizeInput");
+        if (box) box.value = String(n);
+        cePrize.touched = true;
+        ceSyncPrizeUi();
+      });
+    }
+    var prizeBox = $("cePrizeInput");
+    if (prizeBox) {
+      prizeBox.addEventListener("input", function () {
+        cePrize.touched = true;
+        ceSyncPrizeUi();
+      });
+      /* 칸을 벗어나면 100~100,000 밖의 값은 다듬어 보여준다 */
+      prizeBox.addEventListener("blur", function () {
+        var n = cePrizeValue();
+        prizeBox.value = String(n);
+        ceSyncPrizeUi();
+      });
+      prizeBox.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); ceSavePrize(false); }
+      });
+    }
+    var savePrize = $("ceSavePrizeBtn");
+    if (savePrize) savePrize.addEventListener("click", function () { ceSavePrize(false); });
 
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();
