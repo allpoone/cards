@@ -1822,7 +1822,7 @@
       /* 이름 — 바깥 테두리에서 안쪽으로 (12시 칸이면 위에서 아래로 읽힌다) */
       var labels = [];
       for (i = 0; i < n; i++) {
-        var am = i * step + step / 2;
+        var am = (n === 1) ? 0 : (i * step + step / 2);   /* 1칸이면 이름을 12시에서 아래로 읽히게 */
         var ib = names[i] === WHEEL_BLANK;
         var bs = 0;
         for (var bj = 0; bj < i; bj++) if (names[bj] === WHEEL_BLANK) bs++;
