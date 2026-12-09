@@ -191,6 +191,7 @@
 
   /* DB에 어느 칸까지 있는지 — dbColumns 값에 따라 쓸 수 있는 기능을 정합니다. */
   var DB_FEATURES = {
+    merged:      { earn: true,  rate: true,  hidden: true,  slots: true },
     oripa:       { earn: true,  rate: true,  hidden: true,  slots: true },
     oripa_slots: { earn: true,  rate: true,  hidden: true,  slots: true },
     hidden:      { earn: true,  rate: true,  hidden: true,  slots: false },
@@ -1008,7 +1009,11 @@
   }
 
   var PRODUCT_FIELDS = {
-    oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_lineup(tier, name, qty)",
+    /* 최신 DB — 필요한 칸을 한 번에 다 받습니다(요청 1번).
+       · 예전 DB에는 없는 칸이 있어 실패하므로, 실패하면 아래 단계별 목록으로 내려갑니다.
+       · 당첨 라인업(oripa_lineup)은 손님 화면에서 쓰지 않고 anon 조회 권한도 없어(401) 뺐습니다. */
+    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_miss_reward_enabled, oripa_miss_reward_amount, description",
+    oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     oripa_slots: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     hidden:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden",
     point_rate: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate",
@@ -1054,6 +1059,8 @@
         : Math.max(0, Math.floor(Number(r.oripa_miss_reward_amount) || 0)),
       /* 사장님이 저장한 당첨 라인업 (oripa_lineup 표) */
       lineup: Array.isArray(r.oripa_lineup) ? r.oripa_lineup : [],
+      /* 상세 설명(글·사진 블록) — description 칸을 함께 받은 경우 여기서 채웁니다. */
+      description: typeof r.description === "string" ? r.description : "",
     };
   }
 
@@ -1074,25 +1081,47 @@
     });
   }
 
-  /* 새 열(subtitle·image_url·적립률·숨김)이 아직 없는 DB에서도 동작하도록 단계적으로 줄여 조회합니다. */
+  /* 상품 목록 읽기 — 최신 DB면 필요한 칸을 한 번에(merged), 예전 DB면 칸을 줄여 가며 단계적으로 읽습니다. */
+  function fetchProductRows(c) {
+    var order = ["merged", "oripa", "oripa_slots", "hidden", "point_rate", "points", "full", "v1", "min"];
+    function attempt(i) {
+      return c.from("products").select(PRODUCT_FIELDS[order[i]]).then(function (res) {
+        if (res.error) {
+          if (i + 1 < order.length) return attempt(i + 1);
+          throw new Error(res.error.message || "상품을 불러오지 못했습니다.");
+        }
+        dbColumns = order[i];
+        applyRows(res.data || []);
+        return order[i];
+      });
+    }
+    return attempt(0);
+  }
+
+  /* 상품 읽기 — 표(products)와 선착순 보너스(oripa_bonus_programs)는 서로 다른 표라서
+     기다리는 시간을 반으로 줄이도록 '동시에' 보냅니다. */
   function fetchDbProducts() {
     return connectDb().then(function (c) {
-      var order = ["oripa", "oripa_slots", "hidden", "point_rate", "points", "full", "v1", "min"];
-      function attempt(i) {
-        return c.from("products").select(PRODUCT_FIELDS[order[i]]).then(function (res) {
-          if (res.error) {
-            if (i + 1 < order.length) return attempt(i + 1);
-            throw new Error(res.error.message || "상품을 불러오지 못했습니다.");
+      var bonusP = c.from("oripa_bonus_programs")
+        .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")
+        .then(function (res) {
+          return (res && !res.error && Array.isArray(res.data)) ? res.data : null;
+        })
+        .catch(function () { return null; });
+
+      return fetchProductRows(c).then(function (used) {
+        return bonusP.then(function (bonusRows) {
+          if (used === "merged") {
+            /* 설명·꽝 적립금·시작 번호까지 이미 다 받았으니 따로 묻지 않습니다. */
+            missReady = true;
+            applyBonusPrograms(bonusRows);
+            return;
           }
-          dbColumns = order[i];
-          applyRows(res.data || []);
-          return dbRows.length;
+          /* 예전 DB — 없는 칸을 피해 따로 받습니다(서로 독립이라 동시에). */
+          return Promise.all([fetchDescriptions(c), fetchMissSettings(c), fetchStartNos(c)])
+            .then(function () { applyBonusPrograms(bonusRows); });
         });
-      }
-      return attempt(0).then(function () { return fetchDescriptions(c); })
-        .then(function () { return fetchMissSettings(c); })
-        .then(function () { return fetchStartNos(c); })
-        .then(function () { return fetchBonusPrograms(c); });
+      });
     });
   }
 
@@ -1153,6 +1182,36 @@
     });
   }
 
+  /* 받아 둔 선착순 보너스 행을 상품 행에 붙입니다. (표가 없으면 아무 일도 하지 않음) */
+  function applyBonusPrograms(rows) {
+    if (!Array.isArray(rows)) return;
+    var map = {};
+    rows.forEach(function (r) {
+      if (!r || !r.product_id) return;
+      map[String(r.product_id)] = {
+        total: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+        points_per_slot: Math.max(0, Math.floor(Number(r.points_per_slot) || 0)),
+        awarded: Math.max(0, Math.floor(Number(r.awarded_slots) || 0)),
+        active: r.is_active !== false
+      };
+    });
+    dbRows.forEach(function (row) {
+      var b = map[row.id];
+      if (!b || !b.active || b.total <= 0 || b.points_per_slot <= 0) {
+        row.bonus = null;
+        return;
+      }
+      var awarded = Math.min(b.awarded, b.total);
+      row.bonus = {
+        total_slots: b.total,
+        points_per_slot: b.points_per_slot,
+        awarded_slots: awarded,
+        remaining: Math.max(0, b.total - awarded),
+        active: true
+      };
+    });
+  }
+
   /* 오리파 선착순 보너스 프로그램(첫 9구 · 구당 3,000P)
      · 표가 없거나(패치 전 DB) 읽지 못하면 조용히 넘어갑니다 — 보너스 띠만 안 나옵니다.
      · 남은 구수 = 총 구수 - 이미 지급한 구수. 모든 구간이 나가면 프론트에서 자동으로 숨깁니다. */
@@ -1161,31 +1220,7 @@
       .select("product_id,total_slots,points_per_slot,awarded_slots,is_active")
       .then(function (res) {
         if (res.error || !Array.isArray(res.data)) return;
-        var map = {};
-        res.data.forEach(function (r) {
-          if (!r || !r.product_id) return;
-          map[String(r.product_id)] = {
-            total: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
-            points_per_slot: Math.max(0, Math.floor(Number(r.points_per_slot) || 0)),
-            awarded: Math.max(0, Math.floor(Number(r.awarded_slots) || 0)),
-            active: r.is_active !== false
-          };
-        });
-        dbRows.forEach(function (row) {
-          var b = map[row.id];
-          if (!b || !b.active || b.total <= 0 || b.points_per_slot <= 0) {
-            row.bonus = null;
-            return;
-          }
-          var awarded = Math.min(b.awarded, b.total);
-          row.bonus = {
-            total_slots: b.total,
-            points_per_slot: b.points_per_slot,
-            awarded_slots: awarded,
-            remaining: Math.max(0, b.total - awarded),
-            active: true
-          };
-        });
+        applyBonusPrograms(res.data);
       })
       .catch(function () { /* 선착순 보너스 표가 없으면 그냥 넘어갑니다 */ });
   }
@@ -4685,8 +4720,11 @@
         emit("products");
         emit("settings");
       })
-      /* 사이트를 여는 순간 10분 지난 미입금 주문을 정리합니다. */
-      .then(function () { return expireNow(); })
+      /* 사이트를 여는 순간 10분 지난 미입금 주문을 정리합니다.
+         화면을 막지 않도록 그리기가 끝난 뒤(잠시 후) 뒤에서 돌립니다. */
+      .then(function () {
+        setTimeout(function () { expireNow(); }, 1500);
+      })
       .then(function () { return "db"; })
       .catch(function (err) {
         /* DB에 닿지 못하면 화면이 멈추지 않도록 테스트 모드로 계속 진행 */

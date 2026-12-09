@@ -21,7 +21,7 @@
 <meta property="og:image:height" content="1254" />
 <meta property="og:image:alt" content="ALL PO ONE 로고" />
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
-<link rel="apple-touch-icon" href="logo.png" />
+<link rel="apple-touch-icon" href="logo-180.png" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -57,7 +57,7 @@
 </script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612091718" />
+<link rel="stylesheet" href="styles.css?v=202612100427" />
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js" defer></script>
 </head>
 <body class="auth-pending">
@@ -128,7 +128,10 @@
 <main id="top">
   <!-- ── 히어로 ───────────────────────────────────────────── -->
   <section class="hero wrap">
-    <img src="logo.png" alt="ALL PO ONE 로고" class="hero__logo" width="140" height="140" decoding="async" />
+    <picture class="hero__logo-pic">
+      <source srcset="logo-320.webp" type="image/webp" />
+      <img src="logo-320.png" alt="ALL PO ONE 로고" class="hero__logo" width="140" height="140" decoding="async" fetchpriority="high" />
+    </picture>
     <p class="hero__eyebrow" aria-label="모든 포켓몬 원피스 · ALL Pokemon OnePiece">
       <span>모든</span><span>포켓몬</span><span>원피스</span>
       <span class="hero__eb-all">ALL</span><span><b class="hero__eb-po">Po</b>kemon</span><span><b class="hero__eb-one">One</b>Piece</span>
@@ -177,7 +180,78 @@
 
   <!-- ── 상품 그리드 ──────────────────────────────────────── -->
   <section class="wrap grid-section">
-    <div class="card-grid" id="cardGrid"></div>
+    <!-- 상품을 불러오는 동안 자리(높이)를 미리 잡아 두는 뼈대 카드 — 늦게 떠도 아래가 밀리지 않게 합니다.
+         app.js 가 실제 카드로 갈아 끼우면서 이 뼈대는 사라집니다. -->
+    <div class="card-grid card-grid--loading" id="cardGrid" aria-busy="true">
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <p class="card__prize"><span class="skel-line" style="width:84%"></span></p>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <p class="card__prize"><span class="skel-line" style="width:84%"></span></p>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+      <article class="card card--skel" aria-hidden="true">
+        <div class="card__media"><span class="skel-art"></span></div>
+        <div class="card__body">
+          <h3 class="card__name"><span class="skel-line" style="width:92%"></span><span class="skel-line" style="width:64%"></span></h3>
+          <p class="card__set"><span class="skel-line" style="width:54%"></span></p>
+          <p class="card__spec"><span class="skel-line" style="width:72%"></span></p>
+          <div class="card__price-row"><span class="card__price"><span class="skel-line" style="width:88px"></span></span></div>
+          <span class="earn-badge skel-badge">&#160;</span>
+          <div class="card__actions"><span class="btn skel-btn"></span><span class="btn skel-btn"></span></div>
+        </div>
+      </article>
+    </div>
     <div class="empty" id="emptyState" hidden>
       <p class="empty__title">조건에 맞는 상품이 없습니다</p>
       <p class="empty__desc">검색어를 줄이거나 필터를 초기화해 보세요.</p>
@@ -321,9 +395,9 @@
 <!-- ── 토스트 ─────────────────────────────────────────────── -->
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612091718"></script>
-<script src="store.js?v=202612091718"></script>
-<script src="app.js?v=202612091718"></script>
-<script src="shop.js?v=202612091718"></script>
+<script src="cards.js?v=202612100427"></script>
+<script src="store.js?v=202612100427"></script>
+<script src="app.js?v=202612100427"></script>
+<script src="shop.js?v=202612100427"></script>
 </body>
 </html>
