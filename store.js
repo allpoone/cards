@@ -394,6 +394,24 @@
     return nameUnitOf(p) === "팩" ? "팩" : "박스";
   }
 
+  /* 이름 끝에 수량이 이미 적혀 있는 상품("… 기념팩 1팩")은 수량을 또 붙이지 않습니다.
+     → "포켓몬 북미 30주년 기념팩 1팩 1팩를…" 대신 "포켓몬 북미 30주년 기념팩 1팩을…" */
+  function qtySuffix(p, qty) {
+    var n = Math.max(0, Math.floor(Number(qty) || 0));
+    var tail = n + unitOf(p);
+    var name = String((p && p.name) || "").replace(/\s+$/, "");
+    return name.slice(-tail.length) === tail ? "" : " " + tail;
+  }
+
+  /* 마지막 글자의 받침 유무로 조사를 고릅니다 (박스→를 · 1팩→을). */
+  function josa(word, withBatchim, withoutBatchim) {
+    var s = String(word || "").replace(/\s+$/, "");
+    if (!s) return withoutBatchim;
+    var c = s.charCodeAt(s.length - 1);
+    if (c < 0xac00 || c > 0xd7a3) return withoutBatchim;
+    return (c - 0xac00) % 28 ? withBatchim : withoutBatchim;
+  }
+
   /* ── 장바구니 ─────────────────────────────────────────── */
   function seatList(v) {
     if (!Array.isArray(v)) return null;
@@ -530,6 +548,7 @@
     }
     var nextQty = Math.min(already + add, p.stock);
     var clamped = already + add > p.stock;
+    var phrase = p.name + qtySuffix(p, nextQty - already);
 
     if (line) line.qty = nextQty;
     else list.push({ id: id, qty: nextQty, seats: null });
@@ -541,7 +560,7 @@
       qty: nextQty,
       message: clamped
         ? "남은 재고가 " + p.stock + unitOf(p) + "이라 " + p.stock + unitOf(p) + "까지만 담았습니다."
-        : p.name + " " + (nextQty - already) + unitOf(p) + "를 장바구니에 담았습니다.",
+        : phrase + josa(phrase, "을", "를") + " 장바구니에 담았습니다.",
     };
   }
 
@@ -696,7 +715,7 @@
     }
     directLines = [{ id: id, qty: q, seats: null }];
     checkoutMode = "direct";
-    return { ok: true, qty: q, message: p.name + " " + q + unitOf(p) + " 바로 구매" };
+    return { ok: true, qty: q, message: p.name + qtySuffix(p, q) + " 바로 구매" };
   }
 
   /* 바로구매 줄을 장바구니 줄과 같은 모양으로 만듭니다. */
