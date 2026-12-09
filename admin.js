@@ -4967,6 +4967,15 @@
   var CE_PRIZE_MAX = 100000;
   var CE_PRIZE_DEF = 5000;
 
+  /* 최소 인원(명) — 회차 시간·금액과 달리 '규칙'이라 저장하면 지금 회차부터 바로 적용된다(1~50, 기본 1).
+     · 이 인원이 모이기 전에는 추첨하지 않고 응모자를 유지한 채 타이머를 다시 시작한다.
+     · 최소 인원 1명 + 추첨 가능 1명이면 꽝 없이 그 1명이 바로 당첨된다. */
+  var cePpl = { touched: false, saved: 1, saving: false };
+
+  var CE_PPL_MIN = 1;
+  var CE_PPL_MAX = 50;
+  var CE_PPL_DEF = 1;
+
   /* 당첨 적립금 기본값 — 저장된 설정이 없을 때만 쓰인다. */
   var CE_PRIZE_POINTS = CE_PRIZE_DEF;
 
@@ -5187,6 +5196,98 @@
       });
   }
 
+  /* ── 최소 인원(명) 도우미 ─────────────────────────────────
+     지금 회차에 적용 중인 최소 인원(서버 값), 없으면 저장된 기본값. 둘 다 없으면 1명. */
+  function ceRoundMinPpl() {
+    var d = chatEvent.data;
+    var n = d ? Number(d.min_participants) : 0;
+    if (n > 0) return Math.round(n);
+    return cePpl.saved || CE_PPL_DEF;
+  }
+
+  /* 입력값에 지금 적힌 인원(1~50으로 다듬음) */
+  function cePplValue() {
+    var box = $("cePplInput");
+    var n = Math.round(Number(box && box.value));
+    if (!(n >= CE_PPL_MIN)) n = CE_PPL_MIN;
+    if (n > CE_PPL_MAX) n = CE_PPL_MAX;
+    return n;
+  }
+
+  function ceSyncPplUi() {
+    var box = $("cePplInput");
+    if (box && !cePpl.touched) box.value = String(cePpl.saved || CE_PPL_DEF);
+    var cur = cePplValue();
+    var chips = $("cePplChips");
+    if (chips) {
+      var btns = chips.querySelectorAll("[data-ce-ppl]");
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle("is-on", Number(btns[i].getAttribute("data-ce-ppl")) === cur);
+      }
+    }
+    var hint = $("cePplHint");
+    if (hint) {
+      hint.textContent = cePpl.touched && cur !== cePpl.saved
+        ? "저장하지 않은 인원입니다 — [인원 저장]을 누르면 지금 회차부터 " + cur + "명 기준으로 바뀌고, 이 인원이 모이기 전에는 추첨하지 않고 타이머를 다시 시작합니다."
+        : (cur <= 1
+          ? "저장하면 지금 회차부터 바로 적용됩니다. 1명이면 응모자 1명일 때 꽝 없이 바로 당첨되고, 2명부터는 기존 복불복([참여자 2 + 꽝 1]) 규칙입니다."
+          : "저장하면 지금 회차부터 바로 적용됩니다. " + cur + "명이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.");
+    }
+    var stat = $("ceMinPpl");
+    if (stat) stat.textContent = ceRoundMinPpl() + "명";
+  }
+
+  /* [인원 저장] — 규칙이라 저장 즉시 지금 회차부터 적용되고, 진행 중 회차는 마감하지 않는다. */
+  function ceSavePpl() {
+    var s = store();
+    if (!s || !s.setChatEventMinParticipants) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    if (cePpl.saving) return;
+    var n = cePplValue();
+    var box = $("cePplInput");
+    if (box) box.value = String(n);
+    if (n === cePpl.saved) {
+      cePpl.touched = false;
+      ceSyncPplUi();
+      ceSetResult("최소 인원은 이미 " + n + "명입니다. 지금 회차부터 " + n + "명 이상 모여야 추첨합니다.", "");
+      return;
+    }
+    var d = chatEvent.data || {};
+    var round = d.round || null;
+    var nEnt = Number(d.entry_count) || 0;
+    var msg = "최소 인원을 " + n + "명으로 저장할까요?\n\n"
+      + "· 회차 시간·당첨 포인트와 달리 지금 회차부터 바로 적용됩니다.\n"
+      + (n <= 1
+        ? "· 1명: 응모자가 1명이면 꽝 없이 그 1명이 바로 당첨됩니다(100%).\n· 2명부터는 기존처럼 [참여자 2 + 꽝 1] 복불복입니다."
+        : "· " + n + "명 미만이면 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.")
+      + (round ? "\n· 지금 " + round.round_no + "회차 응모 " + nEnt + "명." : "");
+    if (!window.confirm(msg)) return;
+    cePpl.saving = true;
+    var btn = $("ceSavePplBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중"; }
+    s.setChatEventMinParticipants(n)
+      .then(function (res) {
+        cePpl.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "인원 저장"; }
+        var saved = Number(res && res.min_participants) || n;
+        cePpl.saved = saved;
+        cePpl.touched = false;
+        ceSetResult("👥 최소 인원을 " + saved + "명으로 저장했습니다. "
+          + (saved <= 1
+            ? "지금 회차부터 응모자 1명이면 꽝 없이 바로 당첨되고, 2명부터는 기존 복불복 규칙입니다."
+            : "지금 회차부터 " + saved + "명 이상 모여야 추첨합니다(그 전에는 응모자를 유지한 채 타이머만 다시 시작)."),
+          "ok");
+        toast("최소 인원 " + saved + "명 저장", "ok");
+        ceSyncPplUi();
+        return loadChatEvent();
+      })
+      .catch(function (err) {
+        cePpl.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "인원 저장"; }
+        ceSetResult((err && err.message) || "최소 인원을 저장하지 못했습니다.", "err");
+        toast("최소 인원을 저장하지 못했습니다.", "err");
+      });
+  }
+
   function ceClockText() {
     if (!chatEvent.data || !chatEvent.data.round) return "00:00";
     var left = Number(chatEvent.data.round.seconds_left) || 0;
@@ -5213,7 +5314,13 @@
     var dm = ceRoundMinutes();
 
     if (round && cand >= 1) {
-      var odds = cand <= 2 ? " (1~2명은 [참여자 " + cand + " + 꽝 " + (3 - cand) + "] 복불복)" : " (3명 이상은 꽝 없이 추첨)";
+      var mp = ceRoundMinPpl();
+      if (cand < mp) {
+        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차(" + dm + "분) · 최소 " + mp + "명 필요 — 지금 추첨 가능 " + cand + "명(응모 " + n + "명)이라 추첨하지 않고 그 응모자를 유지한 채 " + dm + "분 타이머를 다시 시작합니다. [👥 최소 인원]을 낮추면 바로 추첨할 수 있습니다.";
+      }
+      var odds = cand === 1
+        ? " (응모 1명 — 꽝 없이 바로 당첨)"
+        : (cand === 2 ? " (2명은 [참여자 2 + 꽝 1] 복불복)" : " (3명 이상은 꽝 없이 추첨)");
       return running
         ? "🟢 " + round.round_no + "회차(" + dm + "분) 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 바로 추첨하거나, 00:00 도달 시 자동으로 추첨되고 다음 회차가 곧바로 시작됩니다."
         : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]를 눌러 추첨하세요.";
@@ -5715,6 +5822,15 @@
     try { ceSyncMinUi(); } catch (e3) {}
     try { ceSyncPrizeUi(); } catch (e4) {}
 
+    /* 최소 인원(명) — 저장된 기본값 + 지금 회차에 적용 중인 값 */
+    try {
+      if (d && d.default_min_participants != null) {
+        var defPpl = Number(d.default_min_participants);
+        if (defPpl >= CE_PPL_MIN) cePpl.saved = Math.round(defPpl);
+      }
+    } catch (e5) { /* 인원 표시가 실패해도 패널은 그대로 돈다 */ }
+    try { ceSyncPplUi(); } catch (e6) {}
+
     var entries = d && Array.isArray(d.entries) ? d.entries : [];
     var list = $("ceEntries");
     list.textContent = "";
@@ -5780,6 +5896,8 @@
     if (saveBtn && !ceMin.saving) saveBtn.disabled = !!on;
     var savePrizeBtn = $("ceSavePrizeBtn");
     if (savePrizeBtn && !cePrize.saving) savePrizeBtn.disabled = !!on;
+    var savePplBtn = $("ceSavePplBtn");
+    if (savePplBtn && !cePpl.saving) savePplBtn.disabled = !!on;
   }
 
   function startChatEventRound(force) {
@@ -5843,16 +5961,37 @@
     var entries = Array.isArray(d.entries) ? d.entries : [];
     entries.forEach(function (e) { if ((Number(e.wins_today) || 0) < 2) cand++; });
     if (!entries.length) cand = Math.max(0, Number(d.candidates) || 0);
-    var oddsLine = cand < 1
-      ? "\n응모자가 없어 [꽝, 꽝, 꽝] — 당첨자·적립금 없이 회차만 마감합니다."
-      : (cand <= 2
-        ? "\n1~2명은 복불복! [참여자 " + cand + "칸 + 꽝 " + (3 - cand) + "칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다."
-        : "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.");
-    if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
+    var mp = ceRoundMinPpl();
+    var oddsLine;
+    if (cand < 1) {
+      oddsLine = "\n응모자가 없어 [꽝, 꽝, 꽝] — 당첨자·적립금 없이 회차만 마감합니다.";
+    } else if (cand < mp) {
+      oddsLine = "\n지금 추첨 가능 " + cand + "명 — 최소 " + mp + "명보다 적어 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.";
+    } else if (cand === 1) {
+      oddsLine = "\n응모 1명 — 꽝 없이 그 1명이 바로 당첨됩니다(100%).";
+    } else if (cand === 2) {
+      oddsLine = "\n2명은 복불복! [참여자 2칸 + 꽝 1칸] 중 랜덤으로 뽑아 꽝이 나올 수 있습니다.";
+    } else {
+      oddsLine = "\n3명 이상이라 꽝 없이 응모자 중 1명을 뽑습니다.";
+    }
+    /* 최소 인원 미만이면 서버가 보류한다 → 확인창 없이 바로 호출해 안내만 받는다 */
+    if (!(cand >= 1 && cand < mp)) {
+      if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
+    }
     ceBusy(true);
     s.drawChatEventWinner()
       .then(function (res) {
         ceBusy(false);
+        /* 최소 인원 미만 → 서버가 추첨하지 않고 응모자를 유지한 채 타이머만 다시 시작했다 */
+        if (res && res.held) {
+          var heldMin = Number(res.min_participants) || ceRoundMinPpl();
+          var heldCand = Number(res.candidates) || 0;
+          var heldDur = Number(res.duration_minutes) || ceRoundMinutes();
+          ceSetResult("⏸️ 최소 " + heldMin + "명이 모이지 않아 추첨하지 않았습니다 — 추첨 가능 " + heldCand + "명(응모 유지) 그대로 "
+            + (res.round_no != null ? res.round_no + "회차 " : "") + heldDur + "분 타이머를 다시 시작했습니다. [👥 최소 인원]을 낮추면 바로 추첨할 수 있습니다.", "");
+          toast("최소 인원 미만 — 추첨 보류", "");
+          return loadChatEvent();
+        }
         var isMiss = !!(res && (res.miss || res.is_miss));
         var nextMin = Number(res && res.next_duration_minutes) || ceMin.saved || CE_MIN_DEF;
         if (isMiss) {
@@ -5866,10 +6005,11 @@
         var name = res && res.name ? res.name : "당첨자";
         var pts = res && res.points ? Number(res.points) : ceRoundPrize();
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
+        var solo = Number(res && res.candidates) === 1;
         var payLine = (res && res.linked_member)
           ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
           : " 오른쪽 [오늘 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)" + (solo ? " · 응모 1명이라 꽝 없이 바로 당첨" : "") + " — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();
@@ -5976,6 +6116,38 @@
     }
     var savePrize = $("ceSavePrizeBtn");
     if (savePrize) savePrize.addEventListener("click", function () { ceSavePrize(false); });
+
+    /* 최소 인원 — 빠른 선택 칩 · 직접 입력 · 저장 */
+    var pplChips = $("cePplChips");
+    if (pplChips) {
+      pplChips.addEventListener("click", function (e) {
+        var chip = e.target.closest("[data-ce-ppl]");
+        if (!chip) return;
+        var n = Number(chip.getAttribute("data-ce-ppl")) || CE_PPL_DEF;
+        var box = $("cePplInput");
+        if (box) box.value = String(n);
+        cePpl.touched = true;
+        ceSyncPplUi();
+      });
+    }
+    var pplBox = $("cePplInput");
+    if (pplBox) {
+      pplBox.addEventListener("input", function () {
+        cePpl.touched = true;
+        ceSyncPplUi();
+      });
+      /* 칸을 벗어나면 1~50 밖의 값은 다듬어 보여준다 */
+      pplBox.addEventListener("blur", function () {
+        var n = cePplValue();
+        pplBox.value = String(n);
+        ceSyncPplUi();
+      });
+      pplBox.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); ceSavePpl(); }
+      });
+    }
+    var savePpl = $("ceSavePplBtn");
+    if (savePpl) savePpl.addEventListener("click", ceSavePpl);
 
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();

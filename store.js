@@ -4598,6 +4598,17 @@
     });
   }
 
+  /* 최소 인원(명) 저장 — 규칙이라 저장 즉시 지금 회차부터 적용 (1~50) */
+  function setChatEventMinParticipants(count) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_chat_event_set_min_participants", {
+      p_min: Math.round(Number(count) || 1)
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
   /* 채팅 이벤트 당첨 기록 삭제 (당일 당첨 횟수에서 빠짐) */
   function deleteChatEventWinner(winnerId) {
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -4885,6 +4896,7 @@
     startChatEventRound: startChatEventRound,
     setChatEventDuration: setChatEventDuration,
     setChatEventPrize: setChatEventPrize,
+    setChatEventMinParticipants: setChatEventMinParticipants,
     drawChatEventWinner: drawChatEventWinner,
     linkChatEventMember: linkChatEventMember,
     grantChatEventWinner: grantChatEventWinner,

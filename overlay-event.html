@@ -326,7 +326,7 @@
   }
   .ev-note{
     flex:1 1 auto;min-width:0;
-    display:flex;align-items:center;justify-content:center;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7.68px;
     padding:3.84px 2.16px 7.68px;
   }
   .ev-note > span{
@@ -335,6 +335,17 @@
     color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
     text-shadow:0 2px 6px rgba(0,0,0,.72);
   }
+  /* 최소 인원 안내 — 최소 인원이 2명 이상일 때만 보인다(1명이면 기존 화면 그대로) */
+  .ev-note > .ev-note__min{
+    flex:none;padding:3.6px 11px;border-radius:999px;
+    font-size:27px;font-weight:900;letter-spacing:-0.03em;color:#eafcff;
+    background:linear-gradient(180deg,rgba(20,70,84,.92),rgba(8,32,44,.92));
+    border:1.4px solid rgba(110,231,249,.5);
+    box-shadow:0 0 14px rgba(110,231,249,.18), inset 0 1px 0 rgba(255,255,255,.08);
+    white-space:nowrap;
+  }
+  .ev-note > .ev-note__min b{color:#9af0ff;}
+  .ev-note > .ev-note__min[hidden]{display:none;}
 
   .c-head{display:flex;align-items:center;gap:4.32px;height:var(--evh);flex:none;}
   .c-title{font-size:42.12px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
@@ -745,7 +756,10 @@
       </div>
 
       <div class="ev-right">
-        <div class="ev-note" id="evNote"><span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span></div>
+        <div class="ev-note" id="evNote">
+          <span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span>
+          <span class="ev-note__min" id="evMinNote" hidden>최소 <b id="evMinNoteN">2명</b> 이상 모이면 추첨!</span>
+        </div>
         <div class="ev-how">
           <div class="how-row"><span class="num">1</span><span class="how-tx">채팅에 <span class="kbd">!손</span></span></div>
           <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
@@ -942,6 +956,8 @@
     evPrize: document.getElementById("evPrize"),
     evTitleTx: document.getElementById("evTitleTx"),
     evHowMin: document.getElementById("evHowMin"),
+    evMinNote: document.getElementById("evMinNote"),
+    evMinNoteN: document.getElementById("evMinNoteN"),
     evClock: document.getElementById("evClock"),
     evClockLabel: document.getElementById("evClockLabel"),
     fx: document.getElementById("evFx"),
@@ -965,6 +981,7 @@
     count: 0,
     prize: DEFAULT_PRIZE,
     minutes: 0,
+    minPpl: 0,
     lastWinAt: null,
     lastDrawnKey: null,
     offset: 0,
@@ -1497,6 +1514,7 @@
     setText(el.evCount, ev.count);
     paintPrize(round, data);
     try { paintMinutes(round, data); } catch (e) { /* 시간 표시가 실패해도 타이머·룰렛은 계속 돈다 */ }
+    try { paintMinParticipants(round, data); } catch (e2) { /* 최소 인원 표시가 실패해도 이벤트는 계속 돈다 */ }
     paintClock();
     watchDrawn(data);
     scheduleRefit();     /* 안내문·참여자 수가 바뀌면 캔버스 높이를 다시 잰다 */
@@ -1514,6 +1532,24 @@
     setText(el.evTitleTx, m + "분 채팅 이벤트");
     setText(el.evHowMin, m + "분");
     scheduleRefit();     /* 글자 수가 바뀌면 제목 크기·캔버스 높이를 다시 잰다 */
+  }
+
+  /* 최소 인원 — 관리자 [👥 최소 인원] 설정값. 1명이면 안내를 띄우지 않는다(기존 화면 그대로).
+     최소 인원이 모이기 전에는 룰렛을 돌리지 않고 응모자를 유지한 채 타이머만 다시 시작한다. */
+  function paintMinParticipants(round, data) {
+    var n = Number(data && data.min_participants);
+    if (!(n > 0)) n = 1;
+    n = Math.round(n);
+    if (ev.minPpl === n) return;
+    ev.minPpl = n;
+    if (!el.evMinNote) return;
+    if (n > 1) {
+      setText(el.evMinNoteN, n + "명");
+      el.evMinNote.hidden = false;
+    } else {
+      el.evMinNote.hidden = true;
+    }
+    scheduleRefit();
   }
 
   /* 응모 방법 3번째 줄 — 당첨 적립금(회차 값 우선 → 설정값 default_reward_points → 기본 5,000P) */
@@ -1731,6 +1767,8 @@
       svgEl("feGaussianBlur", { stdDeviation: "2.6" }, gl);
 
       var i, p0, p1, d, blankSeen;
+      /* 1칸(응모 1명 · 꽝 없음)은 호 하나로는 그려지지 않아 원으로 채운다 */
+      var fullCircle = "M100,100 m" + (-R) + ",0 a" + R + "," + R + " 0 1,0 " + (2 * R) + ",0 a" + R + "," + R + " 0 1,0 " + (-2 * R) + ",0 Z";
       for (i = 0; i < n; i++) {
         var isBlank = names[i] === WHEEL_BLANK;
         blankSeen = 0;
@@ -1752,13 +1790,15 @@
         }
 
         p0 = pt(i * step, R); p1 = pt((i + 1) * step, R);
-        d = "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
+        d = (n === 1)
+          ? fullCircle
+          : "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
             " A" + R + "," + R + " 0 " + (step > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2) + " Z";
         svgEl("path", { d: d, fill: isBlank ? "url(#wheelP" + i + ")" : "url(#" + gid + ")" }, svg);
       }
 
-      /* 조각 경계선 */
-      for (i = 0; i < n; i++) {
+      /* 조각 경계선 (1칸이면 경계가 없다) */
+      for (i = 0; i < (n === 1 ? 0 : n); i++) {
         p1 = pt(i * step, R);
         svgEl("line", { x1: 100, y1: 100, x2: p1[0].toFixed(2), y2: p1[1].toFixed(2),
           stroke: "rgba(10,6,2,.42)", "stroke-width": 1.15, "stroke-linecap": "round" }, svg);
@@ -1769,7 +1809,9 @@
       /* 당첨 조각 테두리 강조(기본 숨김) */
       for (i = 0; i < n; i++) {
         p0 = pt(i * step, R); p1 = pt((i + 1) * step, R);
-        d = "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
+        d = (n === 1)
+          ? fullCircle
+          : "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
             " A" + R + "," + R + " 0 " + (step > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2) + " Z";
         svgEl("path", { d: d, class: "win-slice", "data-i": i, fill: "none",
           stroke: "#fff6cf", "stroke-width": 2.2, "stroke-linejoin": "round", filter: "url(#wheelWinGlow)" }, svg);
@@ -1803,7 +1845,7 @@
       /* 당첨 조각만 남기고 나머지를 살짝 어둡게 (스포트라이트) */
       var ci = winIdx, a0 = ci * step, a1 = (ci + 1) * step;
       var w0 = pt(a0, R), w1 = pt(a1, R);
-      var circle = "M100,100 m" + (-R) + ",0 a" + R + "," + R + " 0 1,0 " + (2 * R) + ",0 a" + R + "," + R + " 0 1,0 " + (-2 * R) + ",0 Z";
+      var circle = fullCircle;
       var wedge = "M100,100 L" + w0[0].toFixed(2) + "," + w0[1].toFixed(2) + " A" + R + "," + R + " 0 0 1 " +
                   w1[0].toFixed(2) + "," + w1[1].toFixed(2) + " Z";
       svgEl("path", { d: circle + " " + wedge, "fill-rule": "evenodd", fill: "#0a0714", "fill-opacity": .34,
@@ -1857,12 +1899,16 @@
       var people = (opts.names || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
       if (!people.length) people = ["시청자"];
 
-      /* 최소 3칸: 1명 → [참여자, 꽝, 꽝] · 2명 → [참여자, 참여자, 꽝] · 3명 이상 → 전원 */
+      /* 최소 3칸: 1명 → [참여자, 꽝, 꽝] · 2명 → [참여자, 참여자, 꽝] · 3명 이상 → 전원
+          단, 서버가 내려준 blank_slots(꽝 칸 수)가 있으면 그 값을 따른다 —
+          최소 인원 1명 + 응모 1명이면 꽝 없이(0칸) 그 1명이 바로 당첨된다. */
       var names = people.slice();
       var blanks = Math.max(0, 3 - names.length);
+      if (opts.blankSlots != null && isFinite(Number(opts.blankSlots))) {
+        blanks = Math.max(0, Math.min(3, Math.round(Number(opts.blankSlots))));
+      }
+      if (opts.miss) blanks = Math.max(1, blanks);   /* 꽝 결과면 멈출 꽝 칸이 필요하다 */
       for (var b = 0; b < blanks; b++) names.push(WHEEL_BLANK);
-      /* 꽝 결과인데 꽝 칸이 없으면(참여자 3명 이상) 한 칸 더 넣어 멈출 자리를 만든다 */
-      if (opts.miss && names.indexOf(WHEEL_BLANK) < 0) names.push(WHEEL_BLANK);
 
       st.names = names;
       st.onLanded = opts.onLanded || null;
@@ -1874,7 +1920,9 @@
       kick.textContent = "🎲 복불복 다트판";
       sub.textContent = blanks > 0
         ? "응모 " + people.length + "명 · 꽝 " + blanks + "칸"
-        : "응모 " + people.length + "명 · 1명 추첨";
+        : (people.length <= 1
+          ? "응모 1명 · 꽝 없이 바로 당첨"
+          : "응모 " + people.length + "명 · 1명 추첨");
       layer.classList.remove("won", "blank");
       layer.classList.add("on");
       rot.classList.add("spinning");
@@ -1959,6 +2007,7 @@
       names: drawnPool(d),
       winner: winner,
       miss: isMiss,
+      blankSlots: d.blank_slots,
       onLanded: function () {
         if (isMiss) {
           setText(kick, "😅 아쉽지만 꽝!");
@@ -2046,6 +2095,8 @@
     var names = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽", "뮤츠"];
     var only = parseInt(params.get("entries"), 10);
     if (isFinite(only)) names = names.slice(0, Math.max(0, only));
+    /* ?minppl=3 처럼 미리보기에서 최소 인원 안내를 확인할 수 있다(기본 1명 · 안내 숨김) */
+    var demoPpl = (function () { var m = parseInt(params.get("minppl"), 10); return isFinite(m) && m > 1 ? Math.min(m, 50) : 1; })();
     renderEvent({
       now: new Date(now).toISOString(),
       round: {
@@ -2054,6 +2105,7 @@
         ends_at: new Date(now + demoLeft).toISOString(),
         seconds_left: Math.round(demoLeft / 1000)
       },
+      min_participants: demoPpl,
       entries: names.map(function (n, i) { return { no: i + 1, name: n }; }),
       entry_count: names.length,
       winners: [
@@ -2069,15 +2121,21 @@
     /* ?preview=1&demo=1&roulette=1 — 추첨 룰렛 연출 데모 */
     if (params.get("roulette") === "1") {
       var demoPool = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽"];
+      var demoOne = params.get("one") === "1";
+      var demoMiss = params.get("miss") === "1";
+      var demoEnt = demoOne ? [demoPool[0]] : demoPool;
       setTimeout(function () {
         playRoulette({
           round_id: "demo-drawn",
           round_no: 1,
-          winner_name: params.get("miss") === "1" ? "꽝" : demoPool[0],
-          is_miss: params.get("miss") === "1",
+          winner_name: demoMiss ? "꽝" : demoPool[0],
+          is_miss: demoMiss,
           prize_points: DEFAULT_PRIZE,
           drawn_at: new Date().toISOString(),
-          entries: params.get("one") === "1" ? [demoPool[0]] : demoPool
+          entries: demoEnt,
+          min_participants: demoPpl,
+          /* 서버(chat_event_draw_locked)와 같은 규칙 — 3명 이상 0칸 · 2명 1칸 · 1명(최소 인원 1명) 0칸 */
+          blank_slots: demoMiss ? 1 : (demoEnt.length >= 3 ? 0 : (demoEnt.length === 1 ? (demoPpl <= 1 ? 0 : 2) : 1))
         });
       }, 600);
     }
