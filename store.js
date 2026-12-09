@@ -376,11 +376,22 @@
     return row && row.bonus ? row.bonus : null;
   }
 
+  /* 상품명 끝에 적힌 수량 단위 (예: "… 1박스" → 박스, "… 1팩" → 팩)
+     app.js 의 unitWord 와 같은 규칙입니다 — 두 화면의 단위 표기가 어긋나지 않게 같이 고쳐 주세요. */
+  function nameUnitOf(p) {
+    var m = String((p && p.name) || "").match(/(\d+)\s*(카톤|박스|팩)\s*$/);
+    return m ? m[2] : "";
+  }
+
+  /* 수량 단위
+     · [미개봉 박스] 분류(type='box')는 그대로 두고, 화면 단위만 상품명을 따라갑니다. */
   function unitOf(p) {
     if (!p) return "개";
+    if (p.unit) return String(p.unit);
     if (p.type === "oripa") return "구";
-    if (p.type === "etc" || p.type === "single") return "개";
-    return p.shrink === "CARTON" ? "카톤" : "박스";
+    if (p.type === "etc" || p.type === "single") return nameUnitOf(p) === "팩" ? "팩" : "개";
+    if (p.shrink === "CARTON") return "카톤";
+    return nameUnitOf(p) === "팩" ? "팩" : "박스";
   }
 
   /* ── 장바구니 ─────────────────────────────────────────── */
