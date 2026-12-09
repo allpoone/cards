@@ -151,6 +151,9 @@ const SITE_CONFIG = {
      remaining : 남은 수량 (박스/팩 단위) — stock 과 같게 맞춰 두세요.
      total     : 처음 수량 (선택)
      unitNote  : 수량 단위 설명 (예: "1카톤 = 12박스")
+     ※ 화면에 보이는 수량 단위(잔여 N박스 · ₩ … / 박스)는 상품명 끝의 수량 표기를 따라갑니다.
+        "… 1박스" → 박스, "… 1팩" → 팩 (분류는 box 그대로 두고 단위만 바뀝니다).
+        이름에 수량 표기가 없으면 박스로 보입니다. (app.js unitWord · store.js unitOf)
    오리파(oripa) 추가 필드
      totalUnits     : 총 구수
      remainingUnits : 남은 구수

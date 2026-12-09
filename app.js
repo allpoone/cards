@@ -545,11 +545,23 @@
     return window.APOStore ? APOStore.products() : PRODUCTS;
   }
 
-  /* 수량/가격 단위 */
+  /* 상품명 끝에 적힌 수량 단위 (예: "… 1박스" → 박스, "… 1팩" → 팩)
+     가운데의 '기념팩'·'낱팩' 같은 글자가 아니라, 숫자 바로 뒤에 붙은 단위만 읽습니다. */
+  function nameUnitWord(p) {
+    var m = String((p && p.name) || "").match(/(\d+)\s*(카톤|박스|팩)\s*$/);
+    return m ? m[2] : "";
+  }
+
+  /* 수량/가격 단위
+     · [미개봉 박스] 분류(type='box')는 그대로 두고, 화면 단위만 상품명을 따라갑니다.
+       그래야 박스 상품은 계속 '박스', 1팩 단위 상품(북미 30주년 기념팩 1팩 등)은 '팩'으로 보입니다.
+     · 이름에 단위가 없으면 지금처럼 박스(카톤 상품은 카톤)입니다. */
   function unitWord(p) {
+    if (p.unit) return String(p.unit);
     if (p.type === "oripa") return "구";
-    if (p.type === "etc" || p.type === "single") return "개";
-    return p.shrink === "CARTON" ? "카톤" : "박스";
+    if (p.type === "etc" || p.type === "single") return nameUnitWord(p) === "팩" ? "팩" : "개";
+    if (p.shrink === "CARTON") return "카톤";
+    return nameUnitWord(p) === "팩" ? "팩" : "박스";
   }
 
   function stockText(p) {
