@@ -2131,7 +2131,7 @@
       var demoOne = params.get("one") === "1";
       var demoMiss = params.get("miss") === "1";
       /* ?entries=2 처럼 미리보기 응모자 수와 룰렛 칸을 맞춘다 */
-      var demoEnt = demoOne ? [demoPool[0]] : (isFinite(only) && names.length ? names : demoPool);
+      var demoEnt = demoOne ? [demoPool[0]] : (isFinite(only) ? names : demoPool);
       setTimeout(function () {
         playRoulette({
           round_id: "demo-drawn",
