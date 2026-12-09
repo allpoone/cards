@@ -4252,3 +4252,26 @@ body.auth-pending #headerUser { visibility: hidden; }
 
 /* 문서 표 — 한글 단어 중간 줄바꿈 방지 */
 .doc__table th, .doc__table td { word-break: keep-all; }
+
+/* ── [시안 2026-12-10] 필터 한 줄 개편 ─────────────────────
+   종목(포켓몬/원피스/기타) 줄을 없애고 유형 한 줄만 남깁니다.
+   필터 초기화는 그 줄 오른쪽 끝에 작게 붙입니다. */
+@media (max-width: 640px) {
+  .filters { gap: 8px 10px; }
+  .filters .filter { flex: 0 1 auto; min-width: 0; }
+  .filters .filter__label { width: auto; }
+  .filters .chip { padding: 7px 11px; }
+  /* 초기화는 유형 줄 오른쪽 끝에 작게 — 판본 줄이 열려도 맨 윗줄에 남습니다. */
+  #resetFilters {
+    order: 1;
+    margin-left: auto;
+    width: auto;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .reset__word { display: none; }
+  .filters .filter[data-filter-row="edition"] { order: 2; flex: 1 1 100%; }
+  /* 판본 칩은 잘리지 않고 다음 줄로 넘어가게 */
+  .filters .filter[data-filter-row="edition"] .chips { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+}
