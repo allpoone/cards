@@ -4949,6 +4949,15 @@
      ============================================================ */
   var chatEvent = { data: null, at: 0, loading: false, busy: false, error: "", result: null, resultKind: "", hint: false };
 
+  /* 회차 시간(분) — 관리자가 직접 정한다(1~180, 기본 30).
+     · touched: 입력창을 사장님이 직접 만졌는지 — 폴링이 입력값을 덮어쓰지 않게.
+     · saved: DB(chat_event_config)에 저장된 기본값(다음 회차부터 적용). */
+  var ceMin = { touched: false, saved: 30, saving: false };
+
+  var CE_MIN_MIN = 1;
+  var CE_MIN_MAX = 180;
+  var CE_MIN_DEF = 30;
+
   /* 당첨 적립금 — 회차 시작 시 이 값으로 저장됩니다(2026-12-05 10,000P → 5,000P). */
   var CE_PRIZE_POINTS = 5000;
 
@@ -4969,6 +4978,92 @@
   }
 
   function ceTwo(n) { return (n < 10 ? "0" : "") + n; }
+
+  /* ── 회차 시간(분) 도우미 ──────────────────────────────────
+     지금 회차가 있으면 그 회차의 시간, 없으면 저장된 기본값. 둘 다 없으면 30. */
+  function ceRoundMinutes() {
+    var d = chatEvent.data;
+    var m = d && d.round ? Number(d.round.duration_minutes) : 0;
+    if (m > 0) return Math.round(m);
+    return ceMin.saved || CE_MIN_DEF;
+  }
+
+  /* 입력창에 지금 적힌 시간(1~180으로 다듬음) */
+  function ceMinutesValue() {
+    var box = $("ceMinutes");
+    var n = Math.round(Number(box && box.value));
+    if (!(n >= CE_MIN_MIN)) n = CE_MIN_MIN;
+    if (n > CE_MIN_MAX) n = CE_MIN_MAX;
+    return n;
+  }
+
+  function ceSyncMinUi() {
+    var box = $("ceMinutes");
+    if (!box) return;
+    if (!ceMin.touched) box.value = String(ceMin.saved || CE_MIN_DEF);
+    var cur = ceMinutesValue();
+    var chips = $("ceMinChips");
+    if (chips) {
+      var btns = chips.querySelectorAll("[data-ce-min]");
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle("is-on", Number(btns[i].getAttribute("data-ce-min")) === cur);
+      }
+    }
+    var start = $("ceStartBtn");
+    if (start && !chatEvent.busy) {
+      var d = chatEvent.data || {};
+      start.textContent = d.round && (Number(d.entry_count) || 0) === 1
+        ? "▶ 1명 유지 · " + cur + "분 다시 시작"
+        : "▶ " + cur + "분 시작";
+    }
+  }
+
+  /* [시간 저장] — 다음 회차부터 적용. 진행 중인 회차는 건드리지 않는다. */
+  function ceSaveMinutes() {
+    var s = store();
+    if (!s || !s.setChatEventDuration) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    if (ceMin.saving) return;
+    var n = ceMinutesValue();
+    var box = $("ceMinutes");
+    if (box) box.value = String(n);
+    if (n === ceMin.saved) {
+      ceMin.touched = false;
+      ceSyncMinUi();
+      ceSetResult("회차 시간은 이미 " + n + "분으로 저장되어 있습니다. [▶ " + n + "분 시작]을 누르면 바로 적용됩니다.", "");
+      return;
+    }
+    var d = chatEvent.data || {};
+    var round = d.round || null;
+    var msg = "회차 시간을 " + n + "분으로 저장할까요?\n\n"
+      + (round
+        ? "· 진행 중인 " + round.round_no + "회차(" + (Number(round.duration_minutes) || ceMin.saved) + "분)는 그대로 두고,\n  다음 회차부터 " + n + "분으로 시작합니다."
+        : "· 다음 회차부터 " + n + "분으로 시작합니다.")
+      + "\n· 오버레이 제목·안내문·타이머도 " + n + "분으로 바뀝니다.";
+    if (!window.confirm(msg)) return;
+    ceMin.saving = true;
+    var btn = $("ceSaveMinBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중"; }
+    s.setChatEventDuration(n)
+      .then(function (res) {
+        ceMin.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "시간 저장"; }
+        var saved = Number(res && res.duration_minutes) || n;
+        ceMin.saved = saved;
+        ceMin.touched = false;
+        var active = res && res.active_round_minutes ? Number(res.active_round_minutes) : 0;
+        ceSetResult("⏱️ 회차 시간을 " + saved + "분으로 저장했습니다."
+          + (active ? " 진행 중인 " + (res.active_round_no || "") + "회차는 " + active + "분 그대로이고, 다음 회차부터 " + saved + "분으로 시작합니다." : " 다음 회차부터 " + saved + "분으로 시작합니다."),
+          "ok");
+        toast("회차 시간 " + saved + "분 저장", "ok");
+        return loadChatEvent();
+      })
+      .catch(function (err) {
+        ceMin.saving = false;
+        if (btn) { btn.disabled = false; btn.textContent = "시간 저장"; }
+        ceSetResult((err && err.message) || "회차 시간을 저장하지 못했습니다.", "err");
+        toast("회차 시간을 저장하지 못했습니다.", "err");
+      });
+  }
 
   function ceClockText() {
     if (!chatEvent.data || !chatEvent.data.round) return "00:00";
@@ -4993,11 +5088,12 @@
     var n = Number(d.entry_count) || 0;
     var cand = Math.max(0, Number(d.candidates) || 0);
     var running = round && ceSecondsLeft() > 0;
+    var dm = ceRoundMinutes();
 
     if (round && cand >= 1) {
       var odds = cand <= 2 ? " (1~2명은 [참여자 " + cand + " + 꽝 " + (3 - cand) + "] 복불복)" : " (3명 이상은 꽝 없이 추첨)";
       return running
-        ? "🟢 " + round.round_no + "회차 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 바로 추첨하거나, 00:00 도달 시 자동으로 추첨되고 다음 30분 회차가 곧바로 시작됩니다."
+        ? "🟢 " + round.round_no + "회차(" + dm + "분) 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 바로 추첨하거나, 00:00 도달 시 자동으로 추첨되고 다음 회차가 곧바로 시작됩니다."
         : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]를 눌러 추첨하세요.";
     }
     if (round) {
@@ -5012,9 +5108,9 @@
       var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
       return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 결과 "
         + (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"))
-        + ". [▶ 30분 시작]을 누르면 30분 회차가 다시 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
+        + ". [▶ " + dm + "분 시작]을 누르면 " + dm + "분 회차가 다시 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
     }
-    return "⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
+    return "⏸️ 대기 중(타이머 정지) — [▶ " + dm + "분 시작]을 누르면 " + dm + "분 카운트다운이 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
   }
 
   function ceSetResult(text, kind) {
@@ -5121,6 +5217,11 @@
     var nm = document.createElement("span");
     nm.className = "ce-name";
     nm.textContent = String(w.name || w.user_name || "당첨자");
+    /* 누적 당첨 — 오늘 N회 배지 바로 앞에 '총 M회'(전체 기간) */
+    var tot = document.createElement("span");
+    tot.className = "ce-tag ce-tag--total";
+    tot.textContent = "총 " + (Number(w.total_wins) || 0) + "회";
+    tot.title = "지금까지 이 유튜브 닉네임으로 누적 당첨한 횟수입니다.";
     var cnt = document.createElement("span");
     cnt.className = "ce-tag" + (Number(w.wins) >= 2 ? " warn" : "");
     cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
@@ -5131,6 +5232,7 @@
     pt.className = "ce-pt";
     pt.textContent = (Number(w.points || w.reward_points) || CE_PRIZE_POINTS).toLocaleString("ko-KR") + "P";
     head.appendChild(nm);
+    head.appendChild(tot);
     head.appendChild(cnt);
     head.appendChild(tm);
     head.appendChild(pt);
@@ -5467,6 +5569,17 @@
     $("ceCount2").textContent = d ? String(d.entry_count || 0) : "0";
     $("ceDraws").textContent = d ? String(d.draws_today || 0) : "0";
 
+    /* 회차 시간(분) — 저장된 기본값으로 입력창을 맞추고, 지금 회차 시간을 한눈에 */
+    try {
+      if (d && d.default_minutes != null) {
+        var defMin = Number(d.default_minutes);
+        if (defMin > 0) ceMin.saved = Math.round(defMin);
+      }
+      var durEl = $("ceDur");
+      if (durEl) durEl.textContent = ceRoundMinutes() + "분";
+      ceSyncMinUi();
+    } catch (e) { /* 시간 표시가 실패해도 응모·추첨 패널은 그대로 돈다 */ }
+
     var entries = d && Array.isArray(d.entries) ? d.entries : [];
     var list = $("ceEntries");
     list.textContent = "";
@@ -5509,9 +5622,10 @@
 
     var startBtn = $("ceStartBtn");
     if (startBtn) {
+      var nextMin = ceMinutesValue();
       startBtn.textContent = round && (Number(d.entry_count) || 0) === 1
-        ? "▶ 1명 유지 · 30분 다시 시작"
-        : "▶ 30분 시작";
+        ? "▶ 1명 유지 · " + nextMin + "분 다시 시작"
+        : "▶ " + nextMin + "분 시작";
     }
     if (round) {
       var n = Number(d.entry_count) || 0;
@@ -5533,23 +5647,27 @@
     $("ceStartBtn").disabled = !!on;
     $("ceDrawBtn").disabled = !!on;
     $("ceReloadBtn").disabled = !!on;
+    var saveBtn = $("ceSaveMinBtn");
+    if (saveBtn && !ceMin.saving) saveBtn.disabled = !!on;
   }
 
   function startChatEventRound(force) {
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    var mins = ceMinutesValue();
     ceBusy(true);
-    s.startChatEventRound(30, CE_PRIZE_POINTS, !!force)
+    s.startChatEventRound(mins, CE_PRIZE_POINTS, !!force)
       .then(function (res) {
         ceBusy(false);
         var no = res && res.round_no ? res.round_no : "";
+        var applied = Number(res && res.duration_minutes) || mins;
         if (res && res.extended) {
           var kept = Number(res.kept_entries) || 0;
-          ceSetResult("▶ " + no + "회차 30분 연장 — 응모자 " + kept + "명 그대로 이어서 다음 30분이 시작되었습니다.", "ok");
-          toast("▶ " + no + "회차 30분 연장(응모자 유지)", "ok");
+          ceSetResult("▶ " + no + "회차 " + applied + "분 연장 — 응모자 " + kept + "명 그대로 이어서 다음 " + applied + "분이 시작되었습니다.", "ok");
+          toast("▶ " + no + "회차 " + applied + "분 연장(응모자 유지)", "ok");
         } else {
-          ceSetResult("▶ " + no + "회차 30분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
-          toast("▶ " + no + "회차 30분 타이머 시작!", "ok");
+          ceSetResult("▶ " + no + "회차 " + applied + "분 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+          toast("▶ " + no + "회차 " + applied + "분 타이머 시작!", "ok");
         }
         return loadChatEvent();
       })
@@ -5557,7 +5675,7 @@
         ceBusy(false);
         var msg = (err && err.message) || "회차를 시작하지 못했습니다.";
         if (!force && msg.indexOf("아직 추첨하지 않은") === 0) {
-          if (window.confirm(msg + "\n\n그래도 닫고 새 30분 회차를 시작할까요?")) {
+          if (window.confirm(msg + "\n\n그래도 닫고 새 " + mins + "분 회차를 시작할까요?")) {
             startChatEventRound(true);
             return;
           }
@@ -5592,11 +5710,12 @@
       .then(function (res) {
         ceBusy(false);
         var isMiss = !!(res && (res.miss || res.is_miss));
+        var nextMin = Number(res && res.next_duration_minutes) || ceMin.saved || CE_MIN_DEF;
         if (isMiss) {
           var zeroLine = Number(res && res.candidates) < 1;
           ceSetResult(zeroLine
-            ? "🎲 응모자 0명 — [꽝, 꽝, 꽝] 꽝으로 " + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + "를 마감했습니다. (당첨자 없음 · 적립금 0원) 다음 30분 회차가 자동으로 시작되었습니다."
-            : "😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) 다음 30분 회차가 자동으로 시작되었습니다.", "");
+            ? "🎲 응모자 0명 — [꽝, 꽝, 꽝] 꽝으로 " + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + "를 마감했습니다. (당첨자 없음 · 적립금 0원) 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다."
+            : "😅 아쉽지만 꽝이 나왔습니다! (" + (res.round_no != null ? res.round_no + "회차" : "이번 회차") + " 추첨 · 당첨자 없음 · 적립금 0원) 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "");
           toast(zeroLine ? "🎲 응모 0명 — 꽝으로 회차를 마감했습니다." : "😅 아쉽지만 꽝이 나왔습니다!", "");
           return loadChatEvent();
         }
@@ -5606,7 +5725,7 @@
         var payLine = (res && res.linked_member)
           ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
           : " 오른쪽 [오늘 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) — 아직 지급 전입니다." + payLine + " 다음 30분 회차가 자동으로 시작되었습니다.", "ok");
+        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째) — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();
@@ -5619,16 +5738,17 @@
   }
 
   /* [🎲 추첨 돌리기] — 응모 인원·남은 시간과 무관하게 언제든 추첨.
-     진행 중인 회차가 없으면(대기·추첨 완료) 30분 회차를 새로 열고 바로 추첨한다. */
+     진행 중인 회차가 없으면(대기·추첨 완료) 입력한 시간의 회차를 새로 열고 바로 추첨한다. */
   function drawChatEventWinner() {
     var s = store();
     if (!s || !dbMode()) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
     if (chatEvent.busy) return;
     var d = chatEvent.data;
     if (d && d.round) { ceConfirmAndDraw(s); return; }
-    if (!window.confirm("진행 중인 30분 회차가 없습니다.\n새 30분 회차를 시작한 뒤 바로 추첨할까요?\n(응모자가 없으면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다)")) return;
+    var mins = ceMinutesValue();
+    if (!window.confirm("진행 중인 " + mins + "분 회차가 없습니다.\n새 " + mins + "분 회차를 시작한 뒤 바로 추첨할까요?\n(응모자가 없으면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다)")) return;
     ceBusy(true);
-    s.startChatEventRound(30, CE_PRIZE_POINTS, true)
+    s.startChatEventRound(mins, CE_PRIZE_POINTS, true)
       .then(function () { return loadChatEvent(); })
       .then(function () {
         ceBusy(false);
@@ -5648,6 +5768,39 @@
     $("ceReloadBtn").addEventListener("click", function () { loadChatEvent(); });
     $("ceStartBtn").addEventListener("click", function () { startChatEventRound(false); });
     $("ceDrawBtn").addEventListener("click", drawChatEventWinner);
+
+    /* 회차 시간(분) — 빠른 선택 칩 · 직접 입력 · 저장 */
+    var chips = $("ceMinChips");
+    if (chips) {
+      chips.addEventListener("click", function (e) {
+        var chip = e.target.closest("[data-ce-min]");
+        if (!chip) return;
+        var n = Number(chip.getAttribute("data-ce-min")) || CE_MIN_DEF;
+        var box = $("ceMinutes");
+        if (box) box.value = String(n);
+        ceMin.touched = true;
+        ceSyncMinUi();
+      });
+    }
+    var minBox = $("ceMinutes");
+    if (minBox) {
+      minBox.addEventListener("input", function () {
+        ceMin.touched = true;
+        ceSyncMinUi();
+      });
+      /* 칸을 벗어나면 1~180 밖의 값은 다듬어 보여준다 */
+      minBox.addEventListener("blur", function () {
+        var n = ceMinutesValue();
+        minBox.value = String(n);
+        ceSyncMinUi();
+      });
+      minBox.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); ceSaveMinutes(); }
+      });
+    }
+    var saveMin = $("ceSaveMinBtn");
+    if (saveMin) saveMin.addEventListener("click", ceSaveMinutes);
+
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();
     }, 15000);

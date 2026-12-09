@@ -1570,6 +1570,81 @@
   color: #1a1408;
   box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.35);
 }
+
+/* ── 회차 시간(분) 설정 줄 ──────────────────────────────── */
+.ce-dur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 143, 200, 0.32);
+  background: rgba(255, 143, 200, 0.07);
+}
+.ce-dur__label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffc9e4;
+  white-space: nowrap;
+}
+.ce-dur__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ce-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.ce-chip:hover { border-color: rgba(255, 143, 200, 0.55); color: var(--text); }
+.ce-chip.is-on {
+  border-color: rgba(245, 196, 81, 0.65);
+  background: rgba(245, 196, 81, 0.18);
+  color: #ffe6a8;
+}
+.ce-dur__input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+.ce-dur__input input {
+  width: 66px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ce-dur__input input:focus {
+  outline: none;
+  border-color: rgba(255, 143, 200, 0.6);
+  box-shadow: 0 0 0 2px rgba(255, 143, 200, 0.18);
+}
+.ce-dur__hint {
+  flex: 1 1 100%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+#ceDur { color: #ffc9e4; }
 .ce-result {
   margin: 0 0 12px;
   padding: 10px 13px;
@@ -1658,6 +1733,12 @@
   color: #ffc07a;
   background: rgba(255, 150, 70, 0.16);
   border-color: rgba(255, 170, 90, 0.45);
+}
+/* 누적 당첨 — '오늘 N회' 왅에 한 번 더 보이는 총 횟수 */
+.ce-tag.ce-tag--total {
+  color: #ffe6a8;
+  background: rgba(245, 196, 81, 0.16);
+  border-color: rgba(245, 196, 81, 0.5);
 }
 .ce-tm {
   flex: none;
