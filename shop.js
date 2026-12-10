@@ -3514,7 +3514,7 @@
   function chatEventHintText(data) {
     var n = Number(data && data.chat_event_points) || 0;
     if (n <= 0) return "";
-    return "채팅 이벤트 적립금 " + pts(n) + "은 오늘 24:00에 소멸됩니다. 적립금을 쓰면 이 적립금부터 먼저 차감됩니다.";
+    return "채팅 이벤트 적립금 " + pts(n) + "는 오늘 24:00에 소멸됩니다. 적립금을 쓰면 이 적립금부터 먼저 차감됩니다.";
   }
 
   function fillEventHint(el, data) {
