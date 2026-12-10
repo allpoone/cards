@@ -5408,6 +5408,7 @@
     var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + phone + " 님에게 채팅 이벤트 적립금 "
       + amt.toLocaleString("ko-KR") + "P" + (n > 1 ? " (미지급 " + n + "건)" : "") + "를 지급할까요?\n\n"
       + "· 오픈톡에서 당첨자 본인 확인이 끝난 뒤 눌러 주세요.\n"
+      + "· 지급한 적립금은 당일 미사용 시 오늘 자정(24:00)에 소멸합니다.\n"
       + "· 지급하면 그대로 적립되고, 같은 당첨 건에는 다시 지급되지 않습니다.";
     if (!window.confirm(msg)) return;
     ceLink.busy[key] = true;

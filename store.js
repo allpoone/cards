@@ -3908,6 +3908,8 @@
           balance: Number(raw && raw.balance) || 0,
           rate: raw && raw.rate != null ? Number(raw.rate) : pointRate(),
           transactions: ((raw && raw.transactions) || []).map(normalizePointTx),
+          chat_event_points: Number(raw && raw.chat_event_points) || 0,
+          chat_event_expires_on: raw && raw.chat_event_expires_on ? String(raw.chat_event_expires_on) : "",
           at: Date.now(),
         };
         pointsCache = out;
