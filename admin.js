@@ -18,7 +18,7 @@
     cancelled: { label: "취소됨", cls: "cancelled" },
   };
 
-  var TYPE = { box: "미개봉 박스", oripa: "오리파", etc: "기타" };
+  var TYPE = { box: "박스·팩", oripa: "오리파", etc: "기타" };
   var GAME = { pokemon: "포켓몬", onepiece: "원피스", other: "기타" };
   var EDITION = { "": "해당없음", KR: "한판(KR)", JP: "일판(JP)", EN: "영판(EN)" };
 
@@ -2355,8 +2355,9 @@
     loadPreviewFrame();
   }
 
-  /* ── 상품 관리 필터 (종목 · 유형) ─────────────────────── */
-  var productGameFilter = "all";
+  /* ── 상품 관리 필터 (유형 한 줄 — 박스·팩 · 오리파 · 숨긴 상품) ──
+     손님 쇼핑몰과 같은 기준입니다. 종목·기타 칩은 두지 않습니다.
+     (상품의 game·type 값 자체와 추가/수정 폼은 그대로 두어 저장·조회는 전과 같습니다.) */
   var productTypeFilter = "all";
 
   function typeKeyOf(p) {
@@ -2396,7 +2397,6 @@
         if (p.hidden === true) return false;
         if (productTypeFilter !== "all" && typeKeyOf(p) !== productTypeFilter) return false;
       }
-      if (productGameFilter !== "all" && p.game !== productGameFilter) return false;
       return true;
     });
   }
@@ -2527,26 +2527,22 @@
     var all = s.allProducts ? s.allProducts() : s.products();
     all = orderedProducts(s);
 
-    /* 건수: 종목·유형 칩은 공개 상품 기준, 숨긴 상품 칩은 숨김 상품 기준 */
-    var gCounts = { pokemon: 0, onepiece: 0, other: 0 };
-    var tCounts = { box: 0, oripa: 0, etc: 0 };
+    /* 건수: 유형 칩은 공개 상품 기준, 숨긴 상품 칩은 숨김 상품 기준
+       (유형 칩이 없는 값 — 기타/예전 single — 도 '전체'에는 들어갑니다.) */
+    var tCounts = { box: 0, oripa: 0 };
     var hiddenN = 0;
+    var visibleN = 0;
     all.forEach(function (p) {
       if (p.hidden === true) { hiddenN++; return; }
-      if (gCounts[p.game] != null) gCounts[p.game]++;
-      if (tCounts[typeKeyOf(p)] != null) tCounts[typeKeyOf(p)]++;
+      visibleN++;
+      var key = typeKeyOf(p);
+      if (tCounts[key] != null) tCounts[key]++;
     });
-    var visibleN = gCounts.pokemon + gCounts.onepiece + gCounts.other;
 
     var setN = function (id, n) { var el = $(id); if (el) el.textContent = n; };
-    setN("pgAll", visibleN);
-    setN("pgPokemon", gCounts.pokemon);
-    setN("pgOnepiece", gCounts.onepiece);
-    setN("pgOther", gCounts.other);
     setN("ptAll", visibleN);
     setN("ptBox", tCounts.box);
     setN("ptOripa", tCounts.oripa);
-    setN("ptEtc", tCounts.etc);
     setN("ptHidden", hiddenN);
 
     var markChips = function (sel, attr, val) {
@@ -2555,7 +2551,6 @@
         chips[i].setAttribute("aria-pressed", chips[i].getAttribute(attr) === val ? "true" : "false");
       }
     };
-    markChips("#productGameFilter", "data-pgame", productGameFilter);
     markChips("#productTypeFilter", "data-ptype", productTypeFilter);
 
     var list = productFilterList(all);
@@ -4976,12 +4971,6 @@
     });
 
     /* ── 상품 필터 칩 (종목 · 유형) ── */
-    $("productGameFilter").addEventListener("click", function (e) {
-      var chip = e.target.closest("[data-pgame]");
-      if (!chip) return;
-      productGameFilter = chip.getAttribute("data-pgame") || "all";
-      renderProducts();
-    });
     $("productTypeFilter").addEventListener("click", function (e) {
       var chip = e.target.closest("[data-ptype]");
       if (!chip) return;
