@@ -159,6 +159,15 @@
   .filters--admin .chip__n { margin-left: 2px; }
 }
 
+/* 상품 관리 필터 — 손님 쇼핑몰처럼 유형 한 줄(박스·팩 · 오리파 · 숨긴 상품).
+   360px 폰에서도 칩 네 개가 한 줄에 들어오도록 좁은 화면에서만 여백을 줄입니다. */
+.filters--product { margin-bottom: 14px; }
+.filters--product .chips { gap: 5px; row-gap: 6px; }
+@media (max-width: 430px) {
+  .filters--product .chip { padding: 7px 9px; font-size: 0.74rem; }
+  .filters--product .chip__n { margin-left: 2px; font-size: 0.68rem; }
+}
+
 /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ─────────── */
 .adate {
   display: grid;

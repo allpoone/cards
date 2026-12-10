@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612101609" />
-<link rel="stylesheet" href="admin.css?v=202612101609" />
+<link rel="stylesheet" href="styles.css?v=202612101937" />
+<link rel="stylesheet" href="admin.css?v=202612101937" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -316,7 +316,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="ship-set" id="shipSetBox">
           <b class="rate-grades__title">배송비 설정</b>
           <p class="rate-grades__desc">
-            <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(미개봉 박스·낱팩 등)이 섞이면 아래 기준으로 계산합니다.
+            <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(박스·팩 등)이 섞이면 아래 기준으로 계산합니다.
             일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미발송 주문</b>이 있으면 합배송으로 무료입니다.
             나중에 그 합계가 무료배송 기준을 넘으면 앞서 낸 배송비를 회원 <b>적립금</b>으로 자동 돌려줍니다.
           </p>
@@ -347,18 +347,11 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           </div>
         </header>
         <div class="new-product" id="newProductForm" hidden></div>
-        <div class="filters filters--admin" role="group" aria-label="상품 필터">
-          <div class="chips" id="productGameFilter">
-            <button class="chip" type="button" data-pgame="all" aria-pressed="true">전체<span class="chip__n" id="pgAll">0</span></button>
-            <button class="chip" type="button" data-pgame="pokemon" aria-pressed="false">포켓몬<span class="chip__n" id="pgPokemon">0</span></button>
-            <button class="chip" type="button" data-pgame="onepiece" aria-pressed="false">원피스<span class="chip__n" id="pgOnepiece">0</span></button>
-            <button class="chip" type="button" data-pgame="other" aria-pressed="false">기타<span class="chip__n" id="pgOther">0</span></button>
-          </div>
+        <div class="filters filters--admin filters--product" role="group" aria-label="상품 필터">
           <div class="chips" id="productTypeFilter">
             <button class="chip" type="button" data-ptype="all" aria-pressed="true">전체<span class="chip__n" id="ptAll">0</span></button>
-            <button class="chip" type="button" data-ptype="box" aria-pressed="false">미개봉 박스<span class="chip__n" id="ptBox">0</span></button>
+            <button class="chip" type="button" data-ptype="box" aria-pressed="false">박스·팩<span class="chip__n" id="ptBox">0</span></button>
             <button class="chip" type="button" data-ptype="oripa" aria-pressed="false">오리파<span class="chip__n" id="ptOripa">0</span></button>
-            <button class="chip" type="button" data-ptype="etc" aria-pressed="false">기타<span class="chip__n" id="ptEtc">0</span></button>
             <button class="chip" type="button" data-ptype="hidden" aria-pressed="false">숨긴 상품<span class="chip__n" id="ptHidden">0</span></button>
           </div>
         </div>
@@ -700,8 +693,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612101609"></script>
-<script src="store.js?v=202612101609"></script>
-<script src="admin.js?v=202612101609"></script>
+<script src="cards.js?v=202612101937"></script>
+<script src="store.js?v=202612101937"></script>
+<script src="admin.js?v=202612101937"></script>
 </body>
 </html>
