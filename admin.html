@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612101314" />
-<link rel="stylesheet" href="admin.css?v=202612101314" />
+<link rel="stylesheet" href="styles.css?v=202612101420" />
+<link rel="stylesheet" href="admin.css?v=202612101420" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -99,6 +99,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
     <nav class="admin-tabs" role="tablist" aria-label="사장님 메뉴">
       <button class="admin-tab" type="button" role="tab" data-admin-tab="orders" aria-selected="true">주문 관리</button>
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="chat" aria-selected="false">채팅 이벤트</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="products" aria-selected="false">상품 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="manage" aria-selected="false">회원 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="events" aria-selected="false">입금 로그</button>
@@ -106,6 +107,82 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
     <!-- ── 1. 주문 관리 ──────────────────────────────── -->
     <div class="admin-pane" data-admin-pane="orders">
+
+      <section class="admin-stats" aria-label="매출 요약">
+        <div class="admin-stat">
+          <span class="admin-stat__label">입금대기</span>
+          <strong id="statPending">0</strong>
+          <span class="admin-stat__amt" id="statPendingAmt">₩0</span>
+        </div>
+        <div class="admin-stat">
+          <span class="admin-stat__label">입금완료</span>
+          <strong id="statPaid">0</strong>
+          <span class="admin-stat__amt" id="statPaidAmt">₩0</span>
+        </div>
+        <div class="admin-stat">
+          <span class="admin-stat__label">발송완료</span>
+          <strong id="statShipped">0</strong>
+          <span class="admin-stat__amt" id="statShippedAmt">₩0</span>
+        </div>
+        <div class="admin-stat admin-stat--money">
+          <span class="admin-stat__label">확정 매출 합계</span>
+          <strong id="statRevenue">₩0</strong>
+          <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
+        </div>
+      </section>
+
+      <section class="panel" id="ordersPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">주문 관리</h2>
+            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(당첨으로 표시하면 꽝 적립금은 지급되지 않습니다). 미입금 취소는 재고를 자동 복구합니다.</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
+        </header>
+
+        <div class="filters filters--admin" role="group" aria-label="주문 상태 필터">
+          <div class="chips" id="orderFilter">
+            <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
+            <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
+            <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
+            <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
+            <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
+            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
+            <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
+            <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
+          </div>
+        </div>
+
+        <!-- 개봉완료 · 발송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
+        <div class="adate" id="dateFilter" hidden>
+          <div class="adate__row">
+            <span class="adate__label">기간</span>
+            <div class="adate__quick" role="group" aria-label="기간 빠른 선택">
+              <button class="chip chip--sm" type="button" data-range="all" aria-pressed="true">전체</button>
+              <button class="chip chip--sm" type="button" data-range="today" aria-pressed="false">오늘</button>
+              <button class="chip chip--sm" type="button" data-range="7d" aria-pressed="false">7일</button>
+              <button class="chip chip--sm" type="button" data-range="30d" aria-pressed="false">30일</button>
+            </div>
+          </div>
+          <div class="adate__row adate__row--dates">
+            <input class="adate__input" type="date" id="dateFrom" aria-label="시작일" />
+            <span class="adate__tilde" aria-hidden="true">~</span>
+            <input class="adate__input" type="date" id="dateTo" aria-label="종료일" />
+            <button class="btn btn--ghost btn--sm adate__reset" type="button" id="dateReset">초기화</button>
+          </div>
+          <p class="adate__sum" id="dateFilterCount"></p>
+        </div>
+
+        <div class="aorder-list" id="orderList"></div>
+        <div class="admin-empty" id="orderEmpty" hidden>
+          <p>아직 주문이 없습니다.</p>
+          <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── 5. 채팅 이벤트 (!손) — 회차 설정 · 응모자 · 당첨자 · 룰렛 내역 ── -->
+    <div class="admin-pane" data-admin-pane="chat" hidden>
 
       <!-- ── 채팅 이벤트 (!손) — 회차 시간(분) 설정 ───────────────────── -->
       <section class="panel ce" id="chatEventPanel">
@@ -200,77 +277,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </div>
       </section>
 
-      <section class="admin-stats" aria-label="매출 요약">
-        <div class="admin-stat">
-          <span class="admin-stat__label">입금대기</span>
-          <strong id="statPending">0</strong>
-          <span class="admin-stat__amt" id="statPendingAmt">₩0</span>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat__label">입금완료</span>
-          <strong id="statPaid">0</strong>
-          <span class="admin-stat__amt" id="statPaidAmt">₩0</span>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat__label">발송완료</span>
-          <strong id="statShipped">0</strong>
-          <span class="admin-stat__amt" id="statShippedAmt">₩0</span>
-        </div>
-        <div class="admin-stat admin-stat--money">
-          <span class="admin-stat__label">확정 매출 합계</span>
-          <strong id="statRevenue">₩0</strong>
-          <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
-        </div>
-      </section>
-
-      <section class="panel" id="ordersPanel">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">주문 관리</h2>
-            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(당첨으로 표시하면 꽝 적립금은 지급되지 않습니다). 미입금 취소는 재고를 자동 복구합니다.</p>
-          </div>
-          <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
-        </header>
-
-        <div class="filters filters--admin" role="group" aria-label="주문 상태 필터">
-          <div class="chips" id="orderFilter">
-            <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
-            <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
-            <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
-            <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
-            <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
-            <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
-            <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
-            <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
-          </div>
-        </div>
-
-        <!-- 개봉완료 · 발송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
-        <div class="adate" id="dateFilter" hidden>
-          <div class="adate__row">
-            <span class="adate__label">기간</span>
-            <div class="adate__quick" role="group" aria-label="기간 빠른 선택">
-              <button class="chip chip--sm" type="button" data-range="all" aria-pressed="true">전체</button>
-              <button class="chip chip--sm" type="button" data-range="today" aria-pressed="false">오늘</button>
-              <button class="chip chip--sm" type="button" data-range="7d" aria-pressed="false">7일</button>
-              <button class="chip chip--sm" type="button" data-range="30d" aria-pressed="false">30일</button>
-            </div>
-          </div>
-          <div class="adate__row adate__row--dates">
-            <input class="adate__input" type="date" id="dateFrom" aria-label="시작일" />
-            <span class="adate__tilde" aria-hidden="true">~</span>
-            <input class="adate__input" type="date" id="dateTo" aria-label="종료일" />
-            <button class="btn btn--ghost btn--sm adate__reset" type="button" id="dateReset">초기화</button>
-          </div>
-          <p class="adate__sum" id="dateFilterCount"></p>
-        </div>
-
-        <div class="aorder-list" id="orderList"></div>
-        <div class="admin-empty" id="orderEmpty" hidden>
-          <p>아직 주문이 없습니다.</p>
-          <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
-        </div>
-      </section>
     </div>
 
     <!-- ── 2. 상품 관리 ──────────────────────────────── -->
@@ -511,7 +517,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </section>
     </div>
 
-    <!-- ── 5. 입금 로그 ──────────────────────────────── -->
+    <!-- ── 6. 입금 로그 ──────────────────────────────── -->
     <div class="admin-pane" data-admin-pane="events" hidden>
       <section class="panel" id="eventPanel">
         <header class="panel__head">
@@ -658,8 +664,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612101314"></script>
-<script src="store.js?v=202612101314"></script>
-<script src="admin.js?v=202612101314"></script>
+<script src="cards.js?v=202612101420"></script>
+<script src="store.js?v=202612101420"></script>
+<script src="admin.js?v=202612101420"></script>
 </body>
 </html>
