@@ -1378,6 +1378,52 @@
 .aorder__hit b { font-weight: 900; }
 .aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
 
+/* ── 당첨 상품 / 발송 메모 (2026-12-10) — 모달 입력칸 · 주문 카드 배지 ── */
+.hitnote { margin-top: 2px; }
+.hitnote em { font-style: normal; font-size: 0.63rem; font-weight: 600; color: var(--text-faint); }
+.hitnote__hint { margin: -4px 0 0; font-size: 0.66rem; line-height: 1.5; color: var(--text-faint); }
+.aorder__prize {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 7px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 9px;
+  background: rgba(212, 175, 55, 0.1);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.aorder__prize-key { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.02em; color: var(--gold-soft); white-space: nowrap; }
+.aorder__prize-val { flex: 1 1 auto; min-width: 0; font-weight: 850; color: var(--text); word-break: break-all; }
+.aorder__prizeedit {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aorder__prizeedit:hover { border-color: var(--gold-soft); color: var(--gold-soft); }
+.aorder__prizeadd {
+  margin: 7px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aorder__prizeadd:hover { border-color: var(--gold-soft); color: var(--gold-soft); }
+
 /* ── 오리파 당총 결과 (당총 · 꽝) — 카드에서 바로 고르고 바꿈 ── */
 .aorder__result {
   display: flex;
