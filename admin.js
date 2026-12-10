@@ -119,7 +119,7 @@
 
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
-  var TAB_KEYS = ["orders", "products", "manage", "events"];
+  var TAB_KEYS = ["orders", "chat", "products", "manage", "events"];
   /* 예전 '회원 적립금' 탭(#members)은 회원 관리 탭으로 이어 줍니다. */
   var TAB_ALIASES = { members: "manage" };
   var TAB_MEMORY_KEY = "apo.admin.tab.v1";
@@ -182,7 +182,8 @@
 
   /* 탭 하나에 필요한 데이터만 부릅니다 (보지 않는 탭은 뒤에서 프리패치) */
   function loadTabData(key) {
-    if (key === "orders") { loadOrders(); loadChatEvent(); }
+    if (key === "orders") loadOrders();
+    else if (key === "chat") loadChatEvent();
     else if (key === "products") renderProducts();
     else if (key === "manage") {
       renderSettings();
@@ -4441,7 +4442,7 @@
 
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
-    /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 입금 로그) ── */
+    /* ── 탭 (주문 관리 · 채팅 이벤트 · 상품 관리 · 회원 관리 · 입금 로그) ── */
     document.addEventListener("click", function (e) {
       var tab = e.target.closest("[data-admin-tab]");
       if (!tab) return;
@@ -6151,7 +6152,7 @@
     if (savePpl) savePpl.addEventListener("click", ceSavePpl);
 
     setInterval(function () {
-      if (loggedIn() && dbMode() && adminTab === "orders" && !document.hidden) loadChatEvent();
+      if (loggedIn() && dbMode() && adminTab === "chat" && !document.hidden) loadChatEvent();
     }, 15000);
     setInterval(function () {
       var c = $("ceClock");
