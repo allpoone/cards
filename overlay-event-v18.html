@@ -383,6 +383,15 @@
     white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.5);
   }
   .how-tx b{color:#ffd76a;}
+  /* '(당일소멸)' 꼬리표 — overlay-event.html C안의 .how-x 와 같은 모양.
+     한 줄 안에서만 작게, 금액(b)과 함께 em 으로 줄어든다 */
+  .how-x{
+    display:inline-block;vertical-align:.14em;margin-left:.2em;padding:.02em .3em .06em;
+    border-radius:999px;font-style:normal;font-size:.52em;font-weight:800;
+    letter-spacing:-0.01em;line-height:1.26;color:#ffc2d4;
+    background:rgba(255,143,200,.14);border:1px solid rgba(255,143,200,.5);
+    text-shadow:none;white-space:nowrap;
+  }
   .kbd{
     display:inline-flex;align-items:center;padding:0 3.78px;border-radius:5px;
     font-size:42.66px;font-weight:900;color:#2a1206;letter-spacing:-0.02em;
@@ -750,7 +759,7 @@
         <div class="ev-how">
           <div class="how-row"><span class="num">1</span><span class="how-tx">채팅에 <span class="kbd">!손</span></span></div>
           <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
-          <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b id="evPrize">5,000P</b></span></div>
+          <div class="how-row" id="howRow3"><span class="num">3</span><span class="how-tx" id="evHowPrize">당첨 <b id="evPrize">5,000P</b><i class="how-x">(당일소멸)</i></span></div>
         </div>
       </div>
 
@@ -1153,6 +1162,44 @@
     }
   }
 
+  /* v18 — 응모 방법 3줄(①②③).
+     ③번에 '(당일소멸)' 꼬리표가 붙고, 10,000P·100,000P 처럼 금액 자릿수가 커지면
+     51.84px 로는 오른쪽 열 폭을 넘친다. 세 줄을 같은 글자 크기로 키우되
+     오른쪽 열 안에 들어가는 최대치까지만 키운다(줄 높이 --evr 는 그대로). */
+  var HOW_FS_MAX = 54, HOW_FS_MIN = 22;
+  function fitHowRows() {
+    var box = document.querySelector(".event .ev-how");
+    if (!box) return;
+    var rows = box.querySelectorAll(".how-row");
+    var items = [], ratio = Infinity, i;
+    for (i = 0; i < rows.length; i++) {
+      if (!rows[i].offsetWidth) continue;
+      var tx = rows[i].querySelector(".how-tx");
+      if (!tx) continue;
+      var num = rows[i].querySelector(".num");
+      var gap = parseFloat(getComputedStyle(rows[i]).columnGap) || 5.4;
+      var room = rows[i].clientWidth - (num && num.offsetWidth ? num.offsetWidth + gap : 0) - 4;
+      if (room <= 0) continue;
+      tx.style.fontSize = "40px";           /* 기준 크기에서 잰 자연 폭 → 최대 글자 크기 역산 */
+      var w = tx.scrollWidth;
+      if (w > 0) ratio = Math.min(ratio, (room * 40) / w);
+      items.push({ tx: tx, room: room });
+    }
+    if (!items.length || !isFinite(ratio)) return;
+    var fs = Math.max(HOW_FS_MIN, Math.min(HOW_FS_MAX, ratio));
+    for (var k = 0; k < 16; k++) {          /* 픽셀 반올림·자간 때문에 살짝 넘칠 때 2%씩 더줄임 */
+      for (i = 0; i < items.length; i++) {
+        items[i].tx.style.fontSize = fs.toFixed(2) + "px";
+      }
+      var over = false;
+      for (i = 0; i < items.length; i++) {
+        if (items[i].tx.scrollWidth > items[i].room) over = true;
+      }
+      if (!over) break;
+      fs *= 0.98;
+    }
+  }
+
   /* 캔버스 배율 + 글자 크기 맞춤을 한 번에 */
   var refitRaf = 0;
   function refit() { fitStage(); fitAll(); fitWheel(); }
@@ -1161,7 +1208,7 @@
     refitRaf = requestAnimationFrame(function () { refitRaf = 0; refit(); });
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitEventTitle(); fitEventNote(); }
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitEventTitle(); fitEventNote(); fitHowRows(); }
 
   /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
@@ -1532,6 +1579,7 @@
     if (el.evPrize && ev.prizeShown !== pts) {
       ev.prizeShown = pts;
       setText(el.evPrize, pts.toLocaleString("ko-KR") + "P");
+      scheduleRefit();   /* 금액 자릿수가 바뀌면 ③번 줄 글자 크기를 다시 맞춘다 */
     }
   }
 
