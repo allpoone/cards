@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612101532" />
-<link rel="stylesheet" href="admin.css?v=202612101532" />
+<link rel="stylesheet" href="styles.css?v=202612101550" />
+<link rel="stylesheet" href="admin.css?v=202612101550" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -597,10 +597,36 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <label class="pf" id="hitCustomWrap" hidden><span>힛 개수</span>
           <input type="number" id="hitCustomInput" min="0" max="200" inputmode="numeric" autocomplete="off" placeholder="숫자 (0~200)" />
         </label>
+        <label class="pf hitnote"><span>🏷️ 당첨 상품 / 발송 메모 <em>(선택)</em></span>
+          <input type="text" id="hitNoteInput" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="예) 뮤츠 SAR, 리자몽 V 등" />
+        </label>
+        <p class="hitnote__hint">적어 두면 주문 카드에 남아 택배 포장할 때 바로 보입니다. 비워 두어도 됩니다.</p>
         <p class="hitpreview" id="hitPreview"></p>
         <div class="shipmodal__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-close-hit>취소</button>
           <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">발송준비중으로</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── 당첨 상품 / 발송 메모 수정 (주문 카드에서) ───────────── -->
+<div class="modal" id="prizeNoteModal" hidden role="dialog" aria-modal="true" aria-labelledby="prizeNoteTitle">
+  <div class="modal__backdrop" data-close-prize aria-hidden="true"></div>
+  <div class="modal__dialog shipmodal">
+    <button class="modal__close" type="button" data-close-prize aria-label="닫기">×</button>
+    <div class="modal__body shipmodal__body">
+      <h2 class="shipmodal__title" id="prizeNoteTitle">🏷️ 당첨 상품 / 발송 메모</h2>
+      <p class="shipmodal__desc" id="prizeNoteDesc"></p>
+      <form class="shipmodal__form" id="prizeNoteForm" novalidate>
+        <label class="pf"><span>당첨 상품 / 메모 <em>(선택)</em></span>
+          <input type="text" id="prizeNoteInput" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="예) 뮤츠 SAR, 리자몽 V 등" />
+        </label>
+        <p class="hitnote__hint">비우고 저장하면 메모를 지웁니다.</p>
+        <div class="shipmodal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-close-prize>취소</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="prizeNoteSubmitBtn">저장</button>
         </div>
       </form>
     </div>
@@ -664,8 +690,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612101532"></script>
-<script src="store.js?v=202612101532"></script>
-<script src="admin.js?v=202612101532"></script>
+<script src="cards.js?v=202612101550"></script>
+<script src="store.js?v=202612101550"></script>
+<script src="admin.js?v=202612101550"></script>
 </body>
 </html>

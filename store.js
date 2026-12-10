@@ -1725,6 +1725,8 @@
       oripa_amount: Number(o.oripa_amount) || 0,
       oripa_result: o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : ""),
       hit_count: Number(o.hit_count) || 0,
+      /* 관리자 전용 — 이 주문에서 나온 당첨 상품 / 발송(포장) 메모 */
+      prize_note: o.prize_note ? String(o.prize_note) : "",
       miss_points: Number(o.miss_points) || 0,
       miss_points_awarded: !!o.miss_points_awarded,
       miss_points_awarded_at: o.miss_points_awarded_at || null,
@@ -1963,7 +1965,7 @@
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
   var STATUS_ORDER = ["pending_payment", "paid", "opened", "preparing", "shipped", "cancelled"];
 
-  function localSetStatus(orderNo, status, shipping, hitCount) {
+  function localSetStatus(orderNo, status, shipping, hitCount, prizeNote) {
     var orders = readOrders();
     var target = null;
     for (var i = 0; i < orders.length; i++) {
@@ -2023,21 +2025,30 @@
         (status === "opened" || status === "preparing" || status === "shipped")) {
       target.hit_count = Math.max(0, Math.min(200, Math.floor(Number(hitCount)) || 0));
     }
+    /* 당첨 상품 메모: 넘길 때만 저장(넘기지 않으면 그대로), 빈 값은 지움 */
+    if (prizeNote !== null && prizeNote !== undefined) {
+      var note = String(prizeNote).replace(/\s+/g, " ").trim().slice(0, 200);
+      target.prize_note = note;
+    }
     saveOrders(orders);
     return target;
   }
 
-  /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/발송준비중/발송완료에서만) */
-  function setOrderStatus(orderNo, status, shipping, hitCount) {
+  /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/발송준비중/발송완료에서만)
+     prizeNote: 이 주문에서 나온 당첨 상품 / 발송 메모(null·undefined = 그대로 두기, '' = 지우기) */
+  function setOrderStatus(orderNo, status, shipping, hitCount, prizeNote) {
     var company = shipping && shipping.company ? String(shipping.company).trim() : "";
     var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
     var hit = (hitCount === null || hitCount === undefined || hitCount === "")
       ? null
       : Math.max(0, Math.min(200, Math.floor(Number(hitCount)) || 0));
+    var note = (prizeNote === null || prizeNote === undefined)
+      ? null
+      : String(prizeNote).replace(/\s+/g, " ").trim().slice(0, 200);
 
     if (mode !== "db") {
       try {
-        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }, hit));
+        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }, hit, note));
       } catch (err) {
         return Promise.reject(err);
       }
@@ -2054,18 +2065,54 @@
     }
 
     /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다. */
-    return rpc("update_order_status", {
+    var args = {
       p_order_no: orderNo,
       p_status: status,
       p_pin: null,
       p_shipping_company: company || null,
       p_tracking_no: tracking || null,
       p_hit_count: hit,
-    }).then(done).catch(function (err) {
-      /* 송장번호 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
-      if (rpcMissing(err) && !company && !tracking && hit === null) {
+    };
+    /* 메모를 넘길 때만 보냅니다 — 예전 DB(메모 칸 없음)에서도 나머지는 그대로 동작하게 */
+    if (note !== null) args.p_prize_note = note;
+
+    return rpc("update_order_status", args).then(done).catch(function (err) {
+      /* 송장번호·힛·메모 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
+      if (rpcMissing(err) && !company && !tracking && hit === null && note === null) {
         return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
       }
+      throw err;
+    });
+  }
+
+  /* ── 관리자: 당첨 상품 / 발송 메모만 저장 ────────────────
+     주문 카드에서 나중에 메모만 고칩니다. 빈 값이면 지웁니다.
+     상태·재고·적립금은 건드리지 않습니다. */
+  function setOrderPrizeNote(orderNo, note) {
+    var val = String(note == null ? "" : note).replace(/\s+/g, " ").trim().slice(0, 200);
+
+    if (mode !== "db") {
+      var list = readOrders();
+      var target = null;
+      list.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+      if (!target) return Promise.reject(new Error("주문을 찾을 수 없습니다."));
+      target.prize_note = val;
+      target.updated_at = new Date().toISOString();
+      saveOrders(list);
+      return Promise.resolve(target);
+    }
+
+    return rpc("set_order_prize_note", {
+      p_order_no: orderNo,
+      p_prize_note: val,
+      p_pin: null,
+    }).then(function (data) {
+      var raw = Array.isArray(data) ? data[0] : data;
+      var order = normalizeDbOrder(raw && raw.order ? raw.order : raw);
+      emit("orders");
+      return order;
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
     });
   }
@@ -4850,6 +4897,7 @@
     lookupOrders: lookupOrders,
     listOrders: listOrders,
     setOrderStatus: setOrderStatus,
+    setOrderPrizeNote: setOrderPrizeNote,
     setOripaResult: setOripaResult,
     setStock: setStock,
     setProductHidden: setProductHidden,

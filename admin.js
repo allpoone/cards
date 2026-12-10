@@ -1134,6 +1134,29 @@
       '<span>방송 화면 남은 힛 ' + oripaRemainingHits(null) + "개</span></p>";
   }
 
+  /* ── 당첨 상품 / 발송 메모 ────────────────────────────────
+     [발송준비중] 모달에서 적은 "이 주문에서 어떤 상품이 나왔는지"를
+     주문 카드에 그대로 보여 줍니다(택배 포장할 때 바로 확인).
+     카드의 [수정] 을 누르면 메모만 다시 고칠 수 있습니다. */
+  function prizeNoteText(o) {
+    return o && o.prize_note ? String(o.prize_note) : "";
+  }
+
+  function prizeNoteBadge(o) {
+    var note = prizeNoteText(o);
+    var no = esc(o.order_no);
+    if (!note) {
+      /* 발송 단계에서 메모를 깜빡했을 때 — 카드에서 바로 적을 수 있는 작은 버튼 */
+      if (["opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
+      return '<button class="aorder__prizeadd" type="button" data-prize-edit="' + no + '">🏷️ 당첨 상품 적기</button>';
+    }
+    return '<p class="aorder__prize">' +
+      '<span class="aorder__prize-key">🏷️ 당첨 상품</span>' +
+      '<b class="aorder__prize-val">' + esc(note) + '</b>' +
+      '<button class="aorder__prizeedit" type="button" data-prize-edit="' + no + '" aria-label="당첨 상품 메모 수정">수정</button>' +
+      "</p>";
+  }
+
   function rewardBadge(o) {
     var r = missKindOf(o);
     if (!r || !REWARD_LABEL[r]) return "";
@@ -1316,6 +1339,7 @@
       cardBadge(o) +
       rewardBadge(o) +
       hitBadge(o) +
+      prizeNoteBadge(o) +
 
       (Number(o.shipping_fee) > 0
         ? '<p class="aorder__ship">상품 <b>' +
@@ -1727,6 +1751,8 @@
         "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다.";
     }
     if ($("hitCustomInput")) $("hitCustomInput").value = "";
+    /* 이미 적어 둔 당첨 상품 메모가 있으면 그대로 보여 줍니다(고쳐서 저장 가능). */
+    if ($("hitNoteInput")) $("hitNoteInput").value = prizeNoteText(target);
     setHitPick("1");
     setBusy($("hitSubmitBtn"), false);
     var modal = $("hitModal");
@@ -1752,6 +1778,7 @@
     }
 
     var no = hitNo;
+    var note = $("hitNoteInput") ? String($("hitNoteInput").value || "").trim() : "";
     hitBusy = true;
     var btn = $("hitSubmitBtn");
     setBusy(btn, true, "처리 중…");
@@ -1762,7 +1789,7 @@
     orders.forEach(function (o) { if (o.order_no === no) target = o; });
     var autoResult = (target && target.oripa_result) ? "" : (n > 0 ? "win" : "miss");
 
-    s.setOrderStatus(no, "preparing", null, n).then(function () {
+    s.setOrderStatus(no, "preparing", null, n, note).then(function () {
       hitBusy = false;
       setBusy(btn, false);
       closeHitModal();
@@ -1772,6 +1799,7 @@
         : Promise.resolve(null);
       return auto.then(function () {
         toast(no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다." +
+          (note ? " 🏷️ " + note : "") +
           (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : ""), "ok");
         return loadOrders();
       });
@@ -1783,6 +1811,67 @@
         ? "힛 개수를 저장하려면 SQL 패치(supabase-patch-oripa-hit-count.sql)가 필요합니다."
         : ((err && err.message) || "발송준비중으로 바꾸지 못했습니다.");
       toast(msg, "warn");
+    });
+  }
+
+  /* ── 당첨 상품 / 발송 메모만 고치기 (주문 카드 [수정]) ──── */
+  var noteNo = "";
+  var noteBusy = false;
+
+  function openPrizeNoteModal(orderNo) {
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
+    if (!target) return;
+
+    noteNo = orderNo;
+    noteBusy = false;
+    var qty = Number(target.oripa_qty) || 0;
+    var desc = $("prizeNoteDesc");
+    if (desc) {
+      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
+        (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
+        "<br />이 주문에서 나온 상품(카드)을 적어 두면 주문 카드에 남아 포장할 때 바로 보입니다.";
+    }
+    if ($("prizeNoteInput")) $("prizeNoteInput").value = prizeNoteText(target);
+    setBusy($("prizeNoteSubmitBtn"), false);
+    var modal = $("prizeNoteModal");
+    if (modal) modal.hidden = false;
+    document.body.classList.add("modal-open");
+    setTimeout(function () { try { if ($("prizeNoteInput")) $("prizeNoteInput").focus(); } catch (err) { /* 무시 */ } }, 40);
+  }
+
+  function closePrizeNoteModal() {
+    var modal = $("prizeNoteModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    noteNo = "";
+    noteBusy = false;
+  }
+
+  function submitPrizeNote() {
+    var s = window.APOStore;
+    if (!s || !noteNo || noteBusy) return;
+    if (!s.setOrderPrizeNote) {
+      toast("당첨 상품 메모를 저장하려면 SQL 패치(supabase-patch-order-prize-note.sql)가 필요합니다.", "warn");
+      return;
+    }
+
+    var no = noteNo;
+    var note = $("prizeNoteInput") ? String($("prizeNoteInput").value || "").trim() : "";
+    noteBusy = true;
+    var btn = $("prizeNoteSubmitBtn");
+    setBusy(btn, true, "저장 중…");
+
+    s.setOrderPrizeNote(no, note).then(function () {
+      noteBusy = false;
+      setBusy(btn, false);
+      closePrizeNoteModal();
+      toast(no + (note ? " · 🏷️ " + note + " 로 적었습니다." : " · 당첨 상품 메모를 지웠습니다."), "ok");
+      return loadOrders();
+    }).catch(function (err) {
+      noteBusy = false;
+      setBusy(btn, false);
+      toast((err && err.message) || "메모를 저장하지 못했습니다.", "warn");
     });
   }
 
@@ -4676,12 +4765,32 @@
       }
     });
     if ($("hitCustomInput")) $("hitCustomInput").addEventListener("input", paintHitPreview);
+    /* 당첨 상품 칸에서 Enter 는 줄바꿈·전송이 아니라 키보드만 닫습니다(실수 제출 방지). */
+    if ($("hitNoteInput")) $("hitNoteInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); this.blur(); }
+    });
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-close-hit]")) closeHitModal();
     });
     document.addEventListener("keydown", function (e) {
       var modal = $("hitModal");
       if (e.key === "Escape" && modal && !modal.hidden) closeHitModal();
+    });
+
+    /* ── 당첨 상품 / 발송 메모 창 ── */
+    if ($("prizeNoteForm")) $("prizeNoteForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitPrizeNote();
+    });
+    if ($("prizeNoteInput")) $("prizeNoteInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); this.blur(); }
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close-prize]")) closePrizeNoteModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      var modal = $("prizeNoteModal");
+      if (e.key === "Escape" && modal && !modal.hidden) closePrizeNoteModal();
     });
 
     /* ── 상품 미리보기 창: 탭 전환 · 닫기 ── */
@@ -4840,6 +4949,11 @@
       var resultBtn = e.target.closest("[data-oripa-result]");
       if (resultBtn) {
         askSetResult(resultBtn);
+        return;
+      }
+      var prizeBtn = e.target.closest("[data-prize-edit]");
+      if (prizeBtn) {
+        openPrizeNoteModal(prizeBtn.getAttribute("data-prize-edit"));
         return;
       }
       var cardBtn = e.target.closest("[data-card-cancel]");
