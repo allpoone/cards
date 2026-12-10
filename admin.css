@@ -856,7 +856,8 @@
   .admin-tab { flex: 1 0 auto; padding: 9px 8px; font-size: 0.76rem; }
 }
 @media (max-width: 430px) {
-  .admin-tab { padding: 9px 6px; font-size: 0.72rem; }
+  .admin-tabs { gap: 4px; padding: 4px; }
+  .admin-tab { padding: 9px 5px; font-size: 0.72rem; }
 }
 
 .admin-pane .panel:last-child { margin-bottom: 0; }
