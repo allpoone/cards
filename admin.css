@@ -1844,6 +1844,63 @@
   color: var(--text-faint);
 }
 
+/* ── ① 맨 위 포인트 지급 박스 (오늘 당첨자) ───────────────── */
+.ce-paybox {
+  margin: 0 0 14px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(60, 220, 140, 0.34);
+  background: linear-gradient(180deg, rgba(60, 220, 140, 0.1), rgba(60, 220, 140, 0.03));
+}
+.ce-h--pay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #a8f0c6;
+  font-size: 0.88rem;
+}
+.ce-h__hint {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+.ce-paybox .ce-empty { color: rgba(200, 230, 215, 0.6); }
+.ce-list--winners { max-height: 330px; }
+
+/* ── ③ 회차 세팅 (룰렛 내역 아래 · 설명서 위) ─────────────── */
+.ce-set {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* ── ④ 맨 밑 설명서 (접기/펼치기) ─────────────────────── */
+.ce-guide-box {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ce-guide-box__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 800;
+  list-style: none;
+}
+.ce-guide-box__sum::-webkit-details-marker { display: none; }
+.ce-guide-box__sum span { font-size: 0.66rem; font-weight: 700; color: var(--text-faint); }
+.ce-guide-box[open] .ce-guide-box__sum { margin-bottom: 8px; }
+.ce-guide-box__body { margin: 0; max-width: none; font-size: 0.74rem; line-height: 1.62; }
+
 /* ── 오늘 룰렛 내역 (당첨 + 꽝) ──────────────────────────── */
 .ce-history {
   margin-top: 14px;
@@ -1900,7 +1957,35 @@
   word-break: break-all;
   overflow-wrap: anywhere;
 }
+/* 회차별 지급 여부 배지 — ✅ 지급완료 / ⏳ 미지급 */
+.ce-round__pay {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 850;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ce-round__pay.ok {
+  color: #a8f0c6;
+  background: rgba(60, 220, 140, 0.16);
+  border: 1px solid rgba(60, 220, 140, 0.45);
+}
+.ce-round__pay.wait {
+  color: #ffd08a;
+  background: rgba(255, 150, 70, 0.16);
+  border: 1px solid rgba(255, 160, 80, 0.45);
+}
+.ce-round__pay.none {
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed var(--line);
+}
+.ce-round.is-unpaid { border-color: rgba(255, 160, 80, 0.42); }
 .ce-round.is-win { border-color: rgba(245, 196, 81, 0.35); background: rgba(245, 196, 81, 0.07); }
+/* 당첨인데 아직 지급 전 — 주황 테두리로 눈에 띄게 */
+.ce-round.is-win.is-unpaid { border-color: rgba(255, 160, 80, 0.5); background: rgba(255, 150, 70, 0.08); }
 .ce-round.is-win .ce-round__names { color: rgba(245, 225, 170, 0.72); }
 .ce-round.is-win .ce-round__res { color: #ffe6a8; }
 .ce-round.is-win .ce-round__tail { color: var(--gold-soft); }

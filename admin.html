@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612101601" />
-<link rel="stylesheet" href="admin.css?v=202612101601" />
+<link rel="stylesheet" href="styles.css?v=202612101609" />
+<link rel="stylesheet" href="admin.css?v=202612101609" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -181,18 +181,35 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </section>
     </div>
 
-    <!-- ── 5. 채팅 이벤트 (!손) — 회차 설정 · 응모자 · 당첨자 · 룰렛 내역 ── -->
+    <!-- ── 5. 채팅 이벤트 (!손) — 위에서부터 ① 포인트 지급(오늘 당첨자) ② 오늘 룰렛 내역 ③ 회차 세팅 ④ 설명서 ── -->
     <div class="admin-pane" data-admin-pane="chat" hidden>
 
-      <!-- ── 채팅 이벤트 (!손) — 회차 시간(분) 설정 ───────────────────── -->
       <section class="panel ce" id="chatEventPanel">
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🎉 채팅 이벤트 (!손)</h2>
-            <p class="panel__desc">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>회차 시간</b>은 <b>[⏱️ 회차 시간]</b>에서 <b>1~180분</b> 사이로 직접 정할 수 있고(기본 30분 · 10/20/30/60분 버튼), <b>당첨 포인트</b>는 <b>[🎁 당첨 포인트]</b>에서 <b>100~100,000P</b> 사이로 직접 정할 수 있습니다(기본 5,000P · 1,000/3,000/5,000/10,000P 버튼). <b>최소 인원</b>은 <b>[👥 최소 인원]</b>에서 <b>1~50명</b> 사이로 정할 수 있고(기본 1명 · 1/2/3/5명 버튼), 회차 시간·금액과 달리 <b>저장하면 지금 회차부터 바로 적용</b>됩니다 — 최소 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다. <b>[▶ N분 시작]</b>을 누르면 그 시간만큼 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>지금 회차의 당첨 포인트</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. <b>최소 인원</b>을 넘겨 <b>참여자(추첨 가능 인원)가 1명 이상</b>이면 인원수와 상관없이 <b>꽝 칸 없이 그 참여자들로만 룰렛</b>을 돌려 1명이 당첨됩니다(2명이면 2칸 룰렛 · 3명 이상은 전원). <b>응모자 0명</b>일 때만 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>최소 인원보다 적으면</b> 응모자를 그대로 두고 <b>설정한 시간만큼 자동 연장</b>, <b>최소 인원 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 회차가 자동으로 열립니다. 추첨을 해도 <b>적립금은 자동으로 지급되지 않습니다</b> — <b>오늘 당첨자</b>에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>한 뒤, 오픈톡에서 당첨자 본인 확인이 되면 <b>[지급]</b> 버튼을 눌러 그때 <b>그 당첨 건의 포인트</b>를 지급합니다. (이벤트만 참여하고 나가는 사람에게 자동으로 들어가지 않게 하려는 것입니다.) <b>채팅 이벤트 적립금은 지급한 날 24:00까지 쓰지 않으면 자동 소멸</b>하고, 손님이 적립금을 쓰면 <b>이 적립금부터 먼저 차감</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있습니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
         </header>
+
+        <!-- ① 맨 위 — 포인트 지급: 오늘 당첨자 (설명 없이 바로 [지급]) -->
+        <div class="ce-paybox">
+          <h3 class="ce-h ce-h--pay">💰 오늘 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <ul class="ce-list ce-list--winners" id="ceWinners"></ul>
+          <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
+        </div>
+
+        <!-- ② 오늘 룰렛 내역 — 꽝까지 포함 + 회차별 ✅지급완료 / ⏳미지급 배지 -->
+        <div class="ce-history">
+          <h3 class="ce-h">🎡 오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
+          <ul class="ce-list ce-list--history" id="ceHistory"></ul>
+          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
+        </div>
+
+        <!-- ③ 중간 — 회차 세팅 (현재 회차·타이머·시작/추첨·시간/금액/인원·응모자) -->
+        <div class="ce-set">
+        <h3 class="ce-h">⚙️ 회차 세팅</h3>
+        <p class="panel__desc ce-guide__desc">회차 시간·당첨 포인트·최소 인원을 정하고 <b>[▶ N분 시작]</b> 또는 <b>[🎲 추첨 돌리기]</b>로 진행합니다. 자세한 규칙은 <b>맨 아래 설명서</b>에 있습니다.</p>
 
         <div class="ce-top">
           <div class="ce-stat"><span>현재 회차</span><strong id="ceRound">없음</strong></div>
@@ -256,25 +273,18 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <p class="ce-state" id="ceState">⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.</p>
         <p class="ce-result" id="ceResult" hidden></p>
 
-        <div class="ce-grid">
-          <div class="ce-col">
-            <h3 class="ce-h">응모자 <span id="ceCount2">0</span>명</h3>
-            <ul class="ce-list" id="ceEntries"></ul>
-            <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
-          </div>
-          <div class="ce-col">
-            <h3 class="ce-h">오늘 당첨자</h3>
-            <ul class="ce-list" id="ceWinners"></ul>
-            <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
-          </div>
+        <div class="ce-col">
+          <h3 class="ce-h">응모자 <span id="ceCount2">0</span>명</h3>
+          <ul class="ce-list" id="ceEntries"></ul>
+          <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
+        </div>
         </div>
 
-        <!-- 오늘 룰렛 내역 — 당첨자만이 아니라 꽝까지 포함한 오늘 회차 전체 -->
-        <div class="ce-history">
-          <h3 class="ce-h">오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
-          <ul class="ce-list ce-list--history" id="ceHistory"></ul>
-          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
-        </div>
+        <!-- ④ 맨 밑 — 긴 설명서 (접기/펼치기, 기본은 접힘) -->
+        <details class="ce-guide-box" id="ceGuide">
+          <summary class="ce-guide-box__sum">📖 채팅 이벤트 사용 설명서 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body">시청자가 채팅에 <b>!손</b>을 치면 응모됩니다. <b>회차 시간</b>은 <b>[⏱️ 회차 시간]</b>에서 <b>1~180분</b> 사이로 직접 정할 수 있고(기본 30분 · 10/20/30/60분 버튼), <b>당첨 포인트</b>는 <b>[🎁 당첨 포인트]</b>에서 <b>100~100,000P</b> 사이로 직접 정할 수 있습니다(기본 5,000P · 1,000/3,000/5,000/10,000P 버튼). <b>최소 인원</b>은 <b>[👥 최소 인원]</b>에서 <b>1~50명</b> 사이로 정할 수 있고(기본 1명 · 1/2/3/5명 버튼), 회차 시간·금액과 달리 <b>저장하면 지금 회차부터 바로 적용</b>됩니다 — 최소 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다. <b>[▶ N분 시작]</b>을 누르면 그 시간만큼 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>지금 회차의 당첨 포인트</b>를 드리고, 같은 사람은 하루 최대 2회까지만 당첨됩니다. <b>최소 인원</b>을 넘겨 <b>참여자(추첨 가능 인원)가 1명 이상</b>이면 인원수와 상관없이 <b>꽝 칸 없이 그 참여자들로만 룰렛</b>을 돌려 1명이 당첨됩니다(2명이면 2칸 룰렛 · 3명 이상은 전원). <b>응모자 0명</b>일 때만 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>최소 인원보다 적으면</b> 응모자를 그대로 두고 <b>설정한 시간만큼 자동 연장</b>, <b>최소 인원 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 회차가 자동으로 열립니다. 추첨을 해도 <b>적립금은 자동으로 지급되지 않습니다</b> — <b>오늘 당첨자</b>에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>한 뒤, 오픈톡에서 당첨자 본인 확인이 되면 <b>[지급]</b> 버튼을 눌러 그때 <b>그 당첨 건의 포인트</b>를 지급합니다. (이벤트만 참여하고 나가는 사람에게 자동으로 들어가지 않게 하려는 것입니다.) <b>채팅 이벤트 적립금은 지급한 날 24:00까지 쓰지 않으면 자동 소멸</b>하고, 손님이 적립금을 쓰면 <b>이 적립금부터 먼저 차감</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있고, 회차마다 <b>✅ 지급완료 / ⏳ 미지급</b>이 표시됩니다.</p>
+        </details>
       </section>
 
     </div>
@@ -690,8 +700,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612101601"></script>
-<script src="store.js?v=202612101601"></script>
-<script src="admin.js?v=202612101601"></script>
+<script src="cards.js?v=202612101609"></script>
+<script src="store.js?v=202612101609"></script>
+<script src="admin.js?v=202612101609"></script>
 </body>
 </html>

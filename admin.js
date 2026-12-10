@@ -5808,8 +5808,27 @@
       return (r.round_no != null ? r.round_no : "") + "|" + (r.is_miss ? 1 : 0) + "|"
         + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0) + "|"
         + (Number(r.prize_points) || 0) + "|"
+        /* 지급 여부가 바뀌면( [지급] 직후 ) 내역도 다시 그린다 */
+        + (r.paid === true ? "P" : r.paid === false ? "U" : "-") + "|"
         + ceEntryNames(r).join(",");
     }).join("~");
+  }
+
+  /* 회차별 지급 여부 — DB(today_rounds[].paid) 기준.
+     · true  : 그 회차 당첨 건을 이미 지급(✅)
+     · false : 아직 지급 전(⏳)
+     · null  : 당첨 기록이 삭제돼 지급 여부를 알 수 없음
+     꽝·응모 없음 마감 회차는 배지를 달지 않는다. */
+  function ceRoundPay(r) {
+    var name = String((r && (r.winner_youtube_name || r.winner_name)) || "");
+    if (!r || r.is_miss || !name) return null;
+    if (r.paid === true) {
+      return { cls: "ok", text: "✅ 지급완료", title: "이 회차 당첨 건의 채팅 이벤트 적립금을 지급했습니다." };
+    }
+    if (r.paid === false) {
+      return { cls: "wait", text: "⏳ 미지급", title: "아직 지급 전입니다. 위 [오늘 당첨자]에서 회원을 연결하고 [지급]을 누르세요." };
+    }
+    return { cls: "none", text: "기록 없음", title: "당첨 기록이 삭제되어 지급 여부를 알 수 없습니다." };
   }
 
   /* 회차별 실제 응모자 닉네임 — RPC today_rounds[].entries (응모 순서) */
@@ -5841,8 +5860,10 @@
   function ceHistoryRow(r) {
     var miss = !!r.is_miss;
     var name = String(r.winner_youtube_name || r.winner_name || "");
+    var pay = ceRoundPay(r);
     var li = document.createElement("li");
-    li.className = "ce-item ce-round" + (miss ? " is-miss" : (name ? " is-win" : " is-done"));
+    li.className = "ce-item ce-round" + (miss ? " is-miss" : (name ? " is-win" : " is-done"))
+      + (pay && pay.cls === "wait" ? " is-unpaid" : "");
 
     var no = document.createElement("span");
     no.className = "ce-round__no";
@@ -5866,6 +5887,15 @@
     li.appendChild(no);
     li.appendChild(tm);
     li.appendChild(res);
+
+    /* ✅ 지급완료 / ⏳ 미지급 — 회차마다 지급 여부가 바로 보이게 */
+    if (pay) {
+      var payEl = document.createElement("span");
+      payEl.className = "ce-round__pay " + pay.cls;
+      payEl.textContent = pay.text;
+      payEl.title = pay.title;
+      li.appendChild(payEl);
+    }
     li.appendChild(tail);
 
     /* 누가 응모했는데 꽝이 됐는지 — 실제 응모자 닉네임을 한 줄로 */
