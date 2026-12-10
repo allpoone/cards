@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 이벤트(!손) · 꽉 채우기 v13</title>
+<title>ALL PO ONE — 라이브 오버레이 · 이벤트(!손) + 이달의 결제 TOP 5 v19</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -25,7 +25,10 @@
        transform: scale(vw/1080, vh/자연높이) 로 박스 가로·세로에 100% 맞춘다.
        (좌우·상하 여백 0 · 세로가 짧은 박스는 세로만 눌려 꽉 참)
      선명화: backdrop-filter(유리 흐림)·큰 빛 번짐 text-shadow 제거.
-     위쪽 여백은 ?top= 으로만 준다. */
+     위쪽 여백은 ?top= 으로만 준다.
+     v19 (2026-12-10) — 이벤트 박스 C안(사장님 선택) + 오른쪽 '🏆 이달의 결제 TOP 5'.
+       제목 줄 없이 안내 2줄을 제목급으로, '⏳ 남은 시간 + 🖐 참여 중 N명' 한 줄, 참여자 6칸.
+       TOP 5 는 Supabase RPC get_oripa_monthly_top5 를 60초마다 호출(매월 1일~ 실결제 누적). */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -255,14 +258,14 @@
   /* ── 30분 게릴라 채팅 이벤트 (!손) ───────────── */
   .event{
     position:relative;flex:none;margin-top:1.92px;
-    /* v16 — 왼쪽 열(제목·타이머·참여자) / 오른쪽 열(안내문·응모방법) 2단 그리드.
-       제목이 오른쪽 안내문 높이에 끌려 내려가지 않고 박스 맨 위 테두리에 바짝 붙는다. */
+    /* v19 — 왼쪽 열(응모 안내·타이머/인원·참여자) / 오른쪽 열(이달의 결제 TOP 5) 2단 그리드. */
     display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
-    column-gap:11.34px;align-items:stretch;
-    padding:7.68px 12.42px 16.32px 13.5px;border-radius:13px;overflow:hidden;
-    --evr:63.36px;   /* 참여자 칩·응모방법 한 줄 높이 */
-    --evg:7.68px;    /* 줄 사이 간격 */
-    --evh:51.84px;   /* '지금 참여 중 N명' 제목 줄 높이 */
+    column-gap:13px;align-items:stretch;
+    padding:7.68px 12.42px 8.16px 13.5px;border-radius:13px;overflow:hidden;
+    min-height:428px;   /* v19: 이벤트 박스 높이 428px 유지(내용은 늘어난 여백만큼 칸이 채운다) */
+    --evr:46px;      /* 참여자 칩 한 줄 높이(컴팩트) */
+    --evg:6.5px;     /* 칩 줄 사이 간격 */
+    --evh:44px;      /* '지금 참여 중 N명' 제목 줄 높이 */
     background:
       radial-gradient(100% 160% at 4% 0%, rgba(255,143,200,.2), transparent 58%),
       radial-gradient(90% 160% at 100% 6%, rgba(110,231,249,.16), transparent 62%),
@@ -281,21 +284,9 @@
     position:relative;min-width:0;
     display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
   }
-  .ev-title{
-    display:flex;align-items:center;gap:5.4px;min-width:0;flex:none;max-width:100%;
-    font-size:49.68px;font-weight:900;letter-spacing:-0.05em;line-height:1;color:#fff;
-    text-shadow:0 2px 6px rgba(0,0,0,.55);white-space:nowrap;
-  }
-  .ev-title .hl{background:linear-gradient(180deg,#fff,#ffc7e2);-webkit-background-clip:text;background-clip:text;color:transparent;}
-  .keycap{
-    display:inline-flex;align-items:center;justify-content:center;
-    padding:.1em .48em;border-radius:.28em;font-size:.84em;font-weight:900;letter-spacing:-0.02em;line-height:1.28;
-    color:#2a1206;background:linear-gradient(180deg,#ffe6b8,#f5c451 60%,#e0a92f);
-    border:1px solid rgba(255,240,200,.85);
-    box-shadow:0 .06em 0 #8f6415, 0 0 16px rgba(245,196,81,.4);
-  }
+  /* v19 — 제목 줄은 없다(C안). 안내 2줄이 제목 역할을 한다. */
   /* ② 남은 시간 — 제목 바로 아래, '지금 참여 중' 위 */
-  .ev-clock{margin-top:17.28px;flex:none;display:flex;align-items:center;gap:5.4px;}
+  .ev-clock{margin-top:6px;flex:none;display:flex;align-items:center;gap:5.4px;}
   .ev-clock .tk{font-size:15.66px;font-weight:900;letter-spacing:.05em;color:rgba(235,240,250,.8);white-space:nowrap;}
   .ev-clock b{
     display:flex;align-items:baseline;padding:2.69px 6.7px;border-radius:9px;
@@ -307,7 +298,7 @@
   }
   .ev-clock b.soon{color:#ffd76a;border-color:rgba(245,196,81,.6);box-shadow:0 0 24px rgba(255,209,102,.3);}
   .ev-clock b.done{color:#ff9db0;border-color:rgba(255,120,150,.55);}
-  .ev-left .c-head{margin-top:22.08px;}
+  .ev-left .c-head{margin-top:6px;}
   .ev-left .roll{width:100%;align-self:stretch;}
   /* v16 — 응모 0명이어도 3줄 높이를 예약해 박스 높이가 상태마다 튀지 않고,
      안내문이 늘 넉넉한 자리를 갖는다. '아직 응모 없음'은 그 자리 위에 얹는다 */
@@ -320,20 +311,71 @@
   }
   .ev-left .roll-empty[hidden]{display:none;}
 
-  /* v16 — 오른쪽 열: 위칸은 안내문(테두리·배경 없는 글씨만), 아래칸은 ①②③ 응모 방법 */
+  /* v19 (2026-12-10) — 오른쪽 열 전체 = 🏆 이달의 결제 TOP 5
+     제목 한 줄 + 1~5위 5줄(순위 뱃지 · 마스킹 이름 · 금액). 집계는 매월 1일 00:00 KST~ 실결제 누적. */
   .ev-right{
-    min-width:0;display:flex;flex-direction:column;justify-content:flex-end;
+    min-width:0;display:flex;flex-direction:column;justify-content:flex-start;
   }
-  .ev-note{
-    flex:1 1 auto;min-width:0;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7.68px;
-    padding:3.84px 2.16px 7.68px;
+  .t5-head{
+    flex:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;
+    height:40px;padding:0 2px;
   }
-  .ev-note > span{
-    display:inline-block;max-width:100%;
-    font-size:27px;font-weight:900;letter-spacing:-0.045em;line-height:1.36;
-    color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
-    text-shadow:0 2px 6px rgba(0,0,0,.72);
+  .t5-t{
+    display:inline-flex;align-items:baseline;gap:4px;min-width:0;
+    font-size:32px;font-weight:900;letter-spacing:-0.045em;line-height:1;white-space:nowrap;
+    color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6);
+  }
+  .t5-t .cup{font-size:.92em;line-height:1;transform:translateY(1px);}
+  .t5-t b{color:#ffd76a;font-weight:900;}
+  .t5-list{
+    flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;margin-top:8px;
+  }
+  .t5{
+    flex:1 1 0;min-height:60px;min-width:0;
+    display:flex;align-items:center;gap:9px;padding:0 11px 0 8px;border-radius:10px;
+    background:linear-gradient(90deg,rgba(46,39,62,.78),rgba(14,14,24,.72));
+    border:1px solid rgba(255,255,255,.1);
+  }
+  .t5 .rk{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;
+    width:38px;height:38px;border-radius:9px;
+    font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:#2a2410;
+  }
+  .t5 .nm{
+    flex:1 1 auto;min-width:0;font-size:33px;font-weight:900;letter-spacing:-0.03em;
+    color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .t5 .am{
+    flex:none;display:inline-flex;align-items:baseline;
+    font-size:32px;font-weight:900;font-variant-numeric:tabular-nums;
+    letter-spacing:-0.03em;line-height:1;color:#eef2f8;white-space:nowrap;
+  }
+  .t5 .am i{font-style:normal;font-size:.62em;font-weight:800;color:rgba(235,240,250,.62);margin-left:2px;}
+  /* 1~3위 금·은·동 */
+  .t5.r1{
+    border-color:rgba(245,196,81,.74);
+    background:linear-gradient(90deg,rgba(98,73,20,.8),rgba(24,19,10,.8));
+    box-shadow:0 0 16px rgba(245,196,81,.16), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .t5.r1 .rk{background:linear-gradient(180deg,#fff2c8,#f5c451 58%,#d9a52f);box-shadow:0 0 10px rgba(245,196,81,.45);}
+  .t5.r1 .am{color:#ffd76a;}
+  .t5.r2 .rk{background:linear-gradient(180deg,#f6f9fe,#c8d1de 58%,#9ca8ba);}
+  .t5.r2 .am{color:#e6edf8;}
+  .t5.r3 .rk{background:linear-gradient(180deg,#ffdcb8,#e0a060 58%,#bd763c);}
+  .t5.r3 .am{color:#f3ddc9;}
+  .t5.r4 .rk,.t5.r5 .rk{
+    background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));
+    border:1px solid rgba(255,255,255,.18);color:#cfd7e4;
+  }
+  .t5.r4 .am,.t5.r5 .am{color:#dbe3ef;}
+  /* 아직 5명이 안 될 때 — 빈 자리는 점선 칸으로 (박스가 늘어나 보이지 않게) */
+  .t5.ghost{background:rgba(255,255,255,.02);border-style:dashed;border-color:rgba(255,255,255,.1);}
+  .t5.ghost .rk{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.14);color:rgba(235,240,250,.42);}
+  .t5.ghost .nm{color:rgba(235,240,250,.34);font-weight:800;}
+  .t5.ghost .am{color:rgba(235,240,250,.24);}
+  .t5-ph{
+    flex:1 1 auto;display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:800;color:rgba(235,240,250,.5);
   }
   .c-head{display:flex;align-items:center;gap:4.32px;height:var(--evh);flex:none;}
   .c-title{font-size:42.12px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
@@ -342,10 +384,10 @@
   .c-page{margin-left:4.86px;flex:none;font-size:31.68px;font-weight:900;color:rgba(235,240,250,.62);
     font-variant-numeric:tabular-nums;letter-spacing:0;}
 
-  /* 왼쪽: 참여자 1줄 2명 × 3줄 = 6칸 고정 (인원이 적어도 칸 높이가 유지된다) */
-  .roll{display:grid;grid-template-columns:1fr 1fr;gap:var(--evg) 10.8px;margin-top:0;}
+  /* 왼쪽: 참여자 1줄 2명 × 3줄 = 6칸 고정 — 남는 세로 공간은 칸이 나눠서 채운다 */
+  .roll{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:var(--evg) 10.8px;margin-top:5px;flex:1 1 auto;}
   .roll-row{
-    display:flex;align-items:center;gap:4.86px;height:var(--evr);padding:0 5.94px 0 3.24px;border-radius:8px;flex:none;
+    display:flex;align-items:center;gap:4.86px;height:auto;min-height:var(--evr);padding:0 5.94px 0 3.24px;border-radius:8px;flex:none;
     background:linear-gradient(180deg,rgba(45,36,64,.85),rgba(16,14,26,.8));
     border:1.2px solid rgba(255,255,255,.12);min-width:0;
   }
@@ -357,37 +399,82 @@
   }
   .roll-no{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:41.28px;height:41.28px;min-width:16px;min-height:16px;border-radius:6px;
-    font-size:30.72px;font-weight:900;color:#2a1206;font-variant-numeric:tabular-nums;
+    width:31px;height:31px;margin-right:1px;border-radius:6px;
+    font-size:23px;font-weight:900;line-height:1;color:#2a1206;font-variant-numeric:tabular-nums;
     background:linear-gradient(180deg,#ffe6b8,var(--gold));
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
-  .roll-name{flex:1 1 auto;min-width:0;font-size:47.04px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .roll-name{flex:1 1 auto;min-width:0;font-size:34px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .roll-empty{grid-column:1 / -1;font-size:38.4px;font-weight:800;color:rgba(255,255,255,.55);padding:9.6px 0 3.84px;}
 
-  /* v16 — 오른쪽 아래: 응모 방법 3줄 — 참여자 칩과 같은 줄 높이·간격 */
+  /* v19 — 응모 안내 2줄을 왼쪽 열 맨 위에 (C안에서는 배경·테두리 없이 글씨만).
+     ① 채팅에 !손 하시면 자동응모 / ② 룰렛 당첨시 N,000P 지급 (당일소멸) */
   .ev-how{
-    flex:none;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--evg);
-    padding-left:11.88px;border-left:1px solid rgba(255,255,255,.14);
+    flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;
+    align-self:stretch;margin-top:8px;padding:5px 8px 3px 7px;border-radius:10px;
+    background:linear-gradient(180deg,rgba(245,196,81,.14),rgba(245,196,81,.04) 72%,rgba(255,143,200,.05));
+    border:1.1px solid rgba(245,196,81,.34);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
   }
-  .how-row{display:flex;align-items:center;gap:5.4px;min-width:0;height:var(--evr);flex:none;}
+  .how-row{display:flex;align-items:center;gap:6px;min-width:0;height:41px;flex:none;}
   .how-row .num{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:50.88px;height:50.88px;min-width:18px;min-height:18px;border-radius:50%;
-    font-size:30.72px;font-weight:900;color:#2a1206;
+    width:31px;height:31px;border-radius:50%;
+    font-size:20px;font-weight:900;color:#2a1206;line-height:1;
     background:linear-gradient(180deg,#ffe6b8,#f5c451);
-    box-shadow:0 0 11px rgba(245,196,81,.4);
+    box-shadow:0 0 8px rgba(245,196,81,.35);
   }
   .how-tx{
-    font-size:51.84px;font-weight:900;letter-spacing:-0.04em;color:#fff;
-    white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.5);
+    font-size:32px;font-weight:900;letter-spacing:-0.04em;color:#fff;line-height:1;
+    white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.5);
   }
   .how-tx b{color:#ffd76a;}
+  /* '(당일소멸)' 꼬리표 — 한 줄 안에서만 작게, 금액과 함께 em 으로 줄어든다 */
+  .how-x{
+    display:inline-block;vertical-align:.14em;margin-left:.2em;padding:.02em .3em .06em;
+    border-radius:999px;font-style:normal;font-size:.58em;font-weight:800;
+    letter-spacing:-0.01em;line-height:1.26;color:#ffc2d4;
+    background:rgba(255,143,200,.14);border:1px solid rgba(255,143,200,.5);
+    text-shadow:none;white-space:nowrap;
+  }
   .kbd{
     display:inline-flex;align-items:center;padding:0 3.78px;border-radius:5px;
-    font-size:42.66px;font-weight:900;color:#2a1206;letter-spacing:-0.02em;
+    font-size:.86em;font-weight:900;color:#2a1206;letter-spacing:-0.02em;
     background:linear-gradient(180deg,#ffe6b8,#f5c451);
   }
+  /* 시안 — 안내 글씨가 커져도 !손 키캡 여백이 같이 커지게(em 기준) */
+  .how-tx .kbd{padding:0 .17em;border-radius:.15em;}
+
+  /* ═══ 이벤트 박스 — C안 (2026-12-10 사장님 선택) ══════════════════════
+     제목 줄 없이 안내 2줄을 제목급으로, '⏳ 남은 시간 08:39 | 🖐 참여 중 N명' 을 한 줄로,
+     참여자는 6칸(2열×3행). 남는 세로 높이는 참여자 칸이 나눠 가지므로 칩·이름이 커진다. */
+  .ev-clock .clk-ic{display:none;width:30px;height:30px;flex:none;color:#9af0ff;}
+  .ev-clock .clk-ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;
+    stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}
+  .event{--evrows:3;}
+  /* 참여자 칸 수가 바뀌어도 빈 자리 높이가 어긋나지 않게 */
+  .roll:empty{min-height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
+  .ev-left .roll-empty{height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
+
+  /* ── C안 본체 — 안내 2줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ── */
+  .event{--evr:68px;--evg:8px;--evh:44px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);}
+  .event .clk-ic{display:block;width:calc(30px * var(--lk,1));height:calc(30px * var(--lk,1));}
+  .event .ev-how{background:none;border:0;box-shadow:none;padding:0;margin-top:0;gap:6px;}
+  .event .how-row{height:56px;}
+  .ev-line{display:flex;flex:none;align-self:stretch;align-items:center;gap:10px;
+    justify-content:space-between;margin-top:12px;}
+  .event .ev-line .ev-clock{margin:0;gap:7px;}
+  .event .ev-line .ev-clock .tk{font-size:calc(27px * var(--lk,1));}
+  .event .ev-line .ev-clock b{font-size:calc(31px * var(--lk,1));padding:2px 7px 3px;border-radius:9px;}
+  .event .ev-line .c-head{margin:0;height:auto;gap:5px;}
+  .event .ev-line .c-head > .c-title:last-of-type{margin-left:-4px;}
+  .event .ev-line .c-title{font-size:calc(29px * var(--lk,1));}
+  .event .ev-line .c-head b{font-size:calc(31px * var(--lk,1));}
+  .event .ev-line .c-page{font-size:calc(23px * var(--lk,1));margin-left:2px;}
+  .event .roll{margin-top:12px;}
+  .event .roll-row{min-height:var(--evr);padding:0 8px 0 6px;gap:7px;border-radius:10px;}
+  .event .roll-no{width:38px;height:38px;font-size:26px;border-radius:8px;}
+  .event .roll-name{font-size:46px;}
 
   /* ── 추첨 룰렛 · 당첨 연출 (이벤트 박스 위에 겹쳐 높이 변화 없음) ── */
   .ev-fx{
@@ -590,6 +677,13 @@
     100%{opacity:1;transform:translateY(0) scale(1);}
   }
   .wc-badge b.no{color:#c3c8d4;font-size:1.06em;}
+  /* 당첨 화면에만 붙는 1줄 보조 안내(오픈톡으로 아이디) — 평소 화면에는 없다 */
+  .wc-note{
+    display:none;margin-top:.55em;text-align:center;white-space:nowrap;
+    font-size:calc(var(--wheel) * .038);font-weight:800;letter-spacing:-.02em;
+    color:rgba(255,231,178,.9);text-shadow:0 2px 6px rgba(0,0,0,.65);
+  }
+  .wheel-layer.won .wc-note{display:block;animation:badgeIn .42s cubic-bezier(.2,.9,.24,1) .18s both;}
   .wheel-layer.blank .wc-badge{
     border-color:rgba(176,186,208,.72);
     background:linear-gradient(180deg, rgba(38,42,54,.96), rgba(16,18,24,.96));
@@ -728,30 +822,32 @@
       </section>
     </div>
 
-    <section class="event" aria-live="polite">
+    <section class="event" id="evBox" aria-live="polite">
       <div class="ev-left">
-        <div class="ev-title" id="evTitle"><span class="hl" id="evTitleTx">30분 채팅 이벤트</span><span class="keycap">!손</span></div>
-        <div class="ev-clock">
-          <span class="tk" id="evClockLabel">남은 시간</span>
-          <b id="evClock">28:27</b>
+        <div class="ev-how" id="evHow">
+          <div class="how-row" id="howRow1"><span class="how-tx" id="evHowAuto">채팅에 <span class="kbd">!손</span> 하시면 자동응모</span></div>
+          <div class="how-row" id="howRow2"><span class="how-tx" id="evHowPrize">당첨시 <b class="jp">3,000P</b> 지급<i class="how-x">(당일소멸)</i></span></div>
         </div>
-        <div class="c-head">
-          <span class="c-title">🖐 지금 참여 중</span><b id="evCount">0</b><span class="c-title">명</span>
-          <span class="c-page" id="evPage" hidden></span>
+        <div class="ev-line" id="evLine">
+          <div class="ev-clock" id="evClockWrap">
+            <span class="clk-ic" id="evClockIc" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2.1"/></svg></span>
+            <span class="tk" id="evClockLabel">남은 시간</span>
+            <b id="evClock">08:39</b>
+          </div>
+          <div class="c-head">
+            <span class="c-title">🖐 참여 중</span><b id="evCount">0</b><span class="c-title">명</span>
+            <span class="c-page" id="evPage" hidden></span>
+          </div>
         </div>
         <div class="roll" id="evRoll"></div>
         <div class="roll-empty" id="evEmpty" hidden>아직 응모 없음 — 채팅에 !손</div>
       </div>
 
-      <div class="ev-right">
-        <div class="ev-note" id="evNote">
-          <span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span>
+      <div class="ev-right" id="evTop5">
+        <div class="t5-head">
+          <span class="t5-t"><span class="cup">🏆</span> 이달의 결제 <b>TOP 5</b></span>
         </div>
-        <div class="ev-how">
-          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅에 <span class="kbd">!손</span></span></div>
-          <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
-          <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b id="evPrize">5,000P</b></span></div>
-        </div>
+        <div class="t5-list" id="t5List"><div class="t5-ph">이번 달 결제 집계 중…</div></div>
       </div>
 
       <div class="ev-fx" id="evFx" aria-live="assertive">
@@ -800,6 +896,7 @@
           <span class="bd-wait" id="wcWait">🎲 두구두구…</span>
           <span class="bd-win" id="wcWin"></span>
         </div>
+        <div class="wc-note" id="wcNote">📸 당첨 화면 캡쳐 → 오픈톡으로 아이디 보내주세요</div>
       </div>
     </div>
 
@@ -1103,53 +1200,41 @@
     text.style.fontSize = lo + "px";
   }
 
-  /* v16 — 오른쪽 안내문(테두리 없는 3줄): 오른쪽 열 폭·높이에 맞춰 글씨를 최대한 크게.
-     줄별 자연 폭·높이를 10px에서 재서 폭과 높이 양쪽에 맞는 크기를 역산한다(3줄 유지,
-     줄이 하나 늘어도 안내문이 응모 방법 줄을 밀어내거나 박스 높이를 키우지 않게). */
-  function fitEventNote() {
-    var note = document.getElementById("evNote");
-    var chip = document.getElementById("evNoteChip");
-    if (!note || !chip) return;
-    var vh = VH;
-    var vw = VW;
-    if (!vh) return;
-    var cs = getComputedStyle(note);
-    var room = note.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
-    var roomH = note.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - 2;
-    if (room <= 0) return;
-    chip.style.whiteSpace = "nowrap";
-    chip.style.fontSize = "10px";
-    var box = chip.getBoundingClientRect();
-    var base = box.width / (curScale || 1), baseH = box.height / (curScaleY || 1);
-    chip.style.fontSize = "";
-    chip.style.whiteSpace = "";
-    if (!base) return;
-    var fs = (10 * room) / base;
-    if (roomH > 0 && baseH > 0) fs = Math.min(fs, (10 * roomH) / baseH);  /* 3줄이 세로로도 다 들어가게 */
-    fs = Math.min(fs, Math.min(3.7 * vh, 3.0 * vw));   /* 너무 커지지 않게 */
-    fs = Math.max(fs, Math.min(1.15 * vh, 1.5 * vw));  /* 너무 작아지지 않게 */
-    chip.style.fontSize = fs.toFixed(2) + "px";
-  }
-
-  /* v16 — 왼쪽 제목 '30분 채팅 이벤트 !손'은 왼쪽 열 폭에 맞춰 최대한 크게(한 줄 유지).
-     박스 맨 위 테두리에 붙은 자리에서 오른쪽 안내문과 무관하게 크기가 정해진다. */
-  function fitEventTitle() {
-    var left = document.querySelector(".event .ev-left");
-    var title = document.querySelector(".event .ev-title");
-    if (!left || !title) return;
-    var vh = VH;
-    var vw = VW;
-    if (!vh) return;
-    var fs = Math.min(4.6 * vh, 4.6 * vw);
-    var room = left.clientWidth - 1;
-    if (room <= 0) return;
-    var i;
-    title.style.fontSize = fs.toFixed(1) + "px";
-    for (i = 0; i < 20; i++) {
-      if (title.scrollWidth <= room) break;
-      fs *= 0.96;
-      title.style.fontSize = fs.toFixed(1) + "px";
-      if (fs < 9) break;
+  /* v17 — 응모 방법 2줄.
+     문구가 길어서(② 룰렛 당첨시 N,000P 지급 (당일소멸)) 51.84px 로는 오른쪽 박스를 넘친다.
+     두 줄을 같은 글자 크기로 키우되 박스 폭 안에 들어가는 최대치까지만 키운다(줄 높이 --evr 는 그대로).
+     10,000P·100,000P 처럼 금액 자릿수가 커져도 같은 방식으로 다시 맞춘다. */
+  var HOW_FS_MAX = 54, HOW_FS_MIN = 20;
+  function fitHowRows() {
+    var box = document.getElementById("evHow");
+    if (!box) return;
+    var rows = box.querySelectorAll(".how-row");
+    var items = [], ratio = Infinity, i;
+    for (i = 0; i < rows.length; i++) {
+      if (!rows[i].offsetWidth) continue;
+      var tx = rows[i].querySelector(".how-tx");
+      if (!tx) continue;
+      var num = rows[i].querySelector(".num");
+      var gap = parseFloat(getComputedStyle(rows[i]).columnGap) || 5.4;
+      var room = rows[i].clientWidth - (num && num.offsetWidth ? num.offsetWidth + gap : 0) - 4;
+      if (room <= 0) continue;
+      tx.style.fontSize = "40px";           /* 기준 크기에서 잰 자연 폭 → 최대 글자 크기 역산 */
+      var w = tx.scrollWidth;
+      if (w > 0) ratio = Math.min(ratio, (room * 40) / w);
+      items.push({ tx: tx, room: room });
+    }
+    if (!items.length || !isFinite(ratio)) return;
+    var fs = Math.max(HOW_FS_MIN, Math.min(HOW_FS_MAX, ratio));
+    for (var k = 0; k < 16; k++) {          /* 픽셀 반올림·자간 때문에 살짝 넘칠 때 2%씩 더줄임 */
+      var over = false;
+      for (i = 0; i < items.length; i++) {
+        items[i].tx.style.fontSize = fs.toFixed(2) + "px";
+      }
+      for (i = 0; i < items.length; i++) {
+        if (items[i].tx.scrollWidth > items[i].room) over = true;
+      }
+      if (!over) break;
+      fs *= 0.98;
     }
   }
 
@@ -1161,7 +1246,20 @@
     refitRaf = requestAnimationFrame(function () { refitRaf = 0; refit(); });
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitEventTitle(); fitEventNote(); }
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitLine(); fitTop5(); }
+
+  /* C안 — '⏳ 남은 시간 08:39 | 🖐 참여 중 7명' 한 줄이 넘치면 --lk 로 두 덩어리를 함께 줄인다. */
+  function fitLine() {
+    var line = document.getElementById("evLine");
+    if (!line) return;
+    var k = 1, i;
+    line.style.setProperty("--lk", "1");
+    for (i = 0; i < 20; i++) {
+      if (line.scrollWidth <= line.clientWidth + 1) break;
+      k *= 0.97;
+      line.style.setProperty("--lk", k.toFixed(3));
+    }
+  }
 
   /* ── 상품 매칭: 상품 ID 우선(가격을 바꿔도 그대로 붙는다) → 없으면 가격 순 ── */
   function applyProduct(side, p) {
@@ -1512,8 +1610,6 @@
     m = Math.round(m);
     if (ev.minutes === m) return;
     ev.minutes = m;
-    setText(el.evTitleTx, m + "분 채팅 이벤트");
-    setText(el.evHowMin, m + "분");
     scheduleRefit();     /* 글자 수가 바뀌면 제목 크기·캔버스 높이를 다시 잰다 */
   }
 
@@ -1529,10 +1625,97 @@
     if (!(pts > 0)) pts = DEFAULT_PRIZE;
     pts = Math.round(pts);
     ev.prize = pts;
-    if (el.evPrize && ev.prizeShown !== pts) {
+    if (ev.prizeShown !== pts) {
       ev.prizeShown = pts;
-      setText(el.evPrize, pts.toLocaleString("ko-KR") + "P");
+      var all = document.querySelectorAll("#evHow .jp");   /* ① ② 및 B안 한 줄 배너의 금액 */
+      for (var i = 0; i < all.length; i++) setText(all[i], pts.toLocaleString("ko-KR") + "P");
     }
+    fitHowRows();   /* 금액 자릿수에 맞춰 응모 방법 줄 폭을 다시 맞춘다 */
+  }
+
+  /* ── 🏆 이달의 결제 TOP 5 (매월 1일 00:00 KST ~ 지금) ──────────
+     데이터: Supabase RPC get_oripa_monthly_top5 (supabase-patch-monthly-top5.sql)
+       · 유효 결제(paid·opened·preparing·shipped)만, 적립금 사용액을 뺀 실결제 금액
+       · 0원(적립금 전액결제)·취소·관리자 테스트 주문 제외, 이름은 서버에서 마스킹
+     이름·금액 모두 60초마다 다시 받아 그린다. 1위만 금색으로 강조. */
+
+  function paintTop5(list) {
+    var box = document.getElementById("t5List");
+    if (!box) return;
+    box.textContent = "";
+    var arr = Array.isArray(list) ? list.slice(0, 5) : [];
+    if (!arr.length) {
+      var ph = document.createElement("div");
+      ph.className = "t5-ph";
+      ph.textContent = "이번 달 결제 내역 없음";
+      box.appendChild(ph);
+      return;
+    }
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i] || {};
+      var row = document.createElement("div");
+      row.className = "t5 r" + (i + 1);
+      var rk = document.createElement("span");
+      rk.className = "rk";
+      rk.textContent = String(i + 1);
+      var nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = String(it.masked_name || it.name || "-");
+      var am = document.createElement("span");
+      am.className = "am";
+      am.appendChild(document.createTextNode(Number(it.amount || 0).toLocaleString("ko-KR")));
+      var won = document.createElement("i");
+      won.textContent = "원";
+      am.appendChild(won);
+      row.appendChild(rk);
+      row.appendChild(nm);
+      row.appendChild(am);
+      box.appendChild(row);
+    }
+    /* 1~5위가 다 안 찼을 때(월초) 빈 칸을 점선으로 유지 */
+    for (var g = arr.length; g < 5; g++) {
+      var grow = document.createElement("div");
+      grow.className = "t5 ghost r" + (g + 1);
+      var grk = document.createElement("span");
+      grk.className = "rk";
+      grk.textContent = String(g + 1);
+      var gnm = document.createElement("span");
+      gnm.className = "nm";
+      gnm.textContent = "—";
+      grow.appendChild(grk);
+      grow.appendChild(gnm);
+      box.appendChild(grow);
+    }
+    fitTop5();
+  }
+
+  /* 이름이 칸을 넘으면(긴 닉네임·큰 금액) 두 글자를 같이 줄여 '…' 없이 한 줄로 */
+  function fitTop5() {
+    var box = document.getElementById("t5List");
+    if (!box) return;
+    var rows = box.querySelectorAll(".t5");
+    for (var i = 0; i < rows.length; i++) {
+      var nm = rows[i].querySelector(".nm");
+      var am = rows[i].querySelector(".am");
+      if (!nm || !am) continue;
+      nm.style.fontSize = "";
+      am.style.fontSize = "";
+      var k = 0;
+      while (nm.scrollWidth > nm.clientWidth + 1 && k++ < 24) {
+        var f1 = parseFloat(getComputedStyle(nm).fontSize) * 0.96;
+        var f2 = parseFloat(getComputedStyle(am).fontSize) * 0.96;
+        nm.style.fontSize = f1.toFixed(2) + "px";
+        am.style.fontSize = f2.toFixed(2) + "px";
+        if (f1 < 18) break;
+      }
+    }
+  }
+
+  /* 월간 집계 RPC — 실패하면 조용히 직전 화면 유지(방송 화면은 멈추지 않는다) */
+  function fetchTop5() {
+    return api("/rest/v1/rpc/get_oripa_monthly_top5", {})
+      .then(function (d) { if (Array.isArray(d)) paintTop5(d); })
+      .catch(function () {});
   }
 
   function paintRoll() {
@@ -2073,10 +2256,12 @@
     if (isFinite(only)) names = names.slice(0, Math.max(0, only));
     /* 최소 인원 설정값(?minppl=N) — 화면에는 표시되지 않고 데이터로만 흘려보낸다 */
     var demoPpl = (function () { var m = parseInt(params.get("minppl"), 10); return isFinite(m) && m > 1 ? Math.min(m, 50) : 1; })();
+    /* 당첨 적립금 — 시안은 실제 방송과 같은 3,000P (?prize=NNNN 으로 바꿔 볼 수 있다) */
+    var demoPrize = (function () { var p = parseInt(params.get("prize"), 10); return isFinite(p) && p > 0 ? Math.min(p, 1000000) : 3000; })();
     renderEvent({
       now: new Date(now).toISOString(),
       round: {
-        id: "demo", round_no: 1, status: "active", reward_points: DEFAULT_PRIZE,
+        id: "demo", round_no: 1, status: "active", reward_points: demoPrize,
         duration_minutes: demoMin,
         ends_at: new Date(now + demoLeft).toISOString(),
         seconds_left: Math.round(demoLeft / 1000)
@@ -2090,6 +2275,9 @@
       ],
       last_win_at: ago(8)
     });
+
+    /* 🏆 이달의 결제 TOP 5 — 미리보기도 실제 RPC 로 */
+    fetchTop5();
 
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
@@ -2107,7 +2295,7 @@
           round_no: 1,
           winner_name: demoMiss ? "꽝" : demoPool[0],
           is_miss: demoMiss,
-          prize_points: DEFAULT_PRIZE,
+          prize_points: demoPrize,
           drawn_at: new Date().toISOString(),
           entries: demoEnt,
           min_participants: demoPpl,
@@ -2136,6 +2324,8 @@
     paintDemo();
   } else {
     refresh();
+    fetchTop5();
+    setInterval(fetchTop5, 60000);
     state.timer = setInterval(refresh, POLL_MS);
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
