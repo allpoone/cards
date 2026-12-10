@@ -1146,8 +1146,11 @@
     var note = prizeNoteText(o);
     var no = esc(o.order_no);
     if (!note) {
-      /* 발송 단계에서 메모를 깜빡했을 때 — 카드에서 바로 적을 수 있는 작은 버튼 */
+      /* 발송 단계에서 메모를 깜빡했을 때 — 카드에서 바로 적을 수 있는 작은 버튼.
+         힛이 나온 오리파 주문에만 보입니다(꽝·일반 상품 카드는 그대로). */
       if (["opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
+      if ((Number(o.oripa_qty) || 0) <= 0) return "";
+      if (o.oripa_result !== "win" && (Number(o.hit_count) || 0) <= 0) return "";
       return '<button class="aorder__prizeadd" type="button" data-prize-edit="' + no + '">🏷️ 당첨 상품 적기</button>';
     }
     return '<p class="aorder__prize">' +
