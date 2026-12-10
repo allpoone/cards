@@ -2956,6 +2956,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .auth__points-head span { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
 .auth__points-head strong { font-size: 1.3rem; font-weight: 850; color: #8ff7cc; font-variant-numeric: tabular-nums; }
 .auth__points-rate { margin: 6px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+.auth__points-event { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(227, 192, 122, 0.35); background: rgba(227, 192, 122, 0.08); font-size: 0.7rem; line-height: 1.5; font-weight: 700; color: var(--gold-soft); }
 .auth__points-list {
   list-style: none;
   margin: 10px 0 0;
@@ -2974,6 +2975,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .pt-row__label[data-kind="refund"] { color: #9fc7ff; }
 .pt-row__label[data-kind="admin"] { color: var(--text-dim); }
 .pt-row__label[data-kind="shipping_refund"] { color: #8ff7cc; }
+.pt-row__label[data-kind="expire"] { color: #ff9f9f; }
 .pt-row__memo {
   font-size: 0.7rem;
   color: var(--text-faint);
@@ -3075,6 +3077,7 @@ body.auth-pending #headerUser { visibility: hidden; }
   color: var(--gold-soft);
 }
 .mypage__balance p { margin: 4px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+.mypage__event-hint { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(227, 192, 122, 0.35); background: rgba(227, 192, 122, 0.08); font-size: 0.7rem; line-height: 1.5; font-weight: 700; color: var(--gold-soft); }
 .mypage__points-list { margin-top: 14px; max-height: 320px; }
 
 /* 비회원 안내 */

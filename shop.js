@@ -2553,6 +2553,7 @@
         : t.kind === "shipping_refund" ? "배송비 환급"
         : t.kind === "oripa_miss" ? "오리파 꽝 보상"
         : t.kind === "signup" ? "가입 축하"
+        : t.kind === "expire" ? "소멸"
         : "조정";
       return '<li class="pt-row">' +
         '<div class="pt-row__main"><b class="pt-row__label" data-kind="' + esc(t.kind) + '">' + esc(label) + "</b>" +
@@ -2569,6 +2570,7 @@
     $("authPointsBalance").textContent = pts(data.balance);
     var rateEl = $("authPointsRate");
     if (rateEl) rateEl.textContent = earnHint(data.rate);
+    fillEventHint($("authPointsEvent"), data);
     var list = $("authPointsList");
     if (!list) return;
     list.innerHTML = pointsRowsHtml(data.transactions, 12);
@@ -2653,6 +2655,7 @@
         '<strong id="authPointsBalance">…P</strong>' +
         "</div>" +
         '<p class="auth__points-rate" id="authPointsRate">적립금을 불러오는 중…</p>' +
+        '<p class="auth__points-event" id="authPointsEvent" hidden></p>' +
         '<ul class="auth__points-list" id="authPointsList"></ul>' +
         "</div>" +
         '<div class="auth__actions">' +
@@ -3304,6 +3307,7 @@
       "<span>보유 적립금</span>" +
       '<strong id="mypagePointsBalance">…P</strong>' +
       '<p id="mypagePointsRate">적립금을 불러오는 중…</p>' +
+      '<p class="mypage__event-hint" id="mypagePointsEvent" hidden></p>' +
       "</div>" +
       '<ul class="auth__points-list mypage__points-list" id="mypagePointsList"><li class="pt-row pt-row--empty">불러오는 중…</li></ul>' +
       "</div>"
@@ -3506,12 +3510,27 @@
       list.map(orderCard).join("");
   }
 
+  /* 채팅 이벤트 적립금 안내 — 오늘 자정에 소멸하는 금액과 우선 차감을 알려 줍니다. */
+  function chatEventHintText(data) {
+    var n = Number(data && data.chat_event_points) || 0;
+    if (n <= 0) return "";
+    return "채팅 이벤트 적립금 " + pts(n) + "은 오늘 24:00에 소멸됩니다. 적립금을 쓰면 이 적립금부터 먼저 차감됩니다.";
+  }
+
+  function fillEventHint(el, data) {
+    if (!el) return;
+    var text = chatEventHintText(data);
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
   function fillMypagePoints(data) {
     var bal = $("mypagePointsBalance");
     if (!bal) return;
     bal.innerHTML = ptsHtml(data.balance);
     var rateEl = $("mypagePointsRate");
     if (rateEl) rateEl.textContent = earnHint(data.rate);
+    fillEventHint($("mypagePointsEvent"), data);
     var list = $("mypagePointsList");
     if (list) list.innerHTML = pointsRowsHtml(data.transactions, 30);
   }
