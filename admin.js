@@ -4442,7 +4442,7 @@
 
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
-    /* ── 탭 (주문 관리 · 채팅 이벤트 · 상품 관리 · 회원 관리 · 입금 로그) ── */
+    /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 채팅 이벤트 · 입금 로그) ── */
     document.addEventListener("click", function (e) {
       var tab = e.target.closest("[data-admin-tab]");
       if (!tab) return;
