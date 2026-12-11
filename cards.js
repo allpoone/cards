@@ -231,7 +231,6 @@ const PRODUCTS = [
     accent: "#fca5a5",
     glyph: "🏴‍☠️",
     note: "일판 정품 미개봉 박스입니다. 1박스 단위로 판매하며, 여러 박스 묶음 구매 시 포장을 합쳐 발송합니다.",
-    sample: true,
   },
   {
     id: "box-op07-en-carton",
