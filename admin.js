@@ -1381,9 +1381,11 @@
 
       (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
         ? '<div class="aorder__points">' +
+          /* 회원 아이디 / 비회원 — 줄 맨 앞에 한 번만 */
+          "<span><b class=\"aorder__pmem" + (o.user_id ? "" : " aorder__pmem--guest") + "\">" + esc(memberLabelOf(o)) + "</b></span>" +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
-            ? "<span><em class=\"aorder__pmem" + (o.user_id ? "" : " aorder__pmem--guest") + "\">" + esc(memberLabelOf(o)) + "</em> · " + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
+            ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
             : "") +
           (Number(o.bonus_points) > 0
             ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"
