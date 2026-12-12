@@ -833,7 +833,6 @@
 }
 .aorder__points .aorder__pmem--guest { font-weight: 700; color: var(--text-faint); }
 /* 이름표 뒤에 ' · ' — '므파 · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
-.aorder__points span:first-child { margin-right: -6px; }
 .aorder__points b.aorder__pmem::after { content: " ·"; font-weight: 500; color: var(--text-faint); }
 
 @media (max-width: 560px) {
