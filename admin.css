@@ -808,6 +808,14 @@
 .aorder__points span { font-size: 0.72rem; color: var(--text-dim); }
 .aorder__points b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .aorder__points span:last-child b { color: #8ff7cc; }
+/* 적립 앞 이름표 — 회원 아이디 / 비회원 */
+.aorder__points .aorder__pmem {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--gold-soft);
+  overflow-wrap: anywhere;
+}
+.aorder__points .aorder__pmem--guest { font-weight: 700; color: var(--text-faint); }
 
 @media (max-width: 560px) {
   .rate-edit { width: 100%; justify-content: flex-end; }
