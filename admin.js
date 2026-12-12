@@ -1352,6 +1352,10 @@
       }).join("") +
       "</ul>" +
 
+      (Number(o.used_points) > 0
+        ? '<div class="aorder__used"><span>적립금 사용</span><b>-' + pts(o.used_points) + "</b></div>"
+        : "") +
+
       '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
       cardBadge(o) +
       rewardBadge(o) +
@@ -1379,11 +1383,10 @@
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
 
-      (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
+      (Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
         ? '<div class="aorder__points">' +
           /* 회원 아이디 / 비회원 — 줄 맨 앞에 한 번만 */
           "<span><b class=\"aorder__pmem" + (o.user_id ? "" : " aorder__pmem--guest") + "\">" + esc(memberLabelOf(o)) + "</b></span>" +
-          (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
             : "") +
