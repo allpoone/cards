@@ -1306,6 +1306,20 @@
     return "(" + v.map(function (n) { return "#" + Number(n); }).join(", ") + ")";
   }
 
+  /* ── 주문 회원 표시 ──────────────────────────────────────
+     적립 완료/예정 앞에 붙는 이름표. 회원이면 아이디,
+     아이디가 없는 카카오 가입은 닉네임 → 이름 순서로, 비회원이면 '비회원'. */
+  function memberLabelOf(o) {
+    if (!o.user_id) return "비회원";
+    var v = String(o.member_username || "").trim();
+    if (v) return v;
+    v = String(o.member_nickname || "").trim();
+    if (v) return v;
+    v = String(o.member_name || "").trim();
+    if (v) return v;
+    return "회원";
+  }
+
   function orderCard(o) {
     var st = STATUS[o.status] || STATUS.pending_payment;
     var addr = [o.postcode ? "(" + o.postcode + ")" : "", o.address, o.address_detail].filter(Boolean).join(" ");
@@ -1369,7 +1383,7 @@
         ? '<div class="aorder__points">' +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
-            ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
+            ? "<span><em class=\"aorder__pmem" + (o.user_id ? "" : " aorder__pmem--guest") + "\">" + esc(memberLabelOf(o)) + "</em> · " + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
             : "") +
           (Number(o.bonus_points) > 0
             ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"

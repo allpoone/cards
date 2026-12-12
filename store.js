@@ -1705,6 +1705,10 @@
       admin_hidden: o.admin_hidden === true,
       user_id: o.user_id || null,
       is_member: o.user_id ? true : !!o.is_member,
+      /* 관리자 주문 카드 — 적립 앞에 붙는 회원 아이디(비회원이면 빈 값) */
+      member_username: o.member_username ? String(o.member_username) : "",
+      member_name: o.member_name ? String(o.member_name) : "",
+      member_nickname: o.member_nickname ? String(o.member_nickname) : "",
       created_at: o.created_at,
       updated_at: o.updated_at,
       paid_at: o.paid_at,
