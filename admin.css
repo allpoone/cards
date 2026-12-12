@@ -251,6 +251,22 @@
   border-bottom: 1px dashed var(--line-strong);
   margin-bottom: 9px;
 }
+/* 적립금 사용 — 상품 목록과 총 입금액 사이 한 줄 */
+.aorder__used {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+.aorder__used b {
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .aorder__total span { font-size: 0.76rem; color: var(--text-dim); }
 .aorder__total strong { font-size: 1rem; font-weight: 850; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
 .aorder__info { display: grid; grid-template-columns: 56px 1fr; gap: 4px 10px; margin: 0 0 11px; }
