@@ -5111,7 +5111,8 @@
   /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
   var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
 
-  function ceKey(w) { return String((w && (w.user_key || w.id)) || ""); }
+  /* 카드 1개 = 당첨 1건. 그래서 키도 당첨 건 id 우선 — 같은 사람이 2회 당첨되면 카드가 2개다. */
+  function ceKey(w) { return String((w && (w.id || w.user_key)) || ""); }
 
   function ceFmtPhone(p) {
     var d = String(p || "").replace(/\D/g, "");
@@ -5505,7 +5506,8 @@
   /* ── 오늘 당첨자 목록 + 회원 연결 ───────────────────────── */
   function ceWinnersSignature(winners) {
     return winners.map(function (w) {
-      return ceKey(w) + "|" + (w.points_granted ? 1 : 0) + "|" + (w.member_user_id || "") + "|" + (w.member_name || "");
+      return ceKey(w) + "|" + (w.round_no || "") + "|" + (w.time || "") + "|" + (w.points_granted ? 1 : 0)
+        + "|" + (w.member_user_id || "") + "|" + (w.member_name || "");
     }).join("~");
   }
 
@@ -5530,11 +5532,16 @@
     if (!s || !s.grantChatEventWinner || ceLink.busy[key]) return;
     var who = w.member_name || "회원";
     var phone = w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "";
-    var amt = Number(w.unpaid_points) || Number(w.reward_points || w.points) || ceRoundPrize();
-    var n = Number(w.unpaid_count) || 1;
+    /* 이 버튼은 '이 카드의 당첨 1건'만 지급한다. (같은 사람이 2회 당첨되면 카드가 2개) */
+    var amt = Number(w.points != null ? w.points : w.reward_points) || 0;
+    if (!amt) amt = ceRoundPrize();
+    var roundTxt = (w.round_no ? "#" + w.round_no + "회차" : "이 당첨 건") + (w.time ? " " + w.time : "");
+    var others = Math.max(0, (Number(w.unpaid_count) || 0) - 1);
     var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + phone + " 님에게 채팅 이벤트 적립금 "
-      + amt.toLocaleString("ko-KR") + "P" + (n > 1 ? " (미지급 " + n + "건)" : "") + "를 지급할까요?\n\n"
-      + "· 오픈톡에서 당첨자 본인 확인이 끝난 뒤 눌러 주세요.\n"
+      + amt.toLocaleString("ko-KR") + "P를 지급할까요?\n\n"
+      + "· " + roundTxt + " 당첨 1건만 지급합니다."
+      + (others > 0 ? "\n· 이 회원은 오늘 미지급 당첨이 " + others + "건 더 있습니다 — 카드마다 [지급]을 눌러 주세요." : "")
+      + "\n· 오픈톡에서 당첨자 본인 확인이 끝난 뒤 눌러 주세요.\n"
       + "· 지급한 적립금은 당일 미사용 시 오늘 자정(24:00)에 소멸합니다.\n"
       + "· 지급하면 그대로 적립되고, 같은 당첨 건에는 다시 지급되지 않습니다.";
     if (!window.confirm(msg)) return;
@@ -5587,7 +5594,9 @@
     cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
     var tm = document.createElement("span");
     tm.className = "ce-tm";
-    tm.textContent = String(w.time || "");
+    /* 회차 번호를 붙여 같은 사람의 당첨 카드 2개를 구분한다. */
+    tm.textContent = (w.round_no ? "#" + w.round_no + " · " : "") + String(w.time || "");
+    if (w.round_no) tm.title = "#" + w.round_no + "회차 당첨";
     var pt = document.createElement("span");
     pt.className = "ce-pt";
     pt.textContent = (Number(w.points || w.reward_points) || ceRoundPrize()).toLocaleString("ko-KR") + "P";
@@ -5652,14 +5661,15 @@
     }
     statusRow.appendChild(badge);
 
-    var payId = w.pay_winner_id || (granted ? null : w.id);
+    /* 당첨 건 id 그대로 — 건별로 따로 지급한다(같은 사람 2회 당첨이면 [지급]도 2번). */
+    var payId = granted ? null : (w.id || w.pay_winner_id);
     var payBtn = document.createElement("button");
     payBtn.type = "button";
     payBtn.className = "ce-pay" + (granted ? " done" : "");
     payBtn.textContent = granted ? "지급 완료" : "지급";
-    payBtn.disabled = granted || !w.member_user_id;
+    payBtn.disabled = granted || !w.member_user_id || !payId;
     if (!granted && !w.member_user_id) payBtn.title = "회원을 먼저 연결하면 지급할 수 있습니다.";
-    payBtn.addEventListener("click", function () { cePayWinner(w, payId, payBtn); });
+    payBtn.addEventListener("click", function () { if (payId) cePayWinner(w, payId, payBtn); });
     statusRow.appendChild(payBtn);
     li.appendChild(statusRow);
 
@@ -5704,7 +5714,10 @@
           ceLink.busy[key] = false;
           var who = (res && res.member_name) || ceMemberName(pick);
           var phone = res && res.phone ? " (" + ceFmtPhone(res.phone) + ")" : "";
-          ceSetResult("🔗 " + who + phone + " 님과 연결했습니다. 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요.", "ok");
+          var linkedWins = Number(res && res.linked_wins) || 0;
+          ceSetResult("🔗 " + who + phone + " 님과 연결했습니다."
+            + (linkedWins > 1 ? " (이 유튜브 계정의 당첨 " + linkedWins + "건을 모두 연결)" : "")
+            + " 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요.", "ok");
           toast("회원을 연결했습니다.", "ok");
           ceLink.q[key] = "";
           ceLink.res[key] = [];
