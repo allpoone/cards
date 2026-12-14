@@ -439,7 +439,7 @@
         <div class="current idle" id="current">
           <span class="dot"></span>
           <span class="k">현재 진행</span>
-          <span class="who" id="curWho">대기 없음</span>
+          <span class="who" id="curWho"></span>
           <span class="nums" id="curNums"></span>
           <span class="qty" id="curQty"></span>
         </div>
@@ -988,7 +988,7 @@
       setText(el.curQty, (Number(first.qty) || 1) + "구");
     } else {
       el.current.classList.add("idle");
-      setText(el.curWho, "대기 없음");
+      setText(el.curWho, "");
       setNumbers(el.curNums, "");
       setText(el.curQty, "");
     }
