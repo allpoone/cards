@@ -415,6 +415,67 @@
     }
   }
 
+  /* ── N번째 힛 적립금 배너 (방송 오버레이 표시용) ──────────────── */
+  function hitRewardDefaultText(nth, amount) {
+    var n = Math.max(1, Math.floor(Number(nth) || 3));
+    var a = Math.max(0, Math.floor(Number(amount) || 0));
+    return n + "번째 힛 당첨 시 " + commaNum(a) + "P 지급!";
+  }
+
+  function hitRewardMarkup(p, isExisting) {
+    if (!isExisting) return "";
+    var on = p.hitRewardEnabled === true;
+    var nth = Math.max(1, Math.floor(Number(p.hitRewardNth) || 3));
+    var amt = Number(p.hitRewardAmount);
+    if (!isFinite(amt) || amt < 0) amt = 10000;
+    var txt = p.hitRewardText || hitRewardDefaultText(nth, amt);
+    return (
+      '<div class="oripa-miss" data-hit-reward-box>' +
+      '<p class="oripa-miss__title">N번째 힛 적립금 배너 <em>(방송 오버레이)</em></p>' +
+      '<div class="pf__check">' +
+      '<label class="pf__earn"><input type="checkbox" data-field="oripa_hit_reward_enabled" data-hit-reward-toggle ' +
+      (on ? "checked " : "") + "/>" +
+      " <span>방송 화면 대기열 맨 아래에 힛 적립금 안내 띠를 띄웁니다</span></label>" +
+      "</div>" +
+      '<div class="oripa-bonus__grid" data-hit-reward-fields' + (on ? "" : " hidden") + ' style="margin-top:8px;">' +
+      '<label class="pf"><span>몇 번째 힛</span>' +
+      '<input type="number" inputmode="numeric" min="1" max="500" step="1" data-field="oripa_hit_reward_nth" value="' + nth + '" /></label>' +
+      '<label class="pf"><span>지급 적립금(P)</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="oripa_hit_reward_amount" value="' + esc(commaNum(amt)) + '" /></label>' +
+      '<label class="pf pf--wide" style="grid-column:1/-1;"><span>방송 표시 문구 <em>(직접 수정 가능 · 예: 3, 7번째 힛 당첨 시 10,000P 지급!)</em></span>' +
+      '<input type="text" maxlength="60" data-field="oripa_hit_reward_text" value="' + esc(txt) + '" /></label>' +
+      "</div>" +
+      '<p class="pf__note" data-hit-reward-off-note' + (on ? " hidden" : "") + '>꺼두면 방송 오버레이에 배너가 뜨지 않습니다.</p>' +
+      '<p class="pf__note" data-hit-reward-on-note' + (on ? "" : " hidden") + '>※ 적립금은 사장님이 직접 회원관리에서 지급하시면 됩니다. 여기서는 방송 안내 띠만 켜고 끕니다.</p>' +
+      "</div>"
+    );
+  }
+
+  function syncHitRewardToggle(input) {
+    if (!input) return;
+    var box = input.closest("[data-hit-reward-box]");
+    if (!box) return;
+    var on = !!input.checked;
+    var fields = box.querySelector("[data-hit-reward-fields]");
+    var offNote = box.querySelector("[data-hit-reward-off-note]");
+    var onNote = box.querySelector("[data-hit-reward-on-note]");
+    if (fields) fields.hidden = !on;
+    if (offNote) offNote.hidden = on;
+    if (onNote) onNote.hidden = !on;
+  }
+
+  function syncHitRewardAutoText(scope) {
+    var box = scope ? scope.querySelector("[data-hit-reward-box]") : null;
+    if (!box) return;
+    var nthEl = box.querySelector('[data-field="oripa_hit_reward_nth"]');
+    var amtEl = box.querySelector('[data-field="oripa_hit_reward_amount"]');
+    var txtEl = box.querySelector('[data-field="oripa_hit_reward_text"]');
+    if (!nthEl || !amtEl || !txtEl) return;
+    var n = Math.max(1, Math.floor(Number(nthEl.value) || 3));
+    var a = commaValue(amtEl.value);
+    txtEl.value = hitRewardDefaultText(n, a);
+  }
+
   /* ── 선착순 적립금 이벤트 (오리파) ─────────────────────────
      DB(oripa_bonus_programs)의 총 구수·구당 포인트·지급 구수·ON/OFF 를 사장님이 직접 다룹니다.
      · 손님 상세(app.js)·방송 오버레이(overlay-*.html)는 이 값을 그대로 읽어 자동으로 따라갑니다.
@@ -606,6 +667,7 @@
       '<p class="oripa-box__title">오리파 번호판</p>' +
       missRewardMarkup(missOn, missAmt, missReady) +
       bonusProgramMarkup(p, isExisting) +
+      hitRewardMarkup(p, isExisting) +
       '<div class="oripa-box__row">' +
       (isExisting
         ? '<label class="pf"><span>총 구수(번호판)</span>' +
@@ -2950,10 +3012,15 @@
 
     saving
       .then(function (p) {
-        /* 상품 저장이 끝나면 선착순 적립금 설정도 함께 저장합니다(오리파만). */
+        /* 상품 저장이 끝나면 선착순 적립금·힛 적립금 배너 설정도 함께 저장합니다(오리파만). */
         if (!isOripa) return { p: p, bonus: null };
-        return saveBonusProgram(row, id).then(function (bonus) { return { p: p, bonus: bonus }; }, function (err) {
-          return { p: p, bonus: null, bonusError: err };
+        return Promise.all([
+          saveBonusProgram(row, id).catch(function (err) { return { _err: err }; }),
+          saveHitRewardProgram(row, id).catch(function (err) { return { _err: err }; }),
+        ]).then(function (resArr) {
+          var b = resArr[0];
+          if (b && b._err) return { p: p, bonus: null, bonusError: b._err };
+          return { p: p, bonus: b };
         });
       })
       .then(function (out) {
@@ -3157,6 +3224,22 @@
     }, function (err) {
       if (btn) btn.disabled = false;
       throw err;
+    });
+  }
+
+  function saveHitRewardProgram(row, id) {
+    var s = window.APOStore;
+    var box = row ? row.querySelector("[data-hit-reward-box]") : null;
+    if (!s || typeof s.saveOripaHitReward !== "function" || !box || !id) return Promise.resolve(null);
+    var toggle = box.querySelector('[data-field="oripa_hit_reward_enabled"]');
+    var nthEl = box.querySelector('[data-field="oripa_hit_reward_nth"]');
+    var amtEl = box.querySelector('[data-field="oripa_hit_reward_amount"]');
+    var txtEl = box.querySelector('[data-field="oripa_hit_reward_text"]');
+    return s.saveOripaHitReward(id, {
+      enabled: toggle ? !!toggle.checked : false,
+      nth: Math.max(1, Math.floor(Number(nthEl ? nthEl.value : 3) || 3)),
+      amount: Math.max(0, commaValue(amtEl ? amtEl.value : "10000")),
+      text: txtEl ? String(txtEl.value || "").trim() : "",
     });
   }
 
@@ -5017,18 +5100,24 @@
     });
 
 
-    /* 선착순 적립금: 포인트·판매가를 고치면 "판매가의 N%" 안내가 바로 바뀝니다. */
+    /* 선착순 적립금·힛 적립금: 포인트·판매가·번째를 고치면 안내가 바로 바뀝니다. */
     $("stockList").addEventListener("input", function (e) {
       var f = e.target.getAttribute && e.target.getAttribute("data-field");
-      if (f !== "bonus_points" && f !== "price") return;
       var scope = e.target.closest(".prow__edit");
-      if (scope) paintBonusPct(scope);
+      if (!scope) return;
+      if (f === "bonus_points" || f === "price") {
+        paintBonusPct(scope);
+      } else if (f === "oripa_hit_reward_nth" || f === "oripa_hit_reward_amount") {
+        syncHitRewardAutoText(scope);
+      }
     });
 
     /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
     document.addEventListener("change", function (e) {
       var missToggle = e.target.closest("[data-miss-toggle]");
       if (missToggle) { syncMissToggle(missToggle); return; }
+      var hitRewardToggle = e.target.closest("[data-hit-reward-toggle]");
+      if (hitRewardToggle) { syncHitRewardToggle(hitRewardToggle); return; }
       var bonusToggle = e.target.closest("[data-bonus-toggle]");
       if (bonusToggle) { syncBonusToggle(bonusToggle); paintBonusPct(bonusToggle.closest(".prow__edit")); return; }
       var sel = e.target.closest('[data-field="type"], #npType');
