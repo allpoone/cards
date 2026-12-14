@@ -32,7 +32,8 @@
      v20 (2026-12-14) — ① 사장님 요청으로 오른쪽 '이달의 결제 TOP 5'를 빼고 예전 v18 안내 칸
        (당첨 시 오픈톡 안내 + ①②③ 참여 방법)으로 되돌렸다.
        ② '!손' 안내를 없애고 '일반 채팅 자동응모'로 바꿨다(2글자 이상·1글자/연속 도배 무효).
-       ③ 참여자 칩 오른쪽 ×N(표 수) · 룰렛 칸 각도도 표 수 비율. */
+       ③ 참여자 칩 오른쪽 ×N(표 수) · 룰렛 칸 각도도 표 수 비율.
+     v20.1 (2026-12-14) — 왼쪽 위 '무효' 안내 줄 삭제(한 줄만) · 오른쪽 '당첨시 오픈톡…' 안내 확대. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -328,7 +329,10 @@
   }
   .ev-note > span{
     display:inline-block;max-width:100%;
-    font-size:25px;font-weight:900;letter-spacing:-0.045em;line-height:1.38;
+    /* v20.1 (2026-12-14) — 사장님 요청: '당첨시 오픈톡…' 안내를 눈에 띄게 크게(25 → 36px).
+       가장 긴 줄('아이디 또는 닉네임 보내주세요!')이 36px 에서 413px · 오른쪽 칸 안쪽 459px 이라
+       ①②③ 과 겹치지 않고 박스 밖으로도 넘치지 않는다. */
+    font-size:36px;font-weight:900;letter-spacing:-0.045em;line-height:1.34;
     color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
     text-shadow:0 2px 6px rgba(0,0,0,.72);
   }
@@ -377,8 +381,9 @@
   .roll-row.top .roll-tk{background:linear-gradient(180deg,#ffd9ea,#ff8fc8);color:#3a0a1f;}
   .roll-empty{grid-column:1 / -1;font-size:38.4px;font-weight:800;color:rgba(255,255,255,.55);padding:9.6px 0 3.84px;}
 
-  /* v19 — 응모 안내 2줄을 왼쪽 열 맨 위에 (C안에서는 배경·테두리 없이 글씨만).
-     ① 채팅 칠수록 당첨확률 UP! / ② 1글자·연속 도배는 무효! */
+  /* v19 — 응모 안내를 왼쪽 열 맨 위에 (C안에서는 배경·테두리 없이 글씨만).
+     v20.1 (2026-12-14) — 사장님 요청으로 '1글자·연속 도배는 무효!' 줄을 지우고
+     '채팅 칠수록 당첨확률 UP!' 한 줄만 남겼다. */
   .ev-how{
     flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;
     align-self:stretch;margin-top:8px;padding:5px 8px 3px 7px;border-radius:10px;
@@ -426,10 +431,13 @@
   .roll:empty{min-height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
   .ev-left .roll-empty{height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
 
-  /* ── C안 본체 — 안내 2줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ── */
+  /* ── C안 본체 — 안내 1줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ── */
   .event{--evr:68px;--evg:8px;--evh:44px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);}
   .event .clk-ic{display:block;width:calc(30px * var(--lk,1));height:calc(30px * var(--lk,1));}
-  .event .ev-how{background:none;border:0;box-shadow:none;padding:0;margin-top:0;gap:6px;}
+  .event .ev-how{background:none;border:0;box-shadow:none;padding:0;margin-top:0;gap:6px;
+    /* v20.1 (2026-12-14) — '무효' 줄을 지운 자리(56px 줄 + 6px 간격)를 그대로 예약해 둔다.
+       그래야 한 줄만 남아도 아래 '남은 시간·참여 중' 줄과 참여자 칸 높이가 예전 그대로다. */
+    min-height:calc(56px * 2 + 6px);}
   .event .how-row{height:56px;}
   .ev-line{display:flex;flex:none;align-self:stretch;align-items:center;gap:10px;
     justify-content:space-between;margin-top:12px;}
@@ -796,7 +804,6 @@
       <div class="ev-left">
         <div class="ev-how" id="evHow">
           <div class="how-row" id="howRow1"><span class="how-tx" id="evHowAuto">채팅 칠수록 <b>당첨확률 UP!</b></span></div>
-          <div class="how-row" id="howRow2"><span class="how-tx" id="evHowPrize">1글자·연속 도배는 <b>무효!</b></span></div>
         </div>
         <div class="ev-line" id="evLine">
           <div class="ev-clock" id="evClockWrap">

@@ -871,60 +871,64 @@ begin
     v_count := 0;
   end if;
 
+  /* ── 오늘 당첨자 — 당첨 '건'마다 1행 (같은 사람 2회면 카드 2개) ──
+     · 각 행이 자기 winner_id(pay_winner_id)를 갖고 있어 건별로 [지급]할 수 있다.
+     · member_user_id 는 당첨 건의 user_id → 없으면 연결표 값(연결돼 있으면 지급 가능). */
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id',            t.id,
-           'user_key',      t.user_key,
-           'user_name',     t.name,
-           'name',          t.name,
-           'total_wins',    (select count(*) from public.chat_event_winners x
-                              where x.user_key = t.user_key),
-           'wins',          (select count(*) from public.chat_event_winners x
-                              where x.user_key = t.user_key and x.won_date_kst = v_today),
-           'time',          t.time,
-           'points',        t.pts,
-           'reward_points', t.pts,
-           'won_at',        t.last_at,
-           'points_granted', (select bool_and(coalesce(x.points_granted, false))
-                                from public.chat_event_winners x
-                               where x.user_key = t.user_key and x.won_date_kst = v_today),
-           'unpaid_count',   (select count(*)
-                                from public.chat_event_winners x
-                               where x.user_key = t.user_key and x.won_date_kst = v_today
-                                 and not coalesce(x.points_granted, false)),
-           'unpaid_points',  (select coalesce(sum(x.reward_points), 0)
-                                from public.chat_event_winners x
-                               where x.user_key = t.user_key and x.won_date_kst = v_today
-                                 and not coalesce(x.points_granted, false)),
-           'pay_winner_id',  (select x.id
-                                from public.chat_event_winners x
-                               where x.user_key = t.user_key and x.won_date_kst = v_today
-                                 and not coalesce(x.points_granted, false)
-                               order by x.won_at desc
-                               limit 1),
-           'granted_at',    (select max(x.granted_at)
-                                from public.chat_event_winners x
-                               where x.user_key = t.user_key and x.won_date_kst = v_today),
-           'member_user_id', t.member_user_id,
-           'member_name',   t.member_name,
-           'member_phone',  t.member_phone
-         ) order by t.last_at desc), '[]'::jsonb)
+           'id',             t.id,
+           'winner_id',      t.id,
+           'user_key',       t.user_key,
+           'user_name',      t.name,
+           'name',           t.name,
+           'round_no',       t.round_no,
+           'total_wins',     t.total_wins,
+           'wins',           t.wins,
+           'time',           t.time,
+           'points',         t.pts,
+           'reward_points',  t.pts,
+           'won_at',         t.won_at,
+           'points_granted', t.granted,
+           'granted_at',     t.granted_at,
+           'unpaid_count',   t.unpaid_count,
+           'unpaid_points',  t.unpaid_points,
+           'pay_winner_id',  case when t.granted then null else t.id end,
+           'member_user_id', coalesce(t.winner_user_id, t.member_user_id),
+           'member_name',    t.member_name,
+           'member_phone',   t.member_phone
+         ) order by t.person_last_at desc, t.won_at desc), '[]'::jsonb)
     into v_winners
     from (
-      select distinct on (w.user_key)
-             w.id,
+      select w.id,
              w.user_key,
-             w.display_name as name,
-             w.reward_points as pts,
-             w.won_at as last_at,
+             coalesce(nullif(btrim(w.display_name), ''), '시청자') as name,
+             coalesce(w.reward_points, 0) as pts,
+             w.won_at,
+             coalesce(r.round_no, 0) as round_no,
              to_char(w.won_at at time zone 'Asia/Seoul', 'HH24:MI') as time,
-             l.user_id   as member_user_id,
+             coalesce(w.points_granted, false) as granted,
+             w.granted_at,
+             w.user_id as winner_user_id,
+             l.user_id as member_user_id,
              l.member_name,
-             l.phone     as member_phone
+             l.phone as member_phone,
+             (select count(*) from public.chat_event_winners x
+               where x.user_key = w.user_key) as total_wins,
+             (select count(*) from public.chat_event_winners x
+               where x.user_key = w.user_key and x.won_date_kst = v_today) as wins,
+             (select count(*) from public.chat_event_winners x
+               where x.user_key = w.user_key and x.won_date_kst = v_today
+                 and not coalesce(x.points_granted, false)) as unpaid_count,
+             (select coalesce(sum(x.reward_points), 0) from public.chat_event_winners x
+               where x.user_key = w.user_key and x.won_date_kst = v_today
+                 and not coalesce(x.points_granted, false)) as unpaid_points,
+             (select max(x.won_at) from public.chat_event_winners x
+               where x.user_key = w.user_key and x.won_date_kst = v_today) as person_last_at
         from public.chat_event_winners w
         left join public.chat_event_user_links l on l.platform_user_id = w.user_key
+        left join public.chat_event_rounds r on r.id = w.round_id
        where w.won_date_kst = v_today
-       order by w.user_key, w.won_at desc
-       limit 20
+       order by w.won_at desc
+       limit 40
     ) t;
 
   /* ── 오늘(KST) 돌아간 회차 전체 — 당첨·꽝 모두, 최신 회차부터 최대 50건 ── */
