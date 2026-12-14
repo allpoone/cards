@@ -242,12 +242,10 @@
 .aorder__items li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--text-dim); }
 .aorder__items em { font-style: normal; color: var(--text-faint); }
 .aorder__items b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* 오리파 주문에 고른 번호 전체 — 어두운 배경에서도 한눈에 잘 보이도록 밝고 굵게 표시 */
+/* 오리파 주문에 고른 번호 전체 — 너무 쨍하지 않으면서 선명하게 잘 보이도록 */
 .aorder__items em.seat-nums {
-  color: #ffe082;
-  font-weight: 800;
-  font-size: 0.88rem;
-  letter-spacing: 0.01em;
+  color: #edf2fa;
+  font-weight: 700;
 }
 .aorder__items .seat-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .aorder__total {
