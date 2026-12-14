@@ -116,6 +116,11 @@
   var orders = [];
   var filter = "all";
   var busy = false;
+  /* 카드 안의 초기화·복구 버튼이 도는 동안에는 목록 전체를 다시 그리지 않습니다.
+     (목록을 통째로 다시 그리면 다른 카드에 치던 값까지 날아가기 때문 — 카드만 제자리에서 갱신) */
+  var productsRenderLock = 0;
+  /* 힛(당첨) 번호 — 상품 id → { 좌석 번호: true }. 주문 목록을 읽을 때마다 다시 만듭니다. */
+  var hitSeatIndex = {};
 
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
@@ -485,11 +490,14 @@
     return (d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
-  /* 지금 설정을 읽어 카드에 채웁니다(수정 폼을 열 때마다). */
-  function loadBonusProgram(scope, id) {
+  /* 지금 설정을 읽어 카드에 채웁니다(수정 폼을 열 때마다).
+     opts.keepInputs: 입력칸(선착순 구수·구당 P·ON/OFF)의 지금 값을 그대로 두고
+     진행률 안내문만 새로 읽습니다 — 초기화·복구 버튼을 누른 직후에 사용합니다. */
+  function loadBonusProgram(scope, id, opts) {
     var s = window.APOStore;
     var box = scope ? scope.querySelector("[data-bonus-box]") : null;
     if (!box || !id) return;
+    var keep = !!(opts && opts.keepInputs);
     var chip = box.querySelector('[data-field="bonus_active"]');
     var totalIn = box.querySelector('[data-field="bonus_total_slots"]');
     var perIn = box.querySelector('[data-field="bonus_points"]');
@@ -505,9 +513,9 @@
       if (!box.isConnected) return;
       if (b) {
         box.setAttribute("data-bonus-exists", "1");
-        if (chip) chip.checked = b.is_active !== false;
-        if (totalIn) totalIn.value = b.total_slots || 10;
-        if (perIn) perIn.value = commaNum(b.points_per_slot || 0);
+        if (chip && !keep) chip.checked = b.is_active !== false;
+        if (totalIn && !keep) totalIn.value = b.total_slots || 10;
+        if (perIn && !keep) perIn.value = commaNum(b.points_per_slot || 0);
         if (resetBtn) resetBtn.disabled = false;
         var left = Math.max(0, b.total_slots - b.awarded_slots);
         if (statusEl) {
@@ -523,15 +531,17 @@
         }
       } else {
         box.setAttribute("data-bonus-exists", "0");
-        if (chip) chip.checked = false;
-        if (totalIn) totalIn.value = 10;
-        if (perIn) perIn.value = commaNum(bonusPointsDefault(bonusPriceOf(scope)));
+        if (chip && !keep) chip.checked = false;
+        if (totalIn && !keep) totalIn.value = 10;
+        if (perIn && !keep) perIn.value = commaNum(bonusPointsDefault(bonusPriceOf(scope)));
         if (resetBtn) resetBtn.disabled = true;
         if (statusEl) statusEl.textContent = "아직 라운드가 없습니다. 켜고 [저장]하면 그 시각부터 이 구수만큼 새로 셉니다.";
       }
       box.setAttribute("data-bonus-ready", "1");
-      syncBonusToggle(chip, box);
-      paintBonusPct(scope);
+      if (!keep) {
+        syncBonusToggle(chip, box);
+        paintBonusPct(scope);
+      }
     });
   }
 
@@ -624,14 +634,14 @@
   }
 
   /* 번호판 현황(읽기 전용 그리드) — 서버가 준 실제 번호(시작~끝)를 그대로 그립니다. */
-  function loadSeatMap(scope, id) {
+  function loadSeatMap(scope, id, opts) {
     var s = window.APOStore;
     if (!s || !s.getOripaBoard || !scope || !id) return;
     var statusEl = scope.querySelector("[data-seat-status]");
     var mapEl = scope.querySelector("[data-seat-map]");
     var totalEl = scope.querySelector("[data-seat-total]");
     /* 번호판이 아직 없는 오리파도 적립금 카드는 지금 설정을 보여 줍니다. */
-    loadBonusProgram(scope, id);
+    loadBonusProgram(scope, id, opts);
     s.getOripaBoard(id).then(function (b) {
       if (!mapEl) return;
       if (!b || !b.ready) {
@@ -686,7 +696,7 @@
           " · 입금대기 " + (c.held || 0) + " · 팔린 번호 " + (c.sold || 0);
       }
       /* 같은 상품을 보고 있으니, 선착순 적립금 카드의 현재 진행률도 함께 새로 읽습니다. */
-      loadBonusProgram(scope, id);
+      loadBonusProgram(scope, id, opts);
     });
   }
 
@@ -1002,6 +1012,7 @@
           return new Date(b.created_at) - new Date(a.created_at);
         });
         orderLoadedAt = Date.now();
+        hitSeatIndex = buildHitSeatIndex(orders);
         renderOrders();
         return orders;
       })
@@ -1303,7 +1314,34 @@
   function seatTagOf(it) {
     var v = it && (it.seat_numbers || it.seats);
     if (!Array.isArray(v) || !v.length) return "";
-    return "(" + v.map(function (n) { return "#" + Number(n); }).join(", ") + ")";
+    var hits = hitSeatIndex[String((it && it.product_id) || "")] || null;
+    return "(" + v.map(function (n) {
+      var num = Math.floor(Number(n) || 0);
+      /* 힛(당첨)으로 나온 번호는 색·테두리·배지로 확실히 구분합니다. */
+      return hits && hits[num]
+        ? '<span class="seat-num seat-num--hit" title="힛(당첨) 번호">#' + num + "</span>"
+        : '<span class="seat-num">#' + num + "</span>";
+    }).join(", ") + ")";
+  }
+
+  /* 힛(당첨) 번호 표 — 주문 카드에서 [🏆 당첨]으로 표시한 주문이 고른 번호를 상품별로 모읍니다. */
+  function buildHitSeatIndex(list) {
+    var idx = {};
+    (list || []).forEach(function (o) {
+      if (!o || o.oripa_result !== "win") return;
+      (o.items || []).forEach(function (it) {
+        var seats = it && (it.seat_numbers || it.seats);
+        if (!Array.isArray(seats) || !seats.length) return;
+        var pid = String((it && it.product_id) || "");
+        if (!pid) return;
+        var set = idx[pid] || (idx[pid] = {});
+        seats.forEach(function (n) {
+          var v = Math.floor(Number(n) || 0);
+          if (v > 0) set[v] = true;
+        });
+      });
+    });
+    return idx;
   }
 
   /* ── 주문 회원 표시 ──────────────────────────────────────
@@ -1347,7 +1385,7 @@
       (o.items || []).map(function (it) {
         var tag = seatTagOf(it);
         return "<li><span>" + esc(it.product_name) +
-          (tag ? ' <em class="seat-nums">' + esc(tag) + "</em>" : "") +
+          (tag ? ' <em class="seat-nums">' + tag + "</em>" : "") +
           ' <em>×' + it.qty + "</em></span><b>" + won(it.line_total) + "</b></li>";
       }).join("") +
       "</ul>" +
@@ -2965,21 +3003,61 @@
     if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
   }
 
-  function refreshRowAfterSeatChange(row, id) {
+  function refreshRowAfterSeatChange(row, id, opts) {
     var s = window.APOStore;
     if (!row) return;
+    /* keepInputs: 초기화·복구 버튼을 누른 직후에는 입력칸(아직 저장 안 한 값)을 그대로 두고
+       카드의 표시(요약·판매상태·번호판·선착순 진행률)만 새로 읽어 옵니다. */
+    var keepInputs = !!(opts && opts.keepInputs);
     var p = s && s.getProduct ? s.getProduct(id) : null;
     if (p) {
       var sub = row.querySelector("[data-sub]");
       if (sub) sub.textContent = rowMeta(p);
+      var stateEl = row.querySelector(".prow__state");
+      if (stateEl) {
+        var stt = stockState(p);
+        stateEl.setAttribute("data-status", stt.cls);
+        stateEl.textContent = stt.label;
+      }
       var stockInput = row.querySelector('[data-field="stock"]');
-      if (stockInput && document.activeElement !== stockInput) stockInput.value = p.stock;
+      if (!keepInputs && stockInput && document.activeElement !== stockInput) stockInput.value = p.stock;
     }
     var scope = row.querySelector(".prow__edit");
     if (scope && !scope.hidden) {
       paintRowSeatTotal(row);
-      loadSeatMap(scope, id);
+      loadSeatMap(scope, id, opts);
     }
+  }
+
+  /* 카드 안의 초기화·복구 작업을 목록 재그림 없이 돌립니다.
+     작업하는 동안에는 'products' 이벤트로 목록을 다시 그리지 않고(productsRenderLock),
+     끝나면 이 카드의 표시만 제자리에서 새로 읽습니다. → 다른 칸에 치던 값이 남습니다. */
+  function withCardInPlace(id, row, run) {
+    productsRenderLock++;
+    var done = false;
+    var unlock = function () {
+      if (done) return;
+      done = true;
+      productsRenderLock = Math.max(0, productsRenderLock - 1);
+    };
+    /* 서버가 응답하지 않아도 목록이 영원히 잠기지 않게 20초 뒤에는 풀어 둡니다. */
+    setTimeout(unlock, 20000);
+    var job;
+    try {
+      /* 잠금을 건 뒤에 서버 요청을 보내야 합니다. (미리 보내면 'products' 이벤트가 잠금 전에 도착) */
+      job = typeof run === "function" ? run() : run;
+    } catch (err) {
+      unlock();
+      return Promise.reject(err);
+    }
+    return Promise.resolve(job).then(function (res) {
+      refreshRowAfterSeatChange(row, id, { keepInputs: true });
+      unlock();
+      return res;
+    }, function (err) {
+      unlock();
+      throw err;
+    });
   }
 
   /* 팔린(sold) 번호 하나를 다시 판매 가능으로 — 주문·매출 기록은 그대로 */
@@ -2994,12 +3072,9 @@
       "(기존 주문/매출 기록은 유지되고, 번호판과 재고만 다시 열립니다.)"
     );
     if (!ok) return;
-    s.restoreOripaSeat(id, seatNo)
+    withCardInPlace(id, row, function () { return s.restoreOripaSeat(id, seatNo); })
       .then(function () {
-        refreshRowAfterSeatChange(row, id);
         toast("#" + seatNo + "번을 다시 판매 가능으로 열었습니다.", "ok");
-        /* 목록이 다시 그려져 수정 폼이 닫히므로, 이어서 더 복구할 수 있게 다시 열어 줍니다. */
-        setTimeout(function () { reopenRowEdit(id); }, 60);
       })
       .catch(function (err) {
         toast((err && err.message) || "번호를 복구하지 못했습니다.", "warn");
@@ -3025,9 +3100,8 @@
     if (!ok) return;
     var btn = row ? row.querySelector("[data-round-reset]") : null;
     if (btn) btn.disabled = true;
-    s.resetOripaRound(id)
+    withCardInPlace(id, row, function () { return s.resetOripaRound(id); })
       .then(function (res) {
-        refreshRowAfterSeatChange(row, id);
         var total = res && Number(res.total_slots) > 0 ? Number(res.total_slots) : null;
         var rb = res && res.bonus;
         toast(
@@ -3036,7 +3110,6 @@
             (rb ? " · 선착순 " + rb.total_slots + "구 중 " + Math.max(0, (Number(rb.total_slots) || 0) - (Number(rb.awarded_slots) || 0)) + "구 남음" : ""),
           "ok"
         );
-        setTimeout(function () { reopenRowEdit(id); }, 60);
       })
       .catch(function (err) {
         toast((err && err.message) || "새 회차로 초기화하지 못했습니다.", "warn");
@@ -3119,24 +3192,33 @@
     );
     if (!ok) return;
     if (v.resetBtn) v.resetBtn.disabled = true;
-    s.saveOripaBonus(id, {
-      totalSlots: v.total,
-      pointsPerSlot: v.points,
-      isActive: true,
-      reset: true,
-    }).then(function (res) {
-      if (v.resetBtn) v.resetBtn.disabled = false;
-      var box = row ? row.querySelector(".prow__edit") : null;
-      if (box) loadBonusProgram(box, id);
-      toast(
-        "선착순 적립금 새 라운드를 열었습니다. " +
-        "선착순 " + (res && res.total_slots ? res.total_slots : v.total) + "구 · 구당 " + pts(res && res.points_per_slot != null ? res.points_per_slot : v.points) + " · 지금부터 0구",
-        "ok"
-      );
-    }).catch(function (err) {
-      if (v.resetBtn) v.resetBtn.disabled = false;
-      toast((err && err.message) || "새 라운드를 열지 못했습니다.", "warn");
-    });
+    /* 선착순 구수·포인트 입력칸은 건드리지 않고, 카드의 진행률 안내문만 0구부터로 다시 씁니다.
+       (다른 칸에 치던 값이 날아가지 않게 목록은 다시 그리지 않습니다) */
+    withCardInPlace(id, row, function () {
+      return s.saveOripaBonus(id, {
+        totalSlots: v.total,
+        pointsPerSlot: v.points,
+        isActive: true,
+        reset: true,
+      });
+    })
+      .then(function (res) {
+        if (v.resetBtn) v.resetBtn.disabled = false;
+        var statusEl = row ? row.querySelector("[data-bonus-status]") : null;
+        if (statusEl) {
+          var total = res && res.total_slots ? res.total_slots : v.total;
+          statusEl.textContent = "남은 " + total + "구 / 총 " + total + "구 · 0구 지급 · 진행 중 (지금부터 셈)";
+        }
+        toast(
+          "선착순 적립금 새 라운드를 열었습니다. " +
+          "선착순 " + (res && res.total_slots ? res.total_slots : v.total) + "구 · 구당 " + pts(res && res.points_per_slot != null ? res.points_per_slot : v.points) + " · 지금부터 0구",
+          "ok"
+        );
+      })
+      .catch(function (err) {
+        if (v.resetBtn) v.resetBtn.disabled = false;
+        toast((err && err.message) || "새 라운드를 열지 못했습니다.", "warn");
+      });
   }
 
   /* [숨김]·[숨김 해제] — 폼 검사(상품명 등)를 타지 않고 이 상품의 공개 여부만 바로 바꿉니다.
@@ -4897,12 +4979,24 @@
       }
     });
 
-    /* 상품 수정 폼: 재고·시작 번호를 고치면 번호판 범위 안내가 바로 바뀝니다. */
+    /* 상품 수정 폼: 재고·시작 번호를 고치면 번호판 범위 안내가 바로 바뀝니다.
+       오리파는 [재고]와 [총 구수(번호판)]를 서로 같은 값으로 맞춰 줍니다
+       — 하나만 치면 다른 칸도 따라 바뀝니다(화면에 바로 보이고, 저장할 때도 같이 저장). */
     $("stockList").addEventListener("input", function (e) {
       var row = e.target.closest(".prow");
       if (!row) return;
       var f = e.target.getAttribute && e.target.getAttribute("data-field");
       if (f !== "stock" && f !== "oripa_start_no" && f !== "total_slots") return;
+      if (f === "stock" || f === "total_slots") {
+        var typeSel = row.querySelector('[data-field="type"]');
+        if (typeSel && typeSel.value === "oripa") {
+          var stockIn = row.querySelector('[data-field="stock"]');
+          var slotsIn = row.querySelector('[data-field="total_slots"]');
+          var other = f === "stock" ? slotsIn : stockIn;
+          /* 값을 직접 넣으면 input 이벤트가 다시 나지 않으므로 서로를 부르는 무한 반복은 없습니다. */
+          if (other && other.value !== e.target.value) other.value = e.target.value;
+        }
+      }
       paintRowSeatTotal(row);
     });
 
@@ -5050,7 +5144,12 @@
       if (row) saveProductRow(row);
     });
 
-    window.addEventListener("apo:products", renderProducts);
+    /* 상품 목록은 'products' 이벤트로 통째로 다시 그립니다.
+       단, 카드 안의 초기화·복구 버튼이 도는 동안(productsRenderLock)에는 그리지 않습니다. */
+    window.addEventListener("apo:products", function () {
+      if (productsRenderLock > 0) return;
+      renderProducts();
+    });
     window.addEventListener("apo:settings", renderSettings);
     window.addEventListener("apo:points", function () {
       /* 적립금이 바뀌면 회원 관리 화면의 보유 적립금을 최신으로 맞춥니다. */
