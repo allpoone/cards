@@ -537,6 +537,74 @@
     transition:opacity .22s ease;
   }
   .wheel-layer.on{opacity:1;}
+  /* 가로형 오버레이(1080×440 등)에서는 룰렛 옆 빈 공간에 당첨자 카드를 나란히 띄운다 */
+  .wheel-layer.wide{
+    gap:clamp(18px, 2.6vw, 36px);
+    padding:0 clamp(18px, 2.6vw, 38px);
+  }
+  .wheel-layer.wide .wc-badge,
+  .wheel-layer.wide .wc-note{display:none !important;}
+
+  .wheel-side{
+    display:none;
+    flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    width:min(520px, 46vw);min-height:calc(var(--wheel, 300px) * 1.02);
+    padding:clamp(18px, 2.4vw, 32px) clamp(20px, 2.8vw, 36px);
+    border-radius:min(40px, 26px);
+    background:
+      radial-gradient(88% 66% at 50% -10%, rgba(255,143,200,.24), transparent 62%),
+      radial-gradient(94% 72% at 50% 112%, rgba(245,196,81,.24), transparent 64%),
+      linear-gradient(180deg,#1c1329,#0a0810 78%);
+    border:1.5px solid rgba(245,196,81,.68);
+    box-shadow:
+      0 0 0 1px rgba(255,226,160,.14) inset,
+      0 28px 72px rgba(0,0,0,.74),
+      0 0 56px rgba(245,196,81,.16);
+    gap:clamp(10px, 1.5vh, 18px);
+    transform:translateX(14px) scale(.94);opacity:0;
+  }
+  .wheel-layer.wide .wheel-side{display:flex;}
+  .wheel-layer.wide.on .wheel-side{animation:wheelSideIn .46s cubic-bezier(.16,.92,.22,1) .04s forwards;}
+  @keyframes wheelSideIn{
+    0%{transform:translateX(18px) scale(.9);opacity:0;}
+    100%{transform:translateX(0) scale(1);opacity:1;}
+  }
+  .ws-wait,.ws-win,.ws-miss{display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px, 1.6vh, 18px);width:100%;}
+  .wheel-layer:not(.won):not(.blank) .ws-wait{display:flex;}
+  .wheel-layer.won:not(.blank) .ws-win{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
+  .wheel-layer.won.blank .ws-miss{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
+
+  .ws-tag{
+    display:inline-flex;align-items:center;gap:.35em;
+    padding:.3em .9em;border-radius:999px;
+    font-size:clamp(18px, 2.2vw, 28px);font-weight:900;letter-spacing:-.02em;
+    color:#ffe6a8;background:rgba(245,196,81,.14);border:1.2px solid rgba(245,196,81,.48);
+  }
+  .wheel-layer:not(.won) .ws-tag{animation:waitPulse 1.25s ease-in-out infinite;}
+  .wheel-layer.blank .ws-tag{color:#d8deec;background:rgba(160,170,196,.12);border-color:rgba(160,170,196,.42);}
+  .ws-wait-sub{font-size:clamp(22px, 2.7vw, 34px);font-weight:900;color:#fff;letter-spacing:-.03em;line-height:1.25;}
+  .ws-wait-info{font-size:clamp(15px, 1.8vw, 22px);font-weight:800;color:rgba(238,232,250,.72);}
+
+  .ws-name{
+    width:100%;max-width:100%;
+    font-size:clamp(38px, 5.4vw, 72px);font-weight:900;letter-spacing:-.04em;line-height:1.08;
+    color:#ffd76a;text-align:center;word-break:break-all;
+    text-shadow:0 4px 20px rgba(245,196,81,.36), 0 3px 10px rgba(0,0,0,.85);
+  }
+  .ws-prize{
+    display:inline-flex;align-items:center;justify-content:center;
+    padding:.28em .95em;border-radius:999px;
+    font-size:clamp(24px, 3.1vw, 40px);font-weight:900;letter-spacing:-.02em;
+    color:#2b1204;
+    background:linear-gradient(180deg,#ffe99f,#f5c451);
+    box-shadow:0 6px 24px rgba(245,196,81,.35), inset 0 1px 0 rgba(255,255,255,.7);
+  }
+  .ws-note{
+    font-size:clamp(14px, 1.65vw, 21px);font-weight:800;letter-spacing:-.02em;
+    color:rgba(255,231,178,.92);line-height:1.3;
+  }
+  .ws-miss-big{font-size:clamp(42px, 5.6vw, 72px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
+  .ws-miss-sub{font-size:clamp(20px, 2.4vw, 30px);font-weight:800;color:rgba(220,226,240,.78);}
 
   .wheel-card{
     --wheel:820px;   /* JS 가 화면 박스에 맞춰 다시 계산한다(fitWheel) */
@@ -825,7 +893,7 @@
           <span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span>
         </div>
         <div class="ev-how" id="evHowSide">
-          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b><i class="how-x">2글자 이상</i></span></div>
+          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b></span></div>
           <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
           <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b class="jp" id="evPrize">3,000P</b><i class="how-x">(당일소멸)</i></span></div>
         </div>
@@ -878,6 +946,25 @@
           <span class="bd-win" id="wcWin"></span>
         </div>
         <div class="wc-note" id="wcNote">📸 당첨 화면 캡쳐 → 오픈톡으로 아이디 보내주세요</div>
+      </div>
+
+      <div class="wheel-side" id="wheelSide">
+        <div class="ws-wait">
+          <div class="ws-tag">🎲 두구두구…</div>
+          <div class="ws-wait-sub">과연 오늘의 당첨자는?</div>
+          <div class="ws-wait-info" id="wsSub">추첨 진행 중</div>
+        </div>
+        <div class="ws-win">
+          <div class="ws-tag">🎉 당첨을 축하합니다!</div>
+          <div class="ws-name" id="wsName">@winner</div>
+          <div class="ws-prize" id="wsPrize">3,000P</div>
+          <div class="ws-note">📸 당첨 화면 캡쳐 → 오픈톡으로 아이디 보내주세요</div>
+        </div>
+        <div class="ws-miss">
+          <div class="ws-tag">😅 아쉽지만 꽝!</div>
+          <div class="ws-miss-big">꽝!</div>
+          <div class="ws-miss-sub">다음 기회에! 🍀</div>
+        </div>
       </div>
     </div>
 
@@ -966,16 +1053,23 @@
      어떤 크기의 소스 박스에서도 원판 카드가 잘리지 않고 꽉 차게 들어간다. */
   var WHEEL_MEASURE = 1000;
   function fitWheel() {
+    var layer = document.getElementById("wheelLayer");
     var card = document.getElementById("wheelCard");
+    var side = document.getElementById("wheelSide");
     if (!card) return;
     var vw = Math.max(120, window.innerWidth || BASE_W);
     var vh = Math.max(80, window.innerHeight || BASE_H);
+    var isWide = vw >= vh * 1.45 && vw >= 640;
+    if (layer) layer.classList.toggle("wide", isWide);
     card.style.setProperty("--wheel", WHEEL_MEASURE + "px");
     var h = card.offsetHeight || 0;
     if (!h) { card.style.setProperty("--wheel", "820px"); return; }
     var k = h / WHEEL_MEASURE;                     /* 카드 높이 = k × 원판 지름 */
-    var w = Math.min(vw * 0.92, (vh * 0.94) / k);  /* 박스 안에 다 드는 원판 지름 */
-    card.style.setProperty("--wheel", Math.max(120, Math.round(w)) + "px");
+    var maxW = isWide ? vw * 0.44 : vw * 0.92;
+    var w = Math.min(maxW, (vh * 0.94) / k);       /* 박스 안에 다 드는 원판 지름 */
+    var px = Math.max(120, Math.round(w)) + "px";
+    card.style.setProperty("--wheel", px);
+    if (side) side.style.setProperty("--wheel", px);
   }
 
   var demoParam = parseInt(params.get("demo") || "0", 10);
@@ -2140,9 +2234,14 @@
     var kick = document.getElementById("wcKick");
     var sub = document.getElementById("wcSub");
     var badgeWin = document.getElementById("wcWin");
+    var wsSub = document.getElementById("wsSub");
+    var wsName = document.getElementById("wsName");
+    var wsPrize = document.getElementById("wsPrize");
+    var pool = drawnPool(d);
+    if (wsSub) wsSub.textContent = "응모 " + pool.length + "명 · 1명 추첨";
 
     WH.spin({
-      names: drawnPool(d),
+      names: pool,
       winner: winner,
       miss: isMiss,
       blankSlots: d.blank_slots,
@@ -2156,6 +2255,8 @@
           setText(kick, "🎉 당첨!");
           setText(sub, "축하합니다!");
           badgeWin.innerHTML = '<span>🎉 당첨!</span><b>@' + escHtml(nm) + '</b><span>· ' + prizeText + ' 🎉</span>';
+          setText(wsName, "@" + nm);
+          setText(wsPrize, "+ " + prizeText);
         }
         fitWheel();    /* 당첨 배지가 들어가 카드 높이가 바뀌었으니 다시 맞춘다 */
         fx.hold = setTimeout(function () { hideRoulette(); }, isMiss ? MISS_HOLD_MS : WINNER_HOLD_MS);
