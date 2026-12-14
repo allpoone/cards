@@ -1605,7 +1605,7 @@
 .aorder__miss--done b { font-weight: 800; }
 .aorder__miss--done span { color: var(--text-faint); margin-left: auto; }
 
-/* ── 30분 채팅 이벤트 (!손) 패널 ─────────────────────────── */
+/* ── 30분 채팅 이벤트 (일반 채팅 자동응모) 패널 ─────────────────────────── */
 .ce {
   border-color: rgba(255, 143, 200, 0.35);
   background:
@@ -1853,6 +1853,26 @@
   color: #ffc07a;
   background: rgba(255, 150, 70, 0.16);
   border-color: rgba(255, 170, 90, 0.45);
+}
+/* v20 — 응모자별 보유 표 수(유효 채팅 수) */
+.ce-tk {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  color: #2a1206;
+  background: linear-gradient(180deg, #ffe6b8, #f5c451);
+  border: 1px solid rgba(245, 196, 81, 0.7);
+  white-space: nowrap;
+}
+/* v20 — 유튜브 채팅 수집 상태 한 줄 */
+.ce-live {
+  margin: 0 0 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #9fe7b4;
 }
 /* 누적 당첨 — '오늘 N회' 왅에 한 번 더 보이는 총 횟수 */
 .ce-tag.ce-tag--total {
