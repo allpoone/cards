@@ -252,6 +252,7 @@
         ? 10000
         : Math.max(0, Math.floor(Number(row.oripa_hit_reward_amount) || 0));
       out.hitRewardText = typeof row.oripa_hit_reward_text === "string" ? row.oripa_hit_reward_text : "";
+      out.hitRewardItems = normalizeHitRewardItems(row.oripa_hit_reward_items, out.hitRewardNth, out.hitRewardAmount);
       /* 오리파 선착순 보너스(첫 9구 구당 3,000P) — 프로그램이 걸린 상품만 값이 있습니다. */
       if (row.bonus) out.bonus = row.bonus;
       if (row.lineup && row.lineup.length) out.lineup = row.lineup;
@@ -324,6 +325,10 @@
       ? row.oripa_hit_reward_text
       : (local.oripa_hit_reward_text === undefined ? d.hitRewardText : local.oripa_hit_reward_text);
     out.hitRewardText = typeof hitTxt === "string" ? hitTxt : "";
+    var rawHitItems = row
+      ? row.oripa_hit_reward_items
+      : (local.oripa_hit_reward_items === undefined ? d.hitRewardItems : local.oripa_hit_reward_items);
+    out.hitRewardItems = normalizeHitRewardItems(rawHitItems, out.hitRewardNth, out.hitRewardAmount);
     /* 상품별 적립률(%) — DB 값이 없으면 null(상점 기본 적립률) */
     var pr = row ? row.point_rate : (local.point_rate === undefined ? d.pointRate : local.point_rate);
     out.pointRate = (pr == null || pr === "" || !isFinite(Number(pr))) ? null : Number(pr);
@@ -1063,7 +1068,7 @@
     /* 최신 DB — 필요한 칸을 한 번에 다 받습니다(요청 1번).
        · 예전 DB에는 없는 칸이 있어 실패하므로, 실패하면 아래 단계별 목록으로 내려갑니다.
        · 당첨 라인업(oripa_lineup)은 손님 화면에서 쓰지 않고 anon 조회 권한도 없어(401) 뺐습니다. */
-    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, description",
+    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, oripa_hit_reward_items, description",
     oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     oripa_slots: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     hidden:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden",
@@ -1114,6 +1119,7 @@
         ? 10000
         : Math.max(0, Math.floor(Number(r.oripa_hit_reward_amount) || 0)),
       oripa_hit_reward_text: typeof r.oripa_hit_reward_text === "string" ? r.oripa_hit_reward_text : "",
+      oripa_hit_reward_items: Array.isArray(r.oripa_hit_reward_items) ? r.oripa_hit_reward_items : [],
       /* 사장님이 저장한 당첨 라인업 (oripa_lineup 표) */
       lineup: Array.isArray(r.oripa_lineup) ? r.oripa_lineup : [],
       /* 상세 설명(글·사진 블록) — description 칸을 함께 받은 경우 여기서 채웁니다. */
@@ -3045,29 +3051,53 @@
       });
   }
 
+  function normalizeHitRewardItems(raw, fallbackNth, fallbackAmt) {
+    var list = [];
+    if (Array.isArray(raw)) {
+      for (var i = 0; i < raw.length; i++) {
+        var x = raw[i];
+        if (!x || typeof x !== "object") continue;
+        var n = Math.max(1, Math.floor(Number(x.nth) || 1));
+        var a = Math.max(0, Math.floor(Number(x.amount) || 0));
+        list.push({ nth: n, amount: a });
+      }
+    }
+    if (!list.length) {
+      list.push({
+        nth: Math.max(1, Math.floor(Number(fallbackNth) || 3)),
+        amount: fallbackAmt == null ? 10000 : Math.max(0, Math.floor(Number(fallbackAmt) || 0)),
+      });
+    }
+    return list;
+  }
+
   function saveOripaHitReward(id, opts) {
     var pid = String(id || "");
     var o = opts || {};
     if (!pid) return Promise.reject(new Error("상품을 확인하지 못했습니다."));
+    var items = normalizeHitRewardItems(o.items, o.nth, o.amount);
+    var first = items[0] || { nth: 3, amount: 10000 };
 
     if (mode !== "db") {
       return Promise.resolve({
         ok: true,
         product_id: pid,
         enabled: !!o.enabled,
-        nth: Math.max(1, Math.floor(Number(o.nth) || 3)),
-        amount: Math.max(0, Math.floor(Number(o.amount) || 10000)),
+        nth: first.nth,
+        amount: first.amount,
         text: String(o.text || ""),
+        items: items,
       });
     }
 
     return rpc("admin_save_oripa_hit_reward", {
       p_product_id: pid,
       p_enabled: !!o.enabled,
-      p_nth: Math.max(1, Math.floor(Number(o.nth) || 3)),
-      p_amount: Math.max(0, Math.floor(Number(o.amount) || 10000)),
+      p_nth: first.nth,
+      p_amount: first.amount,
       p_text: String(o.text || ""),
       p_pin: null,
+      p_items: items,
     }).then(function (data) {
       var raw = Array.isArray(data) ? data[0] : data;
       return raw || { ok: true, product_id: pid };
