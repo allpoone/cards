@@ -338,6 +338,50 @@
   }
   body.debug #dbg{display:block;}
 
+
+  /* ══ v20 (2026-12-14) — 왼쪽 '남은 구수' 제거 · '현재 진행' 강조 · 대기열/번호 확대 · 힛 적립금 띠 ══ */
+  #mainCard #remainRow{display:none !important;}
+  #mainCard{height:134px;row-gap:9px;}
+  #queueCard{padding:12px 16px 12px 20px;}
+  #queueCard #current{gap:11px;padding:6px 14px;border-radius:12px;background:rgba(255,92,157,0.12);border:1.6px solid rgba(255,92,157,0.48);}
+  #queueCard #current .dot{width:12px;height:12px;box-shadow:0 0 10px rgba(255,92,157,0.85);}
+  #queueCard #current .k{font-size:18px;font-weight:900;color:#ffc2dd;}
+  #queueCard #current .who{font-size:26px;font-weight:900;color:#fff;max-width:34%;}
+  #queueCard #current .nums{font-size:24px;font-weight:900;color:#ffffff;}
+  #queueCard #current .qty{font-size:25px;font-weight:900;color:#ffd76a;}
+  #queueCard .qbody{margin-top:4px;}
+  #queueCard .qlist{gap:6px;}
+  #queueCard .qrow{height:46px;padding:0 12px;gap:9px;border-radius:11px;font-size:23px;}
+  #queueCard .qrow .st{min-width:88px;padding:4px 11px;font-size:15px;border-radius:999px;}
+  #queueCard .qrow .nm{font-size:24px;max-width:30%;}
+  #queueCard .qrow .nu{font-size:21px;font-weight:900;color:#f0f5ff;}
+  #queueCard .qrow .qt{font-size:23px;line-height:1;}
+  #queueCard .qrow .qt .u{font-size:16px;}
+  #queueCard .qempty{font-size:18px;}
+  .hitbar{
+    display:flex;align-items:center;gap:9px;flex:none;
+    height:46px;margin-top:6px;padding:0 12px;border-radius:11px;
+    background:linear-gradient(180deg,rgba(255,214,110,.34) 0%,rgba(168,108,18,.26) 52%,rgba(64,38,2,.40) 100%);
+    border:1.6px solid rgba(255,206,92,.85);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 0 18px rgba(255,190,60,.18);
+    white-space:nowrap;overflow:hidden;
+  }
+  .hitbar[hidden]{display:none !important;}
+  .hitbar .hb-ico{
+    flex:none;display:flex;align-items:center;justify-content:center;
+    width:29px;height:29px;border-radius:50%;font-size:19px;line-height:1;
+    background:radial-gradient(circle at 50% 32%,#fff6dd,#f5c451 62%,#b8862a 100%);
+    box-shadow:0 0 10px rgba(255,206,92,.45), inset 0 0 0 1.5px rgba(90,54,6,.35);
+  }
+  .hitbar .hb-txt{
+    display:block;min-width:0;overflow:hidden;
+    font-size:32px;font-weight:900;letter-spacing:-.04em;
+    color:#ffefd6;line-height:1.06;font-variant-numeric:tabular-nums;
+  }
+  .hitbar .hb-txt .hb-n{font-weight:900;color:#fff;letter-spacing:-.04em;}
+  .hitbar .hb-txt .hb-k{color:#ffe3b0;}
+  .hitbar .hb-txt .hb-p{font-weight:900;color:#ffd76a;letter-spacing:-.045em;}
+
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
 <!-- v19 (2026-12-09): '현재 진행'을 상품 카드에서 '실시간 주문 대기열' 카드 맨 위로 이동 · 선착순 배지를 남은 구수와 같은 줄에서
@@ -402,6 +446,10 @@
         <div class="qbody">
           <div class="qlist" id="qList"></div>
           <div class="qempty" id="qEmpty">대기 주문 없음</div>
+        </div>
+        <div class="hitbar" id="hitBar" hidden>
+          <span class="hb-ico" aria-hidden="true">🎯</span>
+          <span class="hb-txt" id="hbTxt"></span>
         </div>
       </section>
     </div>
@@ -685,6 +733,8 @@
         state.seats = Array.isArray(b.seats) ? b.seats : [];
         /* 선착순 보너스 프로그램 — 꺼져 있으면(active:false) null 로 두어 배지를 숨긴다 */
         state.bonus = b.bonus && b.bonus.active !== false ? b.bonus : null;
+        state.hitReward = b.hit_reward || null;
+        paintHitBar(state.hitReward);
         paintHead();
       })
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
@@ -1011,12 +1061,79 @@
     mqRaf = requestAnimationFrame(function () {
       mqRaf = 0;
       var list = document.querySelectorAll(".nums,.nu");
+      for (var i = 0; i < list.length; i++) fitNumFont(list[i]);
       for (var i = 0; i < list.length; i++) fitMarquee(list[i]);
     });
   }
 
   /* 번호 칸(clientWidth)보다 번호 폭(sw)이 클 때만 왕복 애니메이션.
      화면은 scale(sx, sy) 되어 있으므로 폭은 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
+
+  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 24, NUM_MIN = 16;
+  function fitNumFont(node) {
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1) return;
+    if (!node.isConnected || !node.clientWidth) return;
+    var k = curScale || 1;
+    var fs = node.classList.contains("nums") ? NUM_MAX_CUR : NUM_MAX_ROW;
+    node.style.fontSize = fs + "px";
+    for (var g = 0; g < 20; g++) {
+      var sw = Math.ceil(s.getBoundingClientRect().width / k);
+      if (sw <= node.clientWidth + 1 || fs <= NUM_MIN) break;
+      fs -= 0.5;
+      node.style.fontSize = fs + "px";
+    }
+  }
+  function fitHitBar() {
+    var bar = document.getElementById("hitBar");
+    var txt = document.getElementById("hbTxt");
+    if (!bar || !txt || bar.hidden) return;
+    var k = curScale || 1;
+    var ico = bar.querySelector(".hb-ico");
+    var iw = ico ? Math.ceil(ico.getBoundingClientRect().width / k) : 29;
+    var maxW = Math.max(80, bar.clientWidth - 24 - iw - 9);
+    var lo = 16, hi = 32;
+    txt.style.fontSize = hi + "px";
+    if (Math.ceil(txt.getBoundingClientRect().width / k) <= maxW) return;
+    for (var i = 0; i < 12; i++) {
+      var mid = (lo + hi) / 2;
+      txt.style.fontSize = mid + "px";
+      if (Math.ceil(txt.getBoundingClientRect().width / k) <= maxW) lo = mid;
+      else hi = mid;
+    }
+    txt.style.fontSize = Math.floor(lo * 2) / 2 + "px";
+  }
+  function paintHitBar(hr) {
+    var bar = document.getElementById("hitBar");
+    var txt = document.getElementById("hbTxt");
+    if (!bar || !txt) return;
+    var on = !!(hr && hr.enabled);
+    var nextRows = on ? 3 : 4;
+    if (QUEUE_ROWS !== nextRows) {
+      QUEUE_ROWS = nextRows;
+      if (typeof renderQueuePage === "function" && qState && qState.all) renderQueuePage();
+    }
+    bar.hidden = !on;
+    if (!on) return;
+    var raw = String(hr.text || "").replace(/^🎯\s*/, "").trim();
+    if (!raw) {
+      var n = Math.max(1, Math.floor(Number(hr.nth) || 3));
+      var a = Math.max(0, Math.floor(Number(hr.amount) || 10000));
+      raw = n + "번째 힛 당첨 시 " + a.toLocaleString("ko-KR") + "P 지급!";
+    }
+    var m = raw.match(/^(.*?)(\d+(?:,\d+)*P)(.*)$/);
+    if (m) {
+      txt.textContent = "";
+      var s1 = document.createElement("span"); s1.className = "hb-k"; s1.textContent = m[1];
+      var s2 = document.createElement("span"); s2.className = "hb-p"; s2.textContent = m[2];
+      var s3 = document.createElement("span"); s3.className = "hb-k"; s3.textContent = m[3];
+      txt.appendChild(s1); txt.appendChild(s2); txt.appendChild(s3);
+    } else {
+      txt.textContent = raw;
+    }
+    requestAnimationFrame(fitHitBar);
+  }
+
   function fitMarquee(node) {
     var s = node.firstChild;
     if (!s || s.nodeType !== 1) return;
@@ -1084,6 +1201,7 @@
     state.missOn = true;
     state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
     state.bonus = { active: true, total_slots: 10, points_per_slot: 4000, awarded_slots: 6, remaining: 4 };
+    paintHitBar({ enabled: true, nth: 3, amount: 10000, text: '3번째 힛 당첨 시 10,000P 지급!' });
     paintShot();
     paintMiss();
     paintHead();
