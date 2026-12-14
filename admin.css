@@ -242,21 +242,14 @@
 .aorder__items li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--text-dim); }
 .aorder__items em { font-style: normal; color: var(--text-faint); }
 .aorder__items b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* 오리파 주문에 고른 번호 — 힛(당첨)으로 나온 번호는 골드 배지로 확실히 구분합니다. */
-.aorder__items .seat-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.aorder__items .seat-num--hit {
-  display: inline-block;
-  margin: 0 2px;
-  padding: 1px 7px 2px;
-  border-radius: 999px;
-  font-weight: 900;
-  color: #201503;
-  background: linear-gradient(180deg, #ffe9a3, #f7c948 58%, #e2a410);
-  border: 1px solid #b8860b;
-  box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.24), 0 1px 3px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+/* 오리파 주문에 고른 번호 전체 — 어두운 배경에서도 한눈에 잘 보이도록 밝고 굵게 표시 */
+.aorder__items em.seat-nums {
+  color: #ffe082;
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.01em;
 }
-.aorder__items .seat-num--hit::before { content: "★ "; font-size: 0.9em; }
+.aorder__items .seat-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .aorder__total {
   display: flex;
   justify-content: space-between;

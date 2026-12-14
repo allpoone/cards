@@ -1314,13 +1314,9 @@
   function seatTagOf(it) {
     var v = it && (it.seat_numbers || it.seats);
     if (!Array.isArray(v) || !v.length) return "";
-    var hits = hitSeatIndex[String((it && it.product_id) || "")] || null;
     return "(" + v.map(function (n) {
       var num = Math.floor(Number(n) || 0);
-      /* 힛(당첨)으로 나온 번호는 색·테두리·배지로 확실히 구분합니다. */
-      return hits && hits[num]
-        ? '<span class="seat-num seat-num--hit" title="힛(당첨) 번호">#' + num + "</span>"
-        : '<span class="seat-num">#' + num + "</span>";
+      return '<span class="seat-num">#' + num + "</span>";
     }).join(", ") + ")";
   }
 
