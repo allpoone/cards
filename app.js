@@ -102,7 +102,7 @@
      라인업이나 수량이 바뀌면 아래 rows 의 qty 만 고치면 됩니다. */
   var ORIPA_ODDS = {
     "db-b921a371c2": {
-      total: 100,
+      total: 150,
       rows: [
         { tier: "last", qty: 1, cards: "인페르노X 메가리자몽X ex SAR" },
         { tier: "hit", qty: 10, cards: "메가드림 팬텀 SAR · 피카츄 SAR · 뮤츠 SAR · 메가브레이 루카리오 SAR · 리자몽 MA · 배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
