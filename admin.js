@@ -416,34 +416,75 @@
   }
 
   /* ── N번째 힛 적립금 배너 (방송 오버레이 표시용) ──────────────── */
-  function hitRewardDefaultText(nth, amount) {
-    var n = Math.max(1, Math.floor(Number(nth) || 3));
-    var a = Math.max(0, Math.floor(Number(amount) || 0));
-    return n + "번째 힛 당첨 시 " + commaNum(a) + "P 지급!";
+  function hitRewardDefaultText(items, fallbackAmt) {
+    var list = Array.isArray(items) ? items : [{ nth: items, amount: fallbackAmt }];
+    var clean = [];
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i] || {};
+      var n = Math.max(1, Math.floor(Number(x.nth) || 1));
+      var a = Math.max(0, Math.floor(Number(x.amount) || 0));
+      clean.push({ nth: n, amount: a });
+    }
+    if (!clean.length) return "3번째 힛 당첨 시 10,000P 지급!";
+    if (clean.length === 1) {
+      return clean[0].nth + "번째 힛 당첨 시 " + commaNum(clean[0].amount) + "P 지급!";
+    }
+    var sameAmt = true;
+    for (var j = 1; j < clean.length; j++) {
+      if (clean[j].amount !== clean[0].amount) { sameAmt = false; break; }
+    }
+    if (sameAmt) {
+      var nths = clean.map(function (it) { return it.nth; }).join(", ");
+      return nths + "번째 힛 당첨 시 " + commaNum(clean[0].amount) + "P 지급!";
+    }
+    return clean.map(function (it) {
+      return it.nth + "번째 힛 " + commaNum(it.amount) + "P";
+    }).join(" · ") + " 지급!";
+  }
+
+  function hitRewardRowMarkup(item, canDel) {
+    var it = item || {};
+    var nth = Math.max(1, Math.floor(Number(it.nth) || 1));
+    var amt = Number(it.amount);
+    if (!isFinite(amt) || amt < 0) amt = 10000;
+    return (
+      '<div data-hit-reward-row style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:6px;">' +
+      '<label class="pf"><span>몇 번째 힛</span>' +
+      '<input type="number" inputmode="numeric" min="1" max="500" step="1" data-field="oripa_hit_reward_nth" value="' + nth + '" /></label>' +
+      '<label class="pf"><span>지급 적립금(P)</span>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="oripa_hit_reward_amount" value="' + esc(commaNum(amt)) + '" /></label>' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-hit-reward-del' + (canDel ? "" : " hidden") + ' style="height:38px;padding:0 10px;">삭제</button>' +
+      "</div>"
+    );
   }
 
   function hitRewardMarkup(p, isExisting) {
     if (!isExisting) return "";
     var on = p.hitRewardEnabled === true;
-    var nth = Math.max(1, Math.floor(Number(p.hitRewardNth) || 3));
-    var amt = Number(p.hitRewardAmount);
-    if (!isFinite(amt) || amt < 0) amt = 10000;
-    var txt = p.hitRewardText || hitRewardDefaultText(nth, amt);
+    var items = Array.isArray(p.hitRewardItems) && p.hitRewardItems.length
+      ? p.hitRewardItems
+      : [{
+          nth: Math.max(1, Math.floor(Number(p.hitRewardNth) || 3)),
+          amount: (p.hitRewardAmount != null && isFinite(Number(p.hitRewardAmount))) ? Math.max(0, Number(p.hitRewardAmount)) : 10000,
+        }];
+    var txt = p.hitRewardText || hitRewardDefaultText(items);
+    var rowsHtml = "";
+    for (var i = 0; i < items.length; i++) {
+      rowsHtml += hitRewardRowMarkup(items[i], items.length > 1);
+    }
     return (
       '<div class="oripa-miss" data-hit-reward-box>' +
-      '<p class="oripa-miss__title">N번째 힛 적립금 배너 <em>(방송 오버레이)</em></p>' +
+      '<p class="oripa-miss__title">N번째 힛 적립금 배너 <em>(방송 오버레이 · 여러 개 설정 가능)</em></p>' +
       '<div class="pf__check">' +
       '<label class="pf__earn"><input type="checkbox" data-field="oripa_hit_reward_enabled" data-hit-reward-toggle ' +
       (on ? "checked " : "") + "/>" +
       " <span>방송 화면 대기열 맨 아래에 힛 적립금 안내 띠를 띄웁니다</span></label>" +
       "</div>" +
-      '<div class="oripa-bonus__grid" data-hit-reward-fields' + (on ? "" : " hidden") + ' style="margin-top:8px;">' +
-      '<label class="pf"><span>몇 번째 힛</span>' +
-      '<input type="number" inputmode="numeric" min="1" max="500" step="1" data-field="oripa_hit_reward_nth" value="' + nth + '" /></label>' +
-      '<label class="pf"><span>지급 적립금(P)</span>' +
-      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="oripa_hit_reward_amount" value="' + esc(commaNum(amt)) + '" /></label>' +
-      '<label class="pf pf--wide" style="grid-column:1/-1;"><span>방송 표시 문구 <em>(직접 수정 가능 · 예: 3, 7번째 힛 당첨 시 10,000P 지급!)</em></span>' +
-      '<input type="text" maxlength="60" data-field="oripa_hit_reward_text" value="' + esc(txt) + '" /></label>' +
+      '<div data-hit-reward-fields' + (on ? "" : " hidden") + ' style="margin-top:8px;">' +
+      '<div data-hit-reward-list>' + rowsHtml + "</div>" +
+      '<button type="button" class="btn btn--ghost btn--sm" data-hit-reward-add style="margin-bottom:8px;">+ 힛 적립금 추가</button>' +
+      '<label class="pf pf--wide" style="display:block;"><span>방송 표시 문구 <em>(자동 생성 · 직접 수정 가능)</em></span>' +
+      '<input type="text" maxlength="120" data-field="oripa_hit_reward_text" value="' + esc(txt) + '" /></label>' +
       "</div>" +
       '<p class="pf__note" data-hit-reward-off-note' + (on ? " hidden" : "") + '>꺼두면 방송 오버레이에 배너가 뜨지 않습니다.</p>' +
       '<p class="pf__note" data-hit-reward-on-note' + (on ? "" : " hidden") + '>※ 적립금은 사장님이 직접 회원관리에서 지급하시면 됩니다. 여기서는 방송 안내 띠만 켜고 끕니다.</p>' +
@@ -464,16 +505,37 @@
     if (onNote) onNote.hidden = !on;
   }
 
-  function syncHitRewardAutoText(scope) {
-    var box = scope ? scope.querySelector("[data-hit-reward-box]") : null;
+  function collectHitRewardItems(box) {
+    if (!box) return [{ nth: 3, amount: 10000 }];
+    var rows = box.querySelectorAll("[data-hit-reward-row]");
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var nthEl = r.querySelector('[data-field="oripa_hit_reward_nth"]');
+      var amtEl = r.querySelector('[data-field="oripa_hit_reward_amount"]');
+      var n = Math.max(1, Math.floor(Number(nthEl ? nthEl.value : 1) || 1));
+      var a = Math.max(0, commaValue(amtEl ? amtEl.value : "0"));
+      out.push({ nth: n, amount: a });
+    }
+    return out.length ? out : [{ nth: 3, amount: 10000 }];
+  }
+
+  function refreshHitRewardDelButtons(box) {
     if (!box) return;
-    var nthEl = box.querySelector('[data-field="oripa_hit_reward_nth"]');
-    var amtEl = box.querySelector('[data-field="oripa_hit_reward_amount"]');
+    var rows = box.querySelectorAll("[data-hit-reward-row]");
+    var show = rows.length > 1;
+    for (var i = 0; i < rows.length; i++) {
+      var btn = rows[i].querySelector("[data-hit-reward-del]");
+      if (btn) btn.hidden = !show;
+    }
+  }
+
+  function syncHitRewardAutoText(scope) {
+    var box = scope ? (scope.matches && scope.matches("[data-hit-reward-box]") ? scope : scope.querySelector("[data-hit-reward-box]")) : null;
+    if (!box) return;
     var txtEl = box.querySelector('[data-field="oripa_hit_reward_text"]');
-    if (!nthEl || !amtEl || !txtEl) return;
-    var n = Math.max(1, Math.floor(Number(nthEl.value) || 3));
-    var a = commaValue(amtEl.value);
-    txtEl.value = hitRewardDefaultText(n, a);
+    if (!txtEl) return;
+    txtEl.value = hitRewardDefaultText(collectHitRewardItems(box));
   }
 
   /* ── 선착순 적립금 이벤트 (오리파) ─────────────────────────
@@ -3232,13 +3294,14 @@
     var box = row ? row.querySelector("[data-hit-reward-box]") : null;
     if (!s || typeof s.saveOripaHitReward !== "function" || !box || !id) return Promise.resolve(null);
     var toggle = box.querySelector('[data-field="oripa_hit_reward_enabled"]');
-    var nthEl = box.querySelector('[data-field="oripa_hit_reward_nth"]');
-    var amtEl = box.querySelector('[data-field="oripa_hit_reward_amount"]');
     var txtEl = box.querySelector('[data-field="oripa_hit_reward_text"]');
+    var items = collectHitRewardItems(box);
+    var first = items[0] || { nth: 3, amount: 10000 };
     return s.saveOripaHitReward(id, {
       enabled: toggle ? !!toggle.checked : false,
-      nth: Math.max(1, Math.floor(Number(nthEl ? nthEl.value : 3) || 3)),
-      amount: Math.max(0, commaValue(amtEl ? amtEl.value : "10000")),
+      nth: first.nth,
+      amount: first.amount,
+      items: items,
       text: txtEl ? String(txtEl.value || "").trim() : "",
     });
   }
@@ -5010,6 +5073,28 @@
       var row = e.target.closest(".prow");
       if (!row) return;
 
+      if (e.target.closest("[data-hit-reward-add]")) {
+        var hrBox = e.target.closest("[data-hit-reward-box]");
+        var hrList = hrBox ? hrBox.querySelector("[data-hit-reward-list]") : null;
+        if (hrBox && hrList) {
+          var curItems = collectHitRewardItems(hrBox);
+          var lastIt = curItems[curItems.length - 1] || { nth: 1, amount: 10000 };
+          hrList.insertAdjacentHTML("beforeend", hitRewardRowMarkup({ nth: lastIt.nth + 2, amount: lastIt.amount }, true));
+          refreshHitRewardDelButtons(hrBox);
+          syncHitRewardAutoText(hrBox);
+        }
+        return;
+      }
+      if (e.target.closest("[data-hit-reward-del]")) {
+        var hrBox2 = e.target.closest("[data-hit-reward-box]");
+        var hrRow = e.target.closest("[data-hit-reward-row]");
+        if (hrBox2 && hrRow && hrBox2.querySelectorAll("[data-hit-reward-row]").length > 1) {
+          hrRow.remove();
+          refreshHitRewardDelButtons(hrBox2);
+          syncHitRewardAutoText(hrBox2);
+        }
+        return;
+      }
       if (e.target.closest("[data-move]")) {
         var mv = e.target.closest("[data-move]");
         moveProduct(row.getAttribute("data-id"), mv.getAttribute("data-move"));

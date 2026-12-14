@@ -1095,7 +1095,7 @@
     var ico = bar.querySelector(".hb-ico");
     var iw = ico ? Math.ceil(ico.getBoundingClientRect().width / k) : 29;
     var maxW = Math.max(80, bar.clientWidth - 24 - iw - 9);
-    var lo = 16, hi = 32;
+    var lo = 13, hi = 32;
     txt.style.fontSize = hi + "px";
     if (Math.ceil(txt.getBoundingClientRect().width / k) <= maxW) return;
     for (var i = 0; i < 12; i++) {
@@ -1120,19 +1120,29 @@
     if (!on) return;
     var raw = String(hr.text || "").replace(/^🎯\s*/, "").trim();
     if (!raw) {
-      var n = Math.max(1, Math.floor(Number(hr.nth) || 3));
-      var a = Math.max(0, Math.floor(Number(hr.amount) || 10000));
-      raw = n + "번째 힛 당첨 시 " + a.toLocaleString("ko-KR") + "P 지급!";
+      var items = Array.isArray(hr.items) && hr.items.length
+        ? hr.items
+        : [{ nth: Math.max(1, Math.floor(Number(hr.nth) || 3)), amount: Math.max(0, Math.floor(Number(hr.amount) || 10000)) }];
+      if (items.length === 1) {
+        raw = items[0].nth + "번째 힛 당첨 시 " + Number(items[0].amount || 0).toLocaleString("ko-KR") + "P 지급!";
+      } else {
+        var same = items.every(function (it) { return Number(it.amount) === Number(items[0].amount); });
+        if (same) {
+          raw = items.map(function (it) { return it.nth; }).join(", ") + "번째 힛 당첨 시 " + Number(items[0].amount || 0).toLocaleString("ko-KR") + "P 지급!";
+        } else {
+          raw = items.map(function (it) { return it.nth + "번째 힛 " + Number(it.amount || 0).toLocaleString("ko-KR") + "P"; }).join(" · ") + " 지급!";
+        }
+      }
     }
-    var m = raw.match(/^(.*?)(\d+(?:,\d+)*P)(.*)$/);
-    if (m) {
-      txt.textContent = "";
-      var s1 = document.createElement("span"); s1.className = "hb-k"; s1.textContent = m[1];
-      var s2 = document.createElement("span"); s2.className = "hb-p"; s2.textContent = m[2];
-      var s3 = document.createElement("span"); s3.className = "hb-k"; s3.textContent = m[3];
-      txt.appendChild(s1); txt.appendChild(s2); txt.appendChild(s3);
-    } else {
-      txt.textContent = raw;
+    var parts = raw.split(/(\d+(?:,\d+)*P)/g);
+    txt.textContent = "";
+    for (var pi = 0; pi < parts.length; pi++) {
+      var seg = parts[pi];
+      if (!seg) continue;
+      var sp = document.createElement("span");
+      sp.className = /^\d+(?:,\d+)*P$/.test(seg) ? "hb-p" : "hb-k";
+      sp.textContent = seg;
+      txt.appendChild(sp);
     }
     requestAnimationFrame(fitHitBar);
   }
