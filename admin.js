@@ -5071,7 +5071,8 @@
   }
 
   /* ============================================================
-     30분 게릴라 채팅 이벤트 (!손) — 응모 현황 · 회차 시작 · 추첨
+     30분 게릴라 채팅 이벤트 (일반 채팅 자동응모) — 응모 현황 · 회차 시작 · 추첨
+     · 유튜브 일반 채팅을 읽어 표(ticket)로 셉니다. 2글자 이상만 인정, 1글자·연속 같은 말은 제외.
      ============================================================ */
   var chatEvent = { data: null, at: 0, loading: false, busy: false, error: "", result: null, resultKind: "", hint: false };
 
@@ -5454,7 +5455,7 @@
     if (round) {
       if (n === 0) {
         return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-          + " · 아직 응모 0명 — 시청자에게 !손 을 안내하세요. 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
+          + " · 아직 응모 0명 — 시청자는 채팅만 치면 자동 응모됩니다(2글자 이상). 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
       }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
         + " · 응모 " + n + "명이지만 오늘 2회 당첨이라 추첨 가능 인원이 0명 — 지금 [🎲 추첨 돌리기]를 누르면 꽝으로 회차만 마감합니다.";
@@ -5605,7 +5606,7 @@
       var s = store();
       if (!s || !s.deleteChatEventWinner || ceLink.busy[key]) return;
       var msg = "[" + (w.name || w.user_name || "당첨자") + "] 당첨 기록을 삭제할까요?\n\n"
-        + "· 오늘 당첨 횟수에서 빠지므로 이 유튜브 계정은 다시 !손 응모할 수 있습니다."
+        + "· 오늘 당첨 횟수에서 빠지므로 이 유튜브 계정은 다시 채팅으로 응모할 수 있습니다."
         + (granted ? "\n· 이미 지급된 적립금은 회수되지 않습니다." : "\n· 아직 지급하지 않은 적립금은 지급되지 않습니다.")
         + (w.member_user_id ? "\n· 회원 연결은 그대로 남습니다." : "");
       if (!window.confirm(msg)) return;
@@ -5839,7 +5840,8 @@
     return { cls: "none", text: "기록 없음", title: "당첨 기록이 삭제되어 지급 여부를 알 수 없습니다." };
   }
 
-  /* 회차별 실제 응모자 닉네임 — RPC today_rounds[].entries (응모 순서) */
+  /* 회차별 실제 응모자 닉네임 — RPC today_rounds[].entries (응모 순서)
+     v20 — entries_detail([{name, tickets}])이 있으면 @닉네임 ×N 으로 보여 준다. */
   function ceEntryNames(r) {
     var list = r && Array.isArray(r.entries) ? r.entries : [];
     return list.map(function (x) {
@@ -5850,6 +5852,18 @@
   }
 
   function ceEntryNamesText(r) {
+    var det = r && Array.isArray(r.entries_detail) ? r.entries_detail : null;
+    if (det && det.length) {
+      var head0 = det.slice(0, 20).map(function (x) {
+        var nm0 = String((x && x.name) || "").trim();
+        if (!nm0) return "";
+        var tk0 = Math.round(Number(x && x.tickets) || 0);
+        return (nm0.charAt(0) === "@" ? nm0 : "@" + nm0) + (tk0 > 0 ? " ×" + tk0 : "");
+      }).filter(function (s) { return s !== ""; });
+      var rest0 = det.length - 20;
+      if (!head0.length) return "";
+      return "(" + head0.join(", ") + (rest0 > 0 ? " 외 " + rest0 + "명" : "") + ")";
+    }
     var names = ceEntryNames(r);
     if (!names.length) return "";
     var head = names.slice(0, 20);
@@ -6002,6 +6016,15 @@
       nm.textContent = String(e.name || "시청자");
       li.appendChild(no);
       li.appendChild(nm);
+      /* v20 — 이번 회차 인정된 채팅 수(표) */
+      var tks = Math.round(Number(e.tickets) || 0);
+      if (tks > 0) {
+        var tkb = document.createElement("span");
+        tkb.className = "ce-tk";
+        tkb.textContent = "×" + tks;
+        tkb.title = "이번 회차에 인정된 채팅 수(표) — 많을수록 당첨확률이 높습니다.";
+        li.appendChild(tkb);
+      }
       var wins = Number(e.wins_today) || 0;
       if (wins > 0) {
         var tag = document.createElement("span");
@@ -6012,6 +6035,25 @@
       list.appendChild(li);
     });
     $("ceEntriesEmpty").hidden = entries.length > 0;
+
+    /* v20 — 유튜브 일반 채팅 수집 상태(마지막 폴링이 언제였는지) */
+    var live = d && d.live ? d.live : null;
+    var liveEl = $("ceLive");
+    if (liveEl) {
+      if (!live) {
+        liveEl.hidden = true;
+      } else {
+        var okAt = live.last_ok_at ? Date.parse(live.last_ok_at) : 0;
+        var ago = okAt ? Math.max(0, Math.round((Date.now() - okAt) / 1000)) : null;
+        liveEl.hidden = false;
+        liveEl.style.color = live.last_error ? "#ffc07a" : "#9fe7b4";
+        liveEl.textContent = live.last_error
+          ? "⚠️ 채팅 수집 오류: " + String(live.last_error).slice(0, 60)
+          : (ago == null
+            ? "💬 유튜브 채팅 수집 대기 중…"
+            : "💬 유튜브 채팅 수집 중 — " + (ago < 60 ? ago + "초 전" : Math.round(ago / 60) + "분 전") + " 확인 · 마지막 " + (Number(live.last_count) || 0) + "개 읽음");
+      }
+    }
 
     var winners = d && Array.isArray(d.winners_today) ? d.winners_today : [];
     ceRenderWinners(winners);
@@ -6034,7 +6076,7 @@
       if (cand < 1 && !chatEvent.busy && chatEvent.resultKind !== "err") {
         ceSetResult(n > 0
           ? "응모 " + n + "명 — 오늘 2회 당첨이라 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다."
-          : "응모 0명 — 시청자에게 !손 을 안내하거나, [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수 있습니다.", "");
+          : "응모 0명 — 채팅을 치면 자동 응모됩니다(2글자 이상). [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수도 있습니다.", "");
         chatEvent.hint = true;
       } else if (chatEvent.hint) {
         /* 응모자가 들어오면 “응모 0명” 안내를 지운다 */
@@ -6085,7 +6127,7 @@
             + " (이 회차 당첨 " + cePts(pts) + "P)", "ok");
           toast("▶ " + no + "회차 " + applied + "분 연장(응모자 유지)", "ok");
         } else {
-          ceSetResult("▶ " + no + "회차 " + applied + "분 · 당첨 " + cePts(pts) + "P 타이머를 시작했습니다. 시청자에게 !손 을 안내해 주세요.", "ok");
+          ceSetResult("▶ " + no + "회차 " + applied + "분 · 당첨 " + cePts(pts) + "P 타이머를 시작했습니다. 시청자가 채팅을 치면 자동으로 응모됩니다(2글자 이상).", "ok");
           toast("▶ " + no + "회차 " + applied + "분 · " + cePts(pts) + "P 시작!", "ok");
         }
         return loadChatEvent();

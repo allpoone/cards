@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ALL PO ONE — 라이브 오버레이 · 이벤트(!손) + 이달의 결제 TOP 5 v19</title>
+<title>ALL PO ONE — 라이브 오버레이 · 채팅 이벤트(일반 채팅 자동응모) v20</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -28,7 +28,11 @@
      위쪽 여백은 ?top= 으로만 준다.
      v19 (2026-12-10) — 이벤트 박스 C안(사장님 선택) + 오른쪽 '🏆 이달의 결제 TOP 5'.
        제목 줄 없이 안내 2줄을 제목급으로, '⏳ 남은 시간 + 🖐 참여 중 N명' 한 줄, 참여자 6칸.
-       TOP 5 는 Supabase RPC get_oripa_monthly_top5 를 60초마다 호출(매월 1일~ 실결제 누적). */
+       TOP 5 는 Supabase RPC get_oripa_monthly_top5 를 60초마다 호출(매월 1일~ 실결제 누적).
+     v20 (2026-12-14) — ① 사장님 요청으로 오른쪽 '이달의 결제 TOP 5'를 빼고 예전 v18 안내 칸
+       (당첨 시 오픈톡 안내 + ①②③ 참여 방법)으로 되돌렸다.
+       ② '!손' 안내를 없애고 '일반 채팅 자동응모'로 바꿨다(2글자 이상·1글자/연속 도배 무효).
+       ③ 참여자 칩 오른쪽 ×N(표 수) · 룰렛 칸 각도도 표 수 비율. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -255,10 +259,10 @@
   .queue.has-list .q-empty{display:none;}
   .queue:not(.has-list) .q-list{display:none;}
 
-  /* ── 30분 게릴라 채팅 이벤트 (!손) ───────────── */
+  /* ── 30분 게릴라 채팅 이벤트 (일반 채팅 자동응모) ───────────── */
   .event{
     position:relative;flex:none;margin-top:1.92px;
-    /* v19 — 왼쪽 열(응모 안내·타이머/인원·참여자) / 오른쪽 열(이달의 결제 TOP 5) 2단 그리드. */
+    /* v20 — 왼쪽 열(응모 안내·타이머/인원·참여자) / 오른쪽 열(당첨 안내 + ①②③ 참여 방법) 2단 그리드. */
     display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
     column-gap:13px;align-items:stretch;
     padding:7.68px 12.42px 8.16px 13.5px;border-radius:13px;overflow:hidden;
@@ -279,7 +283,7 @@
     background:linear-gradient(180deg,var(--pink-2),var(--pink) 40%,var(--gold) 100%);
   }
 
-  /* v16 — 왼쪽 열: ① 30분 채팅 이벤트 !손(맨 위·크게) → ② 남은 시간 → ③ 지금 참여 중 → ④ 참여자 칩 */
+  /* v16 — 왼쪽 열: ① 응모 안내 2줄(맨 위·크게) → ② 남은 시간 → ③ 지금 참여 중 → ④ 참여자 칩 */
   .ev-left{
     position:relative;min-width:0;
     display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
@@ -311,72 +315,32 @@
   }
   .ev-left .roll-empty[hidden]{display:none;}
 
-  /* v19 (2026-12-10) — 오른쪽 열 전체 = 🏆 이달의 결제 TOP 5
-     제목 한 줄 + 1~5위 5줄(순위 뱃지 · 마스킹 이름 · 금액). 집계는 매월 1일 00:00 KST~ 실결제 누적. */
+  /* v20 (2026-12-14) — 오른쪽 열 = 예전 v18 안내 칸(당첨 시 오픈톡 안내 + ①②③ 참여 방법).
+     사장님 요청으로 '🏆 이달의 결제 TOP 5'는 뺐다. ①②③ 은 참여자 칸과 같은 줄 높이(--evr)·간격(--evg)을 쓴다. */
   .ev-right{
-    min-width:0;display:flex;flex-direction:column;justify-content:flex-start;
+    min-width:0;display:flex;flex-direction:column;justify-content:flex-end;
+    padding-left:12px;border-left:1px solid rgba(255,255,255,.12);
   }
-  .t5-head{
-    flex:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;
-    height:40px;padding:0 2px;
+  .ev-note{
+    flex:1 1 auto;min-width:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    padding:2px 2px 8px;
   }
-  .t5-t{
-    display:inline-flex;align-items:baseline;gap:4px;min-width:0;
-    font-size:32px;font-weight:900;letter-spacing:-0.045em;line-height:1;white-space:nowrap;
-    color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6);
+  .ev-note > span{
+    display:inline-block;max-width:100%;
+    font-size:25px;font-weight:900;letter-spacing:-0.045em;line-height:1.38;
+    color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
+    text-shadow:0 2px 6px rgba(0,0,0,.72);
   }
-  .t5-t .cup{font-size:.92em;line-height:1;transform:translateY(1px);}
-  .t5-t b{color:#ffd76a;font-weight:900;}
-  .t5-list{
-    flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;margin-top:8px;
-  }
-  .t5{
-    flex:1 1 0;min-height:60px;min-width:0;
-    display:flex;align-items:center;gap:9px;padding:0 11px 0 8px;border-radius:10px;
-    background:linear-gradient(90deg,rgba(46,39,62,.78),rgba(14,14,24,.72));
-    border:1px solid rgba(255,255,255,.1);
-  }
-  .t5 .rk{
+  .ev-right .how-row{height:var(--evr);gap:7px;}
+  .ev-right .how-row .num{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:38px;height:38px;border-radius:9px;
-    font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:#2a2410;
+    width:44px;height:44px;border-radius:50%;
+    font-size:26px;font-weight:900;line-height:1;color:#2a1206;
+    background:linear-gradient(180deg,#ffe6b8,#f5c451);
+    box-shadow:0 0 10px rgba(245,196,81,.38);
   }
-  .t5 .nm{
-    flex:1 1 auto;min-width:0;font-size:33px;font-weight:900;letter-spacing:-0.03em;
-    color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .t5 .am{
-    flex:none;display:inline-flex;align-items:baseline;
-    font-size:32px;font-weight:900;font-variant-numeric:tabular-nums;
-    letter-spacing:-0.03em;line-height:1;color:#eef2f8;white-space:nowrap;
-  }
-  .t5 .am i{font-style:normal;font-size:.62em;font-weight:800;color:rgba(235,240,250,.62);margin-left:2px;}
-  /* 1~3위 금·은·동 */
-  .t5.r1{
-    border-color:rgba(245,196,81,.74);
-    background:linear-gradient(90deg,rgba(98,73,20,.8),rgba(24,19,10,.8));
-    box-shadow:0 0 16px rgba(245,196,81,.16), inset 0 1px 0 rgba(255,255,255,.08);
-  }
-  .t5.r1 .rk{background:linear-gradient(180deg,#fff2c8,#f5c451 58%,#d9a52f);box-shadow:0 0 10px rgba(245,196,81,.45);}
-  .t5.r1 .am{color:#ffd76a;}
-  .t5.r2 .rk{background:linear-gradient(180deg,#f6f9fe,#c8d1de 58%,#9ca8ba);}
-  .t5.r2 .am{color:#e6edf8;}
-  .t5.r3 .rk{background:linear-gradient(180deg,#ffdcb8,#e0a060 58%,#bd763c);}
-  .t5.r3 .am{color:#f3ddc9;}
-  .t5.r4 .rk,.t5.r5 .rk{
-    background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));
-    border:1px solid rgba(255,255,255,.18);color:#cfd7e4;
-  }
-  .t5.r4 .am,.t5.r5 .am{color:#dbe3ef;}
-  /* 아직 5명이 안 될 때 — 빈 자리는 점선 칸으로 (박스가 늘어나 보이지 않게) */
-  .t5.ghost{background:rgba(255,255,255,.02);border-style:dashed;border-color:rgba(255,255,255,.1);}
-  .t5.ghost .rk{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.14);color:rgba(235,240,250,.42);}
-  .t5.ghost .nm{color:rgba(235,240,250,.34);font-weight:800;}
-  .t5.ghost .am{color:rgba(235,240,250,.24);}
-  .t5-ph{
-    flex:1 1 auto;display:flex;align-items:center;justify-content:center;
-    font-size:26px;font-weight:800;color:rgba(235,240,250,.5);
-  }
+  .ev-right .how-tx{font-size:30px;}
   .c-head{display:flex;align-items:center;gap:4.32px;height:var(--evh);flex:none;}
   .c-title{font-size:42.12px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:43.74px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
@@ -405,10 +369,16 @@
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
   .roll-name{flex:1 1 auto;min-width:0;font-size:34px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* v20 — 보유 표 수(칩 오른쪽) · 채팅을 많이 칠수록 커진다 */
+  .roll-tk{flex:none;display:inline-flex;align-items:center;justify-content:center;
+    margin-left:4px;padding:0 6px;height:31px;border-radius:7px;
+    font-size:23px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
+    color:#2a1405;background:linear-gradient(180deg,#ffe6b8,#f5c451);white-space:nowrap;}
+  .roll-row.top .roll-tk{background:linear-gradient(180deg,#ffd9ea,#ff8fc8);color:#3a0a1f;}
   .roll-empty{grid-column:1 / -1;font-size:38.4px;font-weight:800;color:rgba(255,255,255,.55);padding:9.6px 0 3.84px;}
 
   /* v19 — 응모 안내 2줄을 왼쪽 열 맨 위에 (C안에서는 배경·테두리 없이 글씨만).
-     ① 채팅에 !손 하시면 자동응모 / ② 룰렛 당첨시 N,000P 지급 (당일소멸) */
+     ① 채팅 칠수록 당첨확률 UP! / ② 1글자·연속 도배는 무효! */
   .ev-how{
     flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;
     align-self:stretch;margin-top:8px;padding:5px 8px 3px 7px;border-radius:10px;
@@ -442,7 +412,7 @@
     font-size:.86em;font-weight:900;color:#2a1206;letter-spacing:-0.02em;
     background:linear-gradient(180deg,#ffe6b8,#f5c451);
   }
-  /* 시안 — 안내 글씨가 커져도 !손 키캡 여백이 같이 커지게(em 기준) */
+  /* 시안 — 안내 글씨가 커져도 강조 키캡 여백이 같이 커지게(em 기준) */
   .how-tx .kbd{padding:0 .17em;border-radius:.15em;}
 
   /* ═══ 이벤트 박스 — C안 (2026-12-10 사장님 선택) ══════════════════════
@@ -751,14 +721,14 @@
   .q-row .nums, .current .nums{flex:1 1 0;max-width:none;}
 
 
-  /* ═══ 이 파일은 [상단 배너 + 30분 채팅 이벤트 !손]만 그립니다 ══════════
+  /* ═══ 이 파일은 [상단 배너 + 30분 채팅 이벤트(일반 채팅 자동응모)]만 그립니다 ══════════
      overlay.html 과 똑같은 CSS/스크립트를 그대로 쓰고, 안 쓰는 블록만 숨깁니다.
      → 배너·이벤트 박스의 크기·글자·여백·애니메이션이 기존과 100% 동일 */
   .split-top, .queues{display:none;}   /* 오리파 카드·대기열 자리를 빼서 배너와 이벤트가 붙는다 */
 </style>
 </head>
 <body>
-<!-- 상단 배너(프로필 링크 구매 · 회원가입 5,000P) + 30분 채팅 이벤트(!손) 전용. PRISM 미리보기는 ?preview=1 -->
+<!-- 상단 배너(프로필 링크 구매 · 회원가입 5,000P) + 30분 채팅 이벤트(일반 채팅 자동응모) 전용. PRISM 미리보기는 ?preview=1 -->
   <div class="stage" id="stage">
     <div class="topbar" id="topbar">
       <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
@@ -825,8 +795,8 @@
     <section class="event" id="evBox" aria-live="polite">
       <div class="ev-left">
         <div class="ev-how" id="evHow">
-          <div class="how-row" id="howRow1"><span class="how-tx" id="evHowAuto">채팅에 <span class="kbd">!손</span> 하시면 자동응모</span></div>
-          <div class="how-row" id="howRow2"><span class="how-tx" id="evHowPrize">당첨시 <b class="jp">3,000P</b> 지급<i class="how-x">(당일소멸)</i></span></div>
+          <div class="how-row" id="howRow1"><span class="how-tx" id="evHowAuto">채팅 칠수록 <b>당첨확률 UP!</b></span></div>
+          <div class="how-row" id="howRow2"><span class="how-tx" id="evHowPrize">1글자·연속 도배는 <b>무효!</b></span></div>
         </div>
         <div class="ev-line" id="evLine">
           <div class="ev-clock" id="evClockWrap">
@@ -840,14 +810,18 @@
           </div>
         </div>
         <div class="roll" id="evRoll"></div>
-        <div class="roll-empty" id="evEmpty" hidden>아직 응모 없음 — 채팅에 !손</div>
+        <div class="roll-empty" id="evEmpty" hidden>아직 응모 없음 — 채팅 치면 자동응모</div>
       </div>
 
-      <div class="ev-right" id="evTop5">
-        <div class="t5-head">
-          <span class="t5-t"><span class="cup">🏆</span> 이달의 결제 <b>TOP 5</b></span>
+      <div class="ev-right" id="evSide">
+        <div class="ev-note" id="evNote">
+          <span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span>
         </div>
-        <div class="t5-list" id="t5List"><div class="t5-ph">이번 달 결제 집계 중…</div></div>
+        <div class="ev-how" id="evHowSide">
+          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b><i class="how-x">2글자 이상</i></span></div>
+          <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
+          <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b class="jp" id="evPrize">3,000P</b><i class="how-x">(당일소멸)</i></span></div>
+        </div>
       </div>
 
       <div class="ev-fx" id="evFx" aria-live="assertive">
@@ -1067,7 +1041,8 @@
     lastDrawnKey: null,
     offset: 0,
     endsAt: 0,
-    secondsLeft: 0
+    secondsLeft: 0,
+    pollOff: false
   };
 
   var fx = { playing: false, hold: null };
@@ -1246,7 +1221,7 @@
     refitRaf = requestAnimationFrame(function () { refitRaf = 0; refit(); });
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitLine(); fitTop5(); }
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitLine(); }
 
   /* C안 — '⏳ 남은 시간 08:39 | 🖐 참여 중 7명' 한 줄이 넘치면 --lk 로 두 덩어리를 함께 줄인다. */
   function fitLine() {
@@ -1569,6 +1544,16 @@
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
   }
 
+  /* v20 — 유튜브 일반 채팅 수집기를 깨운다(채팅 횟수 = 표).
+     실제 유튜브 호출은 서버(chat_event_poll → chat-event-poll 함수)가 4초에 한 번만 하고,
+     이 화면은 '폴링이 돌고 있다'는 신호만 보낸다. 패치 전·오류면 조용히 넘어간다. */
+  function fetchChatPoll() {
+    if (ev.pollOff) return null;
+    return api("/rest/v1/rpc/chat_event_poll", {}).catch(function () {
+      ev.pollOff = true;   /* SQL 패치 전이거나 폴러가 없으면 다시 부르지 않는다(콘솔 404 방지) */
+    });
+  }
+
   function two(n) { return (n < 10 ? "0" : "") + n; }
 
   function renderEvent(data) {
@@ -1610,6 +1595,8 @@
     m = Math.round(m);
     if (ev.minutes === m) return;
     ev.minutes = m;
+    /* v20 — 오른쪽 ② 'N분 마다 1명 추첨' 의 N분 */
+    setText(document.getElementById("evHowMin"), m + "분");
     scheduleRefit();     /* 글자 수가 바뀌면 제목 크기·캔버스 높이를 다시 잰다 */
   }
 
@@ -1627,95 +1614,10 @@
     ev.prize = pts;
     if (ev.prizeShown !== pts) {
       ev.prizeShown = pts;
-      var all = document.querySelectorAll("#evHow .jp");   /* ① ② 및 B안 한 줄 배너의 금액 */
+      var all = document.querySelectorAll("#evBox .jp");    /* 오른쪽 ③ 당첨 금액 */
       for (var i = 0; i < all.length; i++) setText(all[i], pts.toLocaleString("ko-KR") + "P");
     }
     fitHowRows();   /* 금액 자릿수에 맞춰 응모 방법 줄 폭을 다시 맞춘다 */
-  }
-
-  /* ── 🏆 이달의 결제 TOP 5 (매월 1일 00:00 KST ~ 지금) ──────────
-     데이터: Supabase RPC get_oripa_monthly_top5 (supabase-patch-monthly-top5.sql)
-       · 유효 결제(paid·opened·preparing·shipped)만, 적립금 사용액을 뺀 실결제 금액
-       · 0원(적립금 전액결제)·취소·관리자 테스트 주문 제외, 이름은 서버에서 마스킹
-     이름·금액 모두 60초마다 다시 받아 그린다. 1위만 금색으로 강조. */
-
-  function paintTop5(list) {
-    var box = document.getElementById("t5List");
-    if (!box) return;
-    box.textContent = "";
-    var arr = Array.isArray(list) ? list.slice(0, 5) : [];
-    if (!arr.length) {
-      var ph = document.createElement("div");
-      ph.className = "t5-ph";
-      ph.textContent = "이번 달 결제 내역 없음";
-      box.appendChild(ph);
-      return;
-    }
-    for (var i = 0; i < arr.length; i++) {
-      var it = arr[i] || {};
-      var row = document.createElement("div");
-      row.className = "t5 r" + (i + 1);
-      var rk = document.createElement("span");
-      rk.className = "rk";
-      rk.textContent = String(i + 1);
-      var nm = document.createElement("span");
-      nm.className = "nm";
-      nm.textContent = String(it.masked_name || it.name || "-");
-      var am = document.createElement("span");
-      am.className = "am";
-      am.appendChild(document.createTextNode(Number(it.amount || 0).toLocaleString("ko-KR")));
-      var won = document.createElement("i");
-      won.textContent = "원";
-      am.appendChild(won);
-      row.appendChild(rk);
-      row.appendChild(nm);
-      row.appendChild(am);
-      box.appendChild(row);
-    }
-    /* 1~5위가 다 안 찼을 때(월초) 빈 칸을 점선으로 유지 */
-    for (var g = arr.length; g < 5; g++) {
-      var grow = document.createElement("div");
-      grow.className = "t5 ghost r" + (g + 1);
-      var grk = document.createElement("span");
-      grk.className = "rk";
-      grk.textContent = String(g + 1);
-      var gnm = document.createElement("span");
-      gnm.className = "nm";
-      gnm.textContent = "—";
-      grow.appendChild(grk);
-      grow.appendChild(gnm);
-      box.appendChild(grow);
-    }
-    fitTop5();
-  }
-
-  /* 이름이 칸을 넘으면(긴 닉네임·큰 금액) 두 글자를 같이 줄여 '…' 없이 한 줄로 */
-  function fitTop5() {
-    var box = document.getElementById("t5List");
-    if (!box) return;
-    var rows = box.querySelectorAll(".t5");
-    for (var i = 0; i < rows.length; i++) {
-      var nm = rows[i].querySelector(".nm");
-      var am = rows[i].querySelector(".am");
-      if (!nm || !am) continue;
-      nm.style.fontSize = "";
-      am.style.fontSize = "";
-      var k = 0;
-      while (nm.scrollWidth > nm.clientWidth + 1 && k++ < 24) {
-        var f1 = parseFloat(getComputedStyle(nm).fontSize) * 0.96;
-        var f2 = parseFloat(getComputedStyle(am).fontSize) * 0.96;
-        nm.style.fontSize = f1.toFixed(2) + "px";
-        am.style.fontSize = f2.toFixed(2) + "px";
-        if (f1 < 18) break;
-      }
-    }
-  }
-
-  /* 월간 집계 RPC — 실패하면 조용히 직전 화면 유지(방송 화면은 멈추지 않는다) */
-  function fetchTop5() {
-    return api("/rest/v1/rpc/get_oripa_monthly_top5", {})
-      .then(function (d) { if (Array.isArray(d)) paintTop5(d); })
-      .catch(function () {});
   }
 
   function paintRoll() {
@@ -1753,6 +1655,14 @@
       nm.textContent = String(it.name || "시청자");
       row.appendChild(no);
       row.appendChild(nm);
+      /* v20 — 이 사람의 보유 표 수(유효 채팅 수). 칩 오른쪽에 ×N */
+      var tk = Math.round(Number(it.tickets || it.ticket_count || 0));
+      if (tk > 0) {
+        var tkn = document.createElement("span");
+        tkn.className = "roll-tk";
+        tkn.textContent = "×" + tk;
+        row.appendChild(tkn);
+      }
       el.evRoll.appendChild(row);
     }
     fitNames();
@@ -1820,17 +1730,32 @@
     playRoulette(d);
   }
 
+  /* 룰렛에 올릴 응모자 — [{name, tickets}] 로 돌려준다.
+     v20: 표 수(tickets)를 함께 내려받아 칸 넓이를 비율로 그린다.
+     entry_weights(서버가 계산한 표 수)를 먼저 쓰고, 없으면 entries 안의 tickets 를 쓴다. */
   function drawnPool(d) {
-    var pool = [];
+    var pool = [], seen = {}, i;
+    function add(name, tickets) {
+      var n = String(name == null ? "" : name).trim();
+      if (!n || n === WHEEL_BLANK) return;
+      var tk = Math.max(1, Math.round(Number(tickets) || 1));
+      if (seen[n] == null) { seen[n] = pool.length; pool.push({ name: n, tickets: tk }); }
+      else pool[seen[n]].tickets += tk;      /* 같은 닉네임이 두 번 잡히면 표를 합친다 */
+    }
+    var wts = Array.isArray(d.entry_weights) ? d.entry_weights : null;
     var arr = Array.isArray(d.entries) ? d.entries : [];
-    var i, n;
-    for (i = 0; i < arr.length; i++) {
-      n = typeof arr[i] === "string" ? arr[i] : (arr[i] && arr[i].name);
-      n = String(n == null ? "" : n).trim();
-      if (n && n !== WHEEL_BLANK && pool.indexOf(n) < 0) pool.push(n);
+    if (wts && wts.length) {
+      /* 서버가 표 수까지 내려준 경우 — 이것만 믿는다(이름 배열과 곱해지면 표가 두 배가 된다) */
+      for (i = 0; i < wts.length; i++) add(wts[i] && wts[i].name, wts[i] && wts[i].tickets);
+    } else {
+      for (i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (typeof it === "string") add(it, 1);
+        else if (it) add(it.name, it.tickets);
+      }
     }
     var w = String(d.winner_name || "").trim();
-    if (w && w !== WHEEL_BLANK && pool.indexOf(w) < 0) pool.push(w);
+    if (w && w !== WHEEL_BLANK && seen[w] == null) add(w, 1);
     /* 응모자 0명인 꽝 회차는 빈 배열로 — 룰렛은 [꽝, 꽝, 꽝] 으로 그린다(spin 에서 처리) */
     return pool;
   }
@@ -1909,10 +1834,33 @@
       frameBox.appendChild(svg);
     }
 
-    /* 조각 + 이름 */
-    function buildDisc(names, winIdx) {
+    /* 조각 + 이름 — items: [{name, tickets}] (문자열이면 표 1장)
+       v20(가중치) — 칸의 각도를 tickets / 총표 비율로 그린다.
+       채팅을 많이 친 사람의 칸이 실제로 커지고, 그 칸에 멈출 확률도 같은 비율이 된다. */
+    function normItems(items) {
+      var list = [], total = 0, i;
+      for (i = 0; i < (items || []).length; i++) {
+        var it = items[i];
+        var nm = typeof it === "string" ? it : (it && it.name);
+        nm = String(nm == null ? "" : nm);
+        var tk = typeof it === "string" ? 1 : Math.max(1, Math.round(Number(it && it.tickets) || 1));
+        list.push({ name: nm, tickets: tk });
+        total += tk;
+      }
+      return { list: list, total: Math.max(1, total) };
+    }
+
+    function buildDisc(items, winIdx) {
       discBox.textContent = "";
-      var n = names.length, step = 360 / n;
+      var ni = normItems(items), n = ni.list.length, totalW = ni.total;
+      var segs = [], acc = 0, si;
+      for (si = 0; si < n; si++) {
+        var ang = ni.list[si].tickets / totalW * 360;
+        segs.push({ from: acc, to: acc + ang, mid: acc + ang / 2, ang: ang,
+                    name: ni.list[si].name, tickets: ni.list[si].tickets });
+        acc += ang;
+      }
+      st.segs = segs;
       var svg = svgEl("svg", { viewBox: "0 0 200 200", class: "wheel-disc" });
       var defs = svgEl("defs", null, svg);
       var gl = svgEl("filter", { id: "wheelWinGlow", x: "-40%", y: "-40%", width: "180%", height: "180%" }, defs);
@@ -1921,10 +1869,18 @@
       var i, p0, p1, d, blankSeen;
       /* 1칸(응모 1명 · 꽝 없음)은 호 하나로는 그려지지 않아 원으로 채운다 */
       var fullCircle = "M100,100 m" + (-R) + ",0 a" + R + "," + R + " 0 1,0 " + (2 * R) + ",0 a" + R + "," + R + " 0 1,0 " + (-2 * R) + ",0 Z";
+      /* 각도 구간(a0 → a1, 12시 기준 시계방향)을 잘라낸 부채꼴 경로 */
+      function arcPath(a0, a1) {
+        if (n === 1) return fullCircle;
+        var q0 = pt(a0, R), q1 = pt(a1, R);
+        var large = (a1 - a0) > 180 ? 1 : 0;
+        return "M100,100 L" + q0[0].toFixed(3) + "," + q0[1].toFixed(3) +
+               " A" + R + "," + R + " 0 " + large + " 1 " + q1[0].toFixed(3) + "," + q1[1].toFixed(3) + " Z";
+      }
       for (i = 0; i < n; i++) {
-        var isBlank = names[i] === WHEEL_BLANK;
+        var isBlank = segs[i].name === WHEEL_BLANK;
         blankSeen = 0;
-        for (var bi = 0; bi < i; bi++) if (names[bi] === WHEEL_BLANK) blankSeen++;
+        for (var bi = 0; bi < i; bi++) if (segs[bi].name === WHEEL_BLANK) blankSeen++;
         var pal = isBlank ? BLANK_STYLES[blankSeen % BLANK_STYLES.length] : PALETTE[i % PALETTE.length];
         var gid = "wheelG" + i;
         if (isBlank) {
@@ -1940,71 +1896,66 @@
           svgEl("stop", { offset: "58%", "stop-color": pal.b }, rg);
           svgEl("stop", { offset: "100%", "stop-color": pal.a }, rg);
         }
-
-        p0 = pt(i * step, R); p1 = pt((i + 1) * step, R);
-        d = (n === 1)
-          ? fullCircle
-          : "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
-            " A" + R + "," + R + " 0 " + (step > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2) + " Z";
+        d = arcPath(segs[i].from, segs[i].to);
         svgEl("path", { d: d, fill: isBlank ? "url(#wheelP" + i + ")" : "url(#" + gid + ")" }, svg);
       }
 
       /* 조각 경계선 (1칸이면 경계가 없다) */
       for (i = 0; i < (n === 1 ? 0 : n); i++) {
-        p1 = pt(i * step, R);
-        svgEl("line", { x1: 100, y1: 100, x2: p1[0].toFixed(2), y2: p1[1].toFixed(2),
+        p1 = pt(segs[i].from, R);
+        svgEl("line", { x1: 100, y1: 100, x2: p1[0].toFixed(3), y2: p1[1].toFixed(3),
           stroke: "rgba(10,6,2,.42)", "stroke-width": 1.15, "stroke-linecap": "round" }, svg);
-        svgEl("line", { x1: 100, y1: 100, x2: p1[0].toFixed(2), y2: p1[1].toFixed(2),
+        svgEl("line", { x1: 100, y1: 100, x2: p1[0].toFixed(3), y2: p1[1].toFixed(3),
           stroke: "rgba(255,244,208,.30)", "stroke-width": .6, "stroke-linecap": "round" }, svg);
       }
 
       /* 당첨 조각 테두리 강조(기본 숨김) */
       for (i = 0; i < n; i++) {
-        p0 = pt(i * step, R); p1 = pt((i + 1) * step, R);
-        d = (n === 1)
-          ? fullCircle
-          : "M100,100 L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
-            " A" + R + "," + R + " 0 " + (step > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2) + " Z";
+        d = arcPath(segs[i].from, segs[i].to);
         svgEl("path", { d: d, class: "win-slice", "data-i": i, fill: "none",
           stroke: "#fff6cf", "stroke-width": 2.2, "stroke-linejoin": "round", filter: "url(#wheelWinGlow)" }, svg);
       }
 
       svgEl("circle", { cx: 100, cy: 100, r: R, fill: "none", stroke: "rgba(255,240,200,.55)", "stroke-width": .8 }, svg);
 
-      /* 이름 — 바깥 테두리에서 안쪽으로 (12시 칸이면 위에서 아래로 읽힌다) */
+      /* 이름 — 조각 가운데 각도에서 바깥 테두리로부터 안쪽으로.
+         표가 적어 칸이 좁으면 글자를 줄이고, 아주 좁으면(7° 미만) 이름을 생략한다. */
       var labels = [];
       for (i = 0; i < n; i++) {
-        var am = (n === 1) ? 0 : (i * step + step / 2);   /* 1칸이면 이름을 12시에서 아래로 읽히게 */
-        var ib = names[i] === WHEEL_BLANK;
-        var bs = 0;
-        for (var bj = 0; bj < i; bj++) if (names[bj] === WHEEL_BLANK) bs++;
-        var pal2 = ib ? BLANK_STYLES[bs % BLANK_STYLES.length] : PALETTE[i % PALETTE.length];
-        var g = svgEl("g", { transform: "translate(100,100) rotate(" + am.toFixed(3) + ")" }, svg);
+        var seg = segs[i];
+        if (n === 1) seg = { mid: 0, ang: 360, name: seg.name };
+        var isB = seg.name === WHEEL_BLANK;
+        var fits = seg.ang >= 7;
+        if (!fits && i !== winIdx) { labels[i] = null; continue; }
+        var bsn = 0;
+        for (var bj = 0; bj < i; bj++) if (segs[bj].name === WHEEL_BLANK) bsn++;
+        var pal2 = isB ? BLANK_STYLES[bsn % BLANK_STYLES.length] : PALETTE[i % PALETTE.length];
+        var sc = Math.min(1, Math.max(0.5, seg.ang / 30));
+        if (!fits) sc = 0.5;
+        var g = svgEl("g", { transform: "translate(100,100) rotate(" + seg.mid.toFixed(3) + ")" }, svg);
         var t = svgEl("text", {
           x: 0, y: 0,
           transform: "translate(0," + (-DMAX) + ") rotate(90)",
           "text-anchor": "start", "dominant-baseline": "central",
-          "font-size": ib ? FONT * 1.55 : FONT, "font-weight": ib ? 800 : 900,
-          "letter-spacing": ib ? ".1" : "-.02",
+          "font-size": (isB ? FONT * 1.55 : FONT) * sc, "font-weight": isB ? 800 : 900,
+          "letter-spacing": isB ? ".1" : "-.02",
           fill: pal2.tx, stroke: pal2.st, "stroke-width": .42, "paint-order": "stroke"
         }, g);
-        t.textContent = names[i];
+        t.textContent = seg.name;
         t.setAttribute("data-i", i);
-        labels.push(t);
+        labels[i] = t;
       }
       discBox.appendChild(svg);
 
       /* 당첨 조각만 남기고 나머지를 살짝 어둡게 (스포트라이트) */
-      var ci = winIdx, a0 = ci * step, a1 = (ci + 1) * step;
-      var w0 = pt(a0, R), w1 = pt(a1, R);
-      var circle = fullCircle;
-      var wedge = "M100,100 L" + w0[0].toFixed(2) + "," + w0[1].toFixed(2) + " A" + R + "," + R + " 0 0 1 " +
-                  w1[0].toFixed(2) + "," + w1[1].toFixed(2) + " Z";
-      svgEl("path", { d: circle + " " + wedge, "fill-rule": "evenodd", fill: "#0a0714", "fill-opacity": .34,
+      var ci = winIdx;
+      var wedge = arcPath((segs[ci] || segs[0]).from, (segs[ci] || segs[0]).to);
+      svgEl("path", { d: fullCircle + " " + wedge, "fill-rule": "evenodd", fill: "#0a0714", "fill-opacity": .34,
         class: "disc-dim" }, svg);
 
       /* 조각 안에 들어가게 글자 크기 자동 축소 */
       labels.forEach(function (t) {
+        if (!t) return;
         try {
           var len = t.getComputedTextLength();
           var room = DMAX - D0;
@@ -2046,18 +1997,29 @@
       if (typeof st.onLanded === "function") st.onLanded();
     }
 
-    /* names: 참여자 이름 목록 / winner: 당첨자 이름(꽝이면 miss) */
+    /* items: 참여자 [{name, tickets}] / winner: 당첨자 이름(꽝이면 miss)
+       칸의 넓이와 멈출 확률 모두 tickets 비율을 따른다(서버 추첨과 같은 가중치). */
     function spin(opts) {
-      var people = (opts.names || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+      var raw = opts.names || [], people = [], i;
+      for (i = 0; i < raw.length; i++) {
+        var it = raw[i];
+        var nm = typeof it === "string" ? it : (it && it.name);
+        nm = String(nm == null ? "" : nm).trim();
+        if (!nm) continue;
+        people.push({
+          name: nm,
+          tickets: typeof it === "string" ? 1 : Math.max(1, Math.round(Number(it && it.tickets) || 1))
+        });
+      }
       var miss = !!opts.miss;
 
-      /* 참여자(추첨 가능) 1명 이상이면 인원수와 상관없이 **꽝 칸 없이** 참여자 수 그대로
-         (1명이면 1칸 · 2명이면 2칸 · 3명이면 3칸) 룰렛을 돌려 그중 1명이 당첨된다.
+      /* 참여자(추첨 가능) 1명 이상이면 인원수와 상관없이 **꽝 칸 없이** 참여자 칸만
+         (칸 넓이는 표 수 비율) 룰렛을 돌려 그중 1명이 당첨된다.
          꽝 칸은 추첨 가능 인원이 0명뿐일 때만 — 응모자 0명이면 [꽝, 꽝, 꽝]. */
       var names = miss ? [] : people.slice();
       var blanks = 0;
       if (!miss) {
-        if (!names.length) names = ["시청자"];
+        if (!names.length) names = [{ name: "시청자", tickets: 1 }];
       } else {
         blanks = 3;
         /* 응모자는 있으나 오늘 2회 당첨으로 추첨 가능 0명 — 서버가 준 꽝 칸 수(1)를 따른다 */
@@ -2065,28 +2027,38 @@
           blanks = Math.max(1, Math.min(3, Math.round(Number(opts.blankSlots))));
         }
       }
-      for (var b = 0; b < blanks; b++) names.push(WHEEL_BLANK);
+      for (var b = 0; b < blanks; b++) names.push({ name: WHEEL_BLANK, tickets: 1 });
 
-      st.names = names;
+      st.names = names.map(function (x) { return x.name; });
       st.onLanded = opts.onLanded || null;
-      st.winIdx = miss ? names.indexOf(WHEEL_BLANK) : Math.max(0, names.indexOf(opts.winner));
-      if (st.winIdx < 0) st.winIdx = 0;
+
+      var winIdx = -1;
+      if (miss) {
+        for (i = 0; i < names.length; i++) if (names[i].name === WHEEL_BLANK) { winIdx = i; break; }
+      } else {
+        var w = String(opts.winner || "").trim();
+        for (i = 0; i < names.length; i++) if (names[i].name === w) { winIdx = i; break; }
+      }
+      st.winIdx = winIdx < 0 ? 0 : winIdx;
 
       buildDisc(names, st.winIdx);
+
+      var tkTotal = 0;
+      for (i = 0; i < people.length; i++) tkTotal += people[i].tickets;
 
       kick.textContent = "🎲 복불복 다트판";
       sub.textContent = blanks > 0
         ? "응모 " + people.length + "명 · 꽝 " + blanks + "칸"
         : (people.length <= 1
           ? "응모 1명 · 꽝 없이 바로 당첨"
-          : "응모 " + people.length + "명 · 꽝 없이 1명 추첨");
+          : "응모 " + people.length + "명 · 총 " + tkTotal + "표 비례 추첨");
       layer.classList.remove("won", "blank");
       layer.classList.add("on");
       rot.classList.add("spinning");
 
-      var step = 360 / names.length;
-      var center = st.winIdx * step + step / 2;
-      var jit = (Math.random() * 2 - 1) * step * 0.22;   /* 조각 안에서 살짝 비껴 멈춘다 */
+      var winSeg = st.segs[st.winIdx] || { mid: 0, ang: 360 };
+      var center = winSeg.mid;
+      var jit = (Math.random() * 2 - 1) * Math.min(winSeg.ang * 0.22, 4);   /* 조각 안에서 살짝 비껴 멈춘다 */
       /* 1칸(응모 1명 · 꽝 없음)은 한 바퀴가 보이지 않으니 이름이 12시에 서도록 0도에서 멈춘다 */
       if (names.length === 1) { center = 0; jit = 0; }
       var targetMod = mod(360 - center - jit, 360);
@@ -2096,7 +2068,7 @@
       var dur = ROULETTE_MS;
       var t0 = 0, landed = false;
 
-      st.lastTick = Math.floor(start / step);
+      st.lastTick = Math.floor(start / 2);
 
       function finish() {
         if (landed) return;
@@ -2109,7 +2081,7 @@
         var e = 1 - Math.pow(1 - p, 5);    /* 빠르게 돌다가 길게 감속 */
         var ang = start + total * e;
         setRot(ang);
-        var bi = Math.floor(ang / step);
+        var bi = Math.floor(ang / 2);
         if (bi !== st.lastTick) { st.lastTick = bi; tickPointer(); }
         if (p < 1) st.raf = requestAnimationFrame(frame);
         else finish();
@@ -2215,6 +2187,7 @@
     }).then(function () {
       fetchQueue();
       fetchEvent();
+      fetchChatPoll();
       state.busy = false;
     }).catch(function () {
       state.busy = false;
@@ -2252,8 +2225,12 @@
     var demoMin = (function () { var m = parseInt(params.get("minutes"), 10); return isFinite(m) && m > 0 ? Math.min(m, 180) : 30; })();
     var demoLeft = demoMin === 30 ? 18 * 60000 + 42000 : Math.max(60, demoMin * 60000 - 78000);
     var names = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽", "뮤츠"];
+    /* v20 — 미리보기용 유효 채팅 수(표). ?flat=1 이면 모두 1표로 예전 화면과 비교할 수 있다. */
+    var demoTk = params.get("flat") === "1"
+      ? [1, 1, 1, 1, 1, 1, 1]
+      : [24, 15, 9, 6, 4, 2, 1];
     var only = parseInt(params.get("entries"), 10);
-    if (isFinite(only)) names = names.slice(0, Math.max(0, only));
+    if (isFinite(only)) { names = names.slice(0, Math.max(0, only)); demoTk = demoTk.slice(0, names.length); }
     /* 최소 인원 설정값(?minppl=N) — 화면에는 표시되지 않고 데이터로만 흘려보낸다 */
     var demoPpl = (function () { var m = parseInt(params.get("minppl"), 10); return isFinite(m) && m > 1 ? Math.min(m, 50) : 1; })();
     /* 당첨 적립금 — 시안은 실제 방송과 같은 3,000P (?prize=NNNN 으로 바꿔 볼 수 있다) */
@@ -2267,8 +2244,9 @@
         seconds_left: Math.round(demoLeft / 1000)
       },
       min_participants: demoPpl,
-      entries: names.map(function (n, i) { return { no: i + 1, name: n }; }),
+      entries: names.map(function (n, i) { return { no: i + 1, name: n, tickets: demoTk[i] }; }),
       entry_count: names.length,
+      tickets_total: demoTk.reduce(function (s, v) { return s + v; }, 0),
       winners: [
         { name: "감자수프", points: DEFAULT_PRIZE, time: "20:00", won_at: ago(8) },
         { name: "흑우탈출", points: DEFAULT_PRIZE, time: "19:30", won_at: ago(38) }
@@ -2276,28 +2254,27 @@
       last_win_at: ago(8)
     });
 
-    /* 🏆 이달의 결제 TOP 5 — 미리보기도 실제 RPC 로 */
-    fetchTop5();
-
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
 
     /* ?preview=1&demo=1&roulette=1 — 추첨 룰렛 연출 데모 */
     if (params.get("roulette") === "1") {
-      var demoPool = ["감자수프", "흑우탈출", "포켓마스터", "카드한장", "라프라스", "리자몽"];
+      var demoPool = names.map(function (n, i) { return { name: n, tickets: demoTk[i] }; });
       var demoOne = params.get("one") === "1";
       var demoMiss = params.get("miss") === "1";
       /* ?entries=2 처럼 미리보기 응모자 수와 룰렛 칸을 맞춘다 */
-      var demoEnt = demoOne ? [demoPool[0]] : (isFinite(only) ? names : demoPool);
+      var demoEnt = demoOne ? [demoPool[0]] : (isFinite(only) ? demoPool : demoPool);
       setTimeout(function () {
         playRoulette({
           round_id: "demo-drawn",
           round_no: 1,
-          winner_name: demoMiss ? "꽝" : demoPool[0],
+          winner_name: demoMiss ? "꽝" : demoPool[0].name,
           is_miss: demoMiss,
           prize_points: demoPrize,
           drawn_at: new Date().toISOString(),
-          entries: demoEnt,
+          /* 실제 서버(get_chat_event_state)와 같은 모양 — entries 는 이름 문자열, 표 수는 entry_weights 로 */
+          entries: demoEnt.map(function (x) { return x.name; }),
+          entry_weights: demoEnt,
           min_participants: demoPpl,
           /* 서버(chat_event_draw_locked)와 같은 규칙 — 참여자 1명 이상은 꽝 0칸(2명이면 2칸),
              꽝 회차는 응모자 0명이면 3칸 · 응모자는 있으나 추첨 가능 0명이면 1칸 */
@@ -2324,8 +2301,6 @@
     paintDemo();
   } else {
     refresh();
-    fetchTop5();
-    setInterval(fetchTop5, 60000);
     state.timer = setInterval(refresh, POLL_MS);
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
