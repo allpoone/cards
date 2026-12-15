@@ -17,11 +17,12 @@
      · 같은 버전으로 두 번 연속 새로고침하지 않도록 sessionStorage 로 막는다(무한 루프 방지).
      · GitHub Pages 캐시가 max-age=600 이라, 그냥 reload 하면 옛 HTML 이 다시 온다.
        그래서 ?v= 를 새 값으로 바꾼 주소로 location.replace 해서 문서까지 새로 받는다.
+     · 2026-12-15 11:32 배포 자동 반영 동작 확인용 배포 (V1 → V2)
      ══════════════════════════════════════════════════════════════════════ -->
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215112818";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261215113002";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
