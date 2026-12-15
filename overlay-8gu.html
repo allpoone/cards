@@ -403,6 +403,12 @@
   }
   body.debug #dbg{display:block;}
 
+  /* ══ v21 (2026-12-15) — '현재 진행' 고른 번호 확대 (16px → 22px · 흰색) ══
+     4만·2.5만 오버레이와 같은 정보라 같은 원칙: 방송에서 먼저 읽혀야 할 건 '지금 개봉하는 번호'.
+     이 파일은 6구 상품이라 번호가 최대 6개 → 칩 없이 크기·색만 올려도 넘치지 않고,
+     넘칠 때는 기존 마퀴(.has-mq)가 좌우로 흘려 준다. */
+  .current .nums{font-size:22px;font-weight:900;color:#ffffff;}
+
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
 <!-- v15 · 1단판 + 1~6번 현황판 (2026-12-08, 뮤츠 6구) 시안(초안, 배포 전):
