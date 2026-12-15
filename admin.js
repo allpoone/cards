@@ -2218,7 +2218,7 @@
       '<span class="pf__busy" hidden>올리는 중…</span>' +
       '</div>' +
       '<span class="pf__preview" data-preview' + (p.image ? "" : " hidden") + ">" +
-      (p.image ? '<img src="' + esc(p.image) + '" alt="" />' : "") +
+      photoPreviewMarkup(p.id, p.name, p.image) +
       "</span>" +
       "</div>" +
       '<label class="pf"><span>종목</span>' +
@@ -3444,7 +3444,8 @@
         if (busy) busy.hidden = true;
         if (urlInput) urlInput.value = res.url;
         if (preview) {
-          preview.innerHTML = '<img src="' + esc(res.url) + '" alt="" />';
+          var nmIn = isNew ? $("npName") : wrap.querySelector('[data-field="name"]');
+          preview.innerHTML = photoPreviewMarkup(isNew ? "" : idHint, nmIn ? nmIn.value : "", res.url);
           preview.hidden = false;
         }
         if (res.warning) toast(res.warning, "warn");
@@ -3454,6 +3455,456 @@
         if (busy) busy.hidden = true;
         toast((err && err.message) || "사진을 올리지 못했습니다.", "warn");
       });
+  }
+
+  /* 수정 폼의 대표 사진 미리보기 — 사진을 누르면 X · SOLD OUT 편집 창이 열립니다.
+     (새 상품 추가 폼처럼 id 가 없으면 그냥 사진만 보여 줍니다.) */
+  function photoPreviewMarkup(id, name, url) {
+    if (!url) return "";
+    if (!id) return '<img src="' + esc(url) + '" alt="" />';
+    return (
+      '<button class="pf__thumb" type="button" data-photo-edit="' + esc(id) + '" aria-label="' +
+      esc(name || "상품") + ' 대표 사진 X · SOLD OUT 편집">' +
+      '<img src="' + esc(url) + '" alt="" />' +
+      '<span class="pf__thumbhint">✏️ 눌러서 X · SOLD OUT</span>' +
+      "</button>"
+    );
+  }
+
+  /* ════════════════════════════════════════════════════════
+     대표 사진 X · SOLD OUT 편집기
+     ────────────────────────────────────────────────────────
+     · 상품 수정 폼의 대표 사진 썸네일([data-photo-edit])을 누르면 열립니다.
+     · 사진을 누른 자리에 X 표시 / SOLD OUT 도장을 찍고, 크기(소·중·대)와 색을 고릅니다.
+     · [적용 후 저장]은 캔버스를 JPEG 로 만들어 Storage 에 새 이름(시각)으로 올린 뒤
+       image_url 입력칸·썸네일을 새 주소로 바꾸고 상품 저장까지 합니다.
+     · canvas 가 오염(TaintedCanvas)되지 않도록 fetch → Blob → objectURL 로 먼저 읽고,
+       안 되면 crossOrigin="anonymous" 로 한 번 더 시도합니다.
+     ════════════════════════════════════════════════════════ */
+  var PHOTO_ED_UNIT = { s: 0.055, m: 0.095, l: 0.16 };   /* 사진 짧은 변 대비 도장 크기 */
+  var PHOTO_ED_MAX = 2000;                                /* 편집 캔버스 최대 변(저장할 때는 1920px 로) */
+  var photoEd = {
+    id: "", name: "", base: null,
+    tool: "x", size: "m", color: "#ef2b2b",
+    ops: [], busy: false, open: false
+  };
+
+  function photoEdHint(text, warn) {
+    var el = $("photoEdHint");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("is-warn", !!warn);
+  }
+
+  function photoEdButtons() {
+    var can = !!photoEd.base && !photoEd.busy;
+    var hasOps = photoEd.ops.length > 0;
+    ["photoEdUndo", "photoEdReset"].forEach(function (id) {
+      var b = $(id);
+      if (b) b.disabled = !can || !hasOps;
+    });
+    var only = $("photoEdApplyOnly");
+    var save = $("photoEdApplySave");
+    if (only) { only.disabled = !can; only.textContent = photoEd.busy ? "올리는 중…" : "사진만 바꾸기"; }
+    if (save) { save.disabled = !can; save.textContent = photoEd.busy ? "올리는 중…" : "적용 후 저장"; }
+  }
+
+  function photoEdMarkGroup(box, attr, value) {
+    Array.prototype.forEach.call(box.querySelectorAll("[" + attr + "]"), function (el) {
+      var on = el.getAttribute(attr) === value;
+      el.classList.toggle("is-on", on);
+      if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  /* 색이 밝은지(흰색 등) — 밝은 도장에는 어두운 테두리·글자를 씁니다. */
+  function photoEdIsLight(color) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(color || ""));
+    if (!m) return false;
+    var n = parseInt(m[1], 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  }
+
+  function photoEdRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, Math.max(0, r)); return; }
+    var rr = Math.min(Math.max(0, r), w / 2, h / 2);
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+
+  /* X 표시 — 어떤 배경에서도 보이도록 흰(또는 검) 테두리를 깔고 그 위에 색을 긋습니다. */
+  function photoEdStampX(ctx, cx, cy, size, color) {
+    var half = Math.max(4, size / 2);
+    var halo = photoEdIsLight(color) ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.95)";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    function stroke(width, col) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(cx - half, cy - half);
+      ctx.lineTo(cx + half, cy + half);
+      ctx.moveTo(cx + half, cy - half);
+      ctx.lineTo(cx - half, cy + half);
+      ctx.stroke();
+    }
+    stroke(Math.max(3, size * 0.26), halo);
+    stroke(Math.max(2, size * 0.16), color);
+    ctx.restore();
+  }
+
+  /* SOLD OUT 도장 — 둥근 배지 안에 흰 글씨(밝은 색이면 검은 글씨) */
+  function photoEdStampSoldOut(ctx, cx, cy, size, color) {
+    var font = Math.max(10, size * 0.40);
+    var text = "SOLD OUT";
+    ctx.save();
+    ctx.font = "800 " + font.toFixed(1) + "px 'Pretendard Variable', Pretendard, -apple-system, 'Segoe UI', Roboto, sans-serif";
+    var tw = ctx.measureText(text).width || font * 5;
+    var padX = font * 0.55;
+    var padY = font * 0.32;
+    var w = tw + padX * 2;
+    var h = font + padY * 2;
+    var light = photoEdIsLight(color);
+    photoEdRoundRect(ctx, cx - w / 2, cy - h / 2, w, h, Math.min(h * 0.34, font * 0.55));
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.94;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(2, font * 0.09);
+    ctx.strokeStyle = light ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.92)";
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = light ? "#111111" : "#ffffff";
+    ctx.fillText(text, cx, cy + font * 0.04);
+    ctx.restore();
+  }
+
+  /* 원본 사진 위에 찍은 도장을 차례로 다시 그립니다(되돌리기 = 목록에서 빼고 다시 그리기). */
+  function photoEdRender() {
+    var canvas = $("photoEdCanvas");
+    if (!canvas || !photoEd.base) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(photoEd.base, 0, 0);
+    var unit = Math.min(canvas.width, canvas.height);
+    photoEd.ops.forEach(function (op) {
+      var size = unit * (PHOTO_ED_UNIT[op.size] || PHOTO_ED_UNIT.m);
+      if (op.tool === "soldout") photoEdStampSoldOut(ctx, op.x, op.y, size, op.color);
+      else photoEdStampX(ctx, op.x, op.y, size, op.color);
+    });
+  }
+
+  function photoEdStampAt(ev) {
+    var canvas = $("photoEdCanvas");
+    if (!canvas || !photoEd.base || photoEd.busy) return;
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    var y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    x = Math.min(canvas.width, Math.max(0, x));
+    y = Math.min(canvas.height, Math.max(0, y));
+    photoEd.ops.push({ tool: photoEd.tool, x: x, y: y, size: photoEd.size, color: photoEd.color });
+    photoEdRender();
+    photoEdButtons();
+    photoEdHint(
+      (photoEd.tool === "soldout" ? "SOLD OUT 도장" : "X 표시") + " " + photoEd.ops.length + "개 — 사진을 누르면 더 찍힙니다.",
+      false
+    );
+  }
+
+  function photoEdLoadImg(url, isBlob) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      if (!isBlob) img.crossOrigin = "anonymous";
+      img.onload = function () {
+        if (isBlob) { try { URL.revokeObjectURL(url); } catch (e) { /* 무시 */ } }
+        resolve(img);
+      };
+      img.onerror = function () {
+        if (isBlob) { try { URL.revokeObjectURL(url); } catch (e) { /* 무시 */ } }
+        reject(new Error("사진을 읽지 못했습니다."));
+      };
+      img.src = url;
+    });
+  }
+
+  /* 사진 읽기 — ① fetch→Blob→objectURL(캔버스가 오염되지 않음) ② 안 되면 crossOrigin 시도 */
+  function loadEditablePhoto(src) {
+    var clean = String(src || "").trim();
+    if (!clean) return Promise.reject(new Error("사진 주소가 없습니다."));
+    if (/^data:/i.test(clean) || !window.fetch) {
+      return photoEdLoadImg(clean, false).then(function (img) { return img; });
+    }
+    return fetch(clean, { mode: "cors", credentials: "omit", cache: "force-cache" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        if (!blob || !/^image\//i.test(blob.type || "")) throw new Error("사진 형식이 아닙니다.");
+        return photoEdLoadImg(URL.createObjectURL(blob), true);
+      })
+      .catch(function () {
+        return photoEdLoadImg(clean, false);
+      });
+  }
+
+  function openPhotoEditor(row) {
+    var modal = $("photoEdModal");
+    var canvas = $("photoEdCanvas");
+    if (!modal || !canvas || !row) return;
+    var urlInput = row.querySelector('[data-field="image_url"]');
+    var src = urlInput ? String(urlInput.value || "").trim() : "";
+    if (!src) {
+      /* 입력칸이 비어 있어도 썸네일이 있으면 그 사진을 편집합니다(테스트 모드·기존 상품). */
+      var pvImg = row.querySelector("[data-preview] img");
+      if (pvImg) src = String(pvImg.getAttribute("src") || "").trim();
+    }
+    if (!src) {
+      toast("먼저 [사진 선택]으로 대표 사진을 올려 주세요.", "warn");
+      return;
+    }
+    var nameInput = row.querySelector('[data-field="name"]');
+    photoEd.id = row.getAttribute("data-id") || "";
+    photoEd.name = nameInput ? String(nameInput.value || "") : "";
+    photoEd.base = null;
+    photoEd.ops = [];
+    photoEd.busy = false;
+    photoEd.open = true;
+
+    var meta = $("photoEdMeta");
+    if (meta) meta.textContent = photoEd.name ? photoEd.name + " · 대표 사진" : "대표 사진";
+    photoEdHint("사진을 눌러 표시할 자리를 정하세요. 잘못 찍었으면 [↶ 되돌리기]를 누르세요.", false);
+    var stage = $("photoEdStage");
+    if (stage) stage.classList.add("is-loading");
+    var loading = $("photoEdLoading");
+    if (loading) { loading.hidden = false; loading.textContent = "사진을 불러오는 중…"; }
+    photoEdButtons();
+
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+
+    loadEditablePhoto(src)
+      .then(function (img) {
+        if (!photoEd.open) return;
+        var w = img.naturalWidth || img.width || 0;
+        var h = img.naturalHeight || img.height || 0;
+        if (!w || !h) throw new Error("사진 크기를 읽지 못했습니다.");
+        var scale = Math.min(1, PHOTO_ED_MAX / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var base = document.createElement("canvas");
+        base.width = cw;
+        base.height = ch;
+        var bctx = base.getContext("2d");
+        bctx.fillStyle = "#ffffff";                 /* 투명 PNG 도 JPEG 저장 시 흰 바탕이 되도록 */
+        bctx.fillRect(0, 0, cw, ch);
+        bctx.drawImage(img, 0, 0, cw, ch);
+        canvas.width = cw;
+        canvas.height = ch;
+        photoEd.base = base;
+        photoEdRender();
+        if (stage) stage.classList.remove("is-loading");
+        if (loading) loading.hidden = true;
+        photoEdButtons();
+      })
+      .catch(function (err) {
+        if (!photoEd.open) return;
+        if (stage) stage.classList.remove("is-loading");
+        if (loading) {
+          loading.hidden = false;
+          loading.textContent = "사진을 불러오지 못했습니다.\n" + ((err && err.message) || "");
+        }
+        photoEdHint("이 사진은 편집할 수 없습니다. [사진 선택]으로 사진을 다시 올린 뒤 편집해 주세요.", true);
+        photoEdButtons();
+      });
+  }
+
+  function closePhotoEditor() {
+    var modal = $("photoEdModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    photoEd.open = false;
+    photoEd.busy = false;
+    photoEd.base = null;
+    photoEd.ops = [];
+    photoEd.id = "";
+    photoEd.name = "";
+    /* 다음에 열 때 옛 사진이 잓깔 남아 있지 않게 캔버스를 비워 둡니다. */
+    var canvas = $("photoEdCanvas");
+    if (canvas) { canvas.width = 8; canvas.height = 8; }
+  }
+
+  /* 캔버스 → JPEG Blob (다른 사이트 사진이라 캔버스가 오염됐으면 SecurityError 로 걸립니다) */
+  function photoEdExport() {
+    return new Promise(function (resolve, reject) {
+      var canvas = $("photoEdCanvas");
+      if (!canvas) { reject(new Error("편집 화면을 찾지 못했습니다.")); return; }
+      if (canvas.toBlob) {
+        try {
+          canvas.toBlob(function (blob) {
+            if (blob) resolve(blob);
+            else reject(new Error("사진을 파일로 만들지 못했습니다."));
+          }, "image/jpeg", 0.92);
+        } catch (err) {
+          reject(err);
+        }
+        return;
+      }
+      try {
+        var data = canvas.toDataURL("image/jpeg", 0.92);
+        var m = /^data:([^;]+);base64,([\s\S]*)$/.exec(data);
+        if (!m) throw new Error("사진을 만들지 못했습니다.");
+        var bin = atob(m[2]);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        resolve(new Blob([arr], { type: m[1] }));
+      } catch (err2) {
+        reject(err2);
+      }
+    });
+  }
+
+  function photoEdApply(mode) {
+    var s = window.APOStore;
+    if (!s || !photoEd.base || photoEd.busy) return;
+    if (!photoEd.id) {
+      toast("상품을 찾지 못했습니다. 창을 닫고 다시 열어 주세요.", "warn");
+      return;
+    }
+    var id = photoEd.id;
+    var name = photoEd.name;
+    photoEd.busy = true;
+    photoEdButtons();
+    photoEdHint("편집한 사진을 올리는 중…", false);
+
+    function fail(err) {
+      photoEd.busy = false;
+      photoEdButtons();
+      var tainted = err && (err.name === "SecurityError" || /insecure|tainted|origin/i.test(String(err.message || "")));
+      photoEdHint(
+        tainted
+          ? "다른 사이트에서 온 사진이라 편집본을 저장할 수 없습니다. [사진 선택]으로 사진을 다시 올린 뒤 편집해 주세요."
+          : "편집한 사진을 저장하지 못했습니다. " + ((err && err.message) || ""),
+        true
+      );
+      toast((err && err.message) || "편집한 사진을 저장하지 못했습니다.", "warn");
+    }
+
+    photoEdExport()
+      .then(function (blob) {
+        /* 방송 오버레이에 그대로 나가는 사진이라 원본에 가깝게(최대 1920px · q0.9) 올립니다. */
+        return s.uploadProductImage(blob, id, { maxSide: 1920, quality: 0.9 });
+      })
+      .then(function (res) {
+        var url = res && res.url ? String(res.url) : "";
+        var row = id ? document.querySelector('.prow[data-id="' + id.replace(/["\\]/g, "") + '"]') : null;
+        if (!url || !row) throw new Error("바뀐 사진 주소를 상품에 넣지 못했습니다.");
+        photoEd.busy = false;
+        var input = row.querySelector('[data-field="image_url"]');
+        if (input) input.value = url;
+        var prev = row.querySelector("[data-preview]");
+        if (prev) {
+          var nmEl = row.querySelector('[data-field="name"]');
+          prev.innerHTML = photoPreviewMarkup(id, nmEl ? nmEl.value : name, url);
+          prev.hidden = false;
+        }
+        closePhotoEditor();
+        if (res.warning) toast(res.warning, "warn");
+        else if (mode !== "save") toast("편집한 사진으로 바꿨습니다. [저장]을 누르면 상품에 반영됩니다.", "ok");
+        if (mode === "save") saveProductRow(row);
+      })
+      .catch(fail);
+  }
+
+  function wirePhotoEditor() {
+    var modal = $("photoEdModal");
+    if (!modal) return;
+    Array.prototype.forEach.call(modal.querySelectorAll("[data-close-photoed]"), function (el) {
+      el.addEventListener("click", closePhotoEditor);
+    });
+
+    var toolBox = $("photoEdTool");
+    if (toolBox) {
+      toolBox.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-tool]");
+        if (!b) return;
+        photoEd.tool = b.getAttribute("data-tool");
+        photoEdMarkGroup(toolBox, "data-tool", photoEd.tool);
+      });
+    }
+    var sizeBox = $("photoEdSize");
+    if (sizeBox) {
+      sizeBox.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-size]");
+        if (!b) return;
+        photoEd.size = b.getAttribute("data-size");
+        photoEdMarkGroup(sizeBox, "data-size", photoEd.size);
+      });
+    }
+    var colorBox = $("photoEdColor");
+    if (colorBox) {
+      colorBox.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-color]");
+        if (!b) return;
+        photoEd.color = b.getAttribute("data-color");
+        photoEdMarkGroup(colorBox, "data-color", photoEd.color);
+      });
+    }
+
+    /* 폰 터치·PC 클릭 모두 pointerdown 으로 받습니다(손을 떼기 전에 바로 찍혀 반응이 빠릅니다). */
+    var canvas = $("photoEdCanvas");
+    if (canvas) {
+      var evName = window.PointerEvent ? "pointerdown" : "click";
+      canvas.addEventListener(evName, function (e) {
+        if (e.button && e.button !== 0) return;
+        if (e.cancelable) e.preventDefault();
+        photoEdStampAt(e);
+      });
+      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    }
+
+    var undo = $("photoEdUndo");
+    if (undo) {
+      undo.addEventListener("click", function () {
+        if (!photoEd.ops.length) return;
+        photoEd.ops.pop();
+        photoEdRender();
+        photoEdButtons();
+        photoEdHint(photoEd.ops.length ? "도장 " + photoEd.ops.length + "개 — 사진을 누르면 더 찍힙니다." : "원본 사진 그대로입니다.", false);
+      });
+    }
+    var reset = $("photoEdReset");
+    if (reset) {
+      reset.addEventListener("click", function () {
+        if (!photoEd.ops.length) return;
+        photoEd.ops = [];
+        photoEdRender();
+        photoEdButtons();
+        photoEdHint("원본 사진으로 되돌렸습니다.", false);
+      });
+    }
+    var only = $("photoEdApplyOnly");
+    if (only) only.addEventListener("click", function () { photoEdApply("only"); });
+    var save = $("photoEdApplySave");
+    if (save) save.addEventListener("click", function () { photoEdApply("save"); });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && photoEd.open) closePhotoEditor();
+    });
   }
 
   /* ── 주문 설정: 비로그인 주문 허용 ──────────────────── */
@@ -5132,6 +5583,10 @@
       if (e.target.closest("[data-product-save]")) { saveProductRow(row); return; }
       if (e.target.closest("[data-product-delete]")) { deleteProductRow(row); return; }
 
+      /* 대표 사진 썸네일·[✏️ 편집] → X · SOLD OUT 편집 창 */
+      var edBtn = e.target.closest("[data-photo-edit]");
+      if (edBtn) { openPhotoEditor(row); return; }
+
       /* 상품 사진·이름·[👁 손님 화면 보기] 를 누르면 손님이 보는 화면을 그대로 띄웁니다.
          ([▲][▼][수정][숨김] 같은 버튼은 위에서 먼저 잡아 원래 동작 그대로입니다.) */
       var peekBtn = e.target.closest("[data-pv-open]");
@@ -5337,6 +5792,7 @@
     /* 30분 채팅 이벤트 패널 */
     wireChatEvent();
     wireDelMemberModal();
+    wirePhotoEditor();
   }
 
   /* ============================================================

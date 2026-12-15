@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612151157" />
-<link rel="stylesheet" href="admin.css?v=202612151157" />
+<link rel="stylesheet" href="styles.css?v=202612151237" />
+<link rel="stylesheet" href="admin.css?v=202612151237" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -692,10 +692,68 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
   </div>
 </div>
 
+<!-- ── 대표 사진 편집: X 표시 · SOLD OUT 도장 ──────────────────────────
+     상품 수정 폼의 대표 사진 썸네일을 누르면 열립니다. 사진을 누른 자리에 도장을 찍고
+     [적용 후 저장]을 누르면 새 사진으로 올려 상품 image_url 까지 바꿔 저장합니다. -->
+<div class="modal photoed" id="photoEdModal" hidden role="dialog" aria-modal="true" aria-labelledby="photoEdTitle">
+  <div class="modal__backdrop" data-close-photoed aria-hidden="true"></div>
+  <div class="modal__dialog photoed__dialog">
+    <header class="photoed__head">
+      <div class="photoed__headtext">
+        <p class="photoed__eyebrow">대표 사진 편집</p>
+        <h2 class="photoed__title" id="photoEdTitle">X 표시 · SOLD OUT 도장</h2>
+        <p class="photoed__meta" id="photoEdMeta"></p>
+      </div>
+      <button class="modal__close photoed__close" type="button" data-close-photoed aria-label="편집 닫기">×</button>
+    </header>
+
+    <div class="photoed__tools" role="toolbar" aria-label="도장 도구">
+      <div class="photoed__row">
+        <span class="photoed__label">도구</span>
+        <div class="photoed__seg" id="photoEdTool">
+          <button class="photoed__btn is-on" type="button" data-tool="x" aria-pressed="true">✕ X 표시</button>
+          <button class="photoed__btn" type="button" data-tool="soldout" aria-pressed="false">SOLD OUT</button>
+        </div>
+      </div>
+      <div class="photoed__row">
+        <span class="photoed__label">크기</span>
+        <div class="photoed__seg" id="photoEdSize">
+          <button class="photoed__btn" type="button" data-size="s" aria-pressed="false">소</button>
+          <button class="photoed__btn is-on" type="button" data-size="m" aria-pressed="true">중</button>
+          <button class="photoed__btn" type="button" data-size="l" aria-pressed="false">대</button>
+        </div>
+      </div>
+      <div class="photoed__row">
+        <span class="photoed__label">색</span>
+        <div class="photoed__swatches" id="photoEdColor">
+          <button class="photoed__sw is-on" type="button" data-color="#ef2b2b" style="--sw:#ef2b2b" aria-pressed="true" aria-label="빨강"></button>
+          <button class="photoed__sw" type="button" data-color="#ffffff" style="--sw:#ffffff" aria-pressed="false" aria-label="흰색"></button>
+          <button class="photoed__sw" type="button" data-color="#111111" style="--sw:#111111" aria-pressed="false" aria-label="검정"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="photoed__stage" id="photoEdStage">
+      <canvas class="photoed__canvas" id="photoEdCanvas" width="8" height="8"></canvas>
+      <p class="photoed__loading" id="photoEdLoading">사진을 불러오는 중…</p>
+    </div>
+
+    <p class="photoed__hint" id="photoEdHint">사진을 누른 자리에 도장이 찍힙니다. 잘못 찍었으면 [↶ 되돌리기]를 누르세요.</p>
+
+    <footer class="photoed__foot">
+      <button class="btn btn--ghost btn--sm" type="button" id="photoEdUndo">↶ 되돌리기</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="photoEdReset">원본으로</button>
+      <span class="photoed__spacer" aria-hidden="true"></span>
+      <button class="btn btn--ghost btn--sm" type="button" id="photoEdApplyOnly">사진만 바꾸기</button>
+      <button class="btn btn--gold btn--sm" type="button" id="photoEdApplySave">적용 후 저장</button>
+    </footer>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612151157"></script>
-<script src="store.js?v=202612151157"></script>
-<script src="admin.js?v=202612151157"></script>
+<script src="cards.js?v=202612151237"></script>
+<script src="store.js?v=202612151237"></script>
+<script src="admin.js?v=202612151237"></script>
 </body>
 </html>

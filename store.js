@@ -2710,7 +2710,10 @@
 
   /* 파일 → { url, via: "storage" | "dataurl", warning }
      Storage 버킷이 없거나 업로드가 거부되면 작은 사진(data URL)으로 대신 저장합니다. */
-  function uploadProductImage(file, idHint) {
+  function uploadProductImage(file, idHint, opts) {
+    /* opts.maxSide · opts.quality — 대표 사진 편집본처럼 큰 원본을 살릴 때만 넘깁니다(기본 1200px · 0.82). */
+    var maxSide = Math.max(200, Math.min(4000, Math.floor(Number(opts && opts.maxSide) || 1200)));
+    var quality = Math.min(0.95, Math.max(0.5, Number(opts && opts.quality) || 0.82));
     if (!file) return Promise.reject(new Error("사진 파일을 선택해 주세요."));
     if (!/^image\//.test(String(file.type || ""))) {
       return Promise.reject(new Error("사진 파일(jpg·png·webp)만 올릴 수 있습니다."));
@@ -2741,7 +2744,7 @@
 
     var path = "products/" + String(idHint || "new") + "-" + Date.now() + ".jpg";
 
-    return shrinkImage(file, 1200, 0.82, false)
+    return shrinkImage(file, maxSide, quality, false)
       .then(function (out) {
         if (!out.blob) throw new Error("사진을 변환하지 못했습니다.");
         return connectDb().then(function (c) {
