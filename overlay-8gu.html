@@ -403,11 +403,18 @@
   }
   body.debug #dbg{display:block;}
 
-  /* ══ v21 (2026-12-15) — '현재 진행' 고른 번호 확대 (16px → 22px · 흰색) ══
-     4만·2.5만 오버레이와 같은 정보라 같은 원칙: 방송에서 먼저 읽혀야 할 건 '지금 개봉하는 번호'.
-     이 파일은 6구 상품이라 번호가 최대 6개 → 칩 없이 크기·색만 올려도 넘치지 않고,
-     넘칠 때는 기존 마퀴(.has-mq)가 좌우로 흘려 준다. */
-  .current .nums{font-size:22px;font-weight:900;color:#ffffff;}
+  /* ══ v22 (2026-12-15) — '현재 진행' 고른 번호: 금색·비례폭 숫자로 ══════════════
+     4만·2.5만 오버레이와 같은 피드백(글씨체·눈에 띄게)을 같이 반영했다.
+     · font-variant-numeric:tabular-nums 를 끄고(--font Pretendard 그대로) 비례폭 숫자로 —
+       tabular 는 숫자 폭을 맞추느라 '1' 과 ',' 사이가 벌어져 다른 글꼴처럼 보였다.
+     · 검은 상자 없이 금색(#ffe04d) + 얇은 검정 그림자로 대기열 흰 글씨와 구분한다(22px 유지).
+     · 이 파일은 6구 상품이라 번호가 최대 6개 → 패딩 없이 크기·색만 올려도 넘치지 않고,
+       넘칠 때는 기존 마퀴(.has-mq)가 좌우로 흘려 준다. */
+  .current .nums{
+    font-family:var(--font);font-size:22px;font-weight:900;letter-spacing:0;
+    font-variant-numeric:normal;color:#ffe04d;
+    text-shadow:0 1px 0 rgba(8,5,0,.95),0 0 3px rgba(0,0,0,.7);
+  }
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
