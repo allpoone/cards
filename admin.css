@@ -2410,3 +2410,191 @@
   color: var(--text-faint);
 }
 .pvmodal__tip[hidden] { display: none; }
+
+/* ── 대표 사진 X · SOLD OUT 편집기 ────────────────────────────────────
+   상품 수정 폼의 대표 사진 썸네일을 누르면 열리는 편집 창.
+   사진을 누른 자리에 도장을 찍고, [적용 후 저장]으로 상품 image_url 까지 바꿉니다. */
+.pf__thumb {
+  position: relative;
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.pf__thumb:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pf__thumb img { display: block; }
+.pf__thumbhint {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: rgba(4, 5, 9, 0.78);
+  color: #ffd479;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pf__thumb:hover .pf__thumbhint { background: rgba(4, 5, 9, 0.92); }
+
+.photoed { padding: 0; }
+.photoed__dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 880px;
+  max-height: min(94vh, 980px);
+}
+.photoed__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.photoed__headtext { flex: 1; min-width: 0; }
+.photoed__eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-soft);
+}
+.photoed__title { margin: 0; font-size: 0.95rem; font-weight: 850; }
+.photoed__meta {
+  margin: 3px 0 0;
+  font-size: 0.67rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photoed__close { position: static; float: none; margin: 0; flex: none; }
+
+.photoed__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.photoed__row { display: flex; align-items: center; gap: 7px; }
+.photoed__label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.photoed__seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.photoed__btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.photoed__btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+.photoed__btn.is-on {
+  background: linear-gradient(180deg, #ffd479, #dfa32c);
+  color: #1b1203;
+  border-color: transparent;
+}
+.photoed__swatches { display: inline-flex; gap: 6px; }
+.photoed__sw {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--sw, #ef2b2b);
+  cursor: pointer;
+  padding: 0;
+}
+.photoed__sw.is-on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 212, 121, 0.28); }
+
+.photoed__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 10px;
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0% 25%, transparent 0% 50%) 50% / 18px 18px,
+    #07080b;
+}
+.photoed__canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 56vh;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.9);
+  cursor: crosshair;
+  touch-action: none;          /* 폰에서 사진을 눌러도 창이 스크롤되지 않게 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.photoed__stage.is-loading .photoed__canvas { visibility: hidden; }
+.photoed__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 16px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.6;
+}
+.photoed__loading[hidden] { display: none; }
+
+.photoed__hint {
+  margin: 0;
+  padding: 8px 14px 2px;
+  font-size: 0.66rem;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+.photoed__hint.is-warn { color: #ffb020; }
+
+.photoed__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.photoed__spacer { flex: 1 1 auto; }
+
+@media (max-width: 520px) {
+  .photoed__dialog { max-height: 96vh; }
+  .photoed__tools { gap: 7px 10px; padding: 8px 10px; }
+  .photoed__btn { padding: 7px 11px; }
+  .photoed__canvas { max-height: 46vh; }
+  .photoed__foot .btn { flex: 1 1 auto; }
+  .photoed__spacer { display: none; }
+}
