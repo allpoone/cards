@@ -3482,8 +3482,10 @@
        안 되면 crossOrigin="anonymous" 로 한 번 더 시도합니다.
      ════════════════════════════════════════════════════════ */
   var PHOTO_ED_SIZE = { s: 0.055, m: 0.095, l: 0.16 };   /* 사진 짧은 변 대비 도장 크기(소·중·대) */
-  var PHOTO_ED_MIN_K = 0.03;                              /* 손잡이로 줄일 수 있는 가장 작은 도장 */
-  var PHOTO_ED_MAX_K = 0.45;                              /* 손잡이로 늘릴 수 있는 가장 큰 도장 */
+  var PHOTO_ED_MIN_K = 0.028;                             /* 변 손잡이로 줄일 수 있는 가장 작은 가로/세로 */
+  var PHOTO_ED_MAX_K = 0.62;                              /* 변 손잡이로 늘릴 수 있는 가장 큰 가로/세로 */
+  var PHOTO_ED_SO_W = 1.86;                               /* SOLD OUT 배지의 자연 비율 — 가로 */
+  var PHOTO_ED_SO_H = 0.70;                               /* SOLD OUT 배지의 자연 비율 — 세로 */
   var PHOTO_ED_MAX = 2000;                                /* 편집 캔버스 최대 변(저장할 때는 1920px 로) */
   var PHOTO_ED_GRAB = 26;                                 /* 손잡이 터치 판정 반경(CSS px) */
   var PHOTO_ED_TAP = 10;                                  /* 이보다 적게 움직이면 '톡 누르기' */
@@ -3560,19 +3562,33 @@
     });
   }
 
-  /* 도장 크기(짧은 변 대비 비율) → 가장 가까운 소·중·대 버튼 */
-  function photoEdKeyOfK(k) {
+  /* 도장의 가로·세로(짧은 변 대비 비율) → 가장 가까운 소·중·대 버튼 */
+  function photoEdKeyOfSize(w, h) {
+    var v = ((Number(w) || 0) + (Number(h) || 0)) / 2;
     var best = "m", bd = Infinity;
     ["s", "m", "l"].forEach(function (key) {
-      var d = Math.abs((PHOTO_ED_SIZE[key] || 0) - (k || 0));
+      var d = Math.abs((PHOTO_ED_SIZE[key] || 0) - v);
       if (d < bd) { bd = d; best = key; }
     });
     return best;
   }
 
-  function photoEdClampK(k) {
-    var v = Number(k) || PHOTO_ED_SIZE.m;
-    return Math.min(PHOTO_ED_MAX_K, Math.max(PHOTO_ED_MIN_K, v));
+  /* 가로·세로 한 변(사진 짧은 변 대비 비율)을 손잡이로 잡을 수 있는 범위로 */
+  function photoEdClampSide(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n <= 0) return PHOTO_ED_SIZE.m;
+    return Math.min(PHOTO_ED_MAX_K, Math.max(PHOTO_ED_MIN_K, n));
+  }
+
+  /* 도장 객체의 가로·세로 비율 — 예전 정사각형 도장(k)도 그대로 되살립니다. */
+  function photoEdDims(op) {
+    if (!op) return { w: PHOTO_ED_SIZE.m, h: PHOTO_ED_SIZE.m };
+    var bw = Number(op.w), bh = Number(op.h);
+    if (isFinite(bw) && bw > 0 && isFinite(bh) && bh > 0) {
+      return { w: photoEdClampSide(bw), h: photoEdClampSide(bh) };
+    }
+    var k = photoEdClampSide(op.k);
+    return { w: k, h: k };
   }
 
   /* 색이 밝은지(흰색 등) — 밝은 도장에는 어두운 테두리·글자를 씁니다. */
@@ -3600,14 +3616,37 @@
     ctx.closePath();
   }
 
-  function photoEdFont(size) {
-    return "800 " + Math.max(10, size * 0.40).toFixed(1) +
+  function photoEdFontPx(px) {
+    return "800 " + Math.max(6, px).toFixed(1) +
       "px 'Pretendard Variable', Pretendard, -apple-system, 'Segoe UI', Roboto, sans-serif";
   }
 
-  /* X 표시 — 어떤 배경에서도 보이도록 흰(또는 검) 테두리를 깔고 그 위에 색을 긋습니다. */
-  function photoEdStampX(ctx, cx, cy, size, color) {
-    var half = Math.max(4, size / 2);
+  /* "SOLD OUT" 글자 폭 ÷ 글자 크기 — 배지 안에 들어가는 가장 큰 글자를 구할 때 씁니다. */
+  var photoEdRatio = 0;
+  function photoEdTextRatio() {
+    if (photoEdRatio) return photoEdRatio;
+    if (!photoEdMeasure) photoEdMeasure = document.createElement("canvas").getContext("2d");
+    var r = 3.4;
+    if (photoEdMeasure) {
+      photoEdMeasure.font = photoEdFontPx(100);
+      var tw = photoEdMeasure.measureText("SOLD OUT").width;
+      if (tw > 0) r = tw / 100;
+    }
+    photoEdRatio = r;
+    return r;
+  }
+
+  /* X 표시 — 주어진 가로·세로 박스의 대각선 두 줄. 선 굵기는 짧은 변을 기준으로 해서
+     세로로 길게 잡아도 선이 너무 두꺼워지지 않습니다. 어떤 배경에서도 보이도록
+     흰(또는 검) 테두리를 깔고 그 위에 색을 긋습니다. */
+  function photoEdStampX(ctx, cx, cy, w, h, color) {
+    var bw = Math.max(6, w), bh = Math.max(6, h);
+    var thin = Math.min(bw, bh);
+    var haloW = Math.max(3, thin * 0.26);
+    var coreW = Math.max(2, thin * 0.16);
+    var inset = haloW / 2;                 /* 둥근 끝단이 박스 밖으로 삐지지 않게 */
+    var hx = Math.max(1, bw / 2 - inset);
+    var hy = Math.max(1, bh / 2 - inset);
     var halo = photoEdIsLight(color) ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.95)";
     ctx.save();
     ctx.lineCap = "round";
@@ -3616,41 +3655,44 @@
       ctx.strokeStyle = col;
       ctx.lineWidth = width;
       ctx.beginPath();
-      ctx.moveTo(cx - half, cy - half);
-      ctx.lineTo(cx + half, cy + half);
-      ctx.moveTo(cx + half, cy - half);
-      ctx.lineTo(cx - half, cy + half);
+      ctx.moveTo(cx - hx, cy - hy);
+      ctx.lineTo(cx + hx, cy + hy);
+      ctx.moveTo(cx + hx, cy - hy);
+      ctx.lineTo(cx - hx, cy + hy);
       ctx.stroke();
     }
-    stroke(Math.max(3, size * 0.26), halo);
-    stroke(Math.max(2, size * 0.16), color);
+    stroke(haloW, halo);
+    stroke(coreW, color);
     ctx.restore();
   }
 
-  /* SOLD OUT 도장 — 둥근 배지 안에 흰 글씨(밝은 색이면 검은 글씨) */
-  function photoEdStampSoldOut(ctx, cx, cy, size, color) {
-    var font = Math.max(10, size * 0.40);
-    var text = "SOLD OUT";
-    ctx.save();
-    ctx.font = photoEdFont(size);
-    var tw = ctx.measureText(text).width || font * 5;
-    var padX = font * 0.55;
-    var padY = font * 0.32;
-    var w = tw + padX * 2;
-    var h = font + padY * 2;
+  /* SOLD OUT 도장 — 가로·세로 박스를 꽉 채우는 둥근 배지.
+     글자는 찌그러뜨리지 않고 배지 안에 들어가는 가장 큰 크기로 가운데 놓습니다.
+     (박스를 가로로 넓히면 리본처럼, 세로로 늘리면 큰 배지처럼 됩니다.) */
+  function photoEdStampSoldOut(ctx, cx, cy, w, h, color) {
+    var bw = Math.max(8, w), bh = Math.max(8, h);
+    var pad = Math.min(bw, bh) * 0.12;
+    var availW = Math.max(6, bw - pad * 2);
+    var availH = Math.max(6, bh - pad * 2);
+    var font = Math.min(availW / photoEdTextRatio(), availH);
+    font = Math.max(7, font);
+    var lw = Math.max(2, font * 0.09);
     var light = photoEdIsLight(color);
-    photoEdRoundRect(ctx, cx - w / 2, cy - h / 2, w, h, Math.min(h * 0.34, font * 0.55));
+    var r = Math.min(bh / 2, Math.min(bh * 0.34, font * 0.55));
+    photoEdRoundRect(ctx, cx - bw / 2 + lw / 2, cy - bh / 2 + lw / 2, bw - lw, bh - lw, r);
+    ctx.save();
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.94;
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.lineWidth = Math.max(2, font * 0.09);
+    ctx.lineWidth = lw;
     ctx.strokeStyle = light ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.92)";
     ctx.stroke();
+    ctx.font = photoEdFontPx(font);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = light ? "#111111" : "#ffffff";
-    ctx.fillText(text, cx, cy + font * 0.04);
+    ctx.fillText("SOLD OUT", cx, cy + font * 0.04);
     ctx.restore();
   }
 
@@ -3661,21 +3703,19 @@
     return Math.max(1, Math.min(canvas.width, canvas.height));
   }
 
+  function photoEdCanvasW() { var c = $("photoEdCanvas"); return c ? c.width : 0; }
+  function photoEdCanvasH() { var c = $("photoEdCanvas"); return c ? c.height : 0; }
+
   /* 도장이 차지하는 영역(선택 테두리·손잡이 자리·터치 판정에 같이 씀) */
   var photoEdMeasure = null;
   function photoEdBounds(op, unit) {
-    var size = unit * photoEdClampK(op && op.k);
-    if (op && op.tool === "soldout") {
-      var font = Math.max(10, size * 0.40);
-      if (!photoEdMeasure) photoEdMeasure = document.createElement("canvas").getContext("2d");
-      if (photoEdMeasure) photoEdMeasure.font = photoEdFont(size);
-      var tw = (photoEdMeasure && photoEdMeasure.measureText("SOLD OUT").width) || font * 5;
-      /* 배지 크기 = 글자폭 + 좌우 여백(font*1.1) + 테두리 두께(font*0.09) */
-      return { x: op.x, y: op.y, w: tw + font * 1.19, h: font * 1.72 };
-    }
-    /* X 는 양 끝 둥근 끝단(halo 굵기 size*0.26)까지 그려지므로 그만큼 넓게 잡습니다. */
-    var d = Math.max(6, size * 1.26);
-    return { x: op ? op.x : 0, y: op ? op.y : 0, w: d, h: d };
+    var d = photoEdDims(op);
+    return {
+      x: op ? op.x : 0,
+      y: op ? op.y : 0,
+      w: Math.max(6, d.w * unit),
+      h: Math.max(6, d.h * unit)
+    };
   }
 
   /* 원본 사진 위에 찍은 도장을 차례로 다시 그립니다.
@@ -3690,9 +3730,9 @@
     ctx.drawImage(photoEd.base, 0, 0);
     var unit = Math.min(canvas.width, canvas.height);
     photoEd.ops.forEach(function (op) {
-      var size = unit * photoEdClampK(op.k);
-      if (op.tool === "soldout") photoEdStampSoldOut(ctx, op.x, op.y, size, op.color);
-      else photoEdStampX(ctx, op.x, op.y, size, op.color);
+      var b = photoEdBounds(op, unit);
+      if (op.tool === "soldout") photoEdStampSoldOut(ctx, op.x, op.y, b.w, b.h, op.color);
+      else photoEdStampX(ctx, op.x, op.y, b.w, b.h, op.color);
     });
     photoEdSync();
   }
@@ -3745,6 +3785,17 @@
       selEl.style.top = by + "px";
       selEl.style.width = bw + "px";
       selEl.style.height = bh + "px";
+      /* 도장이 작을 때는 손잡이 그림도 같이 줄여, 도장 자체를 가리지 않게 합니다.
+         (손가락으로 잡는 판정 반경은 photoEdHandleHit 에서 넉넉하게 유지) */
+      var capH = Math.round(Math.min(32, Math.max(14, bh * 0.62)));
+      var capW = Math.round(Math.min(32, Math.max(14, bw * 0.62)));
+      var capT = Math.round(Math.min(12, Math.max(6, bw * 0.42)));
+      var capL = Math.round(Math.min(12, Math.max(6, bh * 0.42)));
+      var dot = Math.round(Math.min(20, Math.max(11, Math.min(bw, bh) * 0.5)));
+      var hE = $("photoEdHandleE"), hS = $("photoEdHandleS"), hSE = $("photoEdHandleSE");
+      if (hE) { hE.style.width = capT + "px"; hE.style.height = capH + "px"; hE.style.marginTop = (-capH / 2) + "px"; }
+      if (hS) { hS.style.width = capW + "px"; hS.style.height = capL + "px"; hS.style.marginLeft = (-capW / 2) + "px"; }
+      if (hSE) { hSE.style.width = dot + "px"; hSE.style.height = dot + "px"; }
     }
     if (bar) {
       bar.hidden = false;
@@ -3765,7 +3816,7 @@
   function photoEdPushHistory() {
     try {
       photoEd.history.push(JSON.stringify(photoEd.ops.map(function (o) {
-        return { tool: o.tool, x: o.x, y: o.y, k: o.k, color: o.color };
+        return { tool: o.tool, x: o.x, y: o.y, w: o.w, h: o.h, k: o.k, color: o.color };
       })));
       if (photoEd.history.length > 60) photoEd.history.shift();
     } catch (e) { /* 무시 */ }
@@ -3783,7 +3834,8 @@
     photoEd.sel = op || null;
     photoEd.justAdded = false;      /* 직접 고른 도장이면, 빈 곳 탭은 먼저 '선택 해제'가 됩니다 */
     if (op) {
-      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfK(op.k));
+      var selDims = photoEdDims(op);
+      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfSize(selDims.w, selDims.h));
       photoEdMarkGroup($("photoEdColor"), "data-color", op.color);
     } else {
       photoEdMarkGroup($("photoEdSize"), "data-size", photoEd.size);
@@ -3796,11 +3848,14 @@
   function photoEdAddStamp(x, y, quiet) {
     var canvas = $("photoEdCanvas");
     if (!canvas || !photoEd.base) return null;
+    var base = PHOTO_ED_SIZE[photoEd.size] || PHOTO_ED_SIZE.m;
+    var soldout = photoEd.tool === "soldout";
     var op = {
       tool: photoEd.tool,
       x: Math.min(canvas.width, Math.max(0, x)),
       y: Math.min(canvas.height, Math.max(0, y)),
-      k: PHOTO_ED_SIZE[photoEd.size] || PHOTO_ED_SIZE.m,
+      w: photoEdClampSide(soldout ? base * PHOTO_ED_SO_W : base),
+      h: photoEdClampSide(soldout ? base * PHOTO_ED_SO_H : base),
       color: photoEd.color
     };
     if (!quiet) photoEdPushHistory();
@@ -3810,7 +3865,7 @@
     photoEdRender();
     photoEdHint(
       (op.tool === "soldout" ? "SOLD OUT 도장" : "X 표시") + " " + photoEd.ops.length +
-      "개 — 빈 곳을 누를 때마다 계속 찍힙니다. 끌어서 옮기고, 오른쪽 아래 ○ 를 끌면 크기가 바뀝니다.",
+      "개 — 빈 곳을 누를 때마다 계속 찍힙니다. 끌어서 옮기고, 오른쪽 변 ↔·아래 변 ↕·모서리 ○ 를 끌어 모양을 맞추세요.",
       false
     );
     return op;
@@ -3848,25 +3903,41 @@
     return near;
   }
 
-  /* 선택한 도장의 오른쪽 아래 손잡이를 눌렀는지.
-     · 도장이 작을 때(폰 기본 크기)는 판정 반경도 줄여서, 도장 한가운데를 끌면
-       크기 조절이 아니라 '이동'이 되게 합니다.
-     · 도장 한가운데(가로·세로 모두 30% 안쪽)는 손잡이로 보지 않습니다. */
-  function photoEdOnHandle(p) {
+  /* 선택한 도장의 어느 손잡이를 눌렀는지 — "e"(오른쪽 변 · 가로만) · "s"(아래 변 · 세로만) ·
+     "se"(모서리 · 비율 유지) · ""(손잡이 아님).
+     · 도장 한가운데를 끌면 '이동'이 되게, 테두리 가깝게 잡은 것만 손잡이로 봅니다.
+     · 도장이 작을 때는 세 손잡이가 서로 겹치므로, 누른 곳에서 가장 가까운 하나만 골라
+       엉뚱한 쪽이 줄어들지 않게 합니다. */
+  function photoEdHandleHit(p) {
     var sel = photoEd.sel;
     var canvas = $("photoEdCanvas");
-    if (!sel || !canvas || !p) return false;
-    var b = photoEdBounds(sel, Math.min(canvas.width, canvas.height));
+    if (!sel || !canvas || !p) return "";
+    var b = photoEdBounds(sel, photoEdUnit());
     var rect = canvas.getBoundingClientRect();
-    var boxW = b.w * p.scale, boxH = b.h * p.scale;
-    var radius = Math.min(PHOTO_ED_GRAB, Math.max(14, Math.min(boxW, boxH) * 0.45));
-    var hx = rect.left + (b.x + b.w / 2) * p.scale;
-    var hy = rect.top + (b.y + b.h / 2) * p.scale;
-    var fromCenterX = p.cx - (rect.left + b.x * p.scale);
-    var fromCenterY = p.cy - (rect.top + b.y * p.scale);
-    if (Math.abs(fromCenterX) < boxW * 0.3 && Math.abs(fromCenterY) < boxH * 0.3) return false;
-    var dx = p.cx - hx, dy = p.cy - hy;
-    return Math.sqrt(dx * dx + dy * dy) <= radius;
+    var boxW = Math.max(8, b.w * p.scale), boxH = Math.max(8, b.h * p.scale);
+    var left = rect.left + (b.x - b.w / 2) * p.scale;
+    var top = rect.top + (b.y - b.h / 2) * p.scale;
+    var right = left + boxW, bottom = top + boxH, cx = left + boxW / 2, cy = top + boxH / 2;
+
+    var innerX = Math.min(12, boxW * 0.30), innerY = Math.min(12, boxH * 0.30);
+    if (Math.abs(p.cx - cx) < boxW / 2 - innerX && Math.abs(p.cy - cy) < boxH / 2 - innerY) return "";
+
+    /* 손잡이 그림(12×32·32×12·20px)보다 조금 넓게 잡아, 폰에서 살짝 벗어나도 잡힙니다. */
+    var grow = Math.max(6, PHOTO_ED_GRAB - 18);
+    var cands = [
+      { key: "e", x: right, y: cy, rx: 10, ry: Math.max(16, Math.min(boxH / 2, 22)) },
+      { key: "s", x: cx, y: bottom, rx: Math.max(16, Math.min(boxW / 2, 22)), ry: 10 },
+      { key: "se", x: right, y: bottom, rx: 14, ry: 14 }
+    ];
+    var best = "", bestD = Infinity;
+    for (var i = 0; i < cands.length; i++) {
+      var h = cands[i];
+      var dx = Math.abs(p.cx - h.x), dy = Math.abs(p.cy - h.y);
+      if (dx > h.rx + grow || dy > h.ry + grow) continue;
+      var nd = Math.sqrt(Math.pow(dx / (h.rx + grow), 2) + Math.pow(dy / (h.ry + grow), 2));
+      if (nd < bestD) { bestD = nd; best = h.key; }
+    }
+    return best;
   }
 
   /* 빈 곳을 톡 눌렀을 때.
@@ -3887,13 +3958,15 @@
     var canvas = $("photoEdCanvas");
     if (!sel || !canvas) return;
     var unit = Math.min(canvas.width, canvas.height);
-    var off = unit * Math.max(0.05, photoEdClampK(sel.k) * 0.85);
+    var sd = photoEdDims(sel);
+    var off = unit * Math.max(0.05, Math.max(sd.w, sd.h) * 0.85);
     photoEdPushHistory();
     var op = {
       tool: sel.tool,
       x: Math.min(canvas.width, Math.max(0, sel.x + off)),
       y: Math.min(canvas.height, Math.max(0, sel.y + off)),
-      k: sel.k,
+      w: sd.w,
+      h: sd.h,
       color: sel.color
     };
     photoEd.ops.push(op);
@@ -4039,7 +4112,7 @@
 
     var meta = $("photoEdMeta");
     if (meta) meta.textContent = photoEd.name ? photoEd.name + " · 대표 사진" : "대표 사진";
-    photoEdHint("사진을 톡 누르면 그 자리에 도장이 찍히고 바로 선택됩니다. 도장을 끌어 옮기고, 오른쪽 아래 ○ 를 끌면 크기가 바뀝니다.", false);
+    photoEdHint("사진을 톡 누르면 그 자리에 도장이 찍히고 바로 선택됩니다. 끌어서 옮기고, 오른쪽 변 ↔·아래 변 ↕·모서리 ○ 로 가로·세로를 맞추세요.", false);
     photoEdUpdatePrev();
     photoEdMarkGroup($("photoEdTool"), "data-tool", photoEd.tool);
     photoEdMarkGroup($("photoEdSize"), "data-size", photoEd.size);
@@ -4077,11 +4150,11 @@
       var w = Math.max(360, Math.round((stage.clientWidth || 360) * 2.4));
       canvas.style.width = w + "px";
       canvas.style.height = "auto";
-      photoEdHint("확대했습니다. 사진을 끌어 옮기고, 도장을 톡 눌러 고른 뒤 옮기거나 크기를 바꾸세요.", false);
+      photoEdHint("확대했습니다. 사진을 끌어 옮기고, 도장을 톡 눌러 고른 뒤 위치·가로·세로를 맞추세요.", false);
     } else {
       stage.scrollLeft = 0;
       stage.scrollTop = 0;
-      photoEdHint("도장을 톡 눌러 고르면 옮기고 크기를 바꿀 수 있습니다. 빈 곳을 누르면 새 도장이 찍힙니다.", false);
+      photoEdHint("도장을 톡 눌러 고르면 옮기고 가로·세로를 따로 맞출 수 있습니다. 빈 곳을 누르면 새 도장이 찍힙니다.", false);
     }
     /* 확대하면 보던 곳(선택한 도장 또는 사진 한가운데)이 화면 가운데에 오게 스크롤합니다. */
     var centerZoom = function () {
@@ -4120,12 +4193,14 @@
         photoEdBeginEdit();
         photoEd.mode = "pinch";
         photoEd.down = null;
+        var pd = photoEdDims(target);
         photoEd.pinch = {
           op: target,
-          k0: photoEdClampK(target.k),
+          w0: pd.w,
+          h0: pd.h,
           d0: Math.max(1, Math.sqrt(Math.pow(a.x - bpt.x, 2) + Math.pow(a.y - bpt.y, 2)))
         };
-        photoEdHint("두 손가락으로 벌리거나 오므려 도장 크기를 조절합니다.", false);
+        photoEdHint("두 손가락으로 벌리거나 오므려 도장 크기(가로·세로 함께)를 조절합니다.", false);
       }
       return;
     }
@@ -4133,16 +4208,32 @@
     var p = photoEdPointOf(ev.clientX, ev.clientY);
     if (!p) return;
 
-    /* ① 선택한 도장의 손잡이 */
-    if (photoEd.sel && photoEdOnHandle(p)) {
-      photoEd.mode = "handle";
-      photoEd.drag = {
-        op: photoEd.sel,
-        k0: photoEdClampK(photoEd.sel.k),
-        d0: Math.max(1, Math.sqrt(Math.pow(p.x - photoEd.sel.x, 2) + Math.pow(p.y - photoEd.sel.y, 2)))
-      };
-      photoEd.down = null;
-      return;
+    /* ① 선택한 도장의 손잡이 — 오른쪽 변(가로만)·아래 변(세로만)·모서리(비율 유지) */
+    if (photoEd.sel) {
+      var handle = photoEdHandleHit(p);
+      if (handle) {
+        var hd = photoEdDims(photoEd.sel);
+        var hu = photoEdUnit();
+        photoEd.mode = "handle-" + handle;
+        photoEd.drag = {
+          op: photoEd.sel,
+          hh: handle,
+          left: photoEd.sel.x - hd.w * hu / 2,   /* 반대쪽 변을 고정하고 늘리고 줄입니다 */
+          top: photoEd.sel.y - hd.h * hu / 2,
+          w0: hd.w,
+          h0: hd.h,
+          x0: p.x,
+          y0: p.y
+        };
+        photoEd.down = null;
+        photoEdHint(
+          handle === "e" ? "오른쪽 변 손잡이 — 가로 폭만 바뀝니다." :
+          handle === "s" ? "아래 변 손잡이 — 세로 높이만 바뀝니다." :
+          "모서리 손잡이 — 가로·세로 비율을 지킨 채 함께 바뀝니다.",
+          false
+        );
+        return;
+      }
     }
 
     /* ② 찍힌 도장 — 선택하고 바로 끌 수 있게 */
@@ -4151,7 +4242,7 @@
       var already = photoEd.sel === hit;
       if (!already) {
         photoEdSelect(hit);
-        photoEdHint("도장을 골랐습니다. 끌어서 옮기고, 오른쪽 아래 ○ 를 끌면 크기가 바뀝니다.", false);
+        photoEdHint("도장을 골랐습니다. 끌어서 옮기고, 오른쪽 변 ↔·아래 변 ↕·모서리 ○ 로 모양을 맞춥니다.", false);
       }
       photoEd.mode = "stamp";
       photoEd.drag = { op: hit, x: hit.x, y: hit.y, px: p.x, py: p.y, wasSel: already };
@@ -4181,20 +4272,56 @@
       var a = photoEd.ptrs[ids[0]];
       var bpt = photoEd.ptrs[ids[1]];
       var d = Math.max(1, Math.sqrt(Math.pow(a.x - bpt.x, 2) + Math.pow(a.y - bpt.y, 2)));
-      photoEd.pinch.op.k = photoEdClampK(photoEd.pinch.k0 * (d / photoEd.pinch.d0));
-      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfK(photoEd.pinch.op.k));
+      var pin = photoEd.pinch;
+      var pf = d / pin.d0;
+      var pw = photoEdClampSide(pin.w0 * pf);
+      var phh = photoEdClampSide(pin.h0 * pf);
+      var ps2 = Math.min(pw / pin.w0, phh / pin.h0);   /* 둘 중 더 많이 줄어든 쪽에 맞춰 비율 유지 */
+      pin.op.w = photoEdClampSide(pin.w0 * ps2);
+      pin.op.h = photoEdClampSide(pin.h0 * ps2);
+      var pdm = photoEdDims(pin.op);
+      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfSize(pdm.w, pdm.h));
       photoEdDrawSoon();
       return;
     }
 
-    if (mode === "handle" && photoEd.drag) {
+    if (mode.indexOf("handle-") === 0 && photoEd.drag) {
       var ph = photoEdPointOf(ev.clientX, ev.clientY);
       if (!ph) return;
-      var op = photoEd.drag.op;
-      var dist = Math.sqrt(Math.pow(ph.x - op.x, 2) + Math.pow(ph.y - op.y, 2));
+      var hdr = photoEd.drag;
+      var hop = hdr.op;
+      var unit = photoEdUnit();
       photoEdBeginEdit();
-      op.k = photoEdClampK(photoEd.drag.k0 * (dist / photoEd.drag.d0));
-      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfK(op.k));
+      if (hdr.hh === "e") {
+        /* 오른쪽 변만 움직입니다 — 왼쪽 변은 그대로 */
+        var w1 = photoEdClampSide(hdr.w0 + (ph.x - hdr.x0) / unit);
+        hop.w = w1;
+        hop.h = hdr.h0;
+        hop.x = Math.min(photoEdCanvasW(), Math.max(0, hdr.left + w1 * unit / 2));
+        hop.y = Math.min(photoEdCanvasH(), Math.max(0, hdr.top + hdr.h0 * unit / 2));
+      } else if (hdr.hh === "s") {
+        /* 아래 변만 움직입니다 — 위 변은 그대로 */
+        var h1 = photoEdClampSide(hdr.h0 + (ph.y - hdr.y0) / unit);
+        hop.w = hdr.w0;
+        hop.h = h1;
+        hop.x = Math.min(photoEdCanvasW(), Math.max(0, hdr.left + hdr.w0 * unit / 2));
+        hop.y = Math.min(photoEdCanvasH(), Math.max(0, hdr.top + h1 * unit / 2));
+      } else {
+        /* 모서리 — 왼쪽 위 모서리를 고정하고 가로·세로를 같은 비율로 */
+        var fx = hdr.w0 > 0 ? (ph.x - hdr.left) / (hdr.w0 * unit) : 1;
+        var fy = hdr.h0 > 0 ? (ph.y - hdr.top) / (hdr.h0 * unit) : 1;
+        var f = (fx + fy) / 2;
+        if (!isFinite(f) || f <= 0) f = 1;
+        var cw = photoEdClampSide(hdr.w0 * f);
+        var ch = photoEdClampSide(hdr.h0 * f);
+        var cf = Math.min(cw / hdr.w0, ch / hdr.h0);
+        hop.w = photoEdClampSide(hdr.w0 * cf);
+        hop.h = photoEdClampSide(hdr.h0 * cf);
+        hop.x = Math.min(photoEdCanvasW(), Math.max(0, hdr.left + hop.w * unit / 2));
+        hop.y = Math.min(photoEdCanvasH(), Math.max(0, hdr.top + hop.h * unit / 2));
+      }
+      var hdm = photoEdDims(hop);
+      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfSize(hdm.w, hdm.h));
       photoEdDrawSoon();
       return;
     }
@@ -4245,10 +4372,15 @@
       /* 이미 골라져 있던 도장을 그냥 톡 누르면 선택을 풉니다(끌지 않고 톡). */
       photoEdSelect(null);
       photoEdHint("선택을 풀었습니다. 빈 곳을 누르면 새 도장이 찍힙니다.", false);
-    } else if (mode === "handle") {
-      photoEdHint("도장 크기를 바꿨습니다. 가운데를 끌면 위치를 옮길 수 있습니다.", false);
+    } else if (mode.indexOf("handle-") === 0) {
+      photoEdHint(
+        mode === "handle-e" ? "가로 폭을 바꿨습니다. 아래 변 ↕ 로 세로 높이를 따로 맞출 수 있습니다." :
+        mode === "handle-s" ? "세로 높이를 바꿨습니다. 오른쪽 변 ↔ 로 가로 폭을 따로 맞출 수 있습니다." :
+        "비율을 지킨 채 크기를 바꿨습니다. 변 손잡이로 가로·세로를 따로 맞출 수도 있습니다.",
+        false
+      );
     } else if (mode === "stamp" && down && down.moved) {
-      photoEdHint("도장을 옮겼습니다. 오른쪽 아래 ○ 로 크기 조절, 위 버튼으로 복사·삭제.", false);
+      photoEdHint("도장을 옮겼습니다. 오른쪽 변 ↔·아래 변 ↕·모서리 ○ 로 모양 조절, 위 버튼으로 복사·삭제.", false);
     } else if (mode === "pinch") {
       photoEdHint("도장 크기를 바꿨습니다. 가운데를 끌면 위치를 옮길 수 있습니다.", false);
     }
@@ -4428,7 +4560,10 @@
         photoEdMarkGroup(sizeBox, "data-size", key);
         if (photoEd.sel) {
           photoEdPushHistory();
-          photoEd.sel.k = k;
+          var kd = photoEdDims(photoEd.sel);
+          var so = photoEd.sel.tool === "soldout";
+          photoEd.sel.w = photoEdClampSide(so ? k * PHOTO_ED_SO_W : k);
+          photoEd.sel.h = photoEdClampSide(so ? k * PHOTO_ED_SO_H : k);
           photoEdRender();
           photoEdButtons();
           photoEdHint("고른 도장 크기를 '" + b.textContent + "'로 바꿨습니다. 새로 찍는 도장도 같은 크기입니다.", false);
