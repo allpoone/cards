@@ -3098,36 +3098,105 @@
     return list;
   }
 
+  /* 저장한 N번째 힛 적립금 설정을 메모리 캐시(products)에도 바로 반영합니다.
+     · [저장]은 상품(admin_upsert_product) → 힛 적립금(admin_save_oripa_hit_reward) 순서라,
+       상품 저장 뒤에 읽어 둔 DB 행에는 아직 '수정 전' 값이 들어 있습니다.
+       그대로 두면 이어지는 renderProducts() 가 옛 값으로 다시 그려, 토글이 저장할 때마다
+       되돌아가는 것처럼 보입니다. (값은 DB에 정상 저장되지만 화면만 어긋납니다) */
+  function applyHitRewardCache(pid, v) {
+    var nth = Math.max(1, Math.floor(Number(v && v.nth) || 1));
+    var amount = Math.max(0, Math.floor(Number(v && v.amount) || 0));
+    var items = normalizeHitRewardItems(v && v.items, nth, amount);
+    var text = typeof (v && v.text) === "string" ? v.text : "";
+    var enabled = !!(v && v.enabled);
+    var touched = false;
+
+    function patch(row) {
+      if (!row) return;
+      row.oripa_hit_reward_enabled = enabled;
+      row.oripa_hit_reward_nth = nth;
+      row.oripa_hit_reward_amount = amount;
+      row.oripa_hit_reward_text = text;
+      row.oripa_hit_reward_items = items;
+      touched = true;
+    }
+
+    patch(dbRowById[pid]);
+    for (var i = 0; i < dbRows.length; i++) {
+      if (dbRows[i] && dbRows[i].id === pid) patch(dbRows[i]);
+    }
+    return touched;
+  }
+
   function saveOripaHitReward(id, opts) {
     var pid = String(id || "");
     var o = opts || {};
     if (!pid) return Promise.reject(new Error("상품을 확인하지 못했습니다."));
     var items = normalizeHitRewardItems(o.items, o.nth, o.amount);
     var first = items[0] || { nth: 3, amount: 10000 };
+    var sent = {
+      enabled: !!o.enabled,
+      nth: first.nth,
+      amount: first.amount,
+      text: String(o.text || ""),
+      items: items,
+    };
 
     if (mode !== "db") {
+      /* 테스트 모드: 이 브라우저에 저장해 두고, 화면은 저장값을 그대로 따라가게 합니다. */
+      var st = productState[pid] || {};
+      st.oripa_hit_reward_enabled = sent.enabled;
+      st.oripa_hit_reward_nth = sent.nth;
+      st.oripa_hit_reward_amount = sent.amount;
+      st.oripa_hit_reward_text = sent.text;
+      st.oripa_hit_reward_items = sent.items;
+      productState[pid] = st;
+      saveProductState();
+      emit("products");
       return Promise.resolve({
         ok: true,
         product_id: pid,
-        enabled: !!o.enabled,
-        nth: first.nth,
-        amount: first.amount,
-        text: String(o.text || ""),
-        items: items,
+        enabled: sent.enabled,
+        nth: sent.nth,
+        amount: sent.amount,
+        text: sent.text,
+        items: sent.items,
       });
     }
 
     return rpc("admin_save_oripa_hit_reward", {
       p_product_id: pid,
-      p_enabled: !!o.enabled,
-      p_nth: first.nth,
-      p_amount: first.amount,
-      p_text: String(o.text || ""),
+      p_enabled: sent.enabled,
+      p_nth: sent.nth,
+      p_amount: sent.amount,
+      p_text: sent.text,
       p_pin: null,
-      p_items: items,
+      p_items: sent.items,
     }).then(function (data) {
       var raw = Array.isArray(data) ? data[0] : data;
-      return raw || { ok: true, product_id: pid };
+      var res = raw || {};
+      /* DB가 돌려준 값이 있으면 그 값(서버가 다듬은 값)을, 없으면 방금 보낸 값을 캐시에 넣습니다. */
+      var saved = {
+        enabled: res.enabled != null
+          ? res.enabled === true
+          : (res.oripa_hit_reward_enabled != null ? res.oripa_hit_reward_enabled === true : sent.enabled),
+        nth: res.nth != null ? res.nth : (res.oripa_hit_reward_nth != null ? res.oripa_hit_reward_nth : sent.nth),
+        amount: res.amount != null ? res.amount : (res.oripa_hit_reward_amount != null ? res.oripa_hit_reward_amount : sent.amount),
+        text: typeof res.text === "string" ? res.text
+          : (typeof res.oripa_hit_reward_text === "string" ? res.oripa_hit_reward_text : sent.text),
+        items: Array.isArray(res.items) ? res.items
+          : (Array.isArray(res.oripa_hit_reward_items) ? res.oripa_hit_reward_items : sent.items),
+      };
+      applyHitRewardCache(pid, saved);
+      return raw || {
+        ok: true,
+        product_id: pid,
+        enabled: saved.enabled,
+        nth: saved.nth,
+        amount: saved.amount,
+        text: saved.text,
+        items: saved.items,
+      };
     });
   }
 

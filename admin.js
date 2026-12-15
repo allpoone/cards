@@ -442,6 +442,19 @@
     }).join(" · ") + " 지급!";
   }
 
+  /* [저장] 안내문에 넣는 짧은 문구 — 예: "3번째·5번째 힛 10,000P" */
+  function hitItemsText(res) {
+    var items = Array.isArray(res && res.items) ? res.items : [];
+    var nths = [];
+    for (var i = 0; i < items.length; i++) {
+      var x = items[i] || {};
+      nths.push(Math.max(1, Math.floor(Number(x.nth) || 1)) + "번째");
+    }
+    if (!nths.length) nths.push(Math.max(1, Math.floor(Number(res && res.nth) || 3)) + "번째");
+    var amt = res && res.amount != null ? res.amount : (items[0] ? items[0].amount : 0);
+    return nths.join("·") + " 힛 " + commaNum(amt) + "P";
+  }
+
   function hitRewardRowMarkup(item, canDel) {
     var it = item || {};
     var nth = Math.max(1, Math.floor(Number(it.nth) || 1));
@@ -3220,13 +3233,19 @@
           saveHitRewardProgram(row, id).catch(function (err) { return { _err: err }; }),
         ]).then(function (resArr) {
           var b = resArr[0];
-          if (b && b._err) return { p: p, bonus: null, bonusError: b._err };
-          return { p: p, bonus: b };
+          var h = resArr[1];
+          var res = { p: p, bonus: null, hit: null };
+          if (b && b._err) res.bonusError = b._err;
+          else res.bonus = b;
+          if (h && h._err) res.hitError = h._err;
+          else res.hit = h;
+          return res;
         });
       })
       .then(function (out) {
         var p = out.p;
         var bonus = out.bonus;
+        var hit = out.hit;
         setBusy(btn, false);
         renderProducts();
         toast(
@@ -3240,8 +3259,13 @@
                 (bonus.restarted ? " — 방금 켠 시각부터 0구로 다시 셉니다. " : " ")
               : (bonus ? "선착순 적립금 꺼짐. " : "")) +
             (out.bonusError ? "선착순 적립금은 저장하지 못했습니다: " + ((out.bonusError && out.bonusError.message) || "") + " " : "") +
+            (out.hitError
+              ? "힛 적립금 배너는 저장하지 못했습니다: " + ((out.hitError && out.hitError.message) || "") + " "
+              : (hit ? (hit.enabled === true
+                  ? "힛 적립금 " + hitItemsText(hit) + " 켜짐. "
+                  : "힛 적립금 배너 꺼짐. ") : "")) +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
-          out.bonusError ? "warn" : "ok"
+          (out.bonusError || out.hitError) ? "warn" : "ok"
         );
       })
       .catch(function (err) {

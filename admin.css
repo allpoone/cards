@@ -685,7 +685,7 @@
 .pf__check > span { font-size: 0.78rem; color: var(--text-dim); }
 
 /* 적립금 지급 ON/OFF + 바로 옆 상품별 적립률(%) */
-.pf__earn { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pf__earn { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: 8px; cursor: pointer; }
 .pf__earn > span { font-size: 0.78rem; color: var(--text-dim); }
 .pf__rate { display: inline-flex; align-items: center; gap: 4px; }
 .pf__rate input {
