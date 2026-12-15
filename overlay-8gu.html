@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215231358";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261215232930";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -95,7 +95,7 @@
        · 오른쪽 = 미당첨 적립금 빨간 도장 + 남은 구수 민트 박스 + 상품 사진
                   (왕관 배경 상품이면 상세 설명 사진을 왕관 카드 '뒤쪽 공중'에 띄운다)
        · overlay-4man.html 의 v20/v23 개선(현재 진행 번호 #5ef2ff 하드 섀도,
-         '대기 주문 없음' 제거, 힛 적립금 띠 hitBar, -webkit-optimize-contrast 제거) 통합
+         '대기 주문 없음' 제거, -webkit-optimize-contrast 제거) 통합 · 이 상품은 힛 적립금 배너 없음
      v16~ (2026-12-08) 1단판 540×480 — 1~6번 현황판 + 미당첨 적립금 띠
      v14 · v15 … (이전 이력은 git 참고)
      ══════════════════════════════════════════════════════════════════════ */
@@ -154,7 +154,7 @@
      ①상품명 + 1구 가격(오른쪽 금색 배지)
      ②구분선 → 'N구 한정' 배지 + '1~N번 현황' + 판매중·입금대기·판매완료 합계
      ③번호판(DB get_oripa_board().seats) — 높이는 내용에 맞춰 자동(auto) */
-  #mainCard{height:auto;flex:none;justify-content:flex-start;row-gap:8px;
+  #mainCard{flex:1;min-height:0;justify-content:flex-start;row-gap:8px;
     padding:11px 16px 12px 20px;}
   .hrow{
     display:flex;align-items:baseline;justify-content:space-between;
@@ -185,24 +185,24 @@
     text-shadow:none;
   }
 
-  /* ── 번호판 머리: 'N구 한정' 금색 배지 + '1~N번 현황' + 판매중·입금대기·판매완료 합계 ── */
+  /* ② 구분선 아래: 'N구 한정' 배지 + '1~N번 현황' + 합계 — 남는 공간이 생겨 조금 키웠다 */
   .bhead{
-    display:flex;align-items:center;gap:7px;min-width:0;flex:none;
-    padding-top:6px;border-top:1px solid rgba(245,196,81,.26);
+    display:flex;align-items:center;gap:8px;min-width:0;flex:none;
+    padding-top:8px;border-top:1px solid rgba(245,196,81,.26);
   }
   .bbadge{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    height:18px;padding:0 7px;border-radius:5px;
-    font-size:11.5px;font-weight:900;letter-spacing:-.02em;line-height:1;
+    height:23px;padding:0 9px;border-radius:6px;
+    font-size:13.5px;font-weight:900;letter-spacing:-.02em;line-height:1;
     color:#2a1206;background:linear-gradient(180deg,#ffe1a1,#f5c451);
   }
   .btitle{
-    font-size:15px;font-weight:900;letter-spacing:-.04em;line-height:1;
+    font-size:18px;font-weight:900;letter-spacing:-.04em;line-height:1;
     color:#ffe6a8;white-space:nowrap;flex:none;
   }
   .bsum{
     margin-left:auto;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-    font-size:13px;font-weight:800;line-height:1.1;color:rgba(235,240,250,.82);
+    font-size:15px;font-weight:800;line-height:1.1;color:rgba(235,240,250,.82);
     white-space:nowrap;font-variant-numeric:tabular-nums;
   }
   .bsum b{font-weight:900;color:#fff;}
@@ -210,15 +210,17 @@
   .bsum .held{color:#ffb347;}
   .bsum .sold{color:#ff9aa8;}
 
-  /* 번호판 — 10구 이하면 한 줄(repeat(N, minmax(0,1fr))), 그보다 많으면 두 줄 */
+  /* 번호판 — 대기열을 1줄로 줄인 만큼 남는 세로 공간을 모두 받아 크게 그린다.
+     10구면 5칸×2줄, 6구 이하면 1~3칸×2줄. 칸 높이·숫자 크기는 JS 가 남는 높이에 맞춰 정한다. */
   .grid{
-    display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;
-    flex:none;min-width:0;
+    display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;
+    flex:1;min-height:0;min-width:0;
   }
+  .grid[hidden]{display:none !important;}
   .cell{
     position:relative;display:grid;place-items:center;
-    height:34px;border-radius:8px;
-    border:1.4px solid rgba(245,196,81,.55);
+    height:auto;min-height:0;border-radius:11px;
+    border:1.6px solid rgba(245,196,81,.55);
     background:linear-gradient(180deg,rgba(46,36,12,.92),rgba(12,14,22,.9));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 0 10px rgba(245,196,81,.08);
     font-size:20px;font-weight:900;letter-spacing:-.05em;line-height:1;
@@ -226,15 +228,15 @@
     text-shadow:0 0 12px rgba(245,196,81,.35), 0 2px 0 rgba(0,0,0,.4);
   }
   .cell.sold{
-    border-color:rgba(255,255,255,.1);
+    border-color:rgba(255,255,255,.16);
     background:linear-gradient(180deg,rgba(18,18,24,.92),rgba(6,7,12,.92));
-    color:rgba(255,255,255,.24);
+    color:rgba(255,255,255,.42);
     box-shadow:inset 0 1px 5px rgba(0,0,0,.55);
     text-shadow:none;
   }
   .cell.sold::after{
-    content:"";position:absolute;left:22%;right:22%;top:50%;height:2px;margin-top:-1px;
-    border-radius:2px;background:rgba(255,255,255,.3);transform:rotate(-14deg);
+    content:"";position:absolute;left:18%;right:18%;top:50%;height:3px;margin-top:-1.5px;
+    border-radius:2px;background:rgba(255,255,255,.42);transform:rotate(-14deg);
   }
   .cell.held{
     border-color:rgba(255,179,71,.72);
@@ -242,14 +244,14 @@
     color:#ffc46b;
   }
   .cell.held::before{
-    content:"";position:absolute;top:4px;right:4px;
-    width:6px;height:6px;border-radius:50%;
+    content:"";position:absolute;top:6px;right:6px;
+    width:8px;height:8px;border-radius:50%;
     background:#ffb020;box-shadow:0 0 6px rgba(255,176,32,.9);
   }
 
   /* ══ 왼쪽 아래: 실시간 주문 대기열 ════════════════════════════════
      머리('실시간 주문 대기열' + 건수) → 현재 진행 → 대기열 줄 → N번째 힛 적립금 띠 */
-  #queueCard{flex:1;min-height:0;padding:12px 16px 12px 20px;}
+  #queueCard{flex:none;min-height:0;padding:12px 16px 12px 20px;}
   .qhead{display:flex;align-items:center;gap:8px;min-width:0;flex:none;}
   .qtitle{font-size:18px;font-weight:900;letter-spacing:-0.04em;color:#ffe6a8;
     white-space:nowrap;text-shadow:none;}
@@ -303,71 +305,34 @@
   .current.idle .k{color:rgba(255,255,255,.55);}
   .current.idle .who{color:rgba(255,255,255,.6);font-weight:800;}
 
-  /* 대기열 줄 — 남는 높이를 줄 수대로 나눠 채운다(한 줄 최대 46px).
-     → 힛 적립금 띠가 켜지면 3줄, 꺼지면 4줄이 잘리지 않고 들어간다. */
-  .qbody{position:relative;flex:1;min-height:0;margin-top:4px;}
-  .qlist{display:flex;flex-direction:column;gap:6px;overflow:hidden;height:100%;}
-  .qrow{
-    display:flex;align-items:center;gap:9px;min-width:0;
-    flex:1 1 0;min-height:0;max-height:46px;
-    padding:0 12px;border-radius:11px;
+  /* ── 대기열 1줄 — '크라 #1, 쿠키 #2, …' (폭을 넘으면 마퀴가 좌우로 흐른다) ──
+     · 한 주문은 1~2구라 대기열을 여러 줄 쌓을 필요가 없다.
+     · 이 카드는 내용 높이만 쓰고(flex:none), 남는 세로 공간은 위 번호판이 가져간다. */
+  .qline{
+    position:relative;flex:none;display:flex;align-items:center;
+    height:40px;margin-top:6px;padding:0 12px;border-radius:11px;
+    min-width:0;overflow:hidden;white-space:nowrap;
     background:rgba(255,255,255,.045);border:1.2px solid rgba(255,255,255,.1);
-    font-size:23px;font-weight:900;line-height:1;
-    animation:qIn .4s ease-out both;
   }
-  @keyframes qIn{0%{opacity:0;transform:translateY(6px);}100%{opacity:1;transform:none;}}
-  .qrow .st{
-    flex:none;display:inline-flex;align-items:center;justify-content:center;
-    min-width:88px;padding:4px 11px;border-radius:999px;
-    font-size:15px;font-weight:900;letter-spacing:.01em;white-space:nowrap;
+  .qline .mq{
+    display:inline-block;white-space:nowrap;
+    font-size:22px;font-weight:900;letter-spacing:-.01em;line-height:1;
   }
-  .qrow.openwait .st{color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);}
-  .qrow.pending .st{color:#d5dae3;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);}
-  .qrow .nm{flex:0 0 auto;max-width:30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    font-size:24px;color:#fff;font-weight:900;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.9);}
-  .qrow .nu{
-    flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
-    font-size:21px;font-weight:900;color:#f0f5ff;
-    font-variant-numeric:tabular-nums;
-  }
-  .qrow .qt{
-    margin-left:auto;flex:none;padding:0 2px;
-    color:#fff;font-variant-numeric:tabular-nums;
-    font-size:23px;line-height:1;
-  }
-  .qrow .qt .u{font-size:16px;font-weight:800;color:rgba(255,255,255,.88);}
+  /* 이름은 '현재 진행'의 이름과 똑같이 순백색 · 같은 굵기 · 같은 하드 섀도 */
+  .qline .qnm{color:#ffffff;font-weight:900;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.92);}
+  /* 고른 번호는 '현재 진행'과 같은 선명한 시안 — 이름(흰색)과 확실히 갈린다 */
+  .qline .qnu{color:#5ef2ff;font-weight:900;font-variant-numeric:tabular-nums;
+    text-shadow:-1px 0 0 #04080e,1px 0 0 #04080e,0 -1px 0 #04080e,0 1px 0 #04080e;}
+  .qline .qqt{color:#ffffff;font-weight:900;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 0 rgba(0,0,0,.9);}
+  .qline .qsep{color:rgba(255,255,255,.34);font-weight:900;}
 
-  /* ── N번째 힛 적립금 띠(overlay-4man v20 과 동일) ────────────────────
-     board.hit_reward.enabled 일 때만 보이고, 켜지면 대기열이 4줄 → 3줄로 줄어든다. */
-  .hitbar{
-    display:flex;align-items:center;gap:9px;flex:none;
-    height:46px;margin-top:6px;padding:0 12px;border-radius:11px;
-    background:linear-gradient(180deg,rgba(255,214,110,.34) 0%,rgba(168,108,18,.26) 52%,rgba(64,38,2,.40) 100%);
-    border:1.6px solid rgba(255,206,92,.85);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 0 18px rgba(255,190,60,.18);
-    white-space:nowrap;overflow:hidden;
-  }
-  .hitbar[hidden]{display:none !important;}
-  .hitbar .hb-ico{
-    flex:none;display:flex;align-items:center;justify-content:center;
-    width:29px;height:29px;border-radius:50%;font-size:19px;line-height:1;
-    background:radial-gradient(circle at 50% 32%,#fff6dd,#f5c451 62%,#b8862a 100%);
-    box-shadow:0 0 10px rgba(255,206,92,.45), inset 0 0 0 1.5px rgba(90,54,6,.35);
-  }
-  .hitbar .hb-txt{
-    display:block;min-width:0;overflow:hidden;
-    font-size:32px;font-weight:900;letter-spacing:-.04em;
-    color:#ffefd6;line-height:1.06;font-variant-numeric:tabular-nums;
-  }
-  .hitbar .hb-txt .hb-n{font-weight:900;color:#fff;letter-spacing:-.04em;}
-  .hitbar .hb-txt .hb-k{color:#ffe3b0;}
-  .hitbar .hb-txt .hb-p{font-weight:900;color:#ffd76a;letter-spacing:-.045em;}
 
   /* 번호 마퀴 — 번호 칸보다 긴 번호만 좌우 왕복, 짧으면 정지 */
   .mq{display:inline-block;white-space:nowrap;}
-  .nums.has-mq,.nu.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);
+  .nums.has-mq,.nu.has-mq,.qline.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);}
-  .nums.has-mq .mq,.nu.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
+  .nums.has-mq .mq,.nu.has-mq .mq,.qline.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
   /* v23: 양 끝에서 잠깐(14%) 멈춰 서서 번호 목록의 처음·끝을 또렷하게 읽을 수 있게 한다. */
   @keyframes mqSlide{0%,14%{transform:translateX(0);}86%,100%{transform:translateX(var(--mq-x,0px));}}
 
@@ -539,14 +504,8 @@
           <span class="nums" id="curNums"></span>
           <span class="qty" id="curQty"></span>
         </div>
-        <div class="qbody">
-          <div class="qlist" id="qList"></div>
-        </div>
-        <!-- N번째 힛 적립금 띠 — board.hit_reward.enabled 일 때만 -->
-        <div class="hitbar" id="hitBar" hidden>
-          <span class="hb-ico" aria-hidden="true">🎯</span>
-          <span class="hb-txt" id="hbTxt"></span>
-        </div>
+        <!-- 대기열 1줄 — '크라 #1, 쿠키 #2, …' (넘치면 마퀴) -->
+        <div class="qline" id="qLine" aria-live="polite"><span class="mq"></span></div>
       </section>
     </div>
 
@@ -603,9 +562,7 @@
   var CROWN_BG_KEY = "db-7a297a82ad-1796715803336";
 
   var POLL_MS = 3000;
-  var QUEUE_ROWS = 4;          /* 한 페이지에 보이는 대기열 줄 수 (힛 띠가 켜지면 3) */
   var QUEUE_FETCH = 40;
-  var QUEUE_PAGE_MS = 4000;    /* 페이지 자동 넘김 간격 */
 
   var params = new URLSearchParams(location.search);
   if (params.get("preview") === "1" || params.get("preview") === "true") {
@@ -651,7 +608,6 @@
   var NAME_OVERRIDE = params.get("name") || "";
   var DEMO_MISS = Math.max(0, Math.floor(Number(params.get("miss")) || 0)) || 5000;
   var DEMO_PICK = Math.max(0, Math.floor(Number(params.get("pick")) || 0));   /* ?pick=N — 번호 N개 시험 */
-  var DEMO_HIT = params.get("hit") !== "0";   /* ?hit=0 — 힛 적립금 띠 끈 상태 시험 */
   /* 확인용 상세 사진 강제 — ?photo=<url> (DB 설명 사진 대신 이 사진을 공중 카드로) */
   var PHOTO_OVERRIDE = params.get("photo") || "";
   /* 확인용 컷아웃 강제 — ?crown=1 / ?crown=0 */
@@ -676,9 +632,7 @@
     curNums: document.getElementById("curNums"),
     curQty: document.getElementById("curQty"),
     qCount: document.getElementById("qCount"),
-    qList: document.getElementById("qList"),
-    hitBar: document.getElementById("hitBar"),
-    hbTxt: document.getElementById("hbTxt"),
+    qLine: document.getElementById("qLine"),
     shotBox: document.getElementById("shotBox"),
     shotStage: document.getElementById("shotStage"),
     bgLayer: document.getElementById("bgLayer"),
@@ -924,7 +878,6 @@
         state.sold = Number(b.sold) || 0;
         state.held = Number(b.held) || 0;
         state.seats = Array.isArray(b.seats) ? b.seats : [];
-        paintHitBar(b.hit_reward || null);
         paintHead();
         paintSeats();
       })
@@ -957,11 +910,21 @@
     if (el.seatGrid._sig === sig) return;
     el.seatGrid._sig = sig;
 
-    /* 10구 이하 = 1줄, 11~24구 = 2줄, 그 이상 = 3줄 */
-    var rows = total <= 10 ? 1 : (total <= 24 ? 2 : 3);
+    /* 40구를 넘는 상품(?id=로 100구·150구 상품을 열었을 때)은 한 칸이 5px 도 안 되어
+       숫자가 뭉개지므로 번호판을 숨기고 위 머리의 합계 줄만 남긴다. */
+    var MAX_BOARD_CELLS = 40;
+    if (total > MAX_BOARD_CELLS) {
+      el.seatGrid.textContent = "";
+      el.seatGrid.hidden = true;
+      return;
+    }
+    el.seatGrid.hidden = false;
+
+    /* 10구 이하 = 2줄 이상 큰 칸(5칸×2줄 등) · 5구 이하는 1줄, 20구 이상은 3~4줄 */
+    var rows = total <= 5 ? 1 : (total <= 10 ? 2 : (total <= 20 ? 3 : 4));
     var cols = Math.ceil(total / rows);
     el.seatGrid.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
-    el.seatGrid.style.gridTemplateRows = "repeat(" + rows + ",34px)";
+    el.seatGrid.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
 
     var frag = document.createDocumentFragment();
     for (i = 1; i <= total; i++) {
@@ -975,6 +938,22 @@
     }
     el.seatGrid.textContent = "";
     el.seatGrid.appendChild(frag);
+    fitSeatFont();
+  }
+
+  /* 번호판 숫자 크기 — 칸 크기에 맞춰 키운다(10구 5×2 이면 38~40px 대).
+     화면은 scale 되어 있으므로 배율로 나눠 레이아웃 px 로 계산한다. */
+  function fitSeatFont() {
+    var g = el.seatGrid;
+    if (!g || g.hidden) return;
+    var cells = g.children;
+    if (!cells.length) return;
+    var kx = curScale || 1, ky = curScaleY || 1;
+    var r = cells[0].getBoundingClientRect();
+    var w = r.width / kx, hh = r.height / ky;
+    if (!(w > 0 && hh > 0)) return;
+    var fs = Math.max(14, Math.min(42, Math.min(w * 0.52, hh * 0.55)));
+    for (var i = 0; i < cells.length; i++) cells[i].style.fontSize = fs.toFixed(1) + "px";
   }
 
   function paintHead() {
@@ -1039,7 +1018,7 @@
   }
 
   function scheduleFit() {
-    fitKick(); fitStamp(); scheduleMarquee();
+    fitKick(); fitStamp(); fitSeatFont(); scheduleMarquee();
   }
 
   /* ── 실시간 주문 대기열 (이 상품만 · 개봉중 제외) ───────────── */
@@ -1087,8 +1066,9 @@
     return seatTags(it).replace(/^·\s*/, "");
   }
 
-  /* ── 대기열 페이지 순환 — 줄 수(QUEUE_ROWS)를 넘으면 4초마다 다음 페이지 ── */
-  var qState = { all: [], total: 0, page: 0, pages: 1, timer: null };
+  /* ── 대기열 — 여러 줄 대신 '한 줄'로: '크라 #1, 쿠키 #2, …' ───────────
+     한 사람이 1~2구만 사므로 대기열을 쌓을 필요가 없다. 넘치면 마퀴가 흐른다. */
+  var qState = { all: [], total: 0 };
 
   function renderQueue(data) {
     var lists = sortedLists(data);
@@ -1101,20 +1081,17 @@
        대기열은 개봉대기(두 번째 결제완료부터) → 입금대기 순서. */
     var all = [], i;
     for (i = 1; i < paid.length; i++) {
-      all.push({ kind: "openwait", it: paid[i], badge: "개봉대기" });
+      all.push({ kind: "openwait", it: paid[i] });
     }
     for (i = 0; i < pending.length; i++) {
-      all.push({ kind: "pending", it: pending[i], badge: "입금대기" });
+      all.push({ kind: "pending", it: pending[i] });
     }
     var total = Math.max(0, paidTotal - 1) + pendTotal;
     if (!paid.length) total = Math.max(total, pendTotal + Math.max(0, paidTotal)); /* 방어 */
 
     qState.all = all;
     qState.total = total;
-    qState.pages = Math.max(1, Math.ceil(all.length / QUEUE_ROWS));
-    if (qState.page >= qState.pages) qState.page = 0;
-    startQueueCycle();
-    paintQueuePage();
+    paintQueueLine();
 
     /* 현재 진행 = 첫 번째(가장 먼저 결제된) 개봉중 주문 */
     var first = paid[0] || null;
@@ -1131,43 +1108,51 @@
     }
   }
 
-  /* 지금 페이지의 줄만 그린다 — 줄 수는 남는 높이에 맞춰 정해진다 */
-  function paintQueuePage() {
-    var start = qState.page * QUEUE_ROWS;
-    var slice = qState.all.slice(start, start + QUEUE_ROWS);
-
-    var key = qState.page + "/" + qState.pages + "|" + qState.total + "|" + slice.map(function (r) {
+  /* 대기열 한 줄 — 이름 + 고른 번호를 '#1, #2' 로 이어 붙이고 쉼표로 나열 */
+  function paintQueueLine() {
+    if (!el.qLine) return;
+    var list = qState.all;
+    var key = list.map(function (r) {
       return r.kind + ":" + (r.it && r.it.name) + ":" + seatList(r.it).join(",") + ":" + (r.it && r.it.qty);
-    }).join("~");
-
-    if (el.qList._key !== key) {
-      el.qList._key = key;
-      el.qList.textContent = "";
-      for (var i = 0; i < slice.length; i++) {
-        el.qList.appendChild(queueRow(slice[i].kind, slice[i].it, slice[i].badge));
+    }).join("~") + "|" + qState.total;
+    if (el.qLine._key !== key) {
+      el.qLine._key = key;
+      el.qLine.textContent = "";
+      var mq = document.createElement("span");
+      mq.className = "mq";
+      for (var i = 0; i < list.length; i++) {
+        if (i) {
+          var sep = document.createElement("span");
+          sep.className = "qsep";
+          sep.textContent = ", ";
+          mq.appendChild(sep);
+        }
+        var ent = document.createElement("span");
+        ent.className = "qent " + list[i].kind;
+        var nm = document.createElement("span");
+        nm.className = "qnm";
+        nm.textContent = String((list[i].it && list[i].it.name) || "고객");
+        ent.appendChild(nm);
+        var nums = seatList(list[i].it);
+        if (nums.length) {
+          var nu = document.createElement("span");
+          nu.className = "qnu";
+          nu.textContent = " " + nums.map(function (n) { return "#" + n; }).join(",");
+          ent.appendChild(nu);
+        }
+        var qt = document.createElement("span");
+        qt.className = "qqt";
+        qt.textContent = " " + (Number(list[i].it && list[i].it.qty) || nums.length || 1) + "구";
+        ent.appendChild(qt);
+        mq.appendChild(ent);
       }
-      scheduleMarquee();       /* 새로 그린 번호의 폭을 재서 넘치면 마퀴 */
+      el.qLine.appendChild(mq);
+      el.qLine._mqSig = null;
+      scheduleMarquee();       /* 새로 그린 줄의 폭을 재서 넘치면 마퀴 */
     }
 
     el.qCount.hidden = qState.total === 0;
-    setText(el.qCount, qState.total === 0 ? "0건" :
-      qState.total + "건" + (qState.pages > 1 ? " · " + (qState.page + 1) + "/" + qState.pages : ""));
-  }
-
-  function startQueueCycle() {
-    if (qState.pages > 1) {
-      if (!qState.timer) {
-        qState.timer = setInterval(function () {
-          if (qState.pages <= 1) return;
-          qState.page = (qState.page + 1) % qState.pages;
-          paintQueuePage();
-        }, QUEUE_PAGE_MS);
-      }
-    } else if (qState.timer) {
-      clearInterval(qState.timer);
-      qState.timer = null;
-      qState.page = 0;
-    }
+    setText(el.qCount, qState.total + "건");
   }
 
   /* ── 오리파 번호 마퀴 — 번호 칸보다 긴 번호만 좌우로 천천히 흐른다 ── */
@@ -1200,11 +1185,11 @@
       var list = document.querySelectorAll(".nums,.nu");
       for (var i = 0; i < list.length; i++) fitNumFont(list[i]);
       for (var i = 0; i < list.length; i++) fitMarquee(list[i]);
+      if (el.qLine) fitMarquee(el.qLine);   /* 대기열 한 줄 — 넘칠 때만 마퀴 */
     });
   }
 
-  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 32, NUM_MIN = 16, NUM_MIN_CUR = 22;
-  /* 칸 안쪽 실제 글자 폭 — padding 을 뺀 값으로 축소·마퀴를 맞춘다 */
+  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 32, NUM_MIN = 16, NUM_MIN_CUR = 22;  /* 칸 안쪽 실제 글자 폭 — padding 을 뺀 값으로 축소·마퀴를 맞춘다 */
   function numInnerWidth(node) {
     var pad = 0;
     if (window.getComputedStyle) {
@@ -1230,74 +1215,6 @@
       node.style.fontSize = fs + "px";
     }
   }
-  function fitHitBar() {
-    var bar = el.hitBar;
-    var txt = el.hbTxt;
-    if (!bar || !txt || bar.hidden) return;
-    var k = curScale || 1;
-    var ico = bar.querySelector(".hb-ico");
-    var iw = ico ? Math.ceil(ico.getBoundingClientRect().width / k) : 29;
-    var maxW = Math.max(80, bar.clientWidth - 24 - iw - 9);
-    var lo = 13, hi = 32;
-    txt.style.fontSize = hi + "px";
-    if (Math.ceil(txt.getBoundingClientRect().width / k) <= maxW) return;
-    for (var i = 0; i < 12; i++) {
-      var mid = (lo + hi) / 2;
-      txt.style.fontSize = mid + "px";
-      if (Math.ceil(txt.getBoundingClientRect().width / k) <= maxW) lo = mid;
-      else hi = mid;
-    }
-    txt.style.fontSize = Math.floor(lo * 2) / 2 + "px";
-  }
-  /* ── N번째 힛 적립금 띠 (overlay-4man v20 과 같은 문구·색) ──────────
-     board.hit_reward = { enabled, nth, amount, items:[{nth,amount}], text }
-     · 켜지면 대기열을 4줄 → 3줄로 줄여 띠가 잘리지 않게 한다. */
-  function paintHitBar(hr) {
-    var bar = el.hitBar;
-    var txt = el.hbTxt;
-    if (!bar || !txt) return;
-    var on = !!(hr && hr.enabled);
-    var nextRows = on ? 3 : 4;
-    if (QUEUE_ROWS !== nextRows) {
-      QUEUE_ROWS = nextRows;
-      if (qState && qState.all) {
-        qState.pages = Math.max(1, Math.ceil(qState.all.length / QUEUE_ROWS));
-        if (qState.page >= qState.pages) qState.page = 0;
-        startQueueCycle();
-        paintQueuePage();
-      }
-    }
-    bar.hidden = !on;
-    if (!on) return;
-    var raw = String(hr.text || "").replace(/^🎯\s*/, "").trim();
-    if (!raw) {
-      var items = Array.isArray(hr.items) && hr.items.length
-        ? hr.items
-        : [{ nth: Math.max(1, Math.floor(Number(hr.nth) || 3)), amount: Math.max(0, Math.floor(Number(hr.amount) || 10000)) }];
-      if (items.length === 1) {
-        raw = items[0].nth + "번째 힛 당첨 시 " + Number(items[0].amount || 0).toLocaleString("ko-KR") + "P 지급!";
-      } else {
-        var same = items.every(function (it) { return Number(it.amount) === Number(items[0].amount); });
-        if (same) {
-          raw = items.map(function (it) { return it.nth; }).join(", ") + "번째 힛 당첨 시 " + Number(items[0].amount || 0).toLocaleString("ko-KR") + "P 지급!";
-        } else {
-          raw = items.map(function (it) { return it.nth + "번째 힛 " + Number(it.amount || 0).toLocaleString("ko-KR") + "P"; }).join(" · ") + " 지급!";
-        }
-      }
-    }
-    var parts = raw.split(/(\d+(?:,\d+)*P)/g);
-    txt.textContent = "";
-    for (var pi = 0; pi < parts.length; pi++) {
-      var seg = parts[pi];
-      if (!seg) continue;
-      var sp = document.createElement("span");
-      sp.className = /^\d+(?:,\d+)*P$/.test(seg) ? "hb-p" : "hb-k";
-      sp.textContent = seg;
-      txt.appendChild(sp);
-    }
-    requestAnimationFrame(fitHitBar);
-  }
-
   function fitMarquee(node) {
     var s = node.firstChild;
     if (!s || s.nodeType !== 1) return;
@@ -1321,38 +1238,6 @@
     node.classList.add("has-mq");
   }
 
-  function queueRow(kind, it, badge) {
-    it = it || {};
-    var row = document.createElement("div");
-    row.className = "qrow " + kind;
-
-    var st = document.createElement("span");
-    st.className = "st";
-    st.appendChild(document.createTextNode(badge));
-
-    var nm = document.createElement("span");
-    nm.className = "nm";
-    nm.textContent = String(it.name || "고객");
-
-    var nu = document.createElement("span");
-    nu.className = "nu";
-    setNumbers(nu, seatTags(it));
-
-    var qt = document.createElement("span");
-    qt.className = "qt";
-    qt.appendChild(document.createTextNode(String(Number(it.qty) || 1)));
-    var u = document.createElement("span");
-    u.className = "u";
-    u.textContent = "구";
-    qt.appendChild(u);
-
-    row.appendChild(st);
-    row.appendChild(nm);
-    row.appendChild(nu);
-    row.appendChild(qt);
-    return row;
-  }
-
   /* ── 시연(?demo=1) — 화면 확인용 가짜 데이터 ─────
      대기열이 꽉 찬 모습 + 번호판 판매중/입금대기/판매완료 예시를 함께 보여 준다. */
   /* ?pick=N 이면 '현재 진행' 번호를 N개로 (없으면 기본 2개) */
@@ -1368,35 +1253,34 @@
     state.name = "숨겨진 왕관을 찾아라!";
     state.price = 85000;
     state.total = 10;
-    state.remain = 8;
+    state.remain = 6;
     state.held = 1;
-    state.sold = 1;
+    state.sold = 3;
     state.image = "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1796715803336.jpg";
-    state.photos = ["https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-3a5ff8d375-1795872386618.jpg"];
+    state.photos = ["https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1797344131944.jpg"];
     state.missOn = true;
     state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
     state.seats = [];
     for (var i = 1; i <= 10; i++) {
-      state.seats.push({ n: i, s: i === 4 ? "sold" : (i === 9 ? "held" : "available") });
+      state.seats.push({ n: i, s: (i === 4 || i === 5 || i === 9) ? "sold" : (i === 8 ? "held" : "available") });
     }
     paintShot();
     paintMiss();
     paintHead();
     paintSeats();
-    paintHitBar(DEMO_HIT ? { enabled: true, nth: 3, amount: 10000, text: "3번째 힛 당첨 시 10,000P 지급!" } : null);
     var t = Date.now();
     renderQueue({
       paid_total: 3,
       pending_total: 3,
       paid: [
-        { name: "홍길동", qty: DEMO_PICK > 0 ? DEMO_PICK : 2, seats: demoPickSeats(), paid_at: new Date(t - 300000).toISOString() },
-        { name: "김민수", qty: 2, seats: [2, 5], paid_at: new Date(t - 240000).toISOString() },
-        { name: "이서연", qty: 1, seats: [8], paid_at: new Date(t - 180000).toISOString() }
+        { name: "레오", qty: 2, seats: [4, 9], paid_at: new Date(t - 300000).toISOString() },
+        { name: "크라", qty: 1, seats: [1], paid_at: new Date(t - 240000).toISOString() },
+        { name: "쿠키", qty: 2, seats: [2, 3], paid_at: new Date(t - 180000).toISOString() }
       ],
       pending: [
-        { name: "정서우", qty: 1, seats: [6], created_at: new Date(t - 90000).toISOString() },
-        { name: "최유리", qty: 2, seats: [1, 10], created_at: new Date(t - 60000).toISOString() },
-        { name: "강해린", qty: 1, seats: [7], created_at: new Date(t - 30000).toISOString() }
+        { name: "지니", qty: 1, seats: [7], created_at: new Date(t - 90000).toISOString() },
+        { name: "뽀삐", qty: 1, seats: [10], created_at: new Date(t - 60000).toISOString() },
+        { name: "하루", qty: 1, seats: [6], created_at: new Date(t - 30000).toISOString() }
       ]
     });
     return true;
