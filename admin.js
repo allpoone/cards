@@ -1365,6 +1365,8 @@
 
   function missPayoutMarkup(o) {
     if (missKindOf(o) !== "points_1000") return "";
+    /* 비회원 주문은 적립금을 쌓을 회원이 없어 지급 칸을 띄우지 않습니다(DB도 지급을 막습니다). */
+    if (!o.user_id) return "";
     /* [당첨]으로 표시한 주문은 꽝 적립금을 지급하지 않습니다. */
     if (o.oripa_result === "win") return "";
     var info = missInfoOf(o);
@@ -1465,10 +1467,11 @@
   }
 
   /* ── 주문 회원 표시 ──────────────────────────────────────
-     적립 완료/예정 앞에 붙는 이름표. 회원이면 아이디,
-     아이디가 없는 카카오 가입은 닉네임 → 이름 순서로, 비회원이면 '비회원'. */
+     적립 완료/예정 앞에 붙는 이름표. 로그인 회원 주문(user_id 있음)에만 씁니다.
+     아이디가 없는 카카오 가입은 닉네임 → 이름 순서로.
+     비회원 주문(user_id 없음)은 번호·이름이 회원과 같아도 회원으로 잇지 않습니다. */
   function memberLabelOf(o) {
-    if (!o.user_id) return "비회원";
+    if (!o.user_id) return "";
     var v = String(o.member_username || "").trim();
     if (v) return v;
     v = String(o.member_nickname || "").trim();
@@ -1494,6 +1497,7 @@
       "</div>" +
       '<span class="aorder__headtags">' +
       statusPill(o.status) +
+      (!o.user_id ? '<span class="aorder__guest" title="로그인하지 않고 주문한 건입니다">비회원</span>' : "") +
       (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서만 숨겨진 주문">숨김</span>' : "") +
       resultBadge(o) +
       "</span>" +
@@ -1541,10 +1545,11 @@
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
 
-      (Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
+      /* 적립 줄은 로그인 회원 주문에만 — 비회원 주문은 번호·이름이 같아도 적립 표시를 하지 않습니다. */
+      (o.user_id && (Number(o.earned_points) > 0 || Number(o.bonus_points) > 0)
         ? '<div class="aorder__points">' +
-          /* 회원 아이디 / 비회원 — 줄 맨 앞에 한 번만 */
-          "<span><b class=\"aorder__pmem" + (o.user_id ? "" : " aorder__pmem--guest") + "\">" + esc(memberLabelOf(o)) + "</b></span>" +
+          /* 회원 아이디 — 줄 맨 앞에 한 번만 */
+          "<span><b class=\"aorder__pmem\">" + esc(memberLabelOf(o)) + "</b></span>" +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
             : "") +

@@ -830,16 +830,29 @@
 .aorder__points span { font-size: 0.72rem; color: var(--text-dim); }
 .aorder__points b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .aorder__points span:last-child b { color: #8ff7cc; }
-/* 적립 앞 이름표 — 회원 아이디 / 비회원 */
+/* 적립 앞 이름표 — 로그인 회원 아이디 (비회원 주문에는 이 줄이 없습니다) */
 .aorder__points .aorder__pmem {
   font-style: normal;
   font-weight: 800;
   color: var(--gold-soft);
   overflow-wrap: anywhere;
 }
-.aorder__points .aorder__pmem--guest { font-weight: 700; color: var(--text-faint); }
-/* 이름표 뒤에 ' · ' — '므파 · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
+/* 이름표 뒤에 ' · ' — '아이디 · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
 .aorder__points b.aorder__pmem::after { content: " ·"; font-weight: 500; color: var(--text-faint); }
+
+/* ── 비회원 주문 표시 ────────────────────────────────────
+   로그인하지 않은 주문(orders.user_id 없음)은 카드 머리에 '비회원' 하나만 붙습니다. */
+.aorder__guest {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
 
 @media (max-width: 560px) {
   .rate-edit { width: 100%; justify-content: flex-end; }
