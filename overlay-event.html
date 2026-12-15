@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215112818";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261215115710";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -611,19 +611,25 @@
     transition:opacity .22s ease;
   }
   .wheel-layer.on{opacity:1;}
-  /* 가로형 오버레이(1080×440 등)에서는 룰렛 옆 빈 공간에 당첨자 카드를 나란히 띄운다 */
+  /* 가로형 오버레이(1080×533 등)에서는 룰렛 옆 빈 공간에 당첨자 카드를 나란히 띄운다.
+     v21 — 카드가 남는 폭을 flex:1 로 모두 차지하고, 글자 크기는 카드 실측 폭(--sw)에
+     비례해 커진다(fitWheel 이 --sw 를 넣는다). 예전에는 vw 상한(72px 등)에 걸려
+     화면이 넓어도 글씨가 그대로라 옆 공간만 비어 보였다. */
   .wheel-layer.wide{
-    gap:clamp(18px, 2.6vw, 36px);
-    padding:0 clamp(18px, 2.6vw, 38px);
+    gap:clamp(14px, 1.5vw, 28px);
+    padding:0 clamp(14px, 2vw, 30px);
   }
   .wheel-layer.wide .wc-badge,
   .wheel-layer.wide .wc-note{display:none !important;}
 
   .wheel-side{
+    --sw:520px;              /* JS(fitWheel)가 카드의 실제 안쪽 폭으로 갱신 — 글자 크기 기준 */
     display:none;
     flex-direction:column;align-items:center;justify-content:center;text-align:center;
-    width:min(520px, 46vw);min-height:calc(var(--wheel, 300px) * 1.02);
-    padding:clamp(18px, 2.4vw, 32px) clamp(20px, 2.8vw, 36px);
+    flex:1 1 0;min-width:0;max-width:min(900px, 58vw);
+    min-height:calc(var(--wheel, 300px) * 1.24);
+    max-height:calc(100vh - 10px);
+    padding:clamp(16px, 1.8vw, 34px) clamp(16px, 2vw, 38px);
     border-radius:min(40px, 26px);
     background:
       radial-gradient(88% 66% at 50% -10%, rgba(255,143,200,.24), transparent 62%),
@@ -643,7 +649,7 @@
     0%{transform:translateX(18px) scale(.9);opacity:0;}
     100%{transform:translateX(0) scale(1);opacity:1;}
   }
-  .ws-wait,.ws-win,.ws-miss{display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px, 1.6vh, 18px);width:100%;}
+  .ws-wait,.ws-win,.ws-miss{display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px, 2vh, 26px);width:100%;}
   .wheel-layer:not(.won):not(.blank) .ws-wait{display:flex;}
   .wheel-layer.won:not(.blank) .ws-win{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
   .wheel-layer.won.blank .ws-miss{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
@@ -651,34 +657,34 @@
   .ws-tag{
     display:inline-flex;align-items:center;gap:.35em;
     padding:.3em .9em;border-radius:999px;
-    font-size:clamp(18px, 2.2vw, 28px);font-weight:900;letter-spacing:-.02em;
+    font-size:min(calc(var(--sw) * .085), 58px);font-weight:900;letter-spacing:-.02em;
     color:#ffe6a8;background:rgba(245,196,81,.14);border:1.2px solid rgba(245,196,81,.48);
   }
   .wheel-layer:not(.won) .ws-tag{animation:waitPulse 1.25s ease-in-out infinite;}
   .wheel-layer.blank .ws-tag{color:#d8deec;background:rgba(160,170,196,.12);border-color:rgba(160,170,196,.42);}
-  .ws-wait-sub{font-size:clamp(22px, 2.7vw, 34px);font-weight:900;color:#fff;letter-spacing:-.03em;line-height:1.25;}
-  .ws-wait-info{font-size:clamp(15px, 1.8vw, 22px);font-weight:800;color:rgba(238,232,250,.72);}
+  .ws-wait-sub{font-size:min(calc(var(--sw) * .115), 78px);font-weight:900;color:#fff;letter-spacing:-.03em;line-height:1.22;}
+  .ws-wait-info{font-size:min(calc(var(--sw) * .062), 44px);font-weight:800;color:rgba(238,232,250,.72);}
 
   .ws-name{
     width:100%;max-width:100%;
-    font-size:clamp(38px, 5.4vw, 72px);font-weight:900;letter-spacing:-.04em;line-height:1.08;
-    color:#ffd76a;text-align:center;word-break:break-all;
+    font-size:min(calc(var(--sw) * .195), 150px);font-weight:900;letter-spacing:-.04em;line-height:1.04;
+    color:#ffd76a;text-align:center;word-break:break-all;overflow-wrap:anywhere;hyphens:auto;padding:0 .02em;box-sizing:border-box;
     text-shadow:0 4px 20px rgba(245,196,81,.36), 0 3px 10px rgba(0,0,0,.85);
   }
   .ws-prize{
     display:inline-flex;align-items:center;justify-content:center;
     padding:.28em .95em;border-radius:999px;
-    font-size:clamp(24px, 3.1vw, 40px);font-weight:900;letter-spacing:-.02em;
-    color:#2b1204;
+    font-size:min(calc(var(--sw) * .125), 104px);font-weight:900;letter-spacing:-.02em;
+    color:#2b1204;max-width:100%;
     background:linear-gradient(180deg,#ffe99f,#f5c451);
     box-shadow:0 6px 24px rgba(245,196,81,.35), inset 0 1px 0 rgba(255,255,255,.7);
   }
   .ws-note{
-    font-size:clamp(14px, 1.65vw, 21px);font-weight:800;letter-spacing:-.02em;
-    color:rgba(255,231,178,.92);line-height:1.3;
+    font-size:min(calc(var(--sw) * .048), 38px);font-weight:800;letter-spacing:-.02em;
+    color:rgba(255,231,178,.92);line-height:1.26;text-wrap:balance;
   }
-  .ws-miss-big{font-size:clamp(42px, 5.6vw, 72px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
-  .ws-miss-sub{font-size:clamp(20px, 2.4vw, 30px);font-weight:800;color:rgba(220,226,240,.78);}
+  .ws-miss-big{font-size:min(calc(var(--sw) * .21), 154px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
+  .ws-miss-sub{font-size:min(calc(var(--sw) * .07), 52px);font-weight:800;color:rgba(220,226,240,.78);}
 
   .wheel-card{
     --wheel:820px;   /* JS 가 화면 박스에 맞춰 다시 계산한다(fitWheel) */
@@ -1143,7 +1149,18 @@
     var w = Math.min(maxW, (vh * 0.94) / k);       /* 박스 안에 다 드는 원판 지름 */
     var px = Math.max(120, Math.round(w)) + "px";
     card.style.setProperty("--wheel", px);
-    if (side) side.style.setProperty("--wheel", px);
+    if (side) {
+      side.style.setProperty("--wheel", px);
+      /* 카드가 실제로 차지한 안쪽 폭을 재서 글자 크기 기준(--sw)으로 넣는다.
+         v21 — 당첨자 카드 글씨를 카드 폭에 비례해 크게(닉네임 ≈ 카드폭의 21%). */
+      var sideInner = 0;
+      if (side.offsetWidth) {
+        var scs = window.getComputedStyle(side);
+        sideInner = side.clientWidth -
+          (parseFloat(scs.paddingLeft) || 0) - (parseFloat(scs.paddingRight) || 0);
+      }
+      if (sideInner > 40) side.style.setProperty("--sw", Math.round(sideInner) + "px");
+    }
   }
 
   var demoParam = parseInt(params.get("demo") || "0", 10);
