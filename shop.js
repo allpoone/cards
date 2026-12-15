@@ -586,8 +586,8 @@
     var cap = Number(st.chatEventCap) || 0;
     return (
       '<p class="co-points__max" id="coPointsMax">' +
-      '이번 주문 사용 가능<b id="coPointMax">' + pts(usable) + "</b>" +
-      (cap > 0 ? '<em>(채팅이벤트 1회 ' + pts(cap) + " 한도)</em>" : "") +
+      '이번 주문 사용 가능 <b id="coPointMax">' + pts(usable) + "</b> " +
+      (cap > 0 ? "<em>(채팅이벤트 1회 " + pts(cap) + " 한도)</em>" : "") +
       "</p>"
     );
   }
@@ -866,6 +866,8 @@
 
   /* ── 적립금 (주문서 계산) ─────────────────────────────── */
   var checkoutUsePoints = 0;
+  /* 한도에 걸려 금액을 깎았을 때 그 이유를 입력칸 아래에 남겨 둡니다. */
+  var checkoutClampHint = "";
 
   /* 쿠폰 — 주문서에서 고른 쿠폰 id 와, 서버가 내려준 사용 가능한 쿠폰 목록 */
   var checkoutCouponId = "";
@@ -1018,19 +1020,24 @@
 
     if (use > maxUse) {
       use = maxUse;
-      if (hint) {
-        if (st.maxUsable != null && st.maxUsable < (st.balance || 0) && st.maxUsable <= payLimit) {
-          /* 채팅이벤트 적립금 한도에 걸린 경우 */
-          hint.textContent = "채팅이벤트 적립금은 1회 주문당 최대 " + pts(st.chatEventCap)
-            + "까지만 사용할 수 있어요. 이번 주문에는 " + pts(maxUse) + "까지 사용할 수 있습니다.";
-        } else if (st.balance != null && st.balance < payLimit) {
-          hint.textContent = "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다.";
-        } else {
-          hint.textContent = "결제 금액(상품 " + won(st.total) + (Number(st.fee) ? " + 배송비 " + won(st.fee) : "") + ")까지만 사용할 수 있습니다.";
-        }
+      if (st.maxUsable != null && st.maxUsable < (st.balance || 0) && st.maxUsable <= payLimit) {
+        /* 채팅이벤트 적립금 한도에 걸린 경우 */
+        checkoutClampHint = "채팅이벤트 적립금은 1회 주문당 최대 " + pts(st.chatEventCap)
+          + "까지만 사용할 수 있어요. 이번 주문에는 " + pts(maxUse) + "까지 사용할 수 있습니다.";
+      } else if (st.balance != null && st.balance < payLimit) {
+        checkoutClampHint = "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다.";
+      } else {
+        checkoutClampHint = "결제 금액(상품 " + won(st.total) + (Number(st.fee) ? " + 배송비 " + won(st.fee) : "") + ")까지만 사용할 수 있습니다.";
       }
-    } else if (hint) {
-      hint.textContent = earnHint(st);
+    }
+    if (hint) {
+      if (use > 0 && use === maxUse && checkoutClampHint) {
+        /* 금액을 깎은 이유는 입력이 끝난 뒤에도 그대로 보여 줍니다. */
+        hint.textContent = checkoutClampHint;
+      } else {
+        checkoutClampHint = "";
+        hint.textContent = earnHint(st);
+      }
     }
     if (input && String(input.value).replace(/[^0-9]/g, "") !== String(use)) {
       input.value = use > 0 ? commaNum(use) : "0";
@@ -1203,6 +1210,7 @@
     var closeLabel = s.checkoutIsDirect && s.checkoutIsDirect() ? "바로구매 그만 두기" : "장바구니로 돌아가기";
 
     checkoutUsePoints = 0;
+    checkoutClampHint = "";
     checkoutStep = 1;
     checkoutCouponId = "";
     checkoutCoupons = [];

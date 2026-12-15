@@ -2781,7 +2781,6 @@ body.auth-pending #headerUser { visibility: hidden; }
   color: var(--text-dim);
 }
 .co-points__max b {
-  margin-left: 6px;
   color: var(--gold-soft);
   font-size: 0.86rem;
   font-weight: 850;
