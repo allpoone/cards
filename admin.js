@@ -3628,19 +3628,20 @@
   var PHOTO_ED_SO_W = 1.86;                               /* SOLD OUT 배지의 자연 비율 — 가로 */
   var PHOTO_ED_SO_H = 0.70;                               /* SOLD OUT 배지의 자연 비율 — 세로 */
   var PHOTO_ED_MAX = 2000;                                /* 편집 캔버스 최대 변(저장할 때는 1920px 로) */
-  var PHOTO_ED_GRAB = 26;                                 /* 손잡이 터치 판정 반경(CSS px) */
+  var PHOTO_ED_GRAB = 26;                                 /* 오른쪽 아래 ○ 손잡이 터치 판정 반경(CSS px) */
   var PHOTO_ED_TAP = 10;                                  /* 이보다 적게 움직이면 '톡 누르기' */
   var PHOTO_ED_ZMIN = 1;                                  /* 사진 확대 최소 = 전체 보기 */
   var PHOTO_ED_ZMAX = 4;                                  /* 사진 확대 최대 */
   var PHOTO_ED_ZBTN = 2.4;                                /* [🔍 확대] 버튼 한 번에 키우는 배율 */
-  var PHOTO_ED_ROT_OFF = 37;                              /* ↻ 회전 손잡이 중심 ~ 도장 위쪽 변 거리(CSS px) */
+  var PHOTO_ED_TWIST_NEAR = 70;                           /* 두 손가락이 '선택 도장 위/근처'에서 시작했는지 보는 여유 반경(CSS px) */
+  var PHOTO_ED_TWIST_SNAP = 3 * Math.PI / 180;            /* 0·90·180·270도 ±3도 안이면 딱 맞춤 */
   var photoEd = {
     id: "", name: "", src: "", base: null,
     tool: "x", size: "m", color: "#ef2b2b",
     ops: [], history: [], sel: null, busy: false, open: false,
     zoom: 1, panX: 0, panY: 0,
-    mode: "", ptrs: {}, drag: null, pinch: null, pan: null, down: null, editPushed: false, raf: 0,
-    justAdded: false, rotFlip: false
+    mode: "", ptrs: {}, drag: null, pinch: null, twist: null, pan: null, down: null, editPushed: false, raf: 0,
+    justAdded: false
   };
 
   /* 직전에 쓰던 사진 주소를 상품별로 기억해 둡니다 — 도장을 잘못 찍고 저장한 뒤에도
@@ -3913,7 +3914,7 @@
       if (bar) bar.hidden = true;
       return;
     }
-    /* 겹친 층은 사진 칸(stage) 바깥에 있어, 확대해도 ↻ 회전 손잡이가 잘리지 않습니다.
+    /* 겹친 층은 사진 칸(stage) 바깥에 있어, 확대해도 선택 테두리·○ 손잡이가 잘리지 않습니다.
        붙어 있는 부모(offsetParent) 기준으로 위치를 잡습니다. */
     var parent = ovl.offsetParent || document.body;
     var pr = parent.getBoundingClientRect();
@@ -3967,23 +3968,13 @@
       selEl.style.top = by + "px";
       selEl.style.width = bw + "px";
       selEl.style.height = bh + "px";
-      /* 도장을 돌리면 테두리·손잡이·회전 손잡이도 도장 중심으로 같이 돕니다. */
+      /* 도장을 돌리면 테두리와 오른쪽 아래 ○ 손잡이도 도장 중심으로 같이 돕니다. */
       var rot = sel.rot || 0;
       selEl.style.transform = rot ? "rotate(" + rot + "rad)" : "";
-      /* 도장이 사진 위쪽에 붙어 ↻ 손잡이가 툴바를 넘어가면, 도장 아래쪽으로 뒤집습니다. */
-      var stageEl = $("photoEdStage");
-      var sr2 = stageEl ? stageEl.getBoundingClientRect() : null;
-      var stTop = sr2 ? (sr2.top + (parseFloat(window.getComputedStyle(stageEl).borderTopWidth) || 0)) : 0;
-      photoEd.rotFlip = !!(sr2 && (cr.top + by - PHOTO_ED_ROT_OFF) < stTop + 16);
-      selEl.classList.toggle("is-rotflip", photoEd.rotFlip);
-      /* 사진을 가리지 않게 막대·점은 작게. 손가락으로 잡는 판정 반경은
+      /* 사진을 가리지 않게 점은 작게. 손가락으로 잡는 판정 반경은
          photoEdHandleHit 이 테두리 밖까지 넉넉하게 잡습니다. */
-      var thick = 5;                                          /* 막대 두께(px) */
-      var barLen = Math.round(Math.min(20, Math.max(14, Math.min(bw, bh) * 0.55)));
-      var dot = Math.round(Math.min(13, Math.max(10, Math.min(bw, bh) * 0.42)));
-      var hE = $("photoEdHandleE"), hS = $("photoEdHandleS"), hSE = $("photoEdHandleSE");
-      if (hE) { hE.style.width = thick + "px"; hE.style.height = barLen + "px"; }
-      if (hS) { hS.style.width = barLen + "px"; hS.style.height = thick + "px"; }
+      var dot = Math.round(Math.min(16, Math.max(11, Math.min(bw, bh) * 0.46)));
+      var hSE = $("photoEdHandleSE");
       if (hSE) { hSE.style.width = dot + "px"; hSE.style.height = dot + "px"; }
     }
     if (bar) {
@@ -3995,7 +3986,7 @@
       var minL = vis ? vis.left + 2 : 2, maxL = vis ? vis.right - barW - 2 : cr.width - barW - 2;
       if (maxT < minT) { maxT = minT; }
       if (maxL < minL) { maxL = minL; }
-      var top = by - barH - (photoEd.rotFlip ? 12 : 58);   /* ↻ 회전 손잡이 위쪽으로 */
+      var top = by - barH - 10;                            /* 도장 바로 위 */
       if (top < minT) top = by + bh + 14;                  /* 위가 좁으면 도장 아래로 */
       top = Math.max(minT, Math.min(top, maxT));
       var left = cx - barW / 2;
@@ -4058,7 +4049,7 @@
     photoEdRender();
     photoEdHint(
       (op.tool === "soldout" ? "SOLD OUT 도장" : "X 표시") + " " + photoEd.ops.length +
-      "개 — 빈 곳을 누를 때마다 계속 찍힙니다. 끌어서 옮기고, 변 ↔↕·모서리 ○ 로 크기를, 위쪽 ↻ 로 회전을 맞추세요.",
+      "개 — 빈 곳을 누를 때마다 계속 찍힙니다. 끌어서 옮기고, 오른쪽 아래 ○로 가로·세로를, 두 손가락으로 돌리면 회전합니다.",
       false
     );
     return op;
@@ -4105,15 +4096,14 @@
     return near;
   }
 
-  /* 선택한 도장의 어느 손잡이를 눌렀는지 — "rot"(회전) · "e"(오른쪽 변 · 가로만) ·
-     "s"(아래 변 · 세로만) · "se"(모서리 · 비율 유지) · ""(손잡이 아님).
+  /* 선택한 도장의 오른쪽 아래 모서리 원형 손잡이(○)를 눌렀는지 — "se" 또는 ""(손잡이 아님).
      도장이 돌아가 있으면 누른 곳을 그 각도만큼 되돌려(로컬 좌표) 판정합니다.
-     · 도장 한가운데를 끌면 '이동'이 되게, 테두리 가깝게 잡은 것만 손잡이로 봅니다.
-     · 그림은 작지만 잡는 반경(grow)을 넉넉히 줘서 폰에서도 잘 잡힙니다. */
+     · 손잡이는 모서리에 걸쳐 그려지므로 모서리에서 grab 안이면 손잡이로 봅니다.
+     · 도장 한가운데를 끌면 '이동'이 되게, 모서리 가깝게 잡은 것만 손잡이로 봅니다.
+     · 그림은 작지만 잡는 반경(grab)을 넉넉히 줘서 폰에서도 잘 잡힙니다. */
   function photoEdHandleHit(p) {
     var sel = photoEd.sel;
-    var canvas = $("photoEdCanvas");
-    if (!sel || !canvas || !p) return "";
+    if (!sel || !p) return "";
     var b = photoEdBounds(sel, photoEdUnit());
     var boxW = Math.max(8, b.w * p.scale), boxH = Math.max(8, b.h * p.scale);
     /* 도장 중심(화면 좌표) — 누른 점과 도장 중심의 차이를 돌려 놓습니다. */
@@ -4123,30 +4113,42 @@
     var dx = p.cx - cx, dy = p.cy - cy;
     var lx = dx * cs + dy * sn;
     var ly = -dx * sn + dy * cs;
-
-    /* ↻ 회전 손잡이 — 도장 위쪽 변에서 PHOTO_ED_ROT_OFF 만큼 위(그림과 같은 자리).
-       위가 좁아 아래로 뒤집힌 경우에는 아래쪽에 있습니다. */
-    var rotY = photoEd.rotFlip ? (boxH / 2 + PHOTO_ED_ROT_OFF) : (-boxH / 2 - PHOTO_ED_ROT_OFF);
-    if (Math.sqrt(Math.pow(lx, 2) + Math.pow(ly - rotY, 2)) <= Math.max(20, PHOTO_ED_ROT_OFF * 0.6)) return "rot";
-
+    var grab = Math.max(16, Math.min(PHOTO_ED_GRAB + 2, Math.min(boxW, boxH) * 0.34));
+    var ddx = lx - boxW / 2, ddy = ly - boxH / 2;
+    if (Math.sqrt(ddx * ddx + ddy * ddy) > grab) return "";
+    /* 아주 작은 도장은 한가운데를 잡으면 옮기기가 되게 */
     var innerX = Math.min(12, boxW * 0.30), innerY = Math.min(12, boxH * 0.30);
     if (Math.abs(lx) < boxW / 2 - innerX && Math.abs(ly) < boxH / 2 - innerY) return "";
+    return "se";
+  }
 
-    var grow = Math.max(8, PHOTO_ED_GRAB - 12);   /* 막대가 얇아진 만큼 잡는 반경을 넓게 */
-    var cands = [
-      { key: "e", x: boxW / 2, y: 0, rx: 10, ry: Math.max(16, Math.min(boxH / 2, 22)) },
-      { key: "s", x: 0, y: boxH / 2, rx: Math.max(16, Math.min(boxW / 2, 22)), ry: 10 },
-      { key: "se", x: boxW / 2, y: boxH / 2, rx: 14, ry: 14 }
-    ];
-    var best = "", bestD = Infinity;
-    for (var i = 0; i < cands.length; i++) {
-      var h = cands[i];
-      var ddx = Math.abs(lx - h.x), ddy = Math.abs(ly - h.y);
-      if (ddx > h.rx + grow || ddy > h.ry + grow) continue;
-      var nd = Math.sqrt(Math.pow(ddx / (h.rx + grow), 2) + Math.pow(ddy / (h.ry + grow), 2));
-      if (nd < bestD) { bestD = nd; best = h.key; }
+  /* 두 손가락이 '선택한 도장 위/근처'에서 시작했는지 — 그렇다면 핀치 대신 도장 돌리기입니다.
+     중점이 도장 박스 + 여유 반경 안에 있거나, 두 손가락이 모두 그 안에 닿으면 도장 돌리기로 봅니다. */
+  function photoEdTwistStart(a, b) {
+    var sel = photoEd.sel;
+    var canvas = $("photoEdCanvas");
+    if (!sel || !canvas || photoEd.ops.indexOf(sel) < 0) return null;
+    var cr = canvas.getBoundingClientRect();
+    if (!cr.width || !cr.height) return null;
+    var sc = cr.width / (canvas.width || 1);
+    var bd = photoEdBounds(sel, photoEdUnit());
+    var ccx = cr.left + bd.x * sc, ccy = cr.top + bd.y * sc;
+    var boxW = Math.max(8, bd.w * sc), boxH = Math.max(8, bd.h * sc);
+    var rot = sel.rot || 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    function near(x, y) {
+      var dx = x - ccx, dy = y - ccy;
+      var lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+      return Math.abs(lx) <= boxW / 2 + PHOTO_ED_TWIST_NEAR && Math.abs(ly) <= boxH / 2 + PHOTO_ED_TWIST_NEAR;
     }
-    return best;
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (!near(mx, my) && !(near(a.x, a.y) && near(b.x, b.y))) return null;
+    return {
+      op: sel,
+      rot0: sel.rot || 0,
+      a0: Math.atan2(b.y - a.y, b.x - a.x),
+      last: Math.atan2(b.y - a.y, b.x - a.x),
+      acc: 0
+    };
   }
 
   /* 빈 곳을 톡 눌렀을 때.
@@ -4323,11 +4325,12 @@
     photoEd.down = null;
     photoEd.drag = null;
     photoEd.pinch = null;
+    photoEd.twist = null;
     photoEd.pan = null;
 
     var meta = $("photoEdMeta");
     if (meta) meta.textContent = photoEd.name ? photoEd.name + " · 대표 사진" : "대표 사진";
-    photoEdHint("사진을 톡 누르면 그 자리에 도장이 찍히고 바로 선택됩니다. 끌어서 옮기고, 변 ↔↕·모서리 ○ 로 크기를, 위쪽 ↻ 로 회전을 맞추세요. 두 손가락으로 사진을 확대·축소할 수 있습니다.", false);
+    photoEdHint("사진을 톡 누르면 그 자리에 도장이 찍힙니다. 끌어서 옮기고, 오른쪽 아래 ○로 가로·세로 조절, 두 손가락으로 돌리면 회전합니다.", false);
     photoEdUpdatePrev();
     photoEdMarkGroup($("photoEdTool"), "data-tool", photoEd.tool);
     photoEdMarkGroup($("photoEdSize"), "data-size", photoEd.size);
@@ -4446,6 +4449,7 @@
     photoEd.down = null;
     photoEd.drag = null;
     photoEd.pinch = null;
+    photoEd.twist = null;
     photoEd.pan = null;
     photoEd.editPushed = false;
     if (!on) {
@@ -4453,7 +4457,7 @@
       photoEd.panX = 0;
       photoEd.panY = 0;
       photoEdApplyView();
-      photoEdHint("전체 보기로 돌아왔습니다. 도장을 톡 눌러 고르면 옮기고 가로·세로·회전을 맞출 수 있습니다.", false);
+      photoEdHint("전체 보기입니다. 도장을 톡 눌러 고르면 끌어서 옮기고, 오른쪽 아래 ○로 가로·세로, 두 손가락으로 회전을 맞춥니다.", false);
       return;
     }
     var ax, ay;
@@ -4469,7 +4473,7 @@
       ay = sr.top + sr.height / 2;
     }
     photoEdZoomAt(ax, ay, PHOTO_ED_ZBTN);
-    photoEdHint("사진을 " + PHOTO_ED_ZBTN + "배로 키웠습니다. 두 손가락으로 더 키우거나 줄이고, 한 손가락으로 끌어 옮기세요.", false);
+    photoEdHint("사진을 " + PHOTO_ED_ZBTN + "배로 키웠습니다. 도장 바깥에서 두 손가락으로 더 키우거나 줄이고, 한 손가락으로 끌어 옮기세요.", false);
   }
 
   /* PC 마우스 휠 — 커서 아래 지점을 기준으로 확대·축소 */
@@ -4483,18 +4487,8 @@
     photoEdZoomAt(ev.clientX, ev.clientY, (photoEd.zoom || 1) * Math.exp(-dy * 0.0022));
   }
 
-  /* 도장 중심의 화면 좌표 — 회전 손잡이 각도 계산에 씁니다. */
-  function photoEdStampCenterClient(op, p) {
-    var canvas = $("photoEdCanvas");
-    if (!canvas || !op) return { x: 0, y: 0 };
-    var cr = canvas.getBoundingClientRect();
-    var sc = (p && p.scale) ? p.scale : (cr.width / (canvas.width || 1));
-    var b = photoEdBounds(op, photoEdUnit());
-    return { x: cr.left + b.x * sc, y: cr.top + b.y * sc };
-  }
-
-  /* 두 번째 손가락이 닿는 순간 — 진행 중이던 한 손가락 드래그(도장 이동·크기 조절·회전)를
-     되돌리고 핀치(사진 확대·축소)로 넘어갑니다. 도장이 엉뚱하게 찍히거나 커지지 않게. */
+  /* 두 번째 손가락이 닿는 순간 — 진행 중이던 한 손가락 드래그(도장 이동·크기 조절)를
+     되돌리고 두 손가락 모드로 넘어갑니다. 도장이 엉뚱하게 찍히거나 커지지 않게. */
   function photoEdCancelDrag() {
     var d = photoEd.drag;
     if (d && d.op) {
@@ -4515,13 +4509,30 @@
     var ids = Object.keys(photoEd.ptrs);
     if (ids.length < 2) return;
     var a = photoEd.ptrs[ids[0]], b = photoEd.ptrs[ids[1]];
-    var fresh = photoEd.mode !== "pinch";
-    if (fresh && (photoEd.mode === "stamp" || photoEd.mode === "rotate" || photoEd.mode.indexOf("handle-") === 0)) {
-      photoEdCancelDrag();          /* 한 손가락으로 하던 편집은 없던 일로 */
+    /* 이미 두 손가락 모드면(셋째 손가락이 닿은 경우) 하던 일을 그대로 이어 갑니다. */
+    if (photoEd.mode === "pinch" || photoEd.mode === "twist") return;
+    /* 두 번째 손가락이 닿는 즉시 진행 중이던 한 손가락 드래그·탭은 취소해
+       도장이 엉뚱하게 찍히거나 커지지 않게 합니다. */
+    if (photoEd.mode === "stamp" || photoEd.mode === "tap" || photoEd.mode.indexOf("handle-") === 0) {
+      photoEdCancelDrag();
     }
-    photoEd.mode = "pinch";
     photoEd.down = null;
+    photoEd.drag = null;
     photoEd.pan = null;
+
+    /* 도장이 선택돼 있고 두 손가락이 그 도장 위/근처에서 시작했으면 — 도장 돌리기 */
+    var twist = photoEdTwistStart(a, b);
+    if (twist) {
+      photoEd.mode = "twist";
+      photoEd.pinch = null;
+      photoEd.twist = twist;
+      photoEd.editPushed = false;
+      photoEdHint("두 손가락으로 돌리면 선택한 도장이 회전합니다. 0·90·180·270도 가까이 오면 자동으로 맞춰집니다.", false);
+      return;
+    }
+
+    photoEd.mode = "pinch";
+    photoEd.twist = null;
     /* 두 손가락이 처음 닿은 순간의 사진 지점(ax·ay)을 기억해 두고, 그 지점이 지금 중점
        아래에 오도록 배율·위치를 함께 맞춥니다 — 확대와 두 손가락 이동(패닝)이 한 번에 됩니다. */
     var canvas = $("photoEdCanvas");
@@ -4538,7 +4549,7 @@
       ax: cr && cr.width ? (mx0 - cr.left) / cr.width : 0.5,
       ay: cr && cr.height ? (my0 - cr.top) / cr.height : 0.5
     };
-    if (fresh) photoEdHint("두 손가락으로 벌리면 사진이 커지고, 오므리면 작아집니다. 두 손가락을 함께 움직이면 사진도 따라 옵니다.", false);
+    photoEdHint("두 손가락으로 벌리면 사진이 커지고, 오므리면 작아집니다. 도장을 골라 둔 채 그 위에서 돌리면 도장이 회전합니다.", false);
   }
 
   function photoEdPointerDown(ev) {
@@ -4554,38 +4565,20 @@
     var p = photoEdPointOf(ev.clientX, ev.clientY);
     if (!p) return;
 
-    /* ① 선택한 도장의 손잡이 — ↻ 회전 · 오른쪽 변(가로만) · 아래 변(세로만) · 모서리(비율 유지) */
-    if (photoEd.sel) {
-      var handle = photoEdHandleHit(p);
-      if (handle) {
-        var hd = photoEdDims(photoEd.sel);
-        photoEd.drag = {
-          op: photoEd.sel,
-          hh: handle,
-          x0: photoEd.sel.x, y0: photoEd.sel.y,
-          w0: hd.w, h0: hd.h,
-          rot0: photoEd.sel.rot || 0,
-          px: p.x, py: p.y
-        };
-        photoEd.down = null;
-        if (handle === "rot") {
-          var cen = photoEdStampCenterClient(photoEd.sel, p);
-          photoEd.drag.cx = cen.x;
-          photoEd.drag.cy = cen.y;
-          photoEd.drag.a0 = Math.atan2(ev.clientY - cen.y, ev.clientX - cen.x);
-          photoEd.mode = "rotate";
-          photoEdHint("↻ 를 끌어 도장을 돌립니다. 0·90·180·270도 가까이 오면 자동으로 맞춰집니다.", false);
-        } else {
-          photoEd.mode = "handle-" + handle;
-          photoEdHint(
-            handle === "e" ? "오른쪽 변 손잡이 — 가로 폭만 바뀝니다." :
-            handle === "s" ? "아래 변 손잡이 — 세로 높이만 바뀝니다." :
-            "모서리 손잡이 — 가로·세로 비율을 지킨 채 함께 바뀝니다.",
-            false
-          );
-        }
-        return;
-      }
+    /* ① 선택한 도장의 오른쪽 아래 모서리 손잡이(○) — 가로·세로를 따로 자유롭게 */
+    if (photoEd.sel && photoEdHandleHit(p) === "se") {
+      var hd = photoEdDims(photoEd.sel);
+      photoEd.drag = {
+        op: photoEd.sel,
+        x0: photoEd.sel.x, y0: photoEd.sel.y,
+        w0: hd.w, h0: hd.h,
+        rot0: photoEd.sel.rot || 0,
+        px: p.x, py: p.y
+      };
+      photoEd.down = null;
+      photoEd.mode = "handle-se";
+      photoEdHint("오른쪽 아래 ○를 끌면 가로·세로가 따로 바뀝니다(왼쪽 위는 그대로).", false);
+      return;
     }
 
     /* ② 찍힌 도장 — 선택하고 바로 끌 수 있게 */
@@ -4594,7 +4587,7 @@
       var already = photoEd.sel === hit;
       if (!already) {
         photoEdSelect(hit);
-        photoEdHint("도장을 골랐습니다. 끌어서 옮기고, 오른쪽 변 ↔·아래 변 ↕·모서리 ○·위쪽 ↻ 로 모양을 맞춥니다.", false);
+        photoEdHint("도장을 골랐습니다. 끌어서 옮기고, 오른쪽 아래 ○로 크기를, 두 손가락으로 돌리면 회전합니다.", false);
       }
       photoEd.mode = "stamp";
       photoEd.drag = { op: hit, x0: hit.x, y0: hit.y, px: p.x, py: p.y, wasSel: already };
@@ -4638,15 +4631,26 @@
       return;
     }
 
-    if (mode === "rotate" && photoEd.drag) {
-      var rd = photoEd.drag;
-      photoEdBeginEdit();
-      var ang = Math.atan2(ev.clientY - rd.cy, ev.clientX - rd.cx);
-      var rot = rd.rot0 + (ang - rd.a0);
-      var q = Math.PI / 2;                       /* 90도 단위로 살짝 붙여 주기 */
-      var near = Math.round(rot / q) * q;
-      if (Math.abs(rot - near) < 0.05) rot = near;
-      rd.op.rot = rot;
+    /* 두 손가락 — 선택한 도장 돌리기(중점이 도장 위/근처에서 시작한 경우) */
+    if (mode === "twist" && photoEd.twist) {
+      var tids = Object.keys(photoEd.ptrs);
+      if (tids.length < 2) return;
+      var ta = photoEd.ptrs[tids[0]], tb = photoEd.ptrs[tids[1]];
+      var tw = photoEd.twist;
+      if (!tw.op || photoEd.ops.indexOf(tw.op) < 0) return;
+      photoEdBeginEdit();                       /* 되돌리기에는 한 단계로만 */
+      var tang = Math.atan2(tb.y - ta.y, tb.x - ta.x);
+      /* 두 손가락 각도는 ±180도에서 값이 튀므로, 바로 전 각도와의 차이만 누적합니다. */
+      var tstep = tang - tw.last;
+      while (tstep > Math.PI) tstep -= Math.PI * 2;
+      while (tstep < -Math.PI) tstep += Math.PI * 2;
+      tw.last = tang;
+      tw.acc += tstep;
+      var trot = tw.rot0 + tw.acc;
+      var tq = Math.PI / 2;                     /* 90도 단위로 살짝 붙여 주기 */
+      var tnear = Math.round(trot / tq) * tq;
+      if (Math.abs(trot - tnear) < PHOTO_ED_TWIST_SNAP) trot = tnear;
+      tw.op.rot = trot;
       photoEdDrawSoon();
       return;
     }
@@ -4661,25 +4665,12 @@
       var ddx = (hp.x - hdr.px) / unit, ddy = (hp.y - hdr.py) / unit;
       var du = ddx * cs + ddy * sn;                     /* 도장의 가로 축 */
       var dv = -ddx * sn + ddy * cs;                    /* 도장의 세로 축 */
-      var nw = hdr.w0, nh = hdr.h0;
-      if (hdr.hh === "e") {
-        nw = photoEdClampSide(hdr.w0 + du);             /* 오른쪽 변만 — 왼쪽 변 고정 */
-      } else if (hdr.hh === "s") {
-        nh = photoEdClampSide(hdr.h0 + dv);             /* 아래 변만 — 위 변 고정 */
-      } else {
-        var fx = hdr.w0 > 0 ? 1 + (2 * du) / hdr.w0 : 1;
-        var fy = hdr.h0 > 0 ? 1 + (2 * dv) / hdr.h0 : 1;
-        var f = (fx + fy) / 2;
-        if (!isFinite(f) || f <= 0) f = 1;
-        nw = photoEdClampSide(hdr.w0 * f);
-        nh = photoEdClampSide(hdr.h0 * f);
-        var cf = Math.min(nw / hdr.w0, nh / hdr.h0);
-        nw = photoEdClampSide(hdr.w0 * cf);
-        nh = photoEdClampSide(hdr.h0 * cf);
-      }
+      /* 가로·세로를 각각 독립으로 — 오른쪽/왼쪽으로 움직인 만큼 w, 아래/위로 움직인 만큼 h */
+      var nw = photoEdClampSide(hdr.w0 + du);
+      var nh = photoEdClampSide(hdr.h0 + dv);
       hop.w = nw;
       hop.h = nh;
-      /* 반대쪽 변을 고정 — 도장 중심을 로컬 축 방향으로 반만큼 옮깁니다. */
+      /* 왼쪽 위 모서리를 고정 — 도장 중심을 로컬 축 방향으로 (가로·세로 변화)/2 만큼 옮깁니다. */
       hop.x = hdr.x0 + (cs * (nw - hdr.w0) * unit - sn * (nh - hdr.h0) * unit) / 2;
       hop.y = hdr.y0 + (sn * (nw - hdr.w0) * unit + cs * (nh - hdr.h0) * unit) / 2;
       hop.x = Math.min(photoEdCanvasW(), Math.max(0, hop.x));
@@ -4728,6 +4719,29 @@
     try { var c = $("photoEdCanvas"); if (c) c.releasePointerCapture(ev.pointerId); } catch (e) { /* 무시 */ }
     delete photoEd.ptrs[ev.pointerId];
 
+    /* 도장 돌리기가 끝나면 — 돌린 각도를 알려 주고, 손가락 하나가 남았을 때는
+       (확대 중일 때만) 그 손가락으로 사진을 옮깁니다. */
+    if (mode === "twist") {
+      var tw = photoEd.twist;
+      var deg = (tw && tw.op) ? Math.round((tw.op.rot || 0) * 180 / Math.PI) : 0;
+      photoEd.twist = null;
+      photoEd.down = null;
+      photoEd.drag = null;
+      photoEd.editPushed = false;
+      var left2 = Object.keys(photoEd.ptrs);
+      if (left2.length === 1 && (photoEd.zoom || 1) > 1.02) {
+        var pt2 = photoEd.ptrs[left2[0]];
+        photoEd.mode = "pan";
+        photoEd.pan = { x: pt2.x, y: pt2.y, px: photoEd.panX, py: photoEd.panY };
+        photoEd.down = { cx: pt2.x, cy: pt2.y, x: 0, y: 0, scale: 1, moved: true };
+      } else {
+        photoEd.mode = "";
+      }
+      photoEdHint("도장을 " + deg + "도 돌렸습니다. 두 손가락으로 더 돌리거나, 빈 곳을 눌러 마칠 수 있습니다.", false);
+      photoEdSync();
+      return;
+    }
+
     /* 핀치가 끝나면 — 손가락 하나가 남았을 때는 그 손가락으로 이어서 사진만 옮깁니다.
        (도장이 새로 찍히지 않도록 톡 누르기로는 보지 않습니다.) */
     if (mode === "pinch") {
@@ -4760,23 +4774,17 @@
       /* 이미 골라져 있던 도장을 그냥 톡 누르면 선택을 풉니다(끌지 않고 톡). */
       photoEdSelect(null);
       photoEdHint("선택을 풀었습니다. 빈 곳을 누르면 새 도장이 찍힙니다.", false);
-    } else if (mode === "rotate" && drag) {
-      photoEdHint("도장을 " + Math.round((drag.op.rot || 0) * 180 / Math.PI) + "도 돌렸습니다. ↻ 로 더 돌리거나, 빈 곳을 눌러 마칠 수 있습니다.", false);
-    } else if (mode.indexOf("handle-") === 0) {
-      photoEdHint(
-        mode === "handle-e" ? "가로 폭을 바꿨습니다. 아래 변 ↕ 로 세로 높이를 따로 맞출 수 있습니다." :
-        mode === "handle-s" ? "세로 높이를 바꿨습니다. 오른쪽 변 ↔ 로 가로 폭을 따로 맞출 수 있습니다." :
-        "비율을 지킨 채 크기를 바꿨습니다. 변 손잡이로 가로·세로를 따로 맞출 수도 있습니다.",
-        false
-      );
+    } else if (mode === "handle-se") {
+      photoEdHint("가로·세로 크기를 맞췄습니다. 두 손가락으로 돌리면 회전합니다.", false);
     } else if (mode === "stamp" && down && down.moved) {
-      photoEdHint("도장을 옮겼습니다. 변 ↔↕·모서리 ○·위쪽 ↻ 로 모양 조절, 위 버튼으로 복사·삭제.", false);
+      photoEdHint("도장을 옮겼습니다. 오른쪽 아래 ○로 크기, 두 손가락으로 돌려 회전, 위 버튼으로 복사·삭제.", false);
     }
 
     photoEd.mode = "";
     photoEd.down = null;
     photoEd.drag = null;
     photoEd.pinch = null;
+    photoEd.twist = null;
     photoEd.pan = null;
     photoEd.editPushed = false;
     photoEdSync();
@@ -4800,6 +4808,7 @@
     photoEd.down = null;
     photoEd.drag = null;
     photoEd.pinch = null;
+    photoEd.twist = null;
     photoEd.pan = null;
     photoEd.editPushed = false;
     if (photoEd.raf && window.cancelAnimationFrame) { window.cancelAnimationFrame(photoEd.raf); photoEd.raf = 0; }
@@ -5005,14 +5014,15 @@
         photoEd.down = null;
         photoEd.drag = null;
         photoEd.pinch = null;
+        photoEd.twist = null;
         photoEd.pan = null;
         photoEd.editPushed = false;
         photoEdSync();
       });
       canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-      /* 사진 밖으로 나가 있는 손잡이(↻ · 변 · 모서리)도 같은 처리기로 받습니다. */
+      /* 사진 밖으로 나가 있는 손잡이(오른쪽 아래 ○)도 같은 처리기로 받습니다. */
       Array.prototype.forEach.call(
-        ["photoEdHandleE", "photoEdHandleS", "photoEdHandleSE", "photoEdHandleRot"],
+        ["photoEdHandleSE"],
         function (id) {
           var h = $(id);
           if (!h) return;
