@@ -387,10 +387,12 @@
      어두운 칩(badge)으로 감싸고 글씨를 24px → 32px 로 키웠다(흰 글씨 + tabular 숫자).
      · '현재 진행' 라벨은 18 → 16px, 이름은 26 → 24px(최대 24%, 줄어들지 않게 flex:0 0 auto)로 줄여
        번호 자리를 비켜 준다. 번호가 길어도 이름이 '홍...' 처럼 잘리지 않는다.
-     · 번호가 길면 JS(fitNumFont, NUM_MAX_CUR=32)가 칩 안쪽 폭에 맞춰 줄이고,
-       그래도 넘치면 기존 마퀴(.has-mq)가 좌우로 흐르며 끝 번호까지 보여 준다.
+     · 번호가 길면 JS(fitNumFont, NUM_MAX_CUR=32)가 칩 안쪽 폭에 맞춰 줄이되
+       26px 밑으로는 내리지 않고(대기열 번호 21px 보다 항상 큼), 남는 부분은
+       기존 마퀴(.has-mq)가 좌우로 흐르며 끝 번호까지 보여 준다.
+     · 막대 높이는 min-height:45px 로 고정 — 번호가 짧든 길든 대기열이 흔들리지 않는다.
      · 진행 중인 주문이 없을 때(.idle)는 칩을 숨겨 빈 상자가 남지 않는다. */
-  #queueCard #current{gap:9px;padding:3px 14px;}
+  #queueCard #current{gap:9px;padding:3px 14px;min-height:45px;}
   #queueCard #current .k{font-size:16px;}
   #queueCard #current .who{font-size:24px;flex:0 0 auto;max-width:24%;min-width:0;}
   #queueCard #current .nums{
@@ -1096,7 +1098,7 @@
   /* 번호 칸(clientWidth)보다 번호 폭(sw)이 클 때만 왕복 애니메이션.
      화면은 scale(sx, sy) 되어 있으므로 폭은 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
 
-  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 32, NUM_MIN = 16, NUM_MIN_CUR = 18;
+  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 32, NUM_MIN = 16, NUM_MIN_CUR = 26;
   /* 칸 안쪽 실제 글자 폭 — '현재 진행'의 .nums 는 칩 padding(좌우 10px)이 있어 그만큼 빼야
      축소(fitNumFont)·마퀴(fitMarquee)가 글자 기준으로 맞는다(clientWidth 는 padding 포함). */
   function numInnerWidth(node) {
