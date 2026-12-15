@@ -384,6 +384,26 @@
   .hitbar .hb-txt .hb-k{color:#ffe3b0;}
   .hitbar .hb-txt .hb-p{font-weight:900;color:#ffd76a;letter-spacing:-.045em;}
 
+  /* ══ v21 (2026-12-15) — '현재 진행' 고른 번호 확대 ═════════════════════════
+     방송에서 가장 먼저 읽혀야 하는 건 '지금 개봉하는 번호'라서, 번호 칸을
+     어두운 칩(badge)으로 감싸고 글씨를 24px → 30px 로 키웠다(흰 글씨 + tabular 숫자).
+     · '현재 진행' 라벨은 18 → 16px, 이름은 26 → 24px(최대 24%)로 줄여 번호 자리를 비켜 준다.
+     · 번호가 길면 JS(fitNumFont, NUM_MAX_CUR=30)가 칩 안쪽 폭에 맞춰 줄이고,
+       그래도 넘치면 기존 마퀴(.has-mq)가 좌우로 흐르며 끝 번호까지 보여 준다.
+     · 진행 중인 주문이 없을 때(.idle)는 칩을 숨겨 빈 상자가 남지 않는다. */
+  #queueCard #current{gap:9px;}
+  #queueCard #current .k{font-size:16px;}
+  #queueCard #current .who{font-size:24px;max-width:24%;min-width:46px;}
+  #queueCard #current .nums{
+    flex:0 1 auto;min-width:0;
+    padding:2px 10px 3px;border-radius:9px;
+    background:rgba(4,6,12,.62);
+    border:1.2px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09);
+    font-size:30px;line-height:1.04;font-weight:900;letter-spacing:-.03em;color:#fff;
+  }
+  #queueCard #current.idle .nums{display:none;}
+
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 </style>
 <!-- v19 (2026-12-09): '현재 진행'을 상품 카드에서 '실시간 주문 대기열' 카드 맨 위로 이동 · 선착순 배지를 남은 구수와 같은 줄에서
@@ -548,6 +568,7 @@
 
   var DEMO = params.get("demo") === "1";
   var DEMO_MISS = Math.max(0, Math.floor(Number(params.get("miss")) || 0)) || 5000;
+  var DEMO_PICK = Math.max(0, Math.floor(Number(params.get("pick")) || 0));   /* ?pick=12 — 번호 12개 고른 경우 시험 */
 
   var el = {
     stage: stageEl,
@@ -951,6 +972,11 @@
     return "· " + nums.map(function (n) { return "#" + n; }).join(", ");
   }
 
+  /* '현재 진행' 번호 칩에는 앞 '· ' 없이 '#12, #45' 만 — 칩 안에서는 점이 어색하고 폭도 아끼다 */
+  function curSeatText(it) {
+    return seatTags(it).replace(/^·\s*/, "");
+  }
+
   /* ── 대기열 페이지 순환 — 전체가 4건을 넘으면 4초마다 다음 페이지 ── */
   var qState = { all: [], total: 0, page: 0, pages: 1, timer: null };
 
@@ -987,7 +1013,7 @@
     if (first) {
       el.current.classList.remove("idle");
       setText(el.curWho, String(first.name || "고객"));
-      setNumbers(el.curNums, seatTags(first));
+      setNumbers(el.curNums, curSeatText(first));
       setText(el.curQty, (Number(first.qty) || 1) + "구");
     } else {
       el.current.classList.add("idle");
@@ -1072,17 +1098,30 @@
   /* 번호 칸(clientWidth)보다 번호 폭(sw)이 클 때만 왕복 애니메이션.
      화면은 scale(sx, sy) 되어 있으므로 폭은 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
 
-  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 24, NUM_MIN = 16;
+  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 30, NUM_MIN = 16, NUM_MIN_CUR = 18;
+  /* 칸 안쪽 실제 글자 폭 — '현재 진행'의 .nums 는 칩 padding(좌우 10px)이 있어 그만큼 빼야
+     축소(fitNumFont)·마퀴(fitMarquee)가 글자 기준으로 맞는다(clientWidth 는 padding 포함). */
+  function numInnerWidth(node) {
+    var pad = 0;
+    if (window.getComputedStyle) {
+      var cs = window.getComputedStyle(node);
+      pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    }
+    return Math.max(40, node.clientWidth - pad);
+  }
   function fitNumFont(node) {
     var s = node.firstChild;
     if (!s || s.nodeType !== 1) return;
     if (!node.isConnected || !node.clientWidth) return;
     var k = curScale || 1;
-    var fs = node.classList.contains("nums") ? NUM_MAX_CUR : NUM_MAX_ROW;
+    var isCur = node.classList.contains("nums");
+    var fs = isCur ? NUM_MAX_CUR : NUM_MAX_ROW;
+    var mn = isCur ? NUM_MIN_CUR : NUM_MIN;
+    var avail = numInnerWidth(node);
     node.style.fontSize = fs + "px";
-    for (var g = 0; g < 20; g++) {
+    for (var g = 0; g < 24; g++) {
       var sw = Math.ceil(s.getBoundingClientRect().width / k);
-      if (sw <= node.clientWidth + 1 || fs <= NUM_MIN) break;
+      if (sw <= avail + 1 || fs <= mn) break;
       fs -= 0.5;
       node.style.fontSize = fs + "px";
     }
@@ -1152,7 +1191,7 @@
     if (!s || s.nodeType !== 1) return;
     if (!node.isConnected || !node.clientWidth) return;
     var k = curScale || 1;
-    var cw = node.clientWidth;
+    var cw = numInnerWidth(node);          /* 칩 padding 을 뺀 실제 글자 폭 */
     var sw = Math.ceil(s.getBoundingClientRect().width / k);
     var sig = cw + "|" + sw + "|" + s.textContent;
     if (node._mqSig === sig) return;           /* 폭·내용 그대로면 애니메이션을 끊지 않는다 */
@@ -1202,6 +1241,14 @@
   }
 
   /* ── 시연(?demo=1) — 화면 확인용 가짜 데이터 ───── */
+  /* ?pick=N 이면 '현재 진행' 번호를 N개로 (없으면 기본 2개) — 긴 번호 시험용 */
+  function demoPickSeats() {
+    if (DEMO_PICK <= 0) return [12, 45];
+    var out = [];
+    for (var i = 0; i < DEMO_PICK; i++) out.push(((i * 7) % 150) + 1);
+    return out;
+  }
+
   function demoOnce() {
     if (!DEMO) return false;
     state.name = "2.5만원 100구 이브이 오리파!!";
@@ -1223,7 +1270,7 @@
       paid_total: 4,
       pending_total: 3,
       paid: [
-        { name: "홍길동", qty: 2, seats: [12, 45], paid_at: new Date(t - 300000).toISOString() },
+        { name: "홍길동", qty: DEMO_PICK > 0 ? DEMO_PICK : 2, seats: demoPickSeats(), paid_at: new Date(t - 300000).toISOString() },
         { name: "김민수", qty: 2, seats: [3, 7], paid_at: new Date(t - 240000).toISOString() },
         { name: "이서연", qty: 1, seats: [58], paid_at: new Date(t - 180000).toISOString() },
         { name: "박지훈", qty: 8, seats: [21, 24, 33, 44, 51, 66, 72, 88], paid_at: new Date(t - 120000).toISOString() }
