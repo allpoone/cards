@@ -1764,30 +1764,276 @@
     return true;
   }
 
+  /* ── 확정 매출: 기간별 조회 창 ─────────────────────────────
+     상단 [확정 매출 합계] 카드와 같은 기준입니다 —
+     입금완료(paid) · 개봉완료(opened) · 발송준비중(preparing) · 발송완료(shipped)의
+     total_amount 합계. 취소·입금대기는 빠지고, 날짜는 한국 시간 주문일(created_at) 기준입니다.
+     숨긴 주문도 매출에는 들어갑니다(그래야 [전체] 합계가 상단 카드와 같은 숫자가 됩니다). */
+  var REV_STATUSES = ["paid", "opened", "preparing", "shipped"];
+  var REV_STATUS_LABEL = { paid: "입금완료", opened: "개봉완료", preparing: "배송준비중", shipped: "발송완료" };
+  var REV_WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+  var revRange = { preset: "all", from: "", to: "" };
+  var revTab = "day";
+
+  function revIsRevenue(o) { return REV_STATUSES.indexOf(o.status) >= 0; }
+
+  /* 월요일 시작 주 — 이번 주(월~오늘) */
+  function kstWeekStartKey(key) {
+    var d = new Date(key + "T00:00:00Z");
+    return kstShiftDay(key, -((d.getUTCDay() + 6) % 7));
+  }
+  function kstMonthStartKey(key) { return key.slice(0, 8) + "01"; }
+  function kstMonthEndKey(key) {
+    var d = new Date(kstMonthStartKey(key) + "T00:00:00Z");
+    d.setUTCMonth(d.getUTCMonth() + 1);
+    d.setUTCDate(0);
+    return d.toISOString().slice(0, 10);
+  }
+  function kstAddMonthKey(key, n) {
+    var d = new Date(kstMonthStartKey(key) + "T00:00:00Z");
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function revRangeFor(preset) {
+    var today = kstTodayKey();
+    if (preset === "today") return { preset: preset, from: today, to: today };
+    if (preset === "week") return { preset: preset, from: kstWeekStartKey(today), to: today };
+    if (preset === "7d") return { preset: preset, from: kstShiftDay(today, -6), to: today };
+    if (preset === "month") return { preset: preset, from: kstMonthStartKey(today), to: today };
+    if (preset === "lastmonth") {
+      var lastStart = kstAddMonthKey(today, -1);
+      return { preset: preset, from: lastStart, to: kstMonthEndKey(lastStart) };
+    }
+    return { preset: "all", from: "", to: "" };
+  }
+
+  function revInRange(o) {
+    if (!revRange.from && !revRange.to) return true;
+    var key = kstDateKey(o.created_at);
+    if (!key) return false;
+    if (revRange.from && key < revRange.from) return false;
+    if (revRange.to && key > revRange.to) return false;
+    return true;
+  }
+
+  /* 주문 하나의 '상품 합계' — 주문 항목 줄 합계(할인·적립금 전 금액) */
+  function revItemsSum(o) {
+    var items = o.items || [];
+    if (!items.length) return Number(o.subtotal_amount) || 0;
+    var s = 0;
+    items.forEach(function (it) { s += Number(it.line_total) || 0; });
+    return s;
+  }
+
+  function revDayText(key) {
+    var d = new Date(key + "T00:00:00Z");
+    if (isNaN(d.getTime())) return key;
+    return key.slice(5) + " (" + REV_WEEKDAY[d.getUTCDay()] + ")";
+  }
+
+  function paintRevModal() {
+    if (!$("revModal") || $("revModal").hidden) return;
+
+    var list = orders.filter(function (o) { return revIsRevenue(o) && revInRange(o); });
+    var n = list.length;
+    var total = 0, subtotal = 0, ship = 0, coupon = 0, points = 0;
+    var hiddenN = 0, hiddenSum = 0;
+    var byDay = {}, byItem = {}, byStatus = {};
+
+    list.forEach(function (o) {
+      var amt = Number(o.total_amount) || 0;
+      total += amt;
+      subtotal += revItemsSum(o);
+      ship += Number(o.shipping_fee) || 0;
+      coupon += Number(o.coupon_discount) || 0;
+      points += Number(o.used_points) || 0;
+      if (o.admin_hidden === true) { hiddenN++; hiddenSum += amt; }
+
+      var dk = kstDateKey(o.created_at) || "0000-00-00";
+      var day = byDay[dk] || (byDay[dk] = { n: 0, sum: 0 });
+      day.n++;
+      day.sum += amt;
+
+      var st = byStatus[o.status] || (byStatus[o.status] = { n: 0, sum: 0 });
+      st.n++;
+      st.sum += amt;
+
+      (o.items || []).forEach(function (it) {
+        var name = String(it.product_name || "(이름 없는 상품)");
+        var e = byItem[name] || (byItem[name] = { lines: 0, qty: 0, sum: 0 });
+        e.lines++;
+        e.qty += Number(it.qty) || 0;
+        e.sum += Number(it.line_total) || 0;
+      });
+    });
+
+    if ($("revTotal")) $("revTotal").textContent = won(total);
+    if ($("revMeta")) {
+      $("revMeta").textContent = n
+        ? n + "건 · 평균 " + won(Math.round(total / n))
+        : "0건";
+    }
+
+    /* 금액 구성 — 상품 합계에서 배송비를 더하고 쿠폰·적립금을 빼면 실입금액이 됩니다. */
+    var rows = [];
+    rows.push('<div class="revmodal__row"><dt>상품 합계</dt><dd>' + won(subtotal) + "</dd></div>");
+    if (ship > 0) rows.push('<div class="revmodal__row"><dt>배송비</dt><dd>+' + won(ship) + "</dd></div>");
+    if (coupon > 0) rows.push('<div class="revmodal__row revmodal__row--minus"><dt>쿠폰 할인</dt><dd>-' + won(coupon) + "</dd></div>");
+    if (points > 0) rows.push('<div class="revmodal__row revmodal__row--minus"><dt>적립금 사용</dt><dd>-' + won(points) + "</dd></div>");
+    rows.push('<div class="revmodal__row revmodal__row--total"><dt>실입금액</dt><dd>' + won(total) + "</dd></div>");
+    if ($("revBreak")) $("revBreak").innerHTML = rows.join("");
+
+    /* 상태별 한 줄 */
+    var statusBits = REV_STATUSES.map(function (k) {
+      var v = byStatus[k] || { n: 0, sum: 0 };
+      return REV_STATUS_LABEL[k] + " <b>" + v.n + "</b>건";
+    });
+    var statusLine = statusBits.join(" · ");
+    if (hiddenN > 0) statusLine += "<br />그중 숨긴 주문 <b>" + hiddenN + "</b>건 " + won(hiddenSum) + " 포함 (상단 카드와 같은 기준)";
+    if ($("revStatusLine")) $("revStatusLine").innerHTML = statusLine;
+
+    /* 기간 문구 */
+    if ($("revRangeText")) {
+      $("revRangeText").textContent = (revRange.from || revRange.to)
+        ? (revRange.from && revRange.from === revRange.to
+          ? "기간 " + revRange.from + " 하루 · 한국 시간 주문일 기준"
+          : "기간 " + (revRange.from || "처음") + " ~ " + (revRange.to || "오늘") + " · 한국 시간 주문일 기준")
+        : "전체 기간 · 한국 시간 주문일 기준";
+    }
+    /* 날짜칸은 [직접 설정]을 골랐을 때만 보입니다(나머지는 버튼으로 정해지므로). */
+    if ($("revDates")) $("revDates").hidden = revRange.preset !== "custom";
+
+    /* 빠른 기간 버튼 상태 + 날짜칸 값 */
+    var qs = document.querySelectorAll("#revQuick .chip");
+    for (var i = 0; i < qs.length; i++) {
+      qs[i].setAttribute("aria-pressed", qs[i].getAttribute("data-rev-range") === revRange.preset ? "true" : "false");
+    }
+    if ($("revFrom") && document.activeElement !== $("revFrom")) $("revFrom").value = revRange.from;
+    if ($("revTo") && document.activeElement !== $("revTo")) $("revTo").value = revRange.to;
+
+    /* 탭 상태 */
+    var tabs = document.querySelectorAll("#revTabs [data-rev-tab]");
+    for (var t = 0; t < tabs.length; t++) {
+      var on = tabs[t].getAttribute("data-rev-tab") === revTab;
+      tabs[t].classList.toggle("is-on", on);
+      tabs[t].setAttribute("aria-selected", on ? "true" : "false");
+    }
+
+    /* 세부 목록 */
+    var box = $("revList");
+    if (box) {
+      if (!n) {
+        box.innerHTML = '<li class="revmodal__empty">이 기간에 확정 매출로 잡히는 주문이 없습니다.</li>';
+      } else if (revTab === "item") {
+        var items = Object.keys(byItem).map(function (k) { return { name: k, v: byItem[k] }; });
+        items.sort(function (a, b) { return b.v.sum - a.v.sum; });
+        box.innerHTML = items.map(function (it) {
+          return '<li class="revmodal__li"><span>' + esc(it.name) +
+            "<em>" + it.v.qty + "개 · " + it.v.lines + "건</em></span>" +
+            "<b>" + won(it.v.sum) + "</b></li>";
+        }).join("");
+      } else {
+        var days = Object.keys(byDay).sort().reverse();
+        box.innerHTML = days.map(function (k) {
+          var v = byDay[k];
+          return '<li class="revmodal__li"><span>' + esc(revDayText(k)) +
+            "<em>" + v.n + "건</em></span>" +
+            "<b>" + won(v.sum) + "</b></li>";
+        }).join("");
+      }
+    }
+  }
+
+  function openRevModal() {
+    var modal = $("revModal");
+    if (!modal) return;
+    revRange = revRangeFor("all");
+    revTab = "day";
+    if ($("revList")) $("revList").scrollTop = 0;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    paintRevModal();
+  }
+
+  function closeRevModal() {
+    var modal = $("revModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  function pickRevPreset(preset) {
+    if (preset === "custom") {
+      /* 직접 설정 — 지금 보이는 구간을 그대로 두고 날짜칸부터 고칠 수 있게 합니다. */
+      if (!revRange.from && !revRange.to) {
+        var today = kstTodayKey();
+        revRange = { preset: "custom", from: kstShiftDay(today, -29), to: today };
+      } else {
+        revRange = { preset: "custom", from: revRange.from, to: revRange.to };
+      }
+    } else {
+      revRange = revRangeFor(preset);
+    }
+    paintRevModal();
+    if (preset === "custom" && $("revFrom")) {
+      setTimeout(function () { try { $("revFrom").focus(); } catch (err) { /* 무시 */ } }, 30);
+    }
+  }
+
+  function onRevManualDate() {
+    var from = $("revFrom") ? $("revFrom").value || "" : "";
+    var to = $("revTo") ? $("revTo").value || "" : "";
+    if (from && to && from > to) { var tmp = from; from = to; to = tmp; }
+    revRange = { preset: "custom", from: from, to: to };
+    paintRevModal();
+  }
+
+  /* 상단 요약 카드를 눌렀을 때 — 상태 카드는 아래 주문 목록을 그 상태로 걸러 줍니다. */
+  function applyOrderFilter(next, opts) {
+    filter = next;
+    renderOrders();
+    if (Date.now() - orderLoadedAt > 250) loadOrders();
+    if (opts && opts.scroll) {
+      var panel = $("ordersPanel");
+      if (panel && panel.scrollIntoView) {
+        var top = panel.getBoundingClientRect().top + (window.pageYOffset || 0) - 68;
+        try { window.scrollTo({ top: top, behavior: "smooth" }); }
+        catch (err) { window.scrollTo(0, top); }
+      }
+    }
+  }
+
+  /* 상단 요약 칸 하나를 칠합니다 — 건수와 금액을 함께. */
+  function paintStat(countId, amtId, n, amt) {
+    if ($(countId)) $(countId).textContent = n;
+    if ($(amtId)) $(amtId).textContent = won(amt);
+  }
+
   function renderOrders() {
     /* 매출 요약은 숨긴 주문까지 전체 주문 기준 — 숨긴 발송완료 매출도 빠지지 않습니다. */
     var counts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
-    var sums = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
+    /* 카드의 금액은 카드를 눌러 열리는 목록과 같은 범위(숨긴 주문 빼고)로 맞춥니다. */
+    var shownSums = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     var hiddenCounts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     var revenue = 0;
     orders.forEach(function (o) {
       if (counts[o.status] != null) {
-        sums[o.status] += Number(o.total_amount) || 0;
         if (o.admin_hidden === true) hiddenCounts[o.status]++;
-        else counts[o.status]++;
+        else {
+          counts[o.status]++;
+          shownSums[o.status] += Number(o.total_amount) || 0;
+        }
       }
       if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) >= 0) revenue += Number(o.total_amount) || 0;
     });
     var hiddenTotal = 0;
     Object.keys(hiddenCounts).forEach(function (k) { hiddenTotal += hiddenCounts[k]; });
 
-    $("statPending").textContent = counts.pending_payment;
-    $("statPaid").textContent = counts.paid;
-    $("statShipped").textContent = counts.shipped;
-    $("statRevenue").textContent = won(revenue);
-    if ($("statPendingAmt")) $("statPendingAmt").textContent = won(sums.pending_payment);
-    if ($("statPaidAmt")) $("statPaidAmt").textContent = won(sums.paid);
-    if ($("statShippedAmt")) $("statShippedAmt").textContent = won(sums.shipped);
+    /* 상단 네 칸 — 입금완료 · 배송준비중 · 개봉완료 · 확정 매출 합계 (2026-12-15) */
+    paintStat("statPaid", "statPaidAmt", counts.paid, shownSums.paid);
+    paintStat("statPreparing", "statPreparingAmt", counts.preparing, shownSums.preparing);
+    paintStat("statOpened", "statOpenedAmt", counts.opened, shownSums.opened);
+    if ($("statRevenue")) $("statRevenue").textContent = won(revenue);
     $("cntAll").textContent = counts.pending_payment + counts.paid + counts.opened + counts.preparing + counts.shipped + counts.cancelled;
     $("cntPending").textContent = counts.pending_payment;
     $("cntPaid").textContent = counts.paid;
@@ -1801,6 +2047,13 @@
     for (var i = 0; i < chips.length; i++) {
       chips[i].setAttribute("aria-pressed", chips[i].getAttribute("data-status") === filter ? "true" : "false");
     }
+    /* 상단 상태 카드도 지금 고른 필터와 같은 칸을 켜 둡니다. */
+    var statBtns = document.querySelectorAll(".admin-stats [data-stat-filter]");
+    for (var sb = 0; sb < statBtns.length; sb++) {
+      statBtns[sb].setAttribute("aria-pressed", statBtns[sb].getAttribute("data-stat-filter") === filter ? "true" : "false");
+    }
+    /* 기간별 매출 창이 열려 있으면 주문이 새로 들어올 때마다 숫자를 다시 그립니다. */
+    paintRevModal();
 
     var list = orders.filter(function (o) {
       if (filter === "hidden") return o.admin_hidden === true;
@@ -6492,11 +6745,41 @@
     $("orderFilter").addEventListener("click", function (e) {
       var chip = e.target.closest(".chip");
       if (!chip) return;
-      filter = chip.getAttribute("data-status");
       /* 탭은 바로 바뀌어 보이게 그리고, 뒤에서 최신 주문을 다시 불러옵니다.
          방금 받아 온 목록이면 그대로 쓰고(깜빡임 방지), 다시 누르면 새로 받습니다. */
-      renderOrders();
-      if (Date.now() - orderLoadedAt > 250) loadOrders();
+      applyOrderFilter(chip.getAttribute("data-status"));
+    });
+
+    /* ── 상단 요약 카드 점수 (2026-12-15) ──
+       입금완료 · 배송준비중 · 개봉완료 카드를 누르면 아래 주문 목록이 그 상태로 걸러집니다.
+       확정 매출 합계 카드를 누르면 기간별 매출 창이 열립니다. */
+    var stats = document.querySelector(".admin-stats");
+    if (stats) stats.addEventListener("click", function (e) {
+      var card = e.target.closest("[data-stat-filter]");
+      if (!card) return;
+      applyOrderFilter(card.getAttribute("data-stat-filter"), { scroll: true });
+    });
+    if ($("statRevenueCard")) $("statRevenueCard").addEventListener("click", openRevModal);
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close-rev]")) closeRevModal();
+    });
+    document.addEventListener("keydown", function (e) {
+      var modal = $("revModal");
+      if (e.key === "Escape" && modal && !modal.hidden) closeRevModal();
+    });
+    if ($("revQuick")) $("revQuick").addEventListener("click", function (e) {
+      var chip = e.target.closest("[data-rev-range]");
+      if (!chip) return;
+      pickRevPreset(chip.getAttribute("data-rev-range"));
+    });
+    if ($("revFrom")) $("revFrom").addEventListener("change", onRevManualDate);
+    if ($("revTo")) $("revTo").addEventListener("change", onRevManualDate);
+    if ($("revTabs")) $("revTabs").addEventListener("click", function (e) {
+      var tab = e.target.closest("[data-rev-tab]");
+      if (!tab) return;
+      revTab = tab.getAttribute("data-rev-tab");
+      if ($("revList")) $("revList").scrollTop = 0;
+      paintRevModal();
     });
 
     /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ── */
