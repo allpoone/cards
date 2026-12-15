@@ -6788,8 +6788,8 @@
         var open = box.hidden;
         box.hidden = !open;
         if (open) {
-          var first = box.querySelector('[data-field="name"]');
-          if (first) first.focus();
+          /* 상품명 칸에 자동 포커스를 넣지 않습니다.
+             (폰에서 [수정]만 눌러도 키보드가 올라와 폼이 가려지던 문제, 2026-12-15) */
           /* 오리파만: 번호판 현황 불러오기 */
           var typeSel = box.querySelector('[data-field="type"]');
           toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
