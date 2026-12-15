@@ -577,6 +577,21 @@
     return " (" + (Math.round(rate * 100) / 100) + "%)";
   }
 
+  /* 입력칸 바로 아래 '이번 주문 사용 가능' 강조 박스 (사장님 확정 2안, 2026-12-15)
+     채팅이벤트 적립금은 주문 1건당 한도(chat_event_order_cap)까지만 쓸 수 있어 그 한도도 함께 적어 둡니다. */
+  function usableBoxMarkup(st, payLimit) {
+    if (!st || st.balance == null) return "";
+    var usable = st.maxUsable == null ? st.balance : st.maxUsable;
+    if (payLimit != null) usable = Math.min(usable, Math.max(0, Number(payLimit) || 0));
+    var cap = Number(st.chatEventCap) || 0;
+    return (
+      '<p class="co-points__max" id="coPointsMax">' +
+      '이번 주문 사용 가능<b id="coPointMax">' + pts(usable) + "</b>" +
+      (cap > 0 ? '<em>(채팅이벤트 1회 ' + pts(cap) + " 한도)</em>" : "") +
+      "</p>"
+    );
+  }
+
   function pointsSectionMarkup(st) {
     if (!st) return "";
     var balance = st.balance;
@@ -598,6 +613,7 @@
       '<button class="btn btn--ghost btn--xs" type="button" data-use-all-points' +
       (balance === 0 ? " disabled" : "") + ">전액 사용</button>" +
       "</div>" +
+      usableBoxMarkup(st, null) +
       '<p class="co-points__hint" id="coPointsHint">' + esc(earnHint(st)) + "</p>" +
       "</div>"
     );
@@ -892,6 +908,15 @@
       excluded: excluded,
       rate: rates.length === 1 ? rates[0] : (rates.length ? null : 0),
       balance: cached ? Number(cached.balance) || 0 : null,
+      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(채팅이벤트 적립금, 한도) — DB(my_points)가 계산해 내려줍니다. */
+      maxUsable: cached
+        ? (cached.max_usable_points != null ? Number(cached.max_usable_points) || 0 : Number(cached.balance) || 0)
+        : null,
+      chatEventPoints: cached ? Number(cached.chat_event_points) || 0 : 0,
+      chatEventUsable: cached
+        ? (cached.chat_event_usable != null ? Number(cached.chat_event_usable) || 0 : Number(cached.chat_event_points) || 0)
+        : 0,
+      chatEventCap: cached ? Number(cached.chat_event_order_cap) || 0 : 0,
     };
   }
 
@@ -986,15 +1011,23 @@
     var hint = $("coPointsHint");
     var disc = couponDiscount(st.total);
     var payLimit = Math.max(0, st.total - disc) + (Number(st.fee) || 0);
-    var maxUse = Math.min(st.balance == null ? 0 : st.balance, payLimit);
+    /* 채팅이벤트 적립금은 주문 1건당 한도까지만 → 보유액이 아니라 '사용 가능액'으로 자릅니다. */
+    var usable = st.maxUsable == null ? (st.balance == null ? 0 : st.balance) : st.maxUsable;
+    var maxUse = Math.min(usable, payLimit);
     var use = input ? Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0) : 0;
 
     if (use > maxUse) {
       use = maxUse;
       if (hint) {
-        hint.textContent = (st.balance != null && st.balance < payLimit)
-          ? "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다."
-          : "결제 금액(상품 " + won(st.total) + (Number(st.fee) ? " + 배송비 " + won(st.fee) : "") + ")까지만 사용할 수 있습니다.";
+        if (st.maxUsable != null && st.maxUsable < (st.balance || 0) && st.maxUsable <= payLimit) {
+          /* 채팅이벤트 적립금 한도에 걸린 경우 */
+          hint.textContent = "채팅이벤트 적립금은 1회 주문당 최대 " + pts(st.chatEventCap)
+            + "까지만 사용할 수 있어요. 이번 주문에는 " + pts(maxUse) + "까지 사용할 수 있습니다.";
+        } else if (st.balance != null && st.balance < payLimit) {
+          hint.textContent = "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다.";
+        } else {
+          hint.textContent = "결제 금액(상품 " + won(st.total) + (Number(st.fee) ? " + 배송비 " + won(st.fee) : "") + ")까지만 사용할 수 있습니다.";
+        }
       }
     } else if (hint) {
       hint.textContent = earnHint(st);
@@ -1003,6 +1036,16 @@
       input.value = use > 0 ? commaNum(use) : "0";
     }
     checkoutUsePoints = use;
+
+    /* 입력칸 아래 강조 박스의 숫자도 실제로 쓸 수 있는 금액에 맞춥니다.
+       적립금이 늦게 도착해 박스가 없다면 이 자리에서 그립니다. */
+    var boxNum = $("coPointMax");
+    if (boxNum) {
+      boxNum.textContent = pts(maxUse);
+    } else if (!$("coPointsMax")) {
+      var pointsRow = document.querySelector("#coPoints .co-points__row");
+      if (pointsRow) pointsRow.insertAdjacentHTML("afterend", usableBoxMarkup(st, payLimit));
+    }
 
     var finalPay = Math.max(0, st.total - disc + (Number(st.fee) || 0) - use);
     var earn = earnFor(st, use, disc);
@@ -1042,6 +1085,7 @@
       .then(function (p) {
         if (!$("coPointBalance")) return;
         $("coPointBalance").textContent = pts(p.balance);
+        /* 보유 적립금 뒤에 붙는 '이번 주문 사용 가능' 박스 숫자는 updateCheckoutPoints 가 맞춥니다. */
         var input = $("coUsePoints");
         var allBtn = document.querySelector("[data-use-all-points]");
         if (input && p.balance > 0) input.disabled = false;
@@ -1367,7 +1411,8 @@
         if (!st || st.balance == null) return;
         if ($("coUsePoints")) {
           var stFee = Number(st.fee) || 0;
-          $("coUsePoints").value = commaNum(Math.min(st.balance, st.total + stFee));
+          var usable = st.maxUsable == null ? st.balance : Math.min(st.maxUsable, st.balance);
+          $("coUsePoints").value = commaNum(Math.min(usable, st.total + stFee));
         }
         updateCheckoutPoints();
       });

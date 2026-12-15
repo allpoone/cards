@@ -2768,6 +2768,31 @@ body.auth-pending #headerUser { visibility: hidden; }
 .co-points__row input:focus { border-color: var(--gold); outline: none; }
 .co-points__row input:disabled { opacity: 0.55; }
 .co-points__unit { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
+/* 입력칸 바로 아래 '이번 주문 사용 가능' 강조 박스 (2026-12-15 확정 2안) */
+.co-points__max {
+  display: block;
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(227, 192, 122, 0.30);
+  border-radius: 10px;
+  background: rgba(227, 192, 122, 0.06);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.co-points__max b {
+  margin-left: 6px;
+  color: var(--gold-soft);
+  font-size: 0.86rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.co-points__max em {
+  margin-left: 6px;
+  font-style: normal;
+  color: var(--text-faint);
+  font-size: 0.68rem;
+}
 .co-points__hint { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
 
 /* 주문서 쿠폰 — 가입 시 첫주문 1만원 할인 / 쿠폰 없이 첫 주문 시 다음 주문 5천원 쿠폰 */
