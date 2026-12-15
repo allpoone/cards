@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612151245" />
-<link rel="stylesheet" href="admin.css?v=202612151245" />
+<link rel="stylesheet" href="styles.css?v=202612151310" />
+<link rel="stylesheet" href="admin.css?v=202612151310" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -714,6 +714,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="photoed__btn is-on" type="button" data-tool="x" aria-pressed="true">✕ X 표시</button>
           <button class="photoed__btn" type="button" data-tool="soldout" aria-pressed="false">SOLD OUT</button>
         </div>
+        <button class="photoed__btn photoed__btn--add" type="button" id="photoEdAdd" title="지금 고른 도구로 도장 하나를 더 찍습니다">＋ 추가</button>
       </div>
       <div class="photoed__row">
         <span class="photoed__label">크기</span>
@@ -738,13 +739,23 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
     <div class="photoed__stage" id="photoEdStage">
       <canvas class="photoed__canvas" id="photoEdCanvas" width="8" height="8"></canvas>
+      <!-- 선택 테두리·손잡이·복사/삭제 바는 캔버스가 아니라 그 위에 겹친 HTML 이라 저장 JPEG 에 들어가지 않습니다. -->
+      <div class="photoed__overlay" id="photoEdOverlay">
+        <div class="photoed__sel" id="photoEdSel" hidden>
+          <span class="photoed__handle" aria-hidden="true"></span>
+        </div>
+        <div class="photoed__actbar" id="photoEdActbar" hidden>
+          <button class="photoed__act" type="button" id="photoEdCopy" aria-label="선택한 도장 복사">📋 복사</button>
+          <button class="photoed__act photoed__act--del" type="button" id="photoEdDel" aria-label="선택한 도장 삭제">🗑 삭제</button>
+        </div>
+      </div>
       <p class="photoed__loading" id="photoEdLoading">사진을 불러오는 중…</p>
     </div>
 
-    <p class="photoed__hint" id="photoEdHint">사진을 누른 자리에 도장이 찍힙니다. 잘못 찍었으면 [↶ 되돌리기]를 누르세요.</p>
+    <p class="photoed__hint" id="photoEdHint">사진을 톡 누르면 그 자리에 도장이 찍히고 바로 선택됩니다. 도장을 끌어 옮기고, 오른쪽 아래 ○ 를 끌면 크기가 바뀝니다.</p>
 
     <footer class="photoed__foot">
-      <button class="btn btn--ghost btn--sm" type="button" id="photoEdUndo">↶ 되돌리기</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="photoEdUndo" disabled>↶ 되돌리기</button>
       <button class="btn btn--ghost btn--sm" type="button" id="photoEdReset">원본으로</button>
       <button class="btn btn--ghost btn--sm" type="button" id="photoEdPrev" hidden>↩ 직전 사진</button>
       <span class="photoed__spacer" aria-hidden="true"></span>
@@ -756,8 +767,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612151245"></script>
-<script src="store.js?v=202612151245"></script>
-<script src="admin.js?v=202612151245"></script>
+<script src="cards.js?v=202612151310"></script>
+<script src="store.js?v=202612151310"></script>
+<script src="admin.js?v=202612151310"></script>
 </body>
 </html>
