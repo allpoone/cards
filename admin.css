@@ -2598,3 +2598,18 @@
   .photoed__foot .btn { flex: 1 1 auto; }
   .photoed__spacer { display: none; }
 }
+
+/* 확대 보기 — 폰에서 힛 카드 한 칸을 정확히 찍을 때(사진을 끌어 옮기고 톡 눌러 찍기) */
+.photoed__row--view { margin-left: auto; }
+.photoed__btn--zoom { border: 1px solid var(--line-strong); }
+.photoed__btn--zoom.is-on {
+  background: linear-gradient(180deg, #ffd479, #dfa32c);
+  color: #1b1203;
+  border-color: transparent;
+}
+.photoed__stage.is-zoom { display: block; place-items: normal; justify-items: normal; overflow: auto; max-height: 56vh; }
+.photoed__stage.is-zoom .photoed__canvas { max-width: none; max-height: none; }
+@media (max-width: 520px) {
+  .photoed__row--view { margin-left: 0; }
+  .photoed__stage.is-zoom { max-height: 46vh; }
+}

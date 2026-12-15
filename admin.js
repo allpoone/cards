@@ -3486,7 +3486,7 @@
   var photoEd = {
     id: "", name: "", base: null,
     tool: "x", size: "m", color: "#ef2b2b",
-    ops: [], busy: false, open: false
+    ops: [], busy: false, open: false, zoom: false, down: null
   };
 
   function photoEdHint(text, warn) {
@@ -3696,6 +3696,7 @@
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    photoEdSetZoom(false);   /* 열 때마다 기본은 전체 보기 */
 
     loadEditablePhoto(src)
       .then(function (img) {
@@ -3733,6 +3734,54 @@
       });
   }
 
+  /* 확대 보기 — 폰에서 카드 한 칸을 정확히 찍을 때. 확대 중에는 사진을 끌어 옮길 수 있고,
+     손을 떼기 전 움직임이 작을 때만 도장이 찍힙니다(끄는 동작으로 잘못 찍히지 않게). */
+  function photoEdSetZoom(on) {
+    var stage = $("photoEdStage");
+    var canvas = $("photoEdCanvas");
+    var btn = $("photoEdZoom");
+    if (!stage || !canvas) return;
+    photoEd.zoom = !!on;
+    photoEd.down = null;
+    stage.classList.toggle("is-zoom", photoEd.zoom);
+    canvas.style.width = "";
+    canvas.style.height = "";
+    canvas.style.touchAction = "";
+    if (btn) {
+      btn.classList.toggle("is-on", photoEd.zoom);
+      btn.setAttribute("aria-pressed", photoEd.zoom ? "true" : "false");
+      btn.textContent = photoEd.zoom ? "🔍 확대 중" : "🔍 확대";
+    }
+    if (photoEd.zoom) {
+      canvas.style.touchAction = "pan-x pan-y";
+      var w = Math.max(360, Math.round((stage.clientWidth || 360) * 2.4));
+      canvas.style.width = w + "px";
+      canvas.style.height = "auto";
+      photoEdHint("확대했습니다. 사진을 끌어 옮기고, 찍을 자리를 톡 누르면 도장이 찍힙니다.", false);
+    } else {
+      photoEdHint("사진을 눌러 표시할 자리를 정하세요. 잘못 찍었으면 [↶ 되돌리기]를 누르세요.", false);
+    }
+  }
+
+  function photoEdPointerDown(ev) {
+    if (ev.button && ev.button !== 0) return;
+    if (!photoEd.zoom) {
+      if (ev.cancelable) ev.preventDefault();
+      photoEdStampAt(ev);
+      return;
+    }
+    photoEd.down = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+  }
+
+  function photoEdPointerUp(ev) {
+    var d = photoEd.down;
+    if (!d) return;
+    photoEd.down = null;
+    var dx = ev.clientX - d.x;
+    var dy = ev.clientY - d.y;
+    if (Math.sqrt(dx * dx + dy * dy) <= 10) photoEdStampAt(ev);
+  }
+
   function closePhotoEditor() {
     var modal = $("photoEdModal");
     if (modal) modal.hidden = true;
@@ -3743,9 +3792,25 @@
     photoEd.ops = [];
     photoEd.id = "";
     photoEd.name = "";
-    /* 다음에 열 때 옛 사진이 잓깔 남아 있지 않게 캔버스를 비워 둡니다. */
+    /* 다음에 열 때 앞의 사진이 남아 있지 않게 캔버스를 비워 둡니다. */
     var canvas = $("photoEdCanvas");
-    if (canvas) { canvas.width = 8; canvas.height = 8; }
+    if (canvas) {
+      canvas.width = 8;
+      canvas.height = 8;
+      canvas.style.width = "";
+      canvas.style.height = "";
+      canvas.style.touchAction = "";
+    }
+    var stage = $("photoEdStage");
+    if (stage) stage.classList.remove("is-zoom");
+    photoEd.zoom = false;
+    photoEd.down = null;
+    var zoomBtn = $("photoEdZoom");
+    if (zoomBtn) {
+      zoomBtn.classList.remove("is-on");
+      zoomBtn.setAttribute("aria-pressed", "false");
+      zoomBtn.textContent = "🔍 확대";
+    }
   }
 
   /* 캔버스 → JPEG Blob (다른 사이트 사진이라 캔버스가 오염됐으면 SecurityError 로 걸립니다) */
@@ -3865,17 +3930,25 @@
       });
     }
 
-    /* 폰 터치·PC 클릭 모두 pointerdown 으로 받습니다(손을 떼기 전에 바로 찍혀 반응이 빠릅니다). */
+    /* 폰 터치·PC 클릭 모두 받습니다. 기본은 누르는 순간 찍혀 반응이 빠르고,
+       확대 중에는 끌어서 옮길 수 있게 손을 뗀 때(움직임이 작을 때) 찍습니다. */
     var canvas = $("photoEdCanvas");
     if (canvas) {
-      var evName = window.PointerEvent ? "pointerdown" : "click";
-      canvas.addEventListener(evName, function (e) {
-        if (e.button && e.button !== 0) return;
+      var downEv = window.PointerEvent ? "pointerdown" : "mousedown";
+      var upEv = window.PointerEvent ? "pointerup" : "mouseup";
+      canvas.addEventListener(downEv, photoEdPointerDown);
+      canvas.addEventListener(upEv, photoEdPointerUp);
+      canvas.addEventListener("pointercancel", function () { photoEd.down = null; });
+      canvas.addEventListener("click", function (e) {
+        /* PointerEvent 가 없는 아주 오래된 브라우저만 클릭으로 처리 */
+        if (window.PointerEvent) return;
         if (e.cancelable) e.preventDefault();
         photoEdStampAt(e);
       });
       canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     }
+    var zoomBtn = $("photoEdZoom");
+    if (zoomBtn) zoomBtn.addEventListener("click", function () { photoEdSetZoom(!photoEd.zoom); });
 
     var undo = $("photoEdUndo");
     if (undo) {
