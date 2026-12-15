@@ -6789,7 +6789,14 @@
         box.hidden = !open;
         if (open) {
           /* 상품명 칸에 자동 포커스를 넣지 않습니다.
-             (폰에서 [수정]만 눌러도 키보드가 올라와 폼이 가려지던 문제, 2026-12-15) */
+             (폰에서 [수정]만 눌러도 키보드가 올라와 폼이 가려지던 문제, 2026-12-15)
+             대신 폼이 화면 밖에서 열려 '아무 일도 안 일어난 것처럼' 보이지 않도록,
+             폼이 잘 안 보일 때만 위쪽으로 부드럽게 스크롤해 줍니다 — 포커스는 주지 않습니다. */
+          try {
+            var fTop = box.getBoundingClientRect().top;
+            var vh = window.innerHeight || 0;
+            if (fTop > vh - 160) window.scrollBy({ top: fTop - 96, behavior: "smooth" });
+          } catch (err) { /* 무시 */ }
           /* 오리파만: 번호판 현황 불러오기 */
           var typeSel = box.querySelector('[data-field="type"]');
           toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
