@@ -2556,6 +2556,66 @@
   -webkit-touch-callout: none;
 }
 .photoed__stage.is-loading .photoed__canvas { visibility: hidden; }
+.photoed__stage.is-loading .photoed__overlay { display: none; }
+
+/* 선택한 도장 위에 겹치는 선택 테두리·손잡이·복사/삭제 바 (저장 이미지에는 안 들어감) */
+.photoed__overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;      /* 여기서는 손가락을 받지 않고 캔버스가 받습니다 */
+  z-index: 3;
+}
+.photoed__sel {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed #ffd479;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.photoed__sel[hidden] { display: none; }
+.photoed__handle {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffd479;
+  border: 2px solid #1b1203;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.photoed__actbar {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 11, 15, 0.94);
+  box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.95);
+  pointer-events: auto;      /* 버튼만 손가락을 받습니다 */
+}
+.photoed__actbar[hidden] { display: none; }
+.photoed__act {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.photoed__act:hover { background: rgba(255, 255, 255, 0.18); }
+.photoed__act--del { color: #ff9a9a; }
+.photoed__btn--add { border: 1px solid var(--line-strong); }
 .photoed__loading {
   position: absolute;
   inset: 0;
@@ -2577,6 +2637,7 @@
   font-size: 0.66rem;
   line-height: 1.55;
   color: var(--text-faint);
+  min-height: 3.1em;        /* 안내 문구가 한 줄↔두 줄로 바뀌어도 사진 위치가 흔들리지 않게 */
 }
 .photoed__hint.is-warn { color: #ffb020; }
 
@@ -2612,5 +2673,6 @@
 @media (max-width: 520px) {
   .photoed__row--view { margin-left: 0; }
   .photoed__stage.is-zoom { max-height: 46vh; }
+  .photoed__btn--add { padding: 7px 9px; font-size: 0.7rem; }
 }
 .photoed__foot .btn[hidden] { display: none; }
