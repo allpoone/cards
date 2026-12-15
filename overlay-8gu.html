@@ -573,6 +573,7 @@
   /* 시안 확인용 — ?name=... 을 넣으면 그 글자를 제목으로 보여 준다(실방송에는 영향 없음) */
   var NAME_OVERRIDE = params.get("name") || "";
   var DEMO_MISS = Math.max(0, Math.floor(Number(params.get("miss")) || 0)) || 4000;
+  var DEMO_PICK = Math.max(0, Math.floor(Number(params.get("pick")) || 0));   /* ?pick=6 — 번호 최대치(6개) 시험 */
 
   var el = {
     stage: stageEl,
@@ -1212,6 +1213,14 @@
 
   /* ── 시연(?demo=1) — 화면 확인용 가짜 데이터 ─────
      대기열 4줄이 꽉 찬 모습 + 번호판 판매중/입금대기/판매완료 예시를 함께 보여 준다. */
+  /* ?pick=N 이면 '현재 진행' 번호를 N개로 (없으면 기본 1개) — 6구 최대치 시험용 */
+  function demoPickSeats() {
+    if (DEMO_PICK <= 0) return [1];
+    var out = [];
+    for (var i = 1; i <= Math.min(6, DEMO_PICK); i++) out.push(i);
+    return out;
+  }
+
   function demoOnce() {
     if (!DEMO) return false;
     state.name = "메가드림 뮤츠 사르 6구 오리파!!";
@@ -1235,7 +1244,7 @@
       paid_total: 2,
       pending_total: 3,
       paid: [
-        { name: "홍길동", qty: 1, seats: [1], paid_at: new Date(t - 180000).toISOString() },
+        { name: "홍길동", qty: DEMO_PICK > 0 ? DEMO_PICK : 1, seats: demoPickSeats(), paid_at: new Date(t - 180000).toISOString() },
         { name: "김민수", qty: 2, seats: [2, 4], paid_at: new Date(t - 120000).toISOString() }
       ],
       pending: [
