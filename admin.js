@@ -1298,6 +1298,8 @@
   function rewardBadge(o) {
     var r = missKindOf(o);
     if (!r || !REWARD_LABEL[r]) return "";
+    /* 비회원 주문에는 꽝 적립금을 지급할 수 없으므로 적립금 보상 안내를 띄우지 않습니다. */
+    if (!o.user_id && r === "points_1000") return "";
     var qty = Number(o.oripa_qty) || 0;
     var info = missInfoOf(o);
     var unit = r === "points_1000" ? missUnitText(info) : "";
