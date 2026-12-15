@@ -2578,6 +2578,39 @@
   pointer-events: none;
 }
 .photoed__sel[hidden] { display: none; }
+/* 도장 손잡이 3개 — 오른쪽 변(가로만) · 아래 변(세로만) · 모서리(비율 유지).
+   손가락으로 잡기 쉽게 그림은 12px 이상, 판정 반경은 admin.js 의 photoEdHandleHit 이 넓게 잡습니다. */
+.photoed__h {
+  position: absolute;
+  box-sizing: border-box;
+  background: #ffd479;
+  border: 2px solid #1b1203;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.photoed__h--se {
+  right: -10px;
+  bottom: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.photoed__h--e {
+  right: -8px;
+  top: 50%;
+  width: 12px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 999px;
+}
+.photoed__h--s {
+  bottom: -8px;
+  left: 50%;
+  width: 32px;
+  height: 12px;
+  margin-left: -16px;
+  border-radius: 999px;
+}
 .photoed__handle {
   position: absolute;
   right: -8px;
