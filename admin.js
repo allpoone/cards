@@ -8289,6 +8289,10 @@
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "chat" && !document.hidden) loadChatEvent();
     }, 15000);
+    /* [상품 관리]를 열어 둔 동안에는 이번 회차 결제금액을 30초마다 새로 읽습니다(방송 중 주문이 들어오면 숫자가 따라 오름). */
+    setInterval(function () {
+      if (loggedIn() && dbMode() && adminTab === "manage" && !document.hidden) loadRoundStats(null, true);
+    }, 30000);
     setInterval(function () {
       var c = $("ceClock");
       if (c && chatEvent.data && chatEvent.data.round) c.textContent = ceClockText();
