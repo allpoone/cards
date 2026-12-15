@@ -842,7 +842,7 @@
 /* 이름표 뒤에 ' · ' — '만재(0512aa) · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
 .aorder__points b.aorder__pmem::after { content: " ·"; font-weight: 500; color: var(--text-faint); }
 /* 비회원 주문 — 같은 자리에 '비회원' 이름표만. 뒤에 붙는 금액이 없으니 ' · '는 빼고 색도 회원보다 수수하게. */
-.aorder__points .aorder__pmem--guest { color: var(--text-dim); }
+.aorder__points span b.aorder__pmem--guest { color: var(--text-dim); }
 .aorder__points b.aorder__pmem--guest::after { content: none; }
 
 /* ── 비회원 주문 표시 ────────────────────────────────────
