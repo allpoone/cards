@@ -730,6 +730,7 @@
       missRewardMarkup(missOn, missAmt, missReady) +
       bonusProgramMarkup(p, isExisting) +
       hitRewardMarkup(p, isExisting) +
+      roundSalesMarkup(isExisting) +
       '<div class="oripa-box__row">' +
       (isExisting
         ? '<label class="pf"><span>총 구수(번호판)</span>' +
@@ -757,6 +758,125 @@
     );
   }
 
+  /* 이번 회차 결제금액 — [새 회차 초기화] 이후 쌓인 그 상품 몫의 결제액.
+     값은 서버(admin_oripa_round_stats)가 세고, 여기서는 자리(칸)만 만듭니다. */
+  function roundSalesMarkup(isExisting) {
+    if (!isExisting) return "";
+    return (
+      '<div class="oripa-round" data-round-box>' +
+      '<div class="oripa-round__head">' +
+      '<span class="oripa-round__title">이번 회차 결제금액</span>' +
+      '<em class="oripa-round__round" data-round-round></em>' +
+      "</div>" +
+      '<b class="oripa-round__amount" data-round-amount>불러오는 중…</b>' +
+      '<p class="oripa-round__meta" data-round-meta></p>' +
+      '<p class="oripa-round__note" data-round-note></p>' +
+      "</div>"
+    );
+  }
+
+  /* 카드(접힌 상태)에도 한 줄로 보이는 이번 회차 결제금액 표 — 값은 paintRoundStats 가 채웁니다. */
+  function roundPillMarkup(p) {
+    if (!p || p.type !== "oripa" || !p.id) return "";
+    return '<span class="prow__round" data-round-pill hidden></span>';
+  }
+
+  /* ── 이번 회차 결제금액 (상품 관리 · 오리파) ──────────────
+     · 회차 기준: products.oripa_round_reset_at — [새 회차 초기화] 때 now() 로 밀립니다.
+       그래서 초기화를 누르면 카드 금액이 바로 ₩0 부터 다시 쌓입니다.
+     · 세는 주문: 입금완료·개봉완료·발송준비중·발송완료 (주문 관리 '확정 매출 합계'와 같은 기준).
+     · 금액: 실결제(포인트·쿠폰 반영, 배송비 제외)를 크게, 정가·구수·건수·포인트 결제를 아래 줄에. */
+  var roundStats = { at: 0, busy: false, again: false, byId: {} };
+
+  function paintRoundStatsRow(row, stat) {
+    if (!row) return;
+    var pill = row.querySelector("[data-round-pill]");
+    var box = row.querySelector("[data-round-box]");
+    var has = !!stat;
+    var num = function (v) { return Math.round(Number(v) || 0); };
+    var paid = has ? num(stat.paid) : 0;
+    var gross = has ? num(stat.gross) : 0;
+    var points = has ? num(stat.points) : 0;
+    var slots = has ? num(stat.slots) : 0;
+    var orders = has ? num(stat.orders) : 0;
+    if (pill) {
+      pill.hidden = !has;
+      if (has) {
+        pill.innerHTML =
+          "<em>이번 회차 결제</em> <b>" + esc(won(paid)) + "</b>" +
+          (slots > 0 ? ' <span>' + slots + "구</span>" : "");
+      }
+    }
+    if (!box) return;
+    box.hidden = !has;
+    if (!has) return;
+    var roundEl = box.querySelector("[data-round-round]");
+    var amtEl = box.querySelector("[data-round-amount]");
+    var metaEl = box.querySelector("[data-round-meta]");
+    var noteEl = box.querySelector("[data-round-note]");
+    if (roundEl) {
+      roundEl.textContent = (num(stat.round_no) || 1) + "회차" + (stat.reset_at ? "" : " · 처음부터");
+    }
+    if (amtEl) amtEl.textContent = won(paid);
+    if (metaEl) {
+      metaEl.textContent = slots > 0
+        ? ("정가 " + won(gross) + " · " + slots + "구" + (orders > 0 ? " · " + orders + "건" : "") +
+           (points > 0 ? " · 포인트 결제 " + won(points) : ""))
+        : "이번 회차 주문이 아직 없습니다.";
+    }
+    if (noteEl) {
+      var when = stat.reset_at ? bonusStartedText(stat.reset_at) + " [새 회차 초기화] 이후" : "처음부터 누적";
+      noteEl.textContent = when + " · 입금완료·개봉완료·발송준비중·발송완료 주문 합계";
+    }
+  }
+
+  function paintRoundStats() {
+    var host = $("stockList");
+    if (!host) return;
+    var rows = host.querySelectorAll(".prow[data-id]");
+    for (var i = 0; i < rows.length; i++) {
+      var id = rows[i].getAttribute("data-id");
+      paintRoundStatsRow(rows[i], roundStats.byId[id]);
+    }
+  }
+
+  /* 서버에서 이번 회차 금액을 새로 읽어 카드에 칠합니다.
+     id 없이 부르면 오리파 전체를 요청 1번으로, id 를 주면 그 상품만(초기화·복구 직후) 읽습니다.
+     짧은 시간에 여러 번 불려도 8초 안에서는 마지막 값을 그대로 씁니다. */
+  function loadRoundStats(id, force) {
+    var s = window.APOStore;
+    if (!s || typeof s.oripaRoundStats !== "function" || !loggedIn() || !dbMode()) return;
+    var pid = id ? String(id) : null;
+    if (!force && roundStats.at && Date.now() - roundStats.at < 8000) {
+      paintRoundStats();
+      return;
+    }
+    if (roundStats.busy) { roundStats.again = true; return; }
+    roundStats.busy = true;
+    s.oripaRoundStats(pid).then(function (list) {
+      roundStats.busy = false;
+      if (list == null) {
+        /* 패치 전 DB — 금액 줄을 숨기고 그대로 둡니다. */
+        roundStats.byId = {};
+        paintRoundStats();
+        return;
+      }
+      roundStats.at = Date.now();
+      (list || []).forEach(function (x) {
+        if (x && x.product_id) roundStats.byId[x.product_id] = x;
+      });
+      paintRoundStats();
+      if (roundStats.again) {
+        roundStats.again = false;
+        loadRoundStats(null, true);
+      }
+    }, function () {
+      /* 서버가 잠깐 막혀도 화면은 그대로 — 다음 새로고침에서 다시 읽습니다. */
+      roundStats.busy = false;
+      roundStats.at = 0;
+    });
+  }
+
   /* 번호판 현황(읽기 전용 그리드) — 서버가 준 실제 번호(시작~끝)를 그대로 그립니다. */
   function loadSeatMap(scope, id, opts) {
     var s = window.APOStore;
@@ -766,6 +886,8 @@
     var totalEl = scope.querySelector("[data-seat-total]");
     /* 번호판이 아직 없는 오리파도 적립금 카드는 지금 설정을 보여 줍니다. */
     loadBonusProgram(scope, id, opts);
+    /* 이번 회차 결제금액 — 수정 폼을 열 때도 최신 값을 칠합니다. */
+    loadRoundStats(id);
     s.getOripaBoard(id).then(function (b) {
       if (!mapEl) return;
       if (!b || !b.ready) {
@@ -2192,6 +2314,7 @@
       '<div class="prow__meta" role="button" tabindex="0" aria-label="' + esc(p.name) + ' 손님 화면 미리보기">' +
       '<b class="prow__title" data-title>' + esc(p.name) + "</b>" +
       '<span class="prow__sub" data-sub>' + esc(rowMeta(p)) + "</span>" +
+      roundPillMarkup(p) +
       earnBadgeMarkup(p) +
       hiddenBadgeMarkup(p) +
       "</div>" +
@@ -2747,6 +2870,10 @@
     host.innerHTML = list.length
       ? list.map(function (p, i) { return productRow(p, i === 0, i === list.length - 1); }).join("")
       : '<p class="admin-empty__desc">이 필터에 맞는 상품이 없습니다.</p>';
+
+    /* 오리파 카드의 '이번 회차 결제금액' — 있던 값을 먼저 칠하고, 오래됐으면 서버에서 새로 읽습니다. */
+    paintRoundStats();
+    loadRoundStats();
   }
 
   /* ── 새 상품 추가 ─────────────────────────────────────── */
@@ -3164,6 +3291,8 @@
       paintRowSeatTotal(row);
       loadSeatMap(scope, id, opts);
     }
+    /* 새 회차 초기화·복구는 번호판·재고 그리고 이번 회차 금액까지 바꿉니다 — 이 카드만 서버에서 새로 읽습니다. */
+    loadRoundStats(id, true);
   }
 
   /* 카드 안의 초기화·복구 작업을 목록 재그림 없이 돌립니다.

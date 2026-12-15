@@ -559,6 +559,26 @@
   padding: 1px 7px;
   white-space: nowrap;
 }
+/* 이번 회차 결제금액 — 카드(접힌 상태)에 한 줄로 */
+.prow__round {
+  align-self: flex-start;
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 192, 122, 0.5);
+  background: rgba(227, 192, 122, 0.12);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prow__round[hidden] { display: none; }
+.prow__round em { font-style: normal; font-weight: 700; color: var(--text-faint); }
+.prow__round b { font-size: 0.8rem; font-weight: 900; color: var(--gold-soft); letter-spacing: -0.01em; }
+.prow__round span { font-weight: 700; color: var(--text-dim); }
 /* 숨김(비공개) 상품 배지 — 사장님이 한눈에 구분 */
 .prow__hide {
   align-self: flex-start;
@@ -974,6 +994,54 @@
 .oripa-miss__title em { font-style: normal; font-weight: 700; color: var(--text-faint); }
 .oripa-miss__amount { margin-top: 6px; }
 .oripa-miss__amount[hidden] { display: none; }
+/* 이번 회차 결제금액 — 수정 폼 안 큰 숫자 */
+.oripa-round {
+  margin: 0 0 10px;
+  padding: 10px 12px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(227, 192, 122, 0.42);
+  background: linear-gradient(180deg, rgba(227, 192, 122, 0.14), rgba(227, 192, 122, 0.05));
+}
+.oripa-round[hidden] { display: none; }
+.oripa-round__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.oripa-round__title {
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  color: var(--gold-soft);
+}
+.oripa-round__round {
+  font-style: normal;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--text-faint);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.oripa-round__amount {
+  display: block;
+  margin: 3px 0 2px;
+  font-size: 1.32rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #ffe0a3;
+}
+.oripa-round__meta {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.oripa-round__note {
+  margin: 3px 0 0;
+  font-size: 0.66rem;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
 /* 오리파 선착순 적립금 이벤트 (ON/OFF · 선착순 구수 · 구당 P · 새 라운드) */
 .oripa-bonus {
   margin: 0 0 10px;
