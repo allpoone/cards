@@ -99,6 +99,7 @@ comment on function public.admin_oripa_round_stats(text) is
   '관리자 [상품 관리] — 오리파 상품별 이번 회차(마지막 새 회차 초기화 이후) 판매 구수·정가·실결제·포인트 합계. 상태 paid/opened/preparing/shipped 만 셉니다.';
 
 revoke all on function public.admin_oripa_round_stats(text) from public;
+revoke all on function public.admin_oripa_round_stats(text) from anon;
 grant execute on function public.admin_oripa_round_stats(text) to authenticated;
 
 notify pgrst, 'reload schema';
