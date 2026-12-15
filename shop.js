@@ -578,16 +578,19 @@
   }
 
   /* 입력칸 바로 아래 '이번 주문 사용 가능' 강조 박스 (사장님 확정 2안, 2026-12-15)
-     채팅이벤트 적립금은 주문 1건당 한도(chat_event_order_cap)까지만 쓸 수 있어 그 한도도 함께 적어 둡니다. */
+     채팅이벤트 적립금은 주문 1건당 한도(chat_event_order_cap)까지만 쓸 수 있어 그 한도도 함께 적어 둡니다.
+     단, 한도 문구는 채팅이벤트 적립금을 실제로 보유한 회원(chat_event_points > 0)에게만 보여 줍니다 —
+     일반 적립금만 있는 회원에게는 해당 없는 안내라 넣지 않습니다. (2026-12-15 사장님 지시) */
   function usableBoxMarkup(st, payLimit) {
     if (!st || st.balance == null) return "";
     var usable = st.maxUsable == null ? st.balance : st.maxUsable;
     if (payLimit != null) usable = Math.min(usable, Math.max(0, Number(payLimit) || 0));
     var cap = Number(st.chatEventCap) || 0;
+    var hasChatEvent = Number(st.chatEventPoints) > 0;
     return (
       '<p class="co-points__max" id="coPointsMax">' +
       '이번 주문 사용 가능 <b id="coPointMax">' + pts(usable) + "</b> " +
-      (cap > 0 ? "<em>(채팅이벤트 1회 " + pts(cap) + " 한도)</em>" : "") +
+      (cap > 0 && hasChatEvent ? "<em>(채팅이벤트 주문 1회 " + pts(cap) + " 한도)</em>" : "") +
       "</p>"
     );
   }
