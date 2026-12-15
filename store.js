@@ -2961,6 +2961,26 @@
       });
   }
 
+  /* 사장님: [상품 관리] 오리파 카드의 '이번 회차 결제금액'
+     · 이번 회차 = 마지막 [새 회차 초기화](products.oripa_round_reset_at) 이후 만들어진 주문.
+     · 세는 상태 = paid(입금완료)·opened(개봉완료)·preparing(발송준비중)·shipped(발송완료).
+     · 한 주문에 여러 상품이 섞였으면 line_total 비율로 그 상품 몫만 셉니다(서버 계산).
+     · id 를 비우면 오리파 상품 전체를 요청 1번으로 받습니다.
+     · 예전 DB(패치 전)면 null — 화면은 금액 줄을 숨깁니다. */
+  function oripaRoundStats(id) {
+    var pid = id == null || id === "" ? null : String(id);
+    if (mode !== "db") return Promise.resolve(null);
+    return rpc("admin_oripa_round_stats", { p_product_id: pid })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return Array.isArray(raw) ? raw : [];
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) return null;
+        throw err;
+      });
+  }
+
   /* 사장님: 팔린 번호 하나 복구 — 번호판에 다시 판매 가능으로 열고 재고를 +1 합니다. */
   function restoreOripaSeat(id, seatNo) {
     var pid = String(id || "");
@@ -4968,6 +4988,7 @@
     syncOripaSeats: syncOripaSeats,
     resetOripaRound: resetOripaRound,
     restoreOripaSeat: restoreOripaSeat,
+    oripaRoundStats: oripaRoundStats,
     saveOripaLineup: saveOripaLineup,
 
     /* 오리파 선착순 적립금 이벤트 */
