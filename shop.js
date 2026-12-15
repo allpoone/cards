@@ -1731,9 +1731,9 @@
     var demo = order.mode === "demo";
     /* 적립금 전액 결제(0원)는 주문과 동시에 입금완료(paid)로 저장됩니다. */
     var paid = String(order.status) === "paid" || String(order.status) === "shipped";
-    var usedPt = Number(order.used_points) || 0;
-    var earnedPt = Number(order.earned_points) || 0;
-    var bonusPt = Number(order.bonus_points) || 0;
+    var usedPt = order.user_id ? Number(order.used_points) || 0 : 0;
+    var earnedPt = order.user_id ? Number(order.earned_points) || 0 : 0;
+    var bonusPt = order.user_id ? Number(order.bonus_points) || 0 : 0;
 
     $("doneBody").innerHTML =
       '<div class="done">' +
@@ -1768,7 +1768,7 @@
       (Number(order.shipping_fee) > 0
         ? '<p class="done__ship">상품 ' + won(order.subtotal_amount) + " + 배송비 " + won(order.shipping_fee) + "</p>"
         : "") +
-      (Number(order.oripa_qty) > 0 && missKind(order)
+      (Number(order.oripa_qty) > 0 && missKind(order) && (order.user_id || missKind(order) === "ar_card")
         ? '<p class="done__oripa">' + (missKind(order) === "points_1000"
           ? "💰 오리파 꽝 보상 · 입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 적립해 드립니다." + missOrderLine(order)
           : "🃏 오리파 꽝 보상 · 일본판 AR 카드 1장을 함께 보내드립니다.") + "</p>"
@@ -1980,7 +1980,7 @@
           '<div class="done__meta-row"><span class="done__meta-label">현재 상태</span>' + statusPillFor(order) + "</div>" +
           "</div>" +
           '<div class="done__amount"><span>결제 금액</span><strong>' + won(order.total_amount) + "</strong></div>" +
-          (Number(order.earned_points) > 0
+          (order.user_id && Number(order.earned_points) > 0
             ? '<div class="done__points"><p>' + (paid ? "<b>" + pts(order.earned_points) + " 적립되었습니다.</b>" : "결제가 확인되면 " + pts(order.earned_points) + " 적립") + "</p></div>"
             : "") +
           (paid && order.payapp_csturl
@@ -2186,14 +2186,16 @@
       (Number(o.coupon_discount) > 0
         ? '<p class="order-card__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b></p>"
         : "") +
-      (Number(o.oripa_qty) > 0 && missKind(o)
+      /* 꽝 보상 — 적립금 보상은 로그인 회원 주문에만(비회원은 적립금을 받을 수 없어 표시하지 않음). */
+      (Number(o.oripa_qty) > 0 && missKind(o) && (o.user_id || missKind(o) === "ar_card")
         ? '<p class="order-card__oripa">' + (missKind(o) === "points_1000"
           ? "💰 오리파 꽝 보상 " + missOrderAmount(o) +
             (o.miss_points_awarded ? " 적립 완료" : " 적립 예정")
           : "🃏 오리파 꽝 보상 AR 카드 1장") + "</p>"
         : "") +
       trackingMarkup(o) +
-      (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0
+      /* 적립금 줄은 로그인 회원 주문에만 — 비회원 주문은 번호·이름이 같아도 적립 표시를 하지 않습니다. */
+      (o.user_id && (Number(o.used_points) > 0 || Number(o.earned_points) > 0 || Number(o.bonus_points) > 0)
         ? '<div class="order-card__points">' +
           (Number(o.used_points) > 0 ? "<span>적립금 사용 <b>-" + pts(o.used_points) + "</b></span>" : "") +
           (Number(o.earned_points) > 0
