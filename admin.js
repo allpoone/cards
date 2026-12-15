@@ -1988,14 +1988,18 @@
     paintRevModal();
   }
 
-  /* 상단 요약 카드를 눌렀을 때 — 상태 카드는 아래 주문 목록을 그 상태로 걸러 줍니다. */
+  /* 상단 요약 카드를 눌렀을 때 — 상태 카드는 아래 주문 목록을 그 상태로 걸러 주고,
+     새로고침 버튼과 똑같이 최신 주문을 다시 받아 옵니다. */
   function applyOrderFilter(next, opts) {
     filter = next;
-    /* 카드에 찍힌 건수·금액은 기간을 가리지 않은 숫자라, 카드를 눌렀을 때는
+    /* 카드에 찍힌 건수는 기간을 가리지 않은 숫자라, 카드를 눌렀을 때는
        주문 목록의 기간 검색도 [전체]로 돌려 숫자와 목록이 어긋나지 않게 합니다. */
     if (opts && opts.resetDates) resetDateRange();
     renderOrders();
-    if (Date.now() - orderLoadedAt > 250) loadOrders();
+    /* 새로고침(refresh)은 방금 받아 온 목록이어도 한 번 더 받아 옵니다.
+       받아 온 뒤 renderOrders()가 지금 고른 filter를 그대로 읽으므로
+       새로고침이 끝나도 선택한 필터가 유지됩니다. */
+    if ((opts && opts.refresh) || Date.now() - orderLoadedAt > 250) loadOrders();
     if (opts && opts.scroll) {
       var panel = $("ordersPanel");
       if (panel && panel.scrollIntoView) {
@@ -2006,36 +2010,30 @@
     }
   }
 
-  /* 상단 요약 칸 하나를 칠합니다 — 건수와 금액을 함께. */
-  function paintStat(countId, amtId, n, amt) {
+  /* 상단 요약 칸 하나를 칠합니다 — 건수만. */
+  function paintStat(countId, n) {
     if ($(countId)) $(countId).textContent = n;
-    if ($(amtId)) $(amtId).textContent = won(amt);
   }
 
   function renderOrders() {
-    /* 매출 요약은 숨긴 주문까지 전체 주문 기준 — 숨긴 발송완료 매출도 빠지지 않습니다. */
+    /* 카드에는 건수만 찍고(금액은 [확정 매출 합계] 카드에만), 숨긴 주문은 건수에서 뺍니다. */
     var counts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
-    /* 카드의 금액은 카드를 눌러 열리는 목록과 같은 범위(숨긴 주문 빼고)로 맞춥니다. */
-    var shownSums = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     var hiddenCounts = { pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
     var revenue = 0;
     orders.forEach(function (o) {
       if (counts[o.status] != null) {
         if (o.admin_hidden === true) hiddenCounts[o.status]++;
-        else {
-          counts[o.status]++;
-          shownSums[o.status] += Number(o.total_amount) || 0;
-        }
+        else counts[o.status]++;
       }
       if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) >= 0) revenue += Number(o.total_amount) || 0;
     });
     var hiddenTotal = 0;
     Object.keys(hiddenCounts).forEach(function (k) { hiddenTotal += hiddenCounts[k]; });
 
-    /* 상단 네 칸 — 입금완료 · 배송준비중 · 개봉완료 · 확정 매출 합계 (2026-12-15) */
-    paintStat("statPaid", "statPaidAmt", counts.paid, shownSums.paid);
-    paintStat("statPreparing", "statPreparingAmt", counts.preparing, shownSums.preparing);
-    paintStat("statOpened", "statOpenedAmt", counts.opened, shownSums.opened);
+    /* 상단 네 칸 — 입금완료 · 배송준비중 · 개봉완료는 건수만, 확정 매출 합계만 금액 (2026-12-15) */
+    paintStat("statPaid", counts.paid);
+    paintStat("statPreparing", counts.preparing);
+    paintStat("statOpened", counts.opened);
     if ($("statRevenue")) $("statRevenue").textContent = won(revenue);
     $("cntAll").textContent = counts.pending_payment + counts.paid + counts.opened + counts.preparing + counts.shipped + counts.cancelled;
     $("cntPending").textContent = counts.pending_payment;
@@ -6754,13 +6752,14 @@
     });
 
     /* ── 상단 요약 카드 점수 (2026-12-15) ──
-       입금완료 · 배송준비중 · 개봉완료 카드를 누르면 아래 주문 목록이 그 상태로 걸러집니다.
+       입금완료 · 배송준비중 · 개봉완료 카드를 누르면 아래 주문 목록이 그 상태로 걸러지고
+       새로고침 버튼과 같이 최신 주문을 다시 받아 옵니다.
        확정 매출 합계 카드를 누르면 기간별 매출 창이 열립니다. */
     var stats = document.querySelector(".admin-stats");
     if (stats) stats.addEventListener("click", function (e) {
       var card = e.target.closest("[data-stat-filter]");
       if (!card) return;
-      applyOrderFilter(card.getAttribute("data-stat-filter"), { scroll: true, resetDates: true });
+      applyOrderFilter(card.getAttribute("data-stat-filter"), { scroll: true, resetDates: true, refresh: true });
     });
     if ($("statRevenueCard")) $("statRevenueCard").addEventListener("click", openRevModal);
     document.addEventListener("click", function (e) {

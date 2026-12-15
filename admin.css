@@ -969,6 +969,14 @@
   transition: border-color 0.16s ease, background 0.16s ease, transform 0.1s ease;
 }
 .admin-stat--btn:hover { border-color: rgba(227, 192, 122, 0.55); background: rgba(255, 255, 255, 0.05); }
+/* 상태 카드(입금완료·배송준비중·개봉완료)는 라벨과 건수만 — 금액이 빠진 만큼
+   옆의 [확정 매출 합계] 카드 높이에 맞춰 내용을 가운데에 둡니다. (2026-12-15) */
+.admin-stat--btn[data-stat-filter] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.admin-stat--btn[data-stat-filter] .admin-stat__label { margin-bottom: 2px; }
 .admin-stat--btn:active { transform: scale(0.985); }
 .admin-stat--btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .admin-stat--btn[aria-pressed="true"] {
