@@ -1470,7 +1470,7 @@
 
   /* ── 주문 회원 표시 ──────────────────────────────────────
      적립 줄 앞에 붙는 이름표. 로그인 회원 주문(user_id 있음)에만 씁니다.
-     아이디와 닉네임을 함께 — '0512aa (만재)'.
+     닉네임과 아이디를 함께 — '만재(0512aa)' (닉네임이 앞, 아이디가 괄호).
      · 둘 중 하나가 비었거나 둘이 같으면 있는 것만 한 번만 표시합니다.
      · 둘 다 없으면 이름 → '회원' 순서로.
      비회원 주문(user_id 없음)은 번호·이름이 회원과 같아도 회원으로 잇지 않습니다. */
@@ -1479,9 +1479,9 @@
     var id = String(o.member_username || "").trim();
     var nick = String(o.member_nickname || "").trim();
     var name = String(o.member_name || "").trim();
-    if (id && nick && id !== nick) return id + " (" + nick + ")";
-    if (id) return id;
+    if (nick && id && nick !== id) return nick + "(" + id + ")";
     if (nick) return nick;
+    if (id) return id;
     if (name) return name;
     return "회원";
   }
@@ -1550,11 +1550,12 @@
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
 
-      /* 적립 줄은 로그인 회원 주문에만 — 비회원 주문은 번호·이름이 같아도 적립 표시를 하지 않습니다.
-         회원이면 적립금이 0P여도 줄을 숨기지 않고 그대로 보여 줍니다(아이디·닉네임 + 0P). */
+      /* 적립 줄은 모든 주문에 같은 자리·같은 모양으로 —
+         회원 주문: 닉네임(아이디) + 적립 내역(0P도 그대로 표시)
+         비회원 주문: '비회원' 이름표만 (적립 금액·예정·완료 문구는 넣지 않습니다) */
       (o.user_id
         ? '<div class="aorder__points">' +
-          /* 회원 아이디(닉네임) — 줄 맨 앞에 한 번만 */
+          /* 회원 닉네임(아이디) — 줄 맨 앞에 한 번만 */
           "<span><b class=\"aorder__pmem\">" + esc(memberLabelOf(o)) + "</b></span>" +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
@@ -1563,7 +1564,7 @@
             ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"
             : "") +
           "</div>"
-        : "") +
+        : '<div class="aorder__points"><span><b class="aorder__pmem aorder__pmem--guest">비회원</b></span></div>') +
 
       missPayoutMarkup(o) +
 
