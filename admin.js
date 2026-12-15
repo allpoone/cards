@@ -1469,17 +1469,20 @@
   }
 
   /* ── 주문 회원 표시 ──────────────────────────────────────
-     적립 완료/예정 앞에 붙는 이름표. 로그인 회원 주문(user_id 있음)에만 씁니다.
-     아이디가 없는 카카오 가입은 닉네임 → 이름 순서로.
+     적립 줄 앞에 붙는 이름표. 로그인 회원 주문(user_id 있음)에만 씁니다.
+     아이디와 닉네임을 함께 — '0512aa (만재)'.
+     · 둘 중 하나가 비었거나 둘이 같으면 있는 것만 한 번만 표시합니다.
+     · 둘 다 없으면 이름 → '회원' 순서로.
      비회원 주문(user_id 없음)은 번호·이름이 회원과 같아도 회원으로 잇지 않습니다. */
   function memberLabelOf(o) {
     if (!o.user_id) return "";
-    var v = String(o.member_username || "").trim();
-    if (v) return v;
-    v = String(o.member_nickname || "").trim();
-    if (v) return v;
-    v = String(o.member_name || "").trim();
-    if (v) return v;
+    var id = String(o.member_username || "").trim();
+    var nick = String(o.member_nickname || "").trim();
+    var name = String(o.member_name || "").trim();
+    if (id && nick && id !== nick) return id + " (" + nick + ")";
+    if (id) return id;
+    if (nick) return nick;
+    if (name) return name;
     return "회원";
   }
 
@@ -1547,14 +1550,15 @@
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
 
-      /* 적립 줄은 로그인 회원 주문에만 — 비회원 주문은 번호·이름이 같아도 적립 표시를 하지 않습니다. */
-      (o.user_id && (Number(o.earned_points) > 0 || Number(o.bonus_points) > 0)
+      /* 적립 줄은 로그인 회원 주문에만 — 비회원 주문은 번호·이름이 같아도 적립 표시를 하지 않습니다.
+         회원이면 적립금이 0P여도 줄을 숨기지 않고 그대로 보여 줍니다(아이디·닉네임 + 0P). */
+      (o.user_id
         ? '<div class="aorder__points">' +
-          /* 회원 아이디 — 줄 맨 앞에 한 번만 */
+          /* 회원 아이디(닉네임) — 줄 맨 앞에 한 번만 */
           "<span><b class=\"aorder__pmem\">" + esc(memberLabelOf(o)) + "</b></span>" +
           (Number(o.earned_points) > 0
             ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
-            : "") +
+            : "<span class=\"aorder__pzero\">적립 <b>0P</b></span>") +
           (Number(o.bonus_points) > 0
             ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"
             : "") +
