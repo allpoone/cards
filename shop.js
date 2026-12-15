@@ -892,6 +892,15 @@
       excluded: excluded,
       rate: rates.length === 1 ? rates[0] : (rates.length ? null : 0),
       balance: cached ? Number(cached.balance) || 0 : null,
+      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(채팅이벤트 적립금, 한도) — DB(my_points)가 계산해 내려줍니다. */
+      maxUsable: cached
+        ? (cached.max_usable_points != null ? Number(cached.max_usable_points) || 0 : Number(cached.balance) || 0)
+        : null,
+      chatEventPoints: cached ? Number(cached.chat_event_points) || 0 : 0,
+      chatEventUsable: cached
+        ? (cached.chat_event_usable != null ? Number(cached.chat_event_usable) || 0 : Number(cached.chat_event_points) || 0)
+        : 0,
+      chatEventCap: cached ? Number(cached.chat_event_order_cap) || 0 : 0,
     };
   }
 

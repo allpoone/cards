@@ -2972,8 +2972,12 @@
     if (mode !== "db") return Promise.resolve(null);
     return rpc("admin_oripa_round_stats", { p_product_id: pid })
       .then(function (data) {
-        var raw = Array.isArray(data) ? data[0] : data;
-        return Array.isArray(raw) ? raw : [];
+        /* 이 함수는 jsonb 배열 하나를 돌려줍니다 — Supabase 가 배열을 한 번 더 감싸 오는 경우도 풀어 줍니다. */
+        var raw = data;
+        if (Array.isArray(raw) && raw.length === 1 && Array.isArray(raw[0])) raw = raw[0];
+        if (raw == null) return [];
+        if (Array.isArray(raw)) return raw;
+        return [raw];
       })
       .catch(function (err) {
         if (rpcMissing(err)) return null;
@@ -4070,6 +4074,16 @@
           transactions: ((raw && raw.transactions) || []).map(normalizePointTx),
           chat_event_points: Number(raw && raw.chat_event_points) || 0,
           chat_event_expires_on: raw && raw.chat_event_expires_on ? String(raw.chat_event_expires_on) : "",
+          /* 2026-12-15: 채팅이벤트 적립금은 주문 1건당 최대 3,000P까지만 사용할 수 있습니다.
+             한도는 DB(private.chat_event_order_cap)가 정하고 my_points 가 그대로 내려줍니다.
+             패치 전 DB에서도 동작하도록 보유액을 기본값으로 둡니다. */
+          chat_event_order_cap: Number(raw && raw.chat_event_order_cap) || 0,
+          chat_event_usable: raw && raw.chat_event_usable != null
+            ? Number(raw.chat_event_usable) || 0
+            : Number(raw && raw.chat_event_points) || 0,
+          max_usable_points: raw && raw.max_usable_points != null
+            ? Number(raw.max_usable_points) || 0
+            : Number(raw && raw.balance) || 0,
           at: Date.now(),
         };
         pointsCache = out;
