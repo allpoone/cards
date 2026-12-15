@@ -27,6 +27,43 @@ for f in index.html admin.html; do
     "$f"
 done
 
+# ── 오버레이 자동 새로고침 (2026-12-15) ─────────────────────────────────────
+# PRISM 에 쿼리 없는 주소(…/overlay-4man.html)만 넣어 두어도 배포하면 저절로 최신이 된다.
+#  1) 이번에 실제로 바뀐 오버레이 파일만 BUILD_VER 를 새 값으로 올린다.
+#  2) 그 값들을 모아 overlay-version.json 을 다시 쓴다 — 각 오버레이 페이지가 20초마다
+#     이 파일을 확인해, 자기 버전이 더 새로우면 ?v=새버전 으로 한 번 새로고침한다.
+OVERLAYS="overlay-4man.html overlay-ev.html overlay-8gu.html overlay-event.html overlay.html overlay-event-v18.html"
+OV_VER=$(date +%Y%m%d%H%M%S)
+for f in $OVERLAYS; do
+  [ -f "$f" ] || continue
+  if [ -n "$(git status --porcelain -- "$f")" ]; then
+    sed -i -E "s/(var BUILD_VER = \")[0-9A-Za-z._-]*(\")/\1$OV_VER\2/" "$f"
+    echo "· $f 빌드 버전 → $OV_VER"
+  fi
+done
+
+OV_MAX=""
+OV_FIRST=1
+OV_BODY=""
+for f in $OVERLAYS; do
+  [ -f "$f" ] || continue
+  v=$(grep -oE 'var BUILD_VER = "[^"]*"' "$f" | head -1 | sed -E 's/^.*"([^"]*)"$/\1/')
+  [ -n "$v" ] || continue
+  if [ -z "$OV_MAX" ] || [[ "$v" > "$OV_MAX" ]]; then OV_MAX="$v"; fi
+  if [ "$OV_FIRST" -eq 1 ]; then OV_BODY="    \"$f\": \"$v\""; OV_FIRST=0
+  else OV_BODY="$OV_BODY,\n    \"$f\": \"$v\""; fi
+done
+if [ -n "$OV_MAX" ]; then
+  OV_TMP="overlay-version.json.tmp"
+  printf '{\n  "version": "%s",\n  "files": {\n%b\n  }\n}\n' "$OV_MAX" "$OV_BODY" > "$OV_TMP"
+  if [ -f overlay-version.json ] && cmp -s "$OV_TMP" overlay-version.json; then
+    rm -f "$OV_TMP"
+  else
+    mv "$OV_TMP" overlay-version.json
+    echo "· overlay-version.json → $OV_MAX"
+  fi
+fi
+
 git add -A
 if git diff --cached --quiet; then
   echo "· 변경 사항이 없습니다."
