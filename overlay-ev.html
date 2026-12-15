@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215144422";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261215144737";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -343,7 +343,8 @@
   .nums.has-mq,.nu.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);}
   .nums.has-mq .mq,.nu.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
-  @keyframes mqSlide{from{transform:translateX(0);}to{transform:translateX(var(--mq-x,0px));}}
+  /* v23: 양 끝에서 잠깐(14%) 멈춰 서서 번호 목록의 처음·끝을 또렷하게 읽을 수 있게 한다. */
+  @keyframes mqSlide{0%,14%{transform:translateX(0);}86%,100%{transform:translateX(var(--mq-x,0px));}}
 
   /* ══ 오른쪽: 도장 · 남은 구수 · 상품 사진(products.image_url) ═════ */
   #rightCard{padding:12px 14px 14px 18px;}
@@ -1320,6 +1321,7 @@
     if (sw <= cw + 1) return;                 /* 칸에 들어가는 짧은 번호는 정지 */
     var d = sw - cw + 4;                      /* 끝 번호까지 보이도록 조금 더 */
     var dur = Math.min(3.2, Math.max(1.8, d / (BASE_W * 0.07)));   /* 4초 페이지 안에 끝 번호까지 */
+    dur = Math.min(4.0, dur * 1.25);   /* v23: 양 끝 14% 정지 구간만큼 이동이 빨라 보여 조금 늘린다 */
     s.style.setProperty("--mq-x", (-d).toFixed(1) + "px");
     s.style.setProperty("--mq-dur", dur.toFixed(2) + "s");
     void s.offsetWidth;
