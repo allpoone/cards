@@ -2613,3 +2613,4 @@
   .photoed__row--view { margin-left: 0; }
   .photoed__stage.is-zoom { max-height: 46vh; }
 }
+.photoed__foot .btn[hidden] { display: none; }

@@ -3484,10 +3484,42 @@
   var PHOTO_ED_UNIT = { s: 0.055, m: 0.095, l: 0.16 };   /* 사진 짧은 변 대비 도장 크기 */
   var PHOTO_ED_MAX = 2000;                                /* 편집 캔버스 최대 변(저장할 때는 1920px 로) */
   var photoEd = {
-    id: "", name: "", base: null,
+    id: "", name: "", src: "", base: null,
     tool: "x", size: "m", color: "#ef2b2b",
     ops: [], busy: false, open: false, zoom: false, down: null
   };
+
+  /* 직전에 쓰던 사진 주소를 상품별로 기억해 둘니다 — 도장을 잘못 찍고 저장한 뒤에도
+     한 번 되돌릴 수 있게(localStorage, 이 브라우저만). */
+  var PHOTO_ED_PREV_KEY = "apo.photoed.prev.v1";
+
+  function photoEdPrevUrl(id) {
+    if (!id) return "";
+    try {
+      var map = JSON.parse(localStorage.getItem(PHOTO_ED_PREV_KEY) || "{}") || {};
+      return String(map[id] || "");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function photoEdRememberPrev(id, url) {
+    if (!id || !url || /^data:/i.test(url)) return;
+    try {
+      var map = JSON.parse(localStorage.getItem(PHOTO_ED_PREV_KEY) || "{}") || {};
+      if (map[id] === url) return;
+      map[id] = url;
+      localStorage.setItem(PHOTO_ED_PREV_KEY, JSON.stringify(map));
+    } catch (e) { /* 저장이 막힌 브라우저는 무시 */ }
+  }
+
+  function photoEdUpdatePrev() {
+    var btn = $("photoEdPrev");
+    if (!btn) return;
+    var url = photoEdPrevUrl(photoEd.id);
+    btn.hidden = !url;
+    btn.disabled = !url || !photoEd.base || photoEd.busy || url === photoEd.src;
+  }
 
   function photoEdHint(text, warn) {
     var el = $("photoEdHint");
@@ -3507,6 +3539,7 @@
     var save = $("photoEdApplySave");
     if (only) { only.disabled = !can; only.textContent = photoEd.busy ? "올리는 중…" : "사진만 바꾸기"; }
     if (save) { save.disabled = !can; save.textContent = photoEd.busy ? "올리는 중…" : "적용 후 저장"; }
+    photoEdUpdatePrev();
   }
 
   function photoEdMarkGroup(box, attr, value) {
@@ -3662,6 +3695,57 @@
       });
   }
 
+  /* 사진을 편집 캔버스에 올립니다(열 때·직전 사진으로 돌아갈 때 같이 씀). 성공하면 true */
+  function photoEdLoadInto(src) {
+    var canvas = $("photoEdCanvas");
+    var stage = $("photoEdStage");
+    var loading = $("photoEdLoading");
+    if (!canvas) return Promise.resolve(false);
+    photoEd.base = null;
+    photoEd.ops = [];
+    photoEdButtons();
+    if (stage) stage.classList.add("is-loading");
+    if (loading) { loading.hidden = false; loading.textContent = "사진을 불러오는 중…"; }
+
+    return loadEditablePhoto(src)
+      .then(function (img) {
+        if (!photoEd.open) return false;
+        var w = img.naturalWidth || img.width || 0;
+        var h = img.naturalHeight || img.height || 0;
+        if (!w || !h) throw new Error("사진 크기를 읽지 못했습니다.");
+        var scale = Math.min(1, PHOTO_ED_MAX / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var base = document.createElement("canvas");
+        base.width = cw;
+        base.height = ch;
+        var bctx = base.getContext("2d");
+        bctx.fillStyle = "#ffffff";                 /* 투명 PNG 도 JPEG 저장 시 흰 바탕이 되도록 */
+        bctx.fillRect(0, 0, cw, ch);
+        bctx.drawImage(img, 0, 0, cw, ch);
+        canvas.width = cw;
+        canvas.height = ch;
+        photoEd.base = base;
+        photoEd.src = String(src || "");
+        photoEdRender();
+        if (stage) stage.classList.remove("is-loading");
+        if (loading) loading.hidden = true;
+        photoEdButtons();
+        return true;
+      })
+      .catch(function (err) {
+        if (!photoEd.open) return false;
+        if (stage) stage.classList.remove("is-loading");
+        if (loading) {
+          loading.hidden = false;
+          loading.textContent = "사진을 불러오지 못했습니다.\n" + ((err && err.message) || "");
+        }
+        photoEdHint("이 사진은 편집할 수 없습니다. [사진 선택]으로 사진을 다시 올린 뒤 편집해 주세요.", true);
+        photoEdButtons();
+        return false;
+      });
+  }
+
   function openPhotoEditor(row) {
     var modal = $("photoEdModal");
     var canvas = $("photoEdCanvas");
@@ -3680,58 +3764,19 @@
     var nameInput = row.querySelector('[data-field="name"]');
     photoEd.id = row.getAttribute("data-id") || "";
     photoEd.name = nameInput ? String(nameInput.value || "") : "";
-    photoEd.base = null;
-    photoEd.ops = [];
     photoEd.busy = false;
     photoEd.open = true;
 
     var meta = $("photoEdMeta");
     if (meta) meta.textContent = photoEd.name ? photoEd.name + " · 대표 사진" : "대표 사진";
     photoEdHint("사진을 눌러 표시할 자리를 정하세요. 잘못 찍었으면 [↶ 되돌리기]를 누르세요.", false);
-    var stage = $("photoEdStage");
-    if (stage) stage.classList.add("is-loading");
-    var loading = $("photoEdLoading");
-    if (loading) { loading.hidden = false; loading.textContent = "사진을 불러오는 중…"; }
-    photoEdButtons();
+    photoEdUpdatePrev();
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
     photoEdSetZoom(false);   /* 열 때마다 기본은 전체 보기 */
 
-    loadEditablePhoto(src)
-      .then(function (img) {
-        if (!photoEd.open) return;
-        var w = img.naturalWidth || img.width || 0;
-        var h = img.naturalHeight || img.height || 0;
-        if (!w || !h) throw new Error("사진 크기를 읽지 못했습니다.");
-        var scale = Math.min(1, PHOTO_ED_MAX / Math.max(w, h));
-        var cw = Math.max(1, Math.round(w * scale));
-        var ch = Math.max(1, Math.round(h * scale));
-        var base = document.createElement("canvas");
-        base.width = cw;
-        base.height = ch;
-        var bctx = base.getContext("2d");
-        bctx.fillStyle = "#ffffff";                 /* 투명 PNG 도 JPEG 저장 시 흰 바탕이 되도록 */
-        bctx.fillRect(0, 0, cw, ch);
-        bctx.drawImage(img, 0, 0, cw, ch);
-        canvas.width = cw;
-        canvas.height = ch;
-        photoEd.base = base;
-        photoEdRender();
-        if (stage) stage.classList.remove("is-loading");
-        if (loading) loading.hidden = true;
-        photoEdButtons();
-      })
-      .catch(function (err) {
-        if (!photoEd.open) return;
-        if (stage) stage.classList.remove("is-loading");
-        if (loading) {
-          loading.hidden = false;
-          loading.textContent = "사진을 불러오지 못했습니다.\n" + ((err && err.message) || "");
-        }
-        photoEdHint("이 사진은 편집할 수 없습니다. [사진 선택]으로 사진을 다시 올린 뒤 편집해 주세요.", true);
-        photoEdButtons();
-      });
+    photoEdLoadInto(src);
   }
 
   /* 확대 보기 — 폰에서 카드 한 칸을 정확히 찍을 때. 확대 중에는 사진을 끌어 옮길 수 있고,
@@ -3792,6 +3837,9 @@
     photoEd.ops = [];
     photoEd.id = "";
     photoEd.name = "";
+    photoEd.src = "";
+    var prevBtn = $("photoEdPrev");
+    if (prevBtn) prevBtn.hidden = true;
     /* 다음에 열 때 앞의 사진이 남아 있지 않게 캔버스를 비워 둡니다. */
     var canvas = $("photoEdCanvas");
     if (canvas) {
@@ -3879,6 +3927,8 @@
         var row = id ? document.querySelector('.prow[data-id="' + id.replace(/["\\]/g, "") + '"]') : null;
         if (!url || !row) throw new Error("바뀐 사진 주소를 상품에 넣지 못했습니다.");
         photoEd.busy = false;
+        /* 방금 쓰던 사진을 '직전 사진'으로 남깁니다 — 잘못 찍은 채 저장했어도 한 번 되돌릴 수 있게. */
+        photoEdRememberPrev(id, photoEd.src);
         var input = row.querySelector('[data-field="image_url"]');
         if (input) input.value = url;
         var prev = row.querySelector("[data-preview]");
@@ -3967,7 +4017,19 @@
         photoEd.ops = [];
         photoEdRender();
         photoEdButtons();
-        photoEdHint("원본 사진으로 되돌렸습니다.", false);
+        photoEdHint("사진을 열었을 때 모습으로 되돌렸습니다.", false);
+      });
+    }
+    /* 직전에 쓰던 사진(저장 전 버전)으로 돌아가기 */
+    var prevBtn = $("photoEdPrev");
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function () {
+        var prevUrl = photoEdPrevUrl(photoEd.id);
+        if (!prevUrl || photoEd.busy) return;
+        photoEdLoadInto(prevUrl).then(function (ok) {
+          if (!ok) return;
+          photoEdHint("직전에 쓰던 사진을 불러왔습니다. [적용 후 저장]을 누르면 이 사진으로 돌아갑니다.", false);
+        });
       });
     }
     var only = $("photoEdApplyOnly");
