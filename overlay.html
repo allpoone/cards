@@ -8,6 +8,80 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="robots" content="noindex, nofollow" />
+<!-- ══ 배포 버전 자동 감지 · 자동 새로고침 (2026-12-15) ═══════════════════
+     PRISM 주소에 ?v= 를 다시 넣지 않아도, 이 파일이 새로 배포되면 저절로 최신이 된다.
+     · deploy.sh 가 아래 BUILD_VER 줄과 overlay-version.json 을 같은 값으로 갱신한다.
+     · 20초마다 overlay-version.json 을 (캐시 무시) 확인해, 이 파일의 배포 버전이
+       지금 페이지보다 새로우면 ?v=새버전 을 붙여 딱 한 번 새로고침한다.
+       (demo · pick · preview · id 같은 다른 파라미터는 그대로 유지)
+     · 같은 버전으로 두 번 연속 새로고침하지 않도록 sessionStorage 로 막는다(무한 루프 방지).
+     · GitHub Pages 캐시가 max-age=600 이라, 그냥 reload 하면 옛 HTML 이 다시 온다.
+       그래서 ?v= 를 새 값으로 바꾼 주소로 location.replace 해서 문서까지 새로 받는다.
+     ══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  "use strict";
+  var BUILD_VER = "20261215112818";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var VERSION_URL = "overlay-version.json";
+  var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
+  var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
+  var KEY = "apo.ov.reload";
+  var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
+
+  /* 이 페이지 파일의 배포 버전을 overlay-version.json 에서 꺼낸다 */
+  function pick(j) {
+    if (!j) return "";
+    if (j.files && typeof j.files === "object") {
+      var k = Object.keys(j.files), i;
+      for (i = 0; i < k.length; i++) {
+        if (String(k[i]).toLowerCase() === FILE) return String(j.files[k[i]]);
+      }
+      return "";                          /* 배포 목록에 없는 페이지면 건드리지 않는다 */
+    }
+    return j.version ? String(j.version) : "";
+  }
+
+  function withVer(ver) {
+    var h = location.href;
+    try {
+      var u = new URL(h);
+      u.searchParams.set("v", ver);
+      return u.pathname + u.search + u.hash;
+    } catch (e) {
+      var re = /([?&])v=[^&#]*/;
+      if (re.test(h)) return h.replace(re, "$1v=" + encodeURIComponent(ver));
+      return h + (h.indexOf("?") < 0 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+    }
+  }
+
+  function reloadTo(ver) {
+    var now = Date.now();
+    try {
+      var g = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      /* 방금 같은 버전으로 새로고침했는데도 옛 HTML 이 왔다면 더는 반복하지 않는다 */
+      if (g && g.ver === ver && now - g.at < GUARD_MS) return;
+      sessionStorage.setItem(KEY, JSON.stringify({ ver: ver, at: now }));
+    } catch (e) {}
+    location.replace(withVer(ver));
+  }
+
+  function check() {
+    fetch(VERSION_URL + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var ver = pick(j);
+        if (ver && ver > BUILD_VER) reloadTo(ver);   /* 새 버전일 때만 — 옛 값으로 되돌리지 않음 */
+      })
+      .catch(function () { /* 파일이 없거나 네트워크 오류면 조용히 넘어간다 */ });
+  }
+
+  check();
+  setInterval(check, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") check();
+  });
+})();
+</script>
 <title>ALL PO ONE — 라이브 오버레이</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />

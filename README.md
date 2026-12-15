@@ -508,6 +508,26 @@ python3 -c "from PIL import Image; im=Image.open('logo.png').convert('RGB'); im.
   품절이면 잔여가 빨갛게 바뀌고 `전 구수 매진` 띠가 표시됩니다.
 - 상품을 바꾸거나 가격·구수를 바꾸면 오버레이는 다음 조회에서 자동으로 따라갑니다(별도 수정 불필요).
 
+## 오버레이 자동 새로고침 (2026-12-15)
+
+PRISM 주소에 `?v=27` 같은 버전 번호를 **다시 넣지 않아도**, 배포하면 오버레이가 저절로 최신으로 바뀝니다.
+
+- 대상: `overlay-4man.html`, `overlay-ev.html`, `overlay-8gu.html`, `overlay-event.html`, `overlay.html`, `overlay-event-v18.html`
+- PRISM 에는 **쿼리 없는 주소**만 넣어 두면 됩니다.
+  - `https://allpoone.github.io/cards/overlay-4man.html` (3만·4만)
+  - `https://allpoone.github.io/cards/overlay-ev.html` (2.5만)
+- 구조: 각 오버레이 파일 `<head>` 에 `var BUILD_VER = "…";` 한 줄이 있고, `deploy.sh` 가 배포할 때마다
+  ① 이번에 실제로 바뀐 오버레이 파일의 `BUILD_VER` 를 새 값(초 단위 시각)으로 바꾸고
+  ② `overlay-version.json`(`{"version": …, "files": {"overlay-4man.html": …, …}}`)을 다시 씁니다.
+- 각 페이지는 20초마다 `overlay-version.json?_=시각` 을 `cache: no-store` 로 확인해,
+  **자기 파일 버전이 지금보다 새로우면** `?v=새버전` 을 붙인 주소로 `location.replace` 합니다.
+  (`demo` · `pick` · `preview` · `id` 등 다른 파라미터는 그대로 유지, 옛 버전으로는 되돌리지 않음)
+- GitHub Pages 캐시가 `max-age=600` 이라 그냥 `reload()` 하면 옛 HTML 이 다시 오므로, `?v=` 값이 바뀐 주소로 문서째 새로 받습니다.
+- 같은 버전으로 두 번 연속 새로고침하지 않도록 `sessionStorage('apo.ov.reload')` 로 막아 두었습니다(무한 루프 방지).
+- **주의**: `var BUILD_VER = "…";` 줄 형식(변수명·큰따옴표)을 바꾸면 `deploy.sh` 가 더 이상 버전을 못 올립니다. 그대로 두세요.
+- 오버레이를 안 건드린 배포(상품·관리자만 수정 등)는 버전을 올리지 않으므로, 방송 중 오버레이가 괜히 새로고침되지 않습니다.
+- 동작 확인(배포 후): 주소를 열어 둔 채 오버레이를 수정·배포하고 20~90초 기다리면 주소 끝 `?v=` 가 새 값으로 바뀝니다.
+
 ## 배포 방법
 
 GitHub Pages는 이 저장소의 **`gh-pages` 브랜치**를 바라봅니다.
