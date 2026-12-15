@@ -7050,6 +7050,15 @@
     return (m && (m.name || m.nickname || m.username)) || "회원";
   }
 
+  /* 당첨자 카드에 보이는 회원 표기 — '이름 (닉네임)'.
+     전화번호 대신 닉네임을 쓴다. 닉네임이 없거나 이름과 같으면 이름만. */
+  function ceMemberLabel(name, nick) {
+    var nm = String(name || "").trim();
+    var nk = String(nick || "").trim();
+    if (nk && nk !== nm) return nm ? nm + " (" + nk + ")" : nk;
+    return nm;
+  }
+
   function ceTwo(n) { return (n < 10 ? "0" : "") + n; }
 
   /* ── 회차 시간(분) 도우미 ──────────────────────────────────
@@ -7432,7 +7441,7 @@
   function ceWinnersSignature(winners) {
     return winners.map(function (w) {
       return ceKey(w) + "|" + (w.round_no || "") + "|" + (w.time || "") + "|" + (w.points_granted ? 1 : 0)
-        + "|" + (w.member_user_id || "") + "|" + (w.member_name || "");
+        + "|" + (w.member_user_id || "") + "|" + (w.member_name || "") + "|" + (w.member_nickname || "");
     }).join("~");
   }
 
@@ -7455,14 +7464,13 @@
     var s = store();
     var key = ceKey(w);
     if (!s || !s.grantChatEventWinner || ceLink.busy[key]) return;
-    var who = w.member_name || "회원";
-    var phone = w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "";
+    var who = ceMemberLabel(w.member_name, w.member_nickname) || "회원";
     /* 이 버튼은 '이 카드의 당첨 1건'만 지급한다. (같은 사람이 2회 당첨되면 카드가 2개) */
     var amt = Number(w.points != null ? w.points : w.reward_points) || 0;
     if (!amt) amt = ceRoundPrize();
     var roundTxt = (w.round_no ? "#" + w.round_no + "회차" : "이 당첨 건") + (w.time ? " " + w.time : "");
     var others = Math.max(0, (Number(w.unpaid_count) || 0) - 1);
-    var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + phone + " 님에게 채팅 이벤트 적립금 "
+    var msg = "[" + (w.name || w.user_name || "당첨자") + "] " + who + " 님에게 채팅 이벤트 적립금 "
       + amt.toLocaleString("ko-KR") + "P를 지급할까요?\n\n"
       + "· " + roundTxt + " 당첨 1건만 지급합니다."
       + (others > 0 ? "\n· 이 회원은 오늘 미지급 당첨이 " + others + "건 더 있습니다 — 카드마다 [지급]을 눌러 주세요." : "")
@@ -7572,14 +7580,13 @@
     statusRow.className = "ce-payrow";
 
     var badge = document.createElement("span");
+    var memberLabel = ceMemberLabel(w.member_name, w.member_nickname);
     if (granted) {
       badge.className = "ce-grant ok";
-      badge.textContent = "✅ 지급 완료" + (w.member_name ? " · " + w.member_name : "")
-        + (w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "");
+      badge.textContent = "✅ 지급 완료" + (memberLabel ? " · " + memberLabel : "");
     } else if (w.member_user_id) {
       badge.className = "ce-grant wait";
-      badge.textContent = "🔗 " + (w.member_name || "회원") + (w.member_phone ? " (" + ceFmtPhone(w.member_phone) + ")" : "")
-        + " 연결됨 · 지급 대기";
+      badge.textContent = "🔗 " + (memberLabel || "회원") + " 연결됨 · 지급 대기";
     } else {
       badge.className = "ce-grant none";
       badge.textContent = "⏳ 회원 미연결 · 오픈톡 확인 후 연결";
@@ -7637,10 +7644,9 @@
       s.linkChatEventMember(w.id, pick.user_id, null, false)
         .then(function (res) {
           ceLink.busy[key] = false;
-          var who = (res && res.member_name) || ceMemberName(pick);
-          var phone = res && res.phone ? " (" + ceFmtPhone(res.phone) + ")" : "";
+          var who = ceMemberLabel(res && res.member_name, res && res.member_nickname) || ceMemberName(pick);
           var linkedWins = Number(res && res.linked_wins) || 0;
-          ceSetResult("🔗 " + who + phone + " 님과 연결했습니다."
+          ceSetResult("🔗 " + who + " 님과 연결했습니다."
             + (linkedWins > 1 ? " (이 유튜브 계정의 당첨 " + linkedWins + "건을 모두 연결)" : "")
             + " 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요.", "ok");
           toast("회원을 연결했습니다.", "ok");
