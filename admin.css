@@ -832,18 +832,22 @@
 .aorder__points span:last-child b { color: #8ff7cc; }
 /* 적립 0P — 회원이면 줄은 그대로 보이고, 0P만 눈에 덜 띄게 (전액 적립금 결제·적립률 0원 주문) */
 .aorder__points span.aorder__pzero b { color: var(--text-dim); }
-/* 적립 앞 이름표 — 로그인 회원 아이디 (비회원 주문에는 이 줄이 없습니다) */
+/* 적립 앞 이름표 — 로그인 회원 닉네임(아이디) */
 .aorder__points .aorder__pmem {
   font-style: normal;
   font-weight: 800;
   color: var(--gold-soft);
   overflow-wrap: anywhere;
 }
-/* 이름표 뒤에 ' · ' — '아이디 · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
+/* 이름표 뒤에 ' · ' — '만재(0512aa) · 적립 완료 +1,400P' 처럼 한 줄로 이어 읽히게 */
 .aorder__points b.aorder__pmem::after { content: " ·"; font-weight: 500; color: var(--text-faint); }
+/* 비회원 주문 — 같은 자리에 '비회원' 이름표만. 뒤에 붙는 금액이 없으니 ' · '는 빼고 색도 회원보다 수수하게. */
+.aorder__points .aorder__pmem--guest { color: var(--text-dim); }
+.aorder__points b.aorder__pmem--guest::after { content: none; }
 
 /* ── 비회원 주문 표시 ────────────────────────────────────
-   로그인하지 않은 주문(orders.user_id 없음)은 카드 머리에 '비회원' 하나만 붙습니다. */
+   로그인하지 않은 주문(orders.user_id 없음)은 카드 머리에 '비회원' 배지가 붙고,
+   회원 이름표 자리(.aorder__points)에도 '비회원'만 적렸다(적립 문구 없음). */
 .aorder__guest {
   margin-left: 6px;
   padding: 2px 8px;
