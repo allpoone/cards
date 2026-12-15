@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612151617" />
-<link rel="stylesheet" href="admin.css?v=202612151617" />
+<link rel="stylesheet" href="styles.css?v=202612151827" />
+<link rel="stylesheet" href="admin.css?v=202612151827" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -109,26 +109,27 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <div class="admin-pane" data-admin-pane="orders">
 
       <section class="admin-stats" aria-label="매출 요약">
-        <div class="admin-stat">
-          <span class="admin-stat__label">입금대기</span>
-          <strong id="statPending">0</strong>
-          <span class="admin-stat__amt" id="statPendingAmt">₩0</span>
-        </div>
-        <div class="admin-stat">
+        <button class="admin-stat admin-stat--btn" type="button" data-stat-filter="paid" aria-pressed="false">
           <span class="admin-stat__label">입금완료</span>
           <strong id="statPaid">0</strong>
           <span class="admin-stat__amt" id="statPaidAmt">₩0</span>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat__label">발송완료</span>
-          <strong id="statShipped">0</strong>
-          <span class="admin-stat__amt" id="statShippedAmt">₩0</span>
-        </div>
-        <div class="admin-stat admin-stat--money">
+        </button>
+        <button class="admin-stat admin-stat--btn" type="button" data-stat-filter="preparing" aria-pressed="false">
+          <span class="admin-stat__label">배송준비중</span>
+          <strong id="statPreparing">0</strong>
+          <span class="admin-stat__amt" id="statPreparingAmt">₩0</span>
+        </button>
+        <button class="admin-stat admin-stat--btn" type="button" data-stat-filter="opened" aria-pressed="false">
+          <span class="admin-stat__label">개봉완료</span>
+          <strong id="statOpened">0</strong>
+          <span class="admin-stat__amt" id="statOpenedAmt">₩0</span>
+        </button>
+        <button class="admin-stat admin-stat--money admin-stat--btn" type="button" id="statRevenueCard" aria-haspopup="dialog" aria-controls="revModal">
           <span class="admin-stat__label">확정 매출 합계</span>
           <strong id="statRevenue">₩0</strong>
           <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
-        </div>
+          <span class="admin-stat__hint">눌러서 기간별 보기 ›</span>
+        </button>
       </section>
 
       <section class="panel" id="ordersPanel">
@@ -767,10 +768,59 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
   </div>
 </div>
 
+<!-- ── 확정 매출: 기간별 조회 ──────────────────────────── -->
+<div class="modal" id="revModal" hidden role="dialog" aria-modal="true" aria-labelledby="revTitle">
+  <div class="modal__backdrop" data-close-rev aria-hidden="true"></div>
+  <div class="modal__dialog revmodal">
+    <button class="modal__close" type="button" data-close-rev aria-label="닫기">×</button>
+    <div class="modal__body revmodal__body">
+      <p class="revmodal__eyebrow">확정 매출</p>
+      <h2 class="revmodal__title" id="revTitle">기간별 매출 보기</h2>
+      <p class="revmodal__desc">입금완료 · 배송준비중 · 개봉완료 · 발송완료 주문만 셉니다. 취소·입금대기는 빠지고, 날짜는 <b>한국 시간 주문일</b> 기준입니다.</p>
+
+      <div class="revmodal__quick" id="revQuick" role="group" aria-label="기간 빠른 선택">
+        <button class="chip chip--sm" type="button" data-rev-range="all" aria-pressed="true">전체</button>
+        <button class="chip chip--sm" type="button" data-rev-range="today" aria-pressed="false">오늘</button>
+        <button class="chip chip--sm" type="button" data-rev-range="week" aria-pressed="false">이번 주</button>
+        <button class="chip chip--sm" type="button" data-rev-range="7d" aria-pressed="false">최근 7일</button>
+        <button class="chip chip--sm" type="button" data-rev-range="month" aria-pressed="false">이번 달</button>
+        <button class="chip chip--sm" type="button" data-rev-range="lastmonth" aria-pressed="false">지난 달</button>
+        <button class="chip chip--sm" type="button" data-rev-range="custom" aria-pressed="false">직접 설정</button>
+      </div>
+
+      <div class="revmodal__dates" id="revDates">
+        <input class="adate__input" type="date" id="revFrom" aria-label="시작일" />
+        <span class="revmodal__tilde" aria-hidden="true">~</span>
+        <input class="adate__input" type="date" id="revTo" aria-label="종료일" />
+      </div>
+      <p class="revmodal__range" id="revRangeText"></p>
+
+      <div class="revmodal__hero">
+        <span class="revmodal__herolabel">확정 매출 합계</span>
+        <strong class="revmodal__herototal" id="revTotal">₩0</strong>
+        <span class="revmodal__herometa" id="revMeta">0건</span>
+      </div>
+
+      <dl class="revmodal__rows" id="revBreak"></dl>
+      <p class="revmodal__status" id="revStatusLine"></p>
+
+      <div class="revmodal__tabs" id="revTabs" role="tablist" aria-label="세부 내역">
+        <button class="revmodal__tab is-on" type="button" role="tab" data-rev-tab="day" aria-selected="true">일자별</button>
+        <button class="revmodal__tab" type="button" role="tab" data-rev-tab="item" aria-selected="false">상품별</button>
+      </div>
+      <ul class="revmodal__list" id="revList"></ul>
+
+      <div class="shipmodal__actions">
+        <button class="btn btn--ghost btn--sm" type="button" data-close-rev>닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612151617"></script>
-<script src="store.js?v=202612151617"></script>
-<script src="admin.js?v=202612151617"></script>
+<script src="cards.js?v=202612151827"></script>
+<script src="store.js?v=202612151827"></script>
+<script src="admin.js?v=202612151827"></script>
 </body>
 </html>

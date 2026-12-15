@@ -954,6 +954,176 @@
 .admin-stat--money { border-color: rgba(227, 192, 122, 0.4); background: rgba(227, 192, 122, 0.08); }
 .admin-stat--money .admin-stat__amt { font-size: 0.66rem; color: var(--text-faint); font-weight: 700; }
 
+/* 누를 수 있는 요약 카드 — 입금완료 · 배송준비중 · 개봉완료는 아래 주문 목록 필터,
+   확정 매출 합계는 기간별 매출 창을 엽니다. (2026-12-15) */
+.admin-stat--btn {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.1s ease;
+}
+.admin-stat--btn:hover { border-color: rgba(227, 192, 122, 0.55); background: rgba(255, 255, 255, 0.05); }
+.admin-stat--btn:active { transform: scale(0.985); }
+.admin-stat--btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.admin-stat--btn[aria-pressed="true"] {
+  border-color: rgba(227, 192, 122, 0.75);
+  background: rgba(227, 192, 122, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(227, 192, 122, 0.25);
+}
+.admin-stat--money.admin-stat--btn:hover { background: rgba(227, 192, 122, 0.16); }
+.admin-stat--money.admin-stat--btn:active { transform: scale(0.985); }
+.admin-stat__hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--gold);
+  opacity: 0.85;
+}
+.admin-stat--btn:hover .admin-stat__hint { opacity: 1; }
+
+/* ── 확정 매출 · 기간별 조회 창 ───────────────────────── */
+.revmodal {
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: min(88vh, 760px);
+}
+.revmodal__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 16px 16px;
+}
+.revmodal__eyebrow {
+  margin: 0 0 3px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold-soft);
+}
+.revmodal__title { margin: 0 0 5px; font-size: 1.04rem; font-weight: 850; }
+.revmodal__desc { margin: 0 0 12px; font-size: 0.72rem; line-height: 1.6; color: var(--text-faint); }
+.revmodal__desc b { color: var(--gold-soft); }
+
+.revmodal__quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+.revmodal__dates { display: flex; align-items: center; gap: 6px; }
+.revmodal__dates[hidden] { display: none; }
+.revmodal__dates .adate__input { flex: 1 1 0; }
+.revmodal__tilde { flex: none; color: var(--text-faint); font-size: 0.76rem; }
+.revmodal__range {
+  margin: 7px 0 0;
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.revmodal__hero {
+  display: grid;
+  gap: 2px;
+  margin: 11px 0 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 192, 122, 0.34);
+  background: linear-gradient(160deg, rgba(227, 192, 122, 0.16), rgba(227, 192, 122, 0.05));
+}
+.revmodal__herolabel { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; color: var(--gold-soft); }
+.revmodal__herototal {
+  font-size: 1.62rem;
+  font-weight: 850;
+  line-height: 1.15;
+  color: #ffe6a8;
+  font-variant-numeric: tabular-nums;
+}
+.revmodal__herometa { font-size: 0.72rem; font-weight: 750; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.revmodal__rows {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.022);
+  font-size: 0.76rem;
+}
+.revmodal__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.revmodal__row dt { color: var(--text-dim); }
+.revmodal__row dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+.revmodal__row--minus dd { color: #ffb3ab; }
+.revmodal__row--total { padding-top: 6px; border-top: 1px solid var(--line); }
+.revmodal__row--total dt { color: var(--gold-soft); font-weight: 750; }
+.revmodal__row--total dd { color: #ffe6a8; }
+
+.revmodal__status {
+  margin: 8px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.6;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.revmodal__status b { color: var(--text-dim); font-weight: 800; }
+
+.revmodal__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 13px 0 8px;
+}
+.revmodal__tab {
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.revmodal__tab.is-on { border-color: rgba(227, 192, 122, 0.6); background: rgba(227, 192, 122, 0.15); color: #ffe6a8; }
+
+.revmodal__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(34vh, 300px);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.revmodal__list:empty { display: none; }
+.revmodal__li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 0.76rem;
+  border-bottom: 1px solid var(--line);
+}
+.revmodal__li:last-child { border-bottom: 0; }
+.revmodal__li span { min-width: 0; color: var(--text-dim); }
+.revmodal__li em { font-style: normal; color: var(--text-faint); font-size: 0.68rem; margin-left: 5px; }
+.revmodal__li b { flex: none; font-variant-numeric: tabular-nums; color: var(--text); }
+.revmodal__empty { padding: 14px 12px; font-size: 0.76rem; color: var(--text-faint); text-align: center; }
+.revmodal .shipmodal__actions { margin-top: 12px; }
+
+@media (max-width: 430px) {
+  .revmodal__herototal { font-size: 1.46rem; }
+  .revmodal__quick .chip { padding: 5px 9px; font-size: 0.72rem; }
+}
+
 /* ── 오리파 총 구수 · 라인업 편집 ───────────────────────── */
 .oripa-box {
   margin: 4px 0 0;
