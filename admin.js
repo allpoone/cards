@@ -1991,6 +1991,9 @@
   /* 상단 요약 카드를 눌렀을 때 — 상태 카드는 아래 주문 목록을 그 상태로 걸러 줍니다. */
   function applyOrderFilter(next, opts) {
     filter = next;
+    /* 카드에 찍힌 건수·금액은 기간을 가리지 않은 숫자라, 카드를 눌렀을 때는
+       주문 목록의 기간 검색도 [전체]로 돌려 숫자와 목록이 어긋나지 않게 합니다. */
+    if (opts && opts.resetDates) resetDateRange();
     renderOrders();
     if (Date.now() - orderLoadedAt > 250) loadOrders();
     if (opts && opts.scroll) {
@@ -6757,7 +6760,7 @@
     if (stats) stats.addEventListener("click", function (e) {
       var card = e.target.closest("[data-stat-filter]");
       if (!card) return;
-      applyOrderFilter(card.getAttribute("data-stat-filter"), { scroll: true });
+      applyOrderFilter(card.getAttribute("data-stat-filter"), { scroll: true, resetDates: true });
     });
     if ($("statRevenueCard")) $("statRevenueCard").addEventListener("click", openRevModal);
     document.addEventListener("click", function (e) {
