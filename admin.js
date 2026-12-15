@@ -4388,9 +4388,21 @@
     photoEd.mode = "pinch";
     photoEd.down = null;
     photoEd.pan = null;
+    /* 두 손가락이 처음 닿은 순간의 사진 지점(ax·ay)을 기억해 두고, 그 지점이 지금 중점
+       아래에 오도록 배율·위치를 함께 맞춥니다 — 확대와 두 손가락 이동(패닝)이 한 번에 됩니다. */
+    var canvas = $("photoEdCanvas");
+    var cr = canvas ? canvas.getBoundingClientRect() : null;
+    var z0 = photoEd.zoom || 1;
+    var mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2;
     photoEd.pinch = {
-      z0: photoEd.zoom || 1,
-      d0: Math.max(1, Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2)))
+      z0: z0,
+      d0: Math.max(1, Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2))),
+      lw: cr && cr.width ? cr.width / z0 : 1,
+      lh: cr && cr.height ? cr.height / z0 : 1,
+      L0: cr ? cr.left - photoEd.panX : 0,
+      T0: cr ? cr.top - photoEd.panY : 0,
+      ax: cr && cr.width ? (mx0 - cr.left) / cr.width : 0.5,
+      ay: cr && cr.height ? (my0 - cr.top) / cr.height : 0.5
     };
     if (fresh) photoEdHint("두 손가락으로 벌리면 사진이 커지고, 오므리면 작아집니다. 두 손가락을 함께 움직이면 사진도 따라 옵니다.", false);
   }
@@ -4478,7 +4490,17 @@
       var a = photoEd.ptrs[ids[0]], bpt = photoEd.ptrs[ids[1]];
       var pin = photoEd.pinch;
       var d = Math.max(1, Math.sqrt(Math.pow(a.x - bpt.x, 2) + Math.pow(a.y - bpt.y, 2)));
-      photoEdZoomAt((a.x + bpt.x) / 2, (a.y + bpt.y) / 2, pin.z0 * (d / pin.d0));
+      var mx = (a.x + bpt.x) / 2, my = (a.y + bpt.y) / 2;
+      var z = Math.min(PHOTO_ED_ZMAX, Math.max(PHOTO_ED_ZMIN, pin.z0 * (d / pin.d0)));
+      photoEd.zoom = z <= 1.001 ? 1 : z;
+      if (photoEd.zoom === 1) {
+        photoEd.panX = 0;
+        photoEd.panY = 0;
+      } else {
+        photoEd.panX = mx - pin.ax * pin.lw * photoEd.zoom - pin.L0;
+        photoEd.panY = my - pin.ay * pin.lh * photoEd.zoom - pin.T0;
+      }
+      photoEdApplyView();
       return;
     }
 
