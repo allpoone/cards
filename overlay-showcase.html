@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261216204539";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216204746";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -274,6 +274,8 @@
     box-shadow:
       0 0 0 1px rgba(255,255,255,.42),
       0 0 0 2px rgba(0,0,0,.30),
+      0 0 26px rgba(245,196,81,.22),
+      0 0 64px rgba(94,242,255,.10),
       0 26px 60px rgba(0,0,0,.62),
       0 6px 18px rgba(0,0,0,.5),
       inset 0 1px 0 rgba(255,255,255,.85),
@@ -449,7 +451,7 @@
   /* ── 뒷면 (다크 골드 ALL PO ONE 엠블럼) ────────────────────────── */
   .slab--back{
     background:
-      radial-gradient(66% 44% at 50% 32%, rgba(245,196,81,.20), transparent 66%),
+      radial-gradient(64% 42% at 50% 32%, rgba(245,196,81,.28), transparent 66%),
       repeating-linear-gradient(135deg, rgba(255,255,255,.016) 0 3px, rgba(255,255,255,0) 3px 10px),
       linear-gradient(158deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.02) 50%, rgba(255,255,255,.10) 82%, rgba(255,255,255,.24) 100%),
       linear-gradient(160deg,#221a0c 0%,#120e07 42%,#0a0805 66%,#1d160b 100%);
