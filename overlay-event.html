@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261216232734";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216233821";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -775,18 +775,9 @@
   }
   .pointer svg{display:block;width:100%;height:100%;overflow:visible;}
   .pointer.tick{animation:ptrTick .15s cubic-bezier(.22,.86,.32,1);}
-  /* 칸 경계(핀)를 지날 때는 더 크게 튕겨 '핀에 걸렸다 넘어가는' 손맛을 준다 */
-  .pointer.tick.pin{animation:ptrPin .26s cubic-bezier(.22,.86,.32,1);}
   @keyframes ptrTick{
     0%{transform:translateX(-50%) rotate(0deg);}
     40%{transform:translateX(-50%) rotate(-7.5deg);}
-    100%{transform:translateX(-50%) rotate(0deg);}
-  }
-  @keyframes ptrPin{
-    0%{transform:translateX(-50%) rotate(0deg);}
-    24%{transform:translateX(-50%) rotate(-15deg);}
-    52%{transform:translateX(-50%) rotate(3.5deg);}
-    74%{transform:translateX(-50%) rotate(-1.5deg);}
     100%{transform:translateX(-50%) rotate(0deg);}
   }
 
@@ -2201,13 +2192,12 @@
 
     function setRot(deg) { st.rot = deg; rot.style.transform = "rotate(" + deg.toFixed(3) + "deg)"; }
 
-    function tickPointer(pin) {
+    function tickPointer() {
       var now = (window.performance && performance.now) ? performance.now() : Date.now();
       if (now - st.tickAt < 46) return;
       st.tickAt = now;
-      ptr.classList.remove("tick", "pin");
+      ptr.classList.remove("tick");
       void ptr.offsetWidth;
-      if (pin) ptr.classList.add("pin");
       ptr.classList.add("tick");
     }
 
@@ -2219,37 +2209,6 @@
       if (win) win.classList.add("on");
       tickPointer();
       if (typeof st.onLanded === "function") st.onLanded();
-    }
-
-    /* ── 핀 걸림 연출 도우미 ─────────────────────────── */
-    function smooth01(v) { v = v < 0 ? 0 : (v > 1 ? 1 : v); return v * v * (3 - 2 * v); }
-
-    /* 12시 화살표 아래를 다음 칸 경계(핀)가 지나갈 때까지 남은 각도(회전각 θ 기준) */
-    function pinDist(theta) {
-      var b = st.bounds, i;
-      if (!b || !b.length) return 1e9;
-      var th = mod(theta, 360);
-      for (i = 0; i < b.length; i++) if (b[i] > th + 1e-9) return b[i] - th;
-      return 360 - th + b[0];
-    }
-
-    /* 12시 화살표 아래를 지나간 직전 칸 경계(핀)에서 지금까지 온 각도(회전각 θ 기준) */
-    function prevPinDist(theta) {
-      var b = st.bounds, i;
-      if (!b || !b.length) return 1e9;
-      var th = mod(theta, 360);
-      for (i = b.length - 1; i >= 0; i--) if (b[i] < th - 1e-9) return th - b[i];
-      return th + 360 - b[b.length - 1];
-    }
-
-    /* 핀에 가까울수록 느려졌다가, 핀을 넘기면 확 풀린다 — gate(0~1)로 후반부에만 켠다 */
-    function pinSlow(dist, gate) {
-      if (gate <= 0 || dist > 60) return 1;
-      var dw = dist / 8.0, dn = dist / 2.4;
-      var fw = 1 - 0.50 * gate * Math.exp(-dw * dw);
-      var fn = 1 - 0.62 * gate * Math.exp(-dn * dn);
-      var f = fw * fn;
-      return f < 0.08 ? 0.08 : f;
     }
 
     /* items: 참여자 [{name, tickets}] / winner: 당첨자 이름(꽝이면 miss)
@@ -2319,15 +2278,11 @@
         /* 1칸(응모 1명 · 꽝 없음)은 한 바퀴가 보이지 않으니 이름이 12시에 서도록 0도에서 멈춘다 */
         center = 0;
       } else if (angW < 359.5) {
-        var minM = Math.max(3, angW * 0.06);                 /* 경계(핀) 안쪽 최소 안전 여백 — 3도 이상 */
-        var maxM = Math.max(minM + 0.2, Math.min(angW * 0.11, 12));
-        if (angW / 2 > minM + 0.6 && Math.random() < 0.42) {
-          /* 42% — 칸 끝 경계(핀) 바로 안쪽에 아슬아슬하게 (칸 가장자리 ±칸각 0.38~0.44 부근) */
-          var margin = minM + Math.random() * Math.min(maxM - minM, angW / 2 - minM - 0.3);
-          jit = (Math.random() < 0.5 ? -1 : 1) * (angW / 2 - margin);
-        } else {
-          jit = (Math.random() * 2 - 1) * Math.min(angW * 0.22, 4);   /* 조각 안에서 살짝 비껴 멈춘다 */
-        }
+        /* 당첨 칸 안이면 어디든 — 가운데 고정도, 경계에 아슬아슬하게 붙이지도 않는다.
+           양쪽 경계에서 칸 각의 15%(최대 4도)만 여백을 두고, 그 안쪽 전 구간에 균일 랜덤. */
+        var margin = Math.min(angW * 0.15, 4);
+        var room = angW - 2 * margin;
+        if (room > 0) jit = (Math.random() - 0.5) * room;
       }
       var targetMod = mod(360 - center - jit, 360);
       var start = st.rot;
@@ -2336,62 +2291,22 @@
       var dur = ROULETTE_MS;
       var t0 = 0, landed = false;
 
-      /* ── 핀 걸림 감속 궤적 (12-16: 1박 2일 돌림판 느낌) ──────────────────
-         잔여각^GAMMA 로 기본 감속을 깔고, 후반부(잔여각 7.5%→2.4%)에서만
-         칸 경계(핀)에 가까울수록 느려졌다가 핀을 넘기면 확 풀리는 저항을 얹는다.
-         시간표(0→1)를 미리 적분해 두어, 프레임이 밀려도 항상 같은 궤적·같은 정지 위치로 간다. */
-      var GAMMA = 0.6, N = 6000, dx = total / N;
-      var tblP = new Float64Array(N + 1);
-      var accT = 0, k, u0, u1, mid, gGate, slowV;
-      for (k = 0; k < N; k++) {
-        u0 = 1 - (k * dx) / total;
-        u1 = 1 - ((k + 1) * dx) / total;
-        mid = (k + 0.5) * dx;
-        gGate = smooth01((0.075 - (1 - mid / total)) / (0.075 - 0.024));
-        slowV = pinSlow(pinDist(start + mid), gGate);
-        accT += (Math.pow(u0, 1 - GAMMA) - Math.pow(u1, 1 - GAMMA)) / slowV;
-        tblP[k + 1] = accT;
-      }
-      for (k = 1; k <= N; k++) tblP[k] /= accT;
-
-      function sampleX(p) {
-        var lo = 0, hi = N, md;
-        while (hi - lo > 1) { md = (lo + hi) >> 1; if (tblP[md] <= p) lo = md; else hi = md; }
-        var span = tblP[hi] - tblP[lo];
-        var f = span > 1e-12 ? (p - tblP[lo]) / span : 0;
-        return (lo + f) * dx;
-      }
-
-      var P_REB = 0.90, A_REB = 2.2, REB_CYCLES = 4;
-      /* 정지 직전 핀 반동은 가까운 핀에서 멀어지는 쪽으로만 준다 — 경계를 넘어 이웃 칸으로 보이지 않는다 */
-      var rebDir = pinDist(start + total) <= prevPinDist(start + total) ? -1 : 1;
-      var prevAng = start;
       st.lastTick = Math.floor(start / 2);
 
       function finish() {
         if (landed) return;
         landed = true;
-        setRot(start + total);
+        setRot(start + total);      /* 프레임이 밀려도 항상 같은 자리에 선다 */
         land(!!opts.miss);
       }
       function frame(t) {
         if (!t0) t0 = t;
         var p = Math.min(1, (t - t0) / dur);
-        var x = sampleX(p);
-        var baseAng = start + x;
-        /* 정지 직전 아주 미세한 핀 반동(2도 이내, 끝에서 정확히 0) */
-        var wob = 0;
-        if (p > P_REB) {
-          var r = (p - P_REB) / (1 - P_REB);
-          wob = rebDir * A_REB * (0.5 - 0.5 * Math.cos(r * Math.PI * 2 * REB_CYCLES)) * (1 - r);
-        }
-        setRot(baseAng + wob);
-        /* 칸 경계(핀)를 지날 때는 강한 핀 틱, 그 사이엔 2도마다 가는 틱 */
-        var crossedPin = baseAng - prevAng >= pinDist(prevAng) - 1e-9;
-        if (crossedPin) tickPointer(true);
-        var bi = Math.floor(baseAng / 2);
-        if (bi !== st.lastTick) { st.lastTick = bi; if (!crossedPin) tickPointer(false); }
-        prevAng = baseAng;
+        var e = 1 - Math.pow(1 - p, 3.2);   /* 빠르게 돌다가 천천히 길게 감속 */
+        var ang = start + total * e;
+        setRot(ang);
+        var bi = Math.floor(ang / 2);
+        if (bi !== st.lastTick) { st.lastTick = bi; tickPointer(); }
         if (p < 1) st.raf = requestAnimationFrame(frame);
         else finish();
       }
