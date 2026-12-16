@@ -1296,10 +1296,17 @@
     var no = esc(o.order_no);
     var card = o.payment_method === "card";
     var isOripa = (Number(o.oripa_qty) || 0) > 0;
-    /* 숨긴 주문 탭: 다시 보이기 (숨김 해제) */
-    var unhide = o.admin_hidden === true
+    /* 숨긴 주문: 다시 보이기 (숨김 해제) — 이미 숨긴 주문에는 목록에서 숨기기 버튼을 다시 내지 않습니다. */
+    var isHidden = o.admin_hidden === true;
+    var unhide = isHidden
       ? '<button class="btn btn--gold btn--xs" type="button" data-act="unhide" data-no="' + no + '">다시 보이기</button>'
       : "";
+    var hideBtn = isHidden
+      ? ""
+      : '<button class="btn btn--ghost btn--xs" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>';
+    var hidePrimaryBtn = isHidden
+      ? ""
+      : '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>';
     var cardCancel = '<button class="btn btn--danger btn--xs" type="button" data-card-cancel="' + no + '">카드결제 취소·환불</button>';
     var cancelBtn = card
       ? cardCancel
@@ -1348,12 +1355,12 @@
         '<span class="aorder__done">발송 처리 완료</span>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">송장 수정</button>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-act="backprep" data-no="' + no + '">발송준비중 되돌리기</button>' +
-        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>'
+        hidePrimaryBtn
       );
     }
     return (
       unhide +
-      '<button class="btn btn--ghost btn--xs" type="button" data-act="hide" data-no="' + no + '">목록에서 숨기기</button>' +
+      hideBtn +
       '<button class="btn btn--danger btn--xs aorder__primary" type="button" data-del-order="' + no + '">완전 삭제</button>'
     );
   }
