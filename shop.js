@@ -1205,7 +1205,7 @@
     var accountLine = user
       ? '<p class="co__member">' + esc(userLabel(user)) + "님 계정으로 주문합니다. <span>" + esc(userContact(user)) + "</span></p>"
       : '<div class="co__guest">' +
-        '<p>지금은 <b>비회원</b>으로 주문합니다. 로그인하면 배송지가 자동으로 채워지고 [결제 내역]에서 내역을 볼 수 있습니다.</p>' +
+        '<p>지금은 <b>비회원</b>으로 주문합니다. 로그인하면 배송지가 자동으로 채워지고 [주문내역]에서 내역을 볼 수 있습니다.</p>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-auth-open="login" data-auth-next="checkout">로그인 / 회원가입 후 주문하기</button>' +
         "</div>";
 
@@ -2164,7 +2164,8 @@
     }
   }
 
-  /* 발송완료 주문의 택배사 · 송장번호 · 복사 · 배송 조회 */
+  /* 발송완료 주문의 택배사 · 송장번호 · 복사 · 배송 조회
+     기본은 접어 두고, 주문 카드의 [배송중 · 눌러서 송장번호 보기] 줄을 누르면 펼쳐집니다. */
   function trackingMarkup(o) {
     if (!o || o.status !== "shipped") return "";
     var company = String(o.shipping_company || "").trim();
@@ -2173,6 +2174,13 @@
     var url = "https://search.naver.com/search.naver?query=" +
       encodeURIComponent((company ? company + " " : "") + no + " 운송장");
     return (
+      '<details class="track-box">' +
+      '<summary class="track-toggle">' +
+      '<span class="track-toggle__badge">🚚 배송중</span>' +
+      '<span class="track-toggle__hint">눌러서 송장번호 보기</span>' +
+      '<span class="track-toggle__hint track-toggle__hint--open">송장번호 접기</span>' +
+      '<span class="track-toggle__arrow" aria-hidden="true">▾</span>' +
+      "</summary>" +
       '<div class="track">' +
       '<p class="track__title">🚚 배송 정보</p>' +
       '<div class="track__row"><span>택배사</span><b>' + esc(company || "택배") + "</b></div>" +
@@ -2181,7 +2189,8 @@
       '<button class="btn btn--ghost btn--xs" type="button" data-copy="tracking" data-tracking="' + esc(no) + '">복사</button>' +
       '<a class="btn btn--gold btn--xs" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">배송 조회</a>' +
       "</div>" +
-      "</div>"
+      "</div>" +
+      "</details>"
     );
   }
 
@@ -2717,7 +2726,7 @@
         '<ul class="auth__points-list" id="authPointsList"></ul>' +
         "</div>" +
         '<div class="auth__actions">' +
-        '<button class="btn btn--gold btn--block" type="button" data-open-lookup>결제 내역 보기</button>' +
+        '<button class="btn btn--gold btn--block" type="button" data-open-lookup>주문내역 보기</button>' +
         '<button class="btn btn--ghost btn--block" type="button" data-auth-logout>로그아웃</button>' +
         '<button class="btn btn--text" type="button" data-close-auth>닫기</button>' +
         "</div>" +
@@ -2732,7 +2741,7 @@
       '<p class="auth__eyebrow">MEMBER</p>' +
       '<h2 class="auth__title" id="authTitle">' + (isSignup ? "회원가입" : "로그인") + "</h2>" +
       signupBonusMarkup() +
-      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [결제 내역]에서 주문·결제 내역을 바로 볼 수 있습니다.</p>' +
+      '<p class="auth__lede">로그인하면 주문할 때 배송지가 자동으로 채워지고, [주문내역]에서 주문·결제 내역을 바로 볼 수 있습니다.</p>' +
       (authNotice ? '<p class="auth__notice">' + esc(authNotice) + "</p>" : "") +
       (demo
         ? '<p class="auth__notice auth__notice--warn">지금은 DB 연동 전 테스트 모드입니다. 회원 로그인 대신 비회원 주문으로 진행해 주세요.</p>'
@@ -3261,21 +3270,20 @@
   }
 
   /* ============================================================
-     마이페이지 — 내 정보 · 적립금 · 결제 내역 / 비회원 주문 조회
+     마이페이지 — 내 정보 · 주문내역 · 적립금 / 비회원 주문 조회
      ============================================================ */
   var mypageTab = "info";
   var mpLookupMode = "no";
   var mpLastQuery = null;
   var mpSaveBusy = false;
   var mpOrders = null;
-  var mpOrderFilter = "all";
 
-  /* 탭 순서: 내 정보 → 적립금 → 결제 내역 (기본은 내 정보) */
+  /* 탭 순서: 내 정보 → 주문내역 → 적립금 (기본은 내 정보) */
   function mypageTabsMarkup(active) {
     var tabs = [
       { k: "info", label: "내 정보" },
-      { k: "points", label: "적립금" },
-      { k: "orders", label: "결제 내역" }
+      { k: "orders", label: "주문내역" },
+      { k: "points", label: "적립금" }
     ];
     return (
       '<div class="mypage__tabs" role="tablist" aria-label="마이페이지 메뉴">' +
@@ -3352,10 +3360,7 @@
   }
 
   function mypageOrdersMarkup() {
-    return (
-      '<div class="chips mypage__order-filters" id="mypageOrderFilters" role="group" aria-label="주문 상태 필터"></div>' +
-      '<div class="mypage__orders" id="mypageOrders"><p class="lookup__loading">불러오는 중…</p></div>'
-    );
+    return '<div class="mypage__orders" id="mypageOrders"><p class="lookup__loading">불러오는 중…</p></div>';
   }
 
   function mypagePointsMarkup() {
@@ -3378,7 +3383,7 @@
       '<div class="mypage">' +
       '<p class="mypage__eyebrow">LOGIN</p>' +
       '<h2 class="mypage__title" id="mypageTitle">로그인</h2>' +
-      '<p class="mypage__lede">로그인하시면 내 정보 · 적립금 · 결제 내역을 한곳에서 관리할 수 있어요.</p>' +
+      '<p class="mypage__lede">로그인하시면 내 정보 · 주문내역 · 적립금을 한곳에서 관리할 수 있어요.</p>' +
       '<button class="btn btn--gold btn--block mypage__login" type="button" data-auth-open="login">로그인 / 회원가입</button>' +
       '<div class="mypage__sep"><span>비회원 주문 조회</span></div>' +
       '<p class="mypage__note">주문번호 또는 주문자명 + 연락처로 주문 상태를 확인할 수 있어요.</p>' +
@@ -3436,14 +3441,14 @@
       '<h2 class="mypage__title" id="mypageTitle">' + esc(userLabel(user)) + "님</h2>" +
       '<p class="mypage__lede">' + esc(sub.filter(Boolean).join(" · ")) + "</p>" +
       mypageTabsMarkup(mypageTab) +
+      '<div class="mypage__panel" data-mypage-pane="info"' + (mypageTab === "info" ? "" : " hidden") + ">" +
+      mypageInfoMarkup(user) +
+      "</div>" +
       '<div class="mypage__panel" data-mypage-pane="orders"' + (mypageTab === "orders" ? "" : " hidden") + ">" +
       mypageOrdersMarkup() +
       "</div>" +
       '<div class="mypage__panel" data-mypage-pane="points"' + (mypageTab === "points" ? "" : " hidden") + ">" +
       mypagePointsMarkup() +
-      "</div>" +
-      '<div class="mypage__panel" data-mypage-pane="info"' + (mypageTab === "info" ? "" : " hidden") + ">" +
-      mypageInfoMarkup(user) +
       "</div>" +
       '<div class="mypage__foot">' +
       '<button class="btn btn--ghost btn--sm" type="button" data-mypage-logout>로그아웃</button>' +
@@ -3468,7 +3473,7 @@
   }
 
   function mypageTabKey(tab) {
-    /* 마이페이지 기본 탭은 내 정보입니다. (결제 완료·주문 조회로 들어올 때만 "orders") */
+    /* 마이페이지 기본 탭은 내 정보입니다. (주문 완료·주문 조회로 들어올 때만 "orders") */
     return tab === "points" || tab === "orders" ? tab : "info";
   }
 
@@ -3484,7 +3489,6 @@
     mpLookupMode = "no";
     mpLastQuery = null;
     mpOrders = null;
-    mpOrderFilter = "all";
     renderMypage();
     openEl(el);
     if (wasHidden) {
@@ -3516,49 +3520,19 @@
       });
   }
 
-  /* 주문 상태 필터 칩 (전체 · 입금대기 · 입금완료 · 개봉완료 · 발송준비중 · 발송완료 · 취소주문) + 건수 */
-  function renderMypageOrderFilters() {
-    var box = $("mypageOrderFilters");
-    if (!box) return;
-    var list = mpOrders || [];
-    var counts = { all: list.length, pending_payment: 0, paid: 0, opened: 0, preparing: 0, shipped: 0, cancelled: 0 };
-    list.forEach(function (o) {
-      if (counts[o.status] != null) counts[o.status]++;
-    });
-    var chips = [
-      { k: "all", label: "전체" },
-      { k: "pending_payment", label: "입금대기" },
-      { k: "paid", label: "입금완료" },
-      { k: "opened", label: "개봉완료" },
-      { k: "preparing", label: "발송준비중" },
-      { k: "shipped", label: "발송완료" },
-      { k: "cancelled", label: "취소주문" }
-    ];
-    box.innerHTML = chips.map(function (c) {
-      return '<button class="chip" type="button" data-order-filter="' + c.k + '" aria-pressed="' +
-        (mpOrderFilter === c.k ? "true" : "false") + '">' + c.label +
-        '<span class="chip__n">' + (counts[c.k] || 0) + "</span></button>";
-    }).join("");
-  }
-
   function renderMypageOrders() {
     var box = $("mypageOrders");
     if (!box) return;
-    renderMypageOrderFilters();
 
-    var all = mpOrders || [];
-    var list = mpOrderFilter === "all" ? all : all.filter(function (o) { return o.status === mpOrderFilter; });
+    /* 고객 주문내역은 상태 필터 없이 전체 주문을 그대로 보여 줍니다. */
+    var list = mpOrders || [];
 
     if (!list.length) {
       box.innerHTML =
         '<div class="lookup__empty">' +
-        "<p>" + (all.length ? "이 상태의 주문이 없습니다." : "아직 주문 내역이 없습니다.") + "</p>" +
-        '<p class="lookup__empty-desc">' +
-        (all.length
-          ? "다른 상태 칩을 눌러 보세요."
-          : "이 계정으로 주문하면 이곳에 바로 표시됩니다. 다른 이름·연락처로 주문했다면 비회원 주문 조회를 이용해 주세요.") +
-        "</p>" +
-        (all.length ? "" : '<button class="btn btn--ghost btn--sm" type="button" data-close-mypage>상품 보러 가기</button>') +
+        "<p>아직 주문 내역이 없습니다.</p>" +
+        '<p class="lookup__empty-desc">이 계정으로 주문하면 이곳에 바로 표시됩니다. 다른 이름·연락처로 주문했다면 비회원 주문 조회를 이용해 주세요.</p>' +
+        '<button class="btn btn--ghost btn--sm" type="button" data-close-mypage>상품 보러 가기</button>' +
         "</div>";
       return;
     }
@@ -3887,7 +3861,7 @@
         closeEl($("authModal"));
         closeEl($("mypageModal"));
         closeCart();
-        /* 로그인 회원은 마이페이지(결제 내역), 비회원은 주문 조회 */
+        /* 로그인 회원은 마이페이지(주문내역), 비회원은 주문 조회 */
         if (currentUser()) openMypage("orders");
         else openLookup(orderNo);
         return;
@@ -3906,13 +3880,6 @@
       if (mpTab) {
         e.preventDefault();
         setMypageTab(mpTab.getAttribute("data-mypage-tab"));
-        return;
-      }
-      var mpFilter = t.closest("#mypageOrderFilters [data-order-filter]");
-      if (mpFilter) {
-        e.preventDefault();
-        mpOrderFilter = mpFilter.getAttribute("data-order-filter") || "all";
-        renderMypageOrders();
         return;
       }
       if (t.closest("[data-close-mypage]")) {

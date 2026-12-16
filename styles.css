@@ -2004,12 +2004,46 @@ body.modal-open { overflow: hidden; }
 .order-card__ship { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-faint); }
 .done__ship { margin: 4px 0 0; font-size: 0.74rem; color: var(--text-faint); }
 
-/* 발송완료 → 택배사 · 송장번호 · 배송 조회 */
-.track {
-  margin: 10px 0 0;
-  padding: 11px 12px;
+/* 발송완료 → 택배사 · 송장번호 · 배송 조회 (배송중 안내 줄을 누르면 펼침) */
+.track-box { margin: 10px 0 0; }
+.track-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 12px;
+  border: 1px solid rgba(143, 247, 204, 0.32);
+  background: rgba(143, 247, 204, 0.07);
+  color: #8ff7cc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.track-toggle::-webkit-details-marker { display: none; }
+.track-toggle:hover { border-color: rgba(143, 247, 204, 0.5); background: rgba(143, 247, 204, 0.11); }
+.track-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.track-toggle__badge { flex: none; }
+.track-toggle__hint { flex: 1; min-width: 0; font-weight: 650; font-size: 0.74rem; color: var(--text-dim); }
+.track-toggle__hint--open { display: none; }
+.track-toggle__arrow { flex: none; font-size: 0.7rem; transition: transform 0.15s ease; }
+.track-box[open] .track-toggle {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.track-box[open] .track-toggle__hint { display: none; }
+.track-box[open] .track-toggle__hint--open { display: inline; }
+.track-box[open] .track-toggle__arrow { transform: rotate(180deg); }
+.track {
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 0 0 12px 12px;
   border: 1px solid rgba(143, 247, 204, 0.28);
+  border-top: 0;
   background: rgba(143, 247, 204, 0.06);
 }
 .track__title { margin: 0 0 8px; font-size: 0.74rem; font-weight: 800; color: #8ff7cc; letter-spacing: 0.02em; }
@@ -3016,7 +3050,7 @@ body.auth-pending #headerUser { visibility: hidden; }
 .pt-row--empty { justify-content: center; font-size: 0.76rem; color: var(--text-faint); padding: 8px 0; }
 
 /* ============================================================
-   마이페이지 (내 정보 · 주문 내역 · 적립금 / 비회원 주문 조회)
+   마이페이지 (내 정보 · 주문내역 · 적립금 / 비회원 주문 조회)
    ============================================================ */
 .mypage { padding: 24px 20px 26px; }
 @media (min-width: 620px) { .mypage { padding: 28px 28px 30px; } }
@@ -3130,9 +3164,6 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .mypage__orders .lookup__count { margin-top: 0; }
 
-/* 마이페이지 주문 내역: 상태 필터 칩 */
-.mypage__order-filters { margin: 0 0 12px; }
-.mypage__order-filters .chip { padding: 6px 11px; font-size: 0.76rem; }
 
 /* ============================================================
    오리파 — 당첨 라인업 (라스트원 · 힛)
