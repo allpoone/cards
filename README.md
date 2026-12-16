@@ -510,11 +510,27 @@ python3 -c "from PIL import Image; im=Image.open('logo.png').convert('RGB'); im.
   품절이면 잔여가 빨갛게 바뀌고 `전 구수 매진` 띠가 표시됩니다.
 - 상품을 바꾸거나 가격·구수를 바꾸면 오버레이는 다음 조회에서 자동으로 따라갑니다(별도 수정 불필요).
 
+## 3D 홀로그램 카드 쇼케이스 (`overlay-showcase.html`)
+
+사람이 없거나 잠깐 조용할 때 화면 가운데에 띄워 두는 **어그로용 카드 쇼케이스**입니다.
+PSA 10 아크릴 슬랩에 당첨 카드를 한 장씩 보여 주고, 3.8초마다 360° 플립으로 다음 카드로 넘어갑니다.
+
+- 주소: `https://allpoone.github.io/cards/overlay-showcase.html` (PRISM 웹 브라우저 소스 · 배경 투명)
+- 미리보기·녹화: `https://allpoone.github.io/cards/overlay-showcase.html?bg=1` (어두운 스튜디오 배경)
+- 기준 캔버스는 **600×800(세로)** 이고, PRISM 소스 창을 키우거나 줄여도 통째로 확대·축소되어 **가운데 정렬**됩니다(잘림 없음).
+- 연출: 부유(float) + 3D 틸트(perspective rotateX/rotateY) + 무지개 프리즘 홀로그램 광택 + 흐르는 글래어,
+  3.8초마다 골드·시안 빛 파동과 함께 Y축 **360° 플립**(뒷면은 다크 골드 `ALL PO ONE` 엠블럼) → 다음 카드.
+- 하단 필 배지: `LAST ONE`/`HIT CARD` 칩 + 카드명 + 한 줄 어그로 문구가 카드와 함께 전환됩니다.
+- **카드 바꾸기**: 파일 안 `CARDS` 배열(`img` · `name`(슬랩 라벨) · `full`(배지) · `tag` · `icon` · `msg`)만 고치면 됩니다.
+- 카드 이미지는 `img/showcase/` 에 있는 460×640 PNG 를 상대경로로 읽습니다. 새 카드는 같은 폴더에 넣고 `CARDS` 에 한 줄 추가하세요.
+- 카드 1장당 시간·전환 시점은 CSS `--cycle`(기본 3800ms)과 JS `CYCLE`/`SWAP_AT` 가 같아야 합니다(지금은 3800 / 3150).
+- 검수용: `window.__showcase.seek(ms)` 로 애니메이션을 원하는 시각에 멈춰 프레임을 뽑을 수 있습니다(`window.__showcase.play()` 로 재개).
+
 ## 오버레이 자동 새로고침 (2026-12-15)
 
 PRISM 주소에 `?v=27` 같은 버전 번호를 **다시 넣지 않아도**, 배포하면 오버레이가 저절로 최신으로 바뀝니다.
 
-- 대상: `overlay-4man.html`, `overlay-ev.html`, `overlay-8gu.html`, `overlay-event.html`, `overlay.html`, `overlay-event-v18.html`
+- 대상: `overlay-4man.html`, `overlay-ev.html`, `overlay-8gu.html`, `overlay-event.html`, `overlay.html`, `overlay-event-v18.html`, `overlay-showcase.html`
 - PRISM 에는 **쿼리 없는 주소**만 넣어 두면 됩니다.
   - `https://allpoone.github.io/cards/overlay-4man.html` (3만·4만)
   - `https://allpoone.github.io/cards/overlay-ev.html` (2.5만)
