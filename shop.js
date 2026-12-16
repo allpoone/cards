@@ -3278,6 +3278,7 @@
   var mpLastQuery = null;
   var mpSaveBusy = false;
   var mpOrders = null;
+  var mpOrderFilter = "all";
 
   /* 탭 순서: 내 정보 → 주문내역 → 적립금 (기본은 내 정보) */
   function mypageTabsMarkup(active) {
@@ -3361,7 +3362,10 @@
   }
 
   function mypageOrdersMarkup() {
-    return '<div class="mypage__orders" id="mypageOrders"><p class="lookup__loading">불러오는 중…</p></div>';
+    return (
+      '<div class="chips mypage__order-filters" id="mypageOrderFilters" role="group" aria-label="주문내역 필터"></div>' +
+      '<div class="mypage__orders" id="mypageOrders"><p class="lookup__loading">불러오는 중…</p></div>'
+    );
   }
 
   function mypagePointsMarkup() {
@@ -3490,6 +3494,7 @@
     mpLookupMode = "no";
     mpLastQuery = null;
     mpOrders = null;
+    mpOrderFilter = "all";
     renderMypage();
     openEl(el);
     if (wasHidden) {
@@ -3521,19 +3526,46 @@
       });
   }
 
+  /* 배송 관련 주문 — 발송준비중 · 발송완료 */
+  function isShippingOrder(o) {
+    return !!o && (o.status === "preparing" || o.status === "shipped");
+  }
+
+  /* 주문내역 필터 칩 — 전체 · 배송목록(발송준비중 · 발송완료) + 건수 */
+  function renderMypageOrderFilters() {
+    var box = $("mypageOrderFilters");
+    if (!box) return;
+    var list = mpOrders || [];
+    var shipping = list.filter(isShippingOrder).length;
+    var chips = [
+      { k: "all", label: "전체", n: list.length },
+      { k: "shipping", label: "배송목록", n: shipping }
+    ];
+    box.innerHTML = chips.map(function (c) {
+      return '<button class="chip" type="button" data-order-filter="' + c.k + '" aria-pressed="' +
+        (mpOrderFilter === c.k ? "true" : "false") + '">' + c.label +
+        '<span class="chip__n">' + c.n + "</span></button>";
+    }).join("");
+  }
+
   function renderMypageOrders() {
     var box = $("mypageOrders");
     if (!box) return;
+    renderMypageOrderFilters();
 
-    /* 고객 주문내역은 상태 필터 없이 전체 주문을 그대로 보여 줍니다. */
-    var list = mpOrders || [];
+    var all = mpOrders || [];
+    var list = mpOrderFilter === "shipping" ? all.filter(isShippingOrder) : all;
 
     if (!list.length) {
       box.innerHTML =
         '<div class="lookup__empty">' +
-        "<p>아직 주문 내역이 없습니다.</p>" +
-        '<p class="lookup__empty-desc">이 계정으로 주문하면 이곳에 바로 표시됩니다. 다른 이름·연락처로 주문했다면 비회원 주문 조회를 이용해 주세요.</p>' +
-        '<button class="btn btn--ghost btn--sm" type="button" data-close-mypage>상품 보러 가기</button>' +
+        "<p>" + (all.length ? "배송 관련 주문이 없습니다." : "아직 주문 내역이 없습니다.") + "</p>" +
+        '<p class="lookup__empty-desc">' +
+        (all.length
+          ? "발송준비중·발송완료 주문이 생기면 이곳에 표시됩니다."
+          : "이 계정으로 주문하면 이곳에 바로 표시됩니다. 다른 이름·연락처로 주문했다면 비회원 주문 조회를 이용해 주세요.") +
+        "</p>" +
+        (all.length ? "" : '<button class="btn btn--ghost btn--sm" type="button" data-close-mypage>상품 보러 가기</button>') +
         "</div>";
       return;
     }
@@ -3881,6 +3913,13 @@
       if (mpTab) {
         e.preventDefault();
         setMypageTab(mpTab.getAttribute("data-mypage-tab"));
+        return;
+      }
+      var mpFilter = t.closest("#mypageOrderFilters [data-order-filter]");
+      if (mpFilter) {
+        e.preventDefault();
+        mpOrderFilter = mpFilter.getAttribute("data-order-filter") || "all";
+        renderMypageOrders();
         return;
       }
       if (t.closest("[data-close-mypage]")) {
