@@ -2500,6 +2500,49 @@ body.auth-pending #headerUser { visibility: hidden; }
 .auth__bonus b { color: var(--gold); font-weight: 850; }
 .auth__bonus span { font-weight: 600; color: var(--text-dim); }
 .auth__bonus em { display: inline-block; margin-top: 2px; font-style: normal; font-size: 0.94em; font-weight: 600; color: var(--text-faint); }
+/* 회원가입 — 주민번호 앞자리(생년월일 6자리) + 생일 쿠폰 배너 */
+.birth-row { display: flex; align-items: center; gap: 10px; }
+.birth-row input {
+  flex: 0 1 232px;
+  min-width: 0;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+.birth-row input::placeholder { letter-spacing: normal; }
+.birth-row__tail {
+  flex: 0 0 auto;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.auth__birth-banner {
+  display: block;
+  margin: 4px 0 14px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 192, 122, 0.5);
+  background: linear-gradient(135deg, rgba(227, 192, 122, 0.16), rgba(227, 192, 122, 0.05));
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.auth__birth-banner b {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  color: var(--gold);
+}
+.auth__birth-banner span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
 .auth__notice {
   margin: 0 0 12px;
   padding: 10px 12px;
