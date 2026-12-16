@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215115710";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216185940";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -833,6 +833,11 @@
     max-width:583.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
 
+  /* 당첨 강조(나머지 어둡게·당첨 이름 흰색·테두리)는 원판이 완전히 멈춘 뒤(.won)에만 켠다.
+     도는 중에는 모든 칸이 같은 모습이라 누가 당첨인지 미리 보이지 않는다. */
+  .disc-dim,.win-label{opacity:0;transition:opacity .26s ease;}
+  .wheel-layer.won .disc-dim,.wheel-layer.won .win-label{opacity:1;}
+
   /* 당첨 조각 반짝임 */
   .win-slice{opacity:0;transition:opacity .18s ease;}
   .wheel-layer.won .win-slice.on{animation:winSlice 1.5s ease-in-out infinite;}
@@ -1065,7 +1070,7 @@
   var EVENT_ROLL_MS = 4000; /* 참여자 롤링 간격 */
   var ROLL_ROWS = 3;        /* 참여자 3행 */
   var ROLL_COLS = 2;        /* 참여자 2열 — 한 페이지 6명 */
-  var ROULETTE_MS = 4500;   /* 원판이 도는 시간 */
+  var ROULETTE_MS = 9000;   /* 원판이 도는 시간 (12-16: 4500→9000 — 좀 더 길게 돌고 천천히 멈추게) */
   var WINNER_HOLD_MS = 17000; /* 당첨 화면 유지 시간 */
   var MISS_HOLD_MS = 12000; /* 꽝 화면 유지 시간 */
   var DRAWN_WINDOW_MS = 45000; /* 추첨 후 이 시간 안에 뜨 회차만 연출 */
@@ -2135,6 +2140,7 @@
         }, g);
         t.textContent = seg.name;
         t.setAttribute("data-i", i);
+        if (!fits) g.setAttribute("opacity", "0");   /* 좁은 칸 이름은 회전 중 숨긴다(당첨이면 멈춘 뒤 win-label 로 보인다) */
         labels[i] = t;
       }
       discBox.appendChild(svg);
@@ -2159,6 +2165,7 @@
       var src = labels[winIdx];
       if (src) {
         var cg = src.parentNode.cloneNode(true);
+        cg.removeAttribute("opacity");                 /* 좁은 칸 승자 이름도 멈춘 뒤엔 보이게 */
         cg.setAttribute("class", "win-label");
         var ct = cg.querySelector("text");
         ct.setAttribute("fill", "#ffffff");
@@ -2270,7 +2277,7 @@
       function frame(t) {
         if (!t0) t0 = t;
         var p = Math.min(1, (t - t0) / dur);
-        var e = 1 - Math.pow(1 - p, 5);    /* 빠르게 돌다가 길게 감속 */
+        var e = 1 - Math.pow(1 - p, 3.2);  /* 빠르게 돌다가 천천히 길게 감속(12-16: 5→3.2) */
         var ang = start + total * e;
         setRot(ang);
         var bi = Math.floor(ang / 2);
