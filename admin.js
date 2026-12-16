@@ -5783,6 +5783,10 @@
        그 아래로 전체 주문을 최신순으로 보여 줍니다. (취소·입금대기는 흐리게) */
   var MEMBER_PAID_STATUS = { paid: 1, opened: 1, preparing: 1, shipped: 1 };
 
+  function memberOrderShip(o) {
+    return o && (o.status === "preparing" || o.status === "shipped");
+  }
+
   function memberOrderRow(o) {
     var st = STATUS[o.status] || STATUS.pending_payment;
     var items = (o.items || []).map(function (it) {
@@ -5790,18 +5794,30 @@
         ' <em>×' + (Number(it.qty) || 0) + "</em></span>";
     }).join("");
     var used = Number(o.used_points) || 0;
+    /* 당첨 상품 메모(주문관리 [발송준비중]에서 적은 것) · 택배사/송장 — 포장할 때 바로 보이게 */
+    var note = String(o.prize_note == null ? "" : o.prize_note).trim();
+    var isWin = o.oripa_result === "win";
+    var track = [String(o.shipping_company || "").trim(), String(o.tracking_no || "").trim()]
+      .filter(Boolean).join(" · ");
     var earned = Number(o.earned_points) || 0;
     var bonus = Number(o.bonus_points) || 0;
     return (
-      '<li class="morders__row" data-status="' + esc(st.cls) + '">' +
+      '<li class="morders__row" data-status="' + esc(st.cls) + '"' +
+      (memberOrderShip(o) ? ' data-ship="1"' : "") + ">" +
       '<div class="morders__head">' +
       '<span class="morders__no">' + esc(o.order_no) + "</span>" +
       statusPill(o.status) +
+      (isWin ? '<span class="morders__win" title="오리파 당첨 주문">🏆 당첨</span>' : "") +
       (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서 숨긴 주문">숨김</span>' : "") +
       '<span class="morders__time">' + esc(stamp(o.created_at)) + "</span>" +
       "</div>" +
       '<div class="morders__items">' +
       (items || '<span class="morders__item">상품 정보 없음</span>') + "</div>" +
+      (note
+        ? '<p class="morders__prize"><span class="morders__prize-key">🏷️ 당첨 상품</span>' +
+          '<b class="morders__prize-val">' + esc(note) + "</b></p>"
+        : "") +
+      (track ? '<p class="morders__track">🚚 ' + esc(track) + "</p>" : "") +
       '<div class="morders__foot">' +
       '<span class="morders__amt">' + (o.payment_method === "card" ? "카드결제" : "입금") +
       " <b>" + won(o.total_amount) + "</b></span>" +
@@ -5822,8 +5838,10 @@
     }
     var paidSum = 0;
     var paidN = 0;
+    var shipN = 0;
     list.forEach(function (o) {
       if (MEMBER_PAID_STATUS[o.status]) { paidSum += Number(o.total_amount) || 0; paidN++; }
+      if (memberOrderShip(o)) shipN++;
     });
     return (
       '<div class="morders__sum">' +
@@ -5833,9 +5851,38 @@
         ? '<span class="morders__sum-mute">취소·입금대기 ' + (list.length - paidN) + "건 제외</span>"
         : "") +
       "</div>" +
+      /* 주문내역 안 보기 전환 — 서버 다시 조회 없이 이 카드 목록만 바꿉니다 */
+      '<div class="morders__tabs" role="group" aria-label="주문내역 보기">' +
+      '<button class="morders__tab is-on" type="button" data-morders-tab="all" aria-pressed="true">전체 <b>' +
+      list.length + "</b></button>" +
+      '<button class="morders__tab" type="button" data-morders-tab="ship" aria-pressed="false">📦 배송목록 <b>' +
+      shipN + "</b></button>" +
+      "</div>" +
       '<ul class="morders">' + list.map(memberOrderRow).join("") + "</ul>" +
+      '<p class="morders__shipempty" data-morders-empty hidden>발송준비중·발송완료 주문이 없어요.</p>' +
       '<p class="morders__hint">로그인 주문만 표시합니다 · 비회원 주문은 합산하지 않아요</p>'
     );
+  }
+
+  /* [전체] ↔ [📦 배송목록(발송준비중·발송완료)] — 그 회원 카드 안에서만 즉시 전환 */
+  function switchMemberOrders(row, btn) {
+    var box = row && row.querySelector("[data-order-hist-box]");
+    if (!box || !btn) return;
+    var mode = btn.getAttribute("data-morders-tab") === "ship" ? "ship" : "all";
+    Array.prototype.forEach.call(box.querySelectorAll("[data-morders-tab]"), function (t) {
+      var on = t === btn;
+      t.classList.toggle("is-on", on);
+      t.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var shown = 0;
+    Array.prototype.forEach.call(box.querySelectorAll(".morders__row"), function (li) {
+      var hide = mode === "ship" && li.getAttribute("data-ship") !== "1";
+      li.hidden = hide;
+      if (!hide) shown++;
+    });
+    var empty = box.querySelector("[data-morders-empty]");
+    if (empty) empty.hidden = !(mode === "ship" && shown === 0);
+    box.setAttribute("data-morders-view", mode);
   }
 
   /* 이미 받아 둔 주문 목록에서 이 회원 것만 (RPC 패치 전·DB 지연 대비) */
@@ -7029,6 +7076,7 @@
       if (e.target.closest("[data-pt-apply]")) { applyMemberPoints(row); return; }
       if (e.target.closest("[data-point-history]")) { loadMemberHistory(row); return; }
       if (e.target.closest("[data-order-hist]")) { loadMemberOrders(row); return; }
+      if (e.target.closest("[data-morders-tab]")) { switchMemberOrders(row, e.target.closest("[data-morders-tab]")); return; }
       if (e.target.closest("[data-member-edit]")) { openMemberEdit(row); return; }
       if (e.target.closest("[data-member-save]")) { saveMemberEdit(row); return; }
       if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }
