@@ -3197,14 +3197,42 @@ body.auth-pending #headerUser { visibility: hidden; }
 .mypage__sep::after { content: ""; height: 1px; flex: 1; background: var(--line-strong); }
 .mypage__note { margin: 0 0 12px; font-size: 0.76rem; line-height: 1.6; color: var(--text-faint); }
 
-/* 모달 하단 로그아웃 */
-.mypage__foot {
+/* 머리말 — MY PAGE · 이름 (왼쪽) / 로그아웃 (오른쪽) */
+.mypage__head {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--line-strong);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
 }
+.mypage__head-main { min-width: 0; }
+.mypage__head .mypage__eyebrow { margin-bottom: 6px; }
+.mypage__head .mypage__title { margin: 0 0 6px; overflow-wrap: anywhere; }
+.mypage__head .mypage__lede { margin: 0; }
+.mypage__logout {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 192, 122, 0.34);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--gold-soft);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mypage__logout svg { flex: none; opacity: 0.9; }
+.mypage__logout:hover { background: rgba(255, 255, 255, 0.07); border-color: rgba(227, 192, 122, 0.52); }
+.mypage__logout:active { transform: translateY(1px); }
 .mypage__orders .lookup__count { margin-top: 0; }
 
 /* 마이페이지 주문내역: 필터 칩 (전체 · 배송목록) */

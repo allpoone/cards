@@ -250,7 +250,7 @@
         APONav.refreshLock();
       },
       function (id, st) {
-        openMypage(st && st.tab ? st.tab : "info");
+        openMypage(st && st.tab ? st.tab : "orders");
       }
     );
 
@@ -3374,21 +3374,21 @@
   }
 
   /* ============================================================
-     마이페이지 — 내 정보 · 주문내역 · 적립금 / 비회원 주문 조회
+     마이페이지 — 주문내역 · 적립금 · 내 정보 / 비회원 주문 조회
      ============================================================ */
-  var mypageTab = "info";
+  var mypageTab = "orders";
   var mpLookupMode = "no";
   var mpLastQuery = null;
   var mpSaveBusy = false;
   var mpOrders = null;
   var mpOrderFilter = "all";
 
-  /* 탭 순서: 내 정보 → 주문내역 → 적립금 (기본은 내 정보) */
+  /* 탭 순서: 주문내역 → 적립금 → 내 정보 (기본은 맨 앞 탭인 주문내역) */
   function mypageTabsMarkup(active) {
     var tabs = [
-      { k: "info", label: "내 정보" },
       { k: "orders", label: "주문내역" },
-      { k: "points", label: "적립금" }
+      { k: "points", label: "적립금" },
+      { k: "info", label: "내 정보" }
     ];
     return (
       '<div class="mypage__tabs" role="tablist" aria-label="마이페이지 메뉴">' +
@@ -3545,9 +3545,17 @@
 
     body.innerHTML =
       '<div class="mypage">' +
+      '<div class="mypage__head">' +
+      '<div class="mypage__head-main">' +
       '<p class="mypage__eyebrow">MY PAGE</p>' +
       '<h2 class="mypage__title" id="mypageTitle">' + esc(userLabel(user)) + "님</h2>" +
       '<p class="mypage__lede">' + esc(sub.filter(Boolean).join(" · ")) + "</p>" +
+      "</div>" +
+      '<button class="mypage__logout" type="button" data-mypage-logout aria-label="로그아웃">' +
+      '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h9"/></svg>' +
+      "<span>로그아웃</span>" +
+      "</button>" +
+      "</div>" +
       mypageTabsMarkup(mypageTab) +
       '<div class="mypage__panel" data-mypage-pane="info"' + (mypageTab === "info" ? "" : " hidden") + ">" +
       mypageInfoMarkup(user) +
@@ -3557,9 +3565,6 @@
       "</div>" +
       '<div class="mypage__panel" data-mypage-pane="points"' + (mypageTab === "points" ? "" : " hidden") + ">" +
       mypagePointsMarkup() +
-      "</div>" +
-      '<div class="mypage__foot">' +
-      '<button class="btn btn--ghost btn--sm" type="button" data-mypage-logout>로그아웃</button>' +
       "</div>" +
       "</div>";
 
@@ -3581,8 +3586,8 @@
   }
 
   function mypageTabKey(tab) {
-    /* 마이페이지 기본 탭은 내 정보입니다. (주문 완료·주문 조회로 들어올 때만 "orders") */
-    return tab === "points" || tab === "orders" ? tab : "info";
+    /* 마이페이지 기본 탭은 맨 앞 탭인 주문내역입니다. ("points"·"info" 는 지정해서 열 때만) */
+    return tab === "points" || tab === "info" ? tab : "orders";
   }
 
   function setMypageTab(tab) {
@@ -4009,7 +4014,7 @@
         closeEl($("checkoutModal"));
         closeEl($("authModal"));
         closeCart();
-        openMypage("info");
+        openMypage("orders");
         return;
       }
       var mpTab = t.closest("[data-mypage-tab]");
@@ -4353,7 +4358,7 @@
       /* 공유 링크(#mypage)로 바로 열기 */
       if (window.APONav && location.hash === "#mypage") {
         APONav.seed("mypage", "");
-        openMypage("info");
+        openMypage("orders");
       }
 
       var afterSession = function () {
