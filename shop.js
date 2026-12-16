@@ -2208,15 +2208,16 @@
   function orderCard(o) {
     var s = store();
     var st = statusOf(o);
-    var stepIndex = o.status === "cancelled" ? -1
-      : (o.status === "opened" ? TIMELINE.indexOf("paid") : TIMELINE.indexOf(o.status));
+    /* 개봉완료 주문은 입금대기 → 입금완료 → 개봉완료 3단계로 끝까지 채워 보여 줍니다. */
+    var steps = o.status === "opened" ? ["pending_payment", "paid", "opened"] : TIMELINE;
+    var stepIndex = o.status === "cancelled" ? -1 : steps.indexOf(o.status);
     /* 결제창을 떠난 카드 주문 — 입금(10분) 타이머 안내 대신 짧은 결제 미완료 안내만 보여 줍니다. */
     var cardPending = o.status === "pending_payment" && o.payment_method === "card";
 
     var timeline = o.status === "cancelled"
       ? '<p class="order-card__cancelled">취소된 주문입니다. 재고는 다시 판매 가능 상태로 복구되었습니다.</p>'
       : '<ol class="timeline">' +
-        TIMELINE.map(function (k, i) {
+        steps.map(function (k, i) {
           var done = i <= stepIndex;
           return '<li class="timeline__item' + (done ? " is-done" : "") + '">' +
             '<span class="timeline__dot" aria-hidden="true"></span>' +
