@@ -3475,6 +3475,10 @@
       if (nickBad) return Promise.reject(new Error(nickBad));
       data.apo_nickname = nick;
     }
+    /* 생년월일(YYYY-MM-DD) — user_metadata.birth_date 에 담으면
+       auth.users INSERT 트리거가 profiles.birth_date 로도 옮겨 저장합니다. */
+    var birth = String(info.birthDate == null ? "" : info.birthDate).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(birth)) data.birth_date = birth;
 
     return connectDb()
       .then(function (c) {
@@ -3783,7 +3787,20 @@
 
   /* 최초 1회 휴대폰 번호 등록 (카카오 로그인 직후 프로필 완성).
      이름은 항상, 번호는 아직 등록 전일 때만 받습니다. */
-  function saveMyProfile(name, phone, nicknameInput) {
+  /* 생년월일 저장 (profiles.birth_date) — RPC 가 없으면(패치 전) 오류 없이 건너뜁니다. */
+  function saveMyBirthDate(birthDate) {
+    var b = String(birthDate == null ? "" : birthDate).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return Promise.resolve(null);
+    if (mode !== "db" || !currentUser()) return Promise.resolve(null);
+    return rpc("set_my_birth_date", { p_birth_date: b })
+      .then(function (res) { profileCache = null; return res; })
+      .catch(function (err) {
+        if (rpcMissing(err)) return null;
+        throw err;
+      });
+  }
+
+  function saveMyProfile(name, phone, nicknameInput, birthDate) {
     var u = currentUser();
     if (!u) return Promise.reject(new Error("로그인 후 이용해 주세요."));
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -3791,6 +3808,7 @@
     var n = String(name || "").trim();
     var p = digits(phone);
     var nick = String(nicknameInput == null ? "" : nicknameInput).trim();
+    var birth = String(birthDate == null ? "" : birthDate).trim();
     if (!n) return Promise.reject(new Error("이름을 입력해 주세요."));
     if (!p || !/^01[016789][0-9]{7,8}$/.test(p)) {
       return Promise.reject(new Error("휴대폰 번호를 정확히 입력해 주세요. (예: 010-0000-0000)"));
@@ -3798,6 +3816,9 @@
     if (nick) {
       var nickBad = nicknameProblem(nick);
       if (nickBad) return Promise.reject(new Error(nickBad));
+    }
+    if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(birth)) {
+      return Promise.reject(new Error("생년월일이 올바르지 않습니다."));
     }
 
     var wasNew = !(digits((userMeta() || {}).phone));
@@ -3829,24 +3850,28 @@
         };
         var metaNext = { name: n, phone: digits(raw.phone) || p };
         if (savedNick) metaNext.apo_nickname = savedNick;
-        return connectDb()
-          .then(function (c) {
-            return c.auth.updateUser({ data: metaNext });
+        if (birth) metaNext.birth_date = birth;
+        /* 생년월일은 서버(RPC)에서도 만 19세 이상·실제 날짜인지 다시 확인합니다.
+           RPC 오류(생년월일 거절)는 그대로 올리고, 메타데이터 갱신 실패는 무시합니다. */
+        return saveMyBirthDate(birth)
+          .then(function () {
+            return connectDb()
+              .then(function (c) { return c.auth.updateUser({ data: metaNext }); })
+              .then(function (r2) {
+                if (r2 && r2.error) return null;
+                var user = r2 && r2.data && r2.data.user;
+                if (user) {
+                  if (sessionCache) {
+                    sessionCache.user = user;
+                    rememberSession(sessionCache);
+                  } else {
+                    rememberSession({ user: user });
+                  }
+                }
+                return null;
+              })
+              .catch(function () { return null; });
           })
-          .then(function (r2) {
-            if (r2 && r2.error) return null;
-            var user = r2 && r2.data && r2.data.user;
-            if (user) {
-              if (sessionCache) {
-                sessionCache.user = user;
-                rememberSession(sessionCache);
-              } else {
-                rememberSession({ user: user });
-              }
-            }
-            return null;
-          })
-          .catch(function () { return null; })
           .then(function () {
             profileCache = null;
             emit("auth");
@@ -3857,7 +3882,11 @@
         if (rpcMissing(err)) {
           /* DB 패치 전 — 일단 메타데이터에만 저장합니다. */
           return connectDb()
-            .then(function (c) { return c.auth.updateUser({ data: { name: n, phone: p } }); })
+            .then(function (c) {
+              var m = { name: n, phone: p };
+              if (birth) m.birth_date = birth;
+              return c.auth.updateUser({ data: m });
+            })
             .then(function (r2) {
               if (r2 && r2.error) throw new Error(profileMessage(r2.error));
               var user = r2 && r2.data && r2.data.user;
@@ -5198,6 +5227,7 @@
     myProfile: myProfile,
     profileReady: profileReady,
     saveMyProfile: saveMyProfile,
+    saveMyBirthDate: saveMyBirthDate,
     signInWithKakao: signInWithKakao,
     user: currentUser,
     userMeta: userMeta,

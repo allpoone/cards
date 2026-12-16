@@ -2703,6 +2703,58 @@
       "<span>" + lines.join(" ") + "</span></p>";
   }
 
+  /* ── 주민번호 앞자리(생년월일 6자리) ──────────────────────
+     · 뒷자리는 받지 않습니다. 숫자 6자리만.
+     · YY 가 올해 두 자리 이하이면 20YY, 크면 19YY 로 계산합니다.
+     · 실제 달력에 있는 날짜인지 확인하고, 만 19세 미만은 가입을 막습니다(기준일: KST 오늘). */
+  function kstToday() {
+    var d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function birth6FromDate(iso) {
+    var m = /^(19|20)\d{2}-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+    return m ? m[1].slice(2) + m[2] + m[3] : "";
+  }
+  function parseBirth6(raw) {
+    var v = String(raw == null ? "" : raw).replace(/\D/g, "");
+    if (!v) return { ok: false, msg: "주민번호 앞자리(생년월일 6자리)를 입력해 주세요." };
+    if (v.length !== 6) return { ok: false, msg: "생년월일은 숫자 6자리로 입력해 주세요. (예: 970725)" };
+    var yy = parseInt(v.slice(0, 2), 10);
+    var mm = parseInt(v.slice(2, 4), 10);
+    var dd = parseInt(v.slice(4, 6), 10);
+    var today = kstToday();
+    var year = yy <= today.y % 100 ? 2000 + yy : 1900 + yy;
+    if (mm < 1 || mm > 12) return { ok: false, msg: "없는 생년월일입니다. 달을 다시 확인해 주세요. (예: 970725)" };
+    var leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mm - 1];
+    if (dd < 1 || dd > dim) return { ok: false, msg: "없는 생년월일입니다. 날짜를 다시 확인해 주세요. (예: 970725)" };
+    var passed = today.m > mm || (today.m === mm && today.d >= dd);
+    var age = today.y - year - (passed ? 0 : 1);
+    if (age < 19) return { ok: false, underage: true, msg: "만 19세 이상 성인만 가입할 수 있습니다." };
+    if (age > 120) return { ok: false, msg: "생년월일을 다시 확인해 주세요. (예: 970725)" };
+    return { ok: true, yymmdd: v, date: year + "-" + pad2(mm) + "-" + pad2(dd) };
+  }
+  /* 생년월일 입력 칸 + 안내 + 생일 쿠폰 배너 (회원가입·카카오 프로필 완성 공용) */
+  function birthFieldHtml(prefix, value) {
+    var id = prefix + "Birth";
+    return (
+      '<div class="field">' +
+      '<label for="' + id + '">주민번호 앞자리 (생년월일 6자리) <span class="req">*</span></label>' +
+      '<div class="birth-row">' +
+      '<input id="' + id + '" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="예: 970725" value="' + esc(birth6FromDate(value) || "") + '" />' +
+      '<span class="birth-row__tail" aria-hidden="true">- •••••••</span>' +
+      "</div>" +
+      '<p class="field__hint">만 19세 이상 성인만 가입할 수 있습니다. (뒷자리는 수집하지 않아요)</p>' +
+      '<p class="field__err" data-err="' + id + '" hidden></p>' +
+      "</div>" +
+      '<div class="auth__birth-banner">' +
+      '<b>🎂 생일 축하 할인쿠폰 지급!</b>' +
+      "<span>입력하신 생일에 맞춰 생일 할인쿠폰을 챙겨드려요 🎁</span>" +
+      "</div>"
+    );
+  }
+
   function authPaneMarkup() {
     var s = authSdk();
     var user = currentUser();
@@ -2768,11 +2820,24 @@
       "</p>" +
       '<p class="field__err" data-err="authId" hidden></p>' +
       "</div>" +
-      '<div class="field">' +
-      '<label for="authPassword">비밀번호 <span class="req">*</span></label>' +
-      '<input id="authPassword" type="password" autocomplete="' + (isSignup ? "new-password" : "current-password") + '" maxlength="72" placeholder="' + (isSignup ? "6자 이상" : "비밀번호") + '" />' +
-      '<p class="field__err" data-err="authPassword" hidden></p>' +
-      "</div>" +
+      (isSignup
+        ? '<div class="auth__grid">' +
+          '<div class="field">' +
+          '<label for="authPassword">비밀번호 <span class="req">*</span></label>' +
+          '<input id="authPassword" type="password" autocomplete="new-password" maxlength="72" placeholder="6자 이상" />' +
+          '<p class="field__err" data-err="authPassword" hidden></p>' +
+          "</div>" +
+          '<div class="field">' +
+          '<label for="authPassword2">비밀번호 확인 <span class="req">*</span></label>' +
+          '<input id="authPassword2" type="password" autocomplete="new-password" maxlength="72" placeholder="한 번 더 입력" />' +
+          '<p class="field__err" data-err="authPassword2" hidden></p>' +
+          "</div>" +
+          "</div>"
+        : '<div class="field">' +
+          '<label for="authPassword">비밀번호 <span class="req">*</span></label>' +
+          '<input id="authPassword" type="password" autocomplete="current-password" maxlength="72" placeholder="비밀번호" />' +
+          '<p class="field__err" data-err="authPassword" hidden></p>' +
+          "</div>") +
       (isSignup
         ? '<div class="auth__grid">' +
           '<div class="field">' +
@@ -2786,7 +2851,8 @@
           "</div>" +
           "</div>" +
           '<p class="field__hint">휴대폰 번호는 주문서에 자동으로 채워집니다. 같은 번호로는 한 번만 가입할 수 있습니다.</p>' +
-          nickFieldHtml("auth", "", "사이트 위쪽과 마이페이지에 표시되는 이름입니다. 2~12자, 공백 없이.")
+          nickFieldHtml("auth", "", "사이트 위쪽과 마이페이지에 표시되는 이름입니다. 2~12자, 공백 없이.") +
+          birthFieldHtml("auth", "")
         : "") +
       '<p class="auth__error" id="authError" role="alert" hidden></p>' +
       '<button class="btn btn--gold btn--block" type="submit" id="authSubmit"' + (demo ? " disabled" : "") + ">" +
@@ -2911,6 +2977,7 @@
     var hasAt = loginRaw.indexOf("@") >= 0;
 
     setAuthError("");
+    ["authId", "authPassword", "authPassword2", "authPhone", "authNickname", "authBirth"].forEach(function (k) { setFieldError(k, ""); });
     if (!loginRaw) {
       setAuthError("아이디를 입력해 주세요.");
       if ($("authId")) $("authId").focus();
@@ -2937,7 +3004,27 @@
       return;
     }
     if (!pw) { setAuthError("비밀번호를 입력해 주세요."); if ($("authPassword")) $("authPassword").focus(); return; }
-    if (isSignup && pw.length < 6) { setAuthError("비밀번호는 6자 이상으로 입력해 주세요."); return; }
+    if (isSignup && pw.length < 6) {
+      setAuthError("비밀번호는 6자 이상으로 입력해 주세요.");
+      setFieldError("authPassword", "비밀번호는 6자 이상으로 입력해 주세요.");
+      if ($("authPassword")) $("authPassword").focus();
+      return;
+    }
+    if (isSignup) {
+      var pw2 = $("authPassword2") ? $("authPassword2").value : "";
+      if (!pw2) {
+        setAuthError("비밀번호 확인 칸에 비밀번호를 한 번 더 입력해 주세요.");
+        setFieldError("authPassword2", "비밀번호를 한 번 더 입력해 주세요.");
+        if ($("authPassword2")) $("authPassword2").focus();
+        return;
+      }
+      if (pw !== pw2) {
+        setAuthError("비밀번호가 서로 다릅니다. 비밀번호와 비밀번호 확인을 다시 맞춰 주세요.");
+        setFieldError("authPassword2", "비밀번호가 서로 다릅니다.");
+        if ($("authPassword2")) $("authPassword2").focus();
+        return;
+      }
+    }
 
     var name = $("authName") ? ($("authName").value || "").trim() : "";
     var phone = $("authPhone") ? digits($("authPhone").value) : "";
@@ -2971,6 +3058,13 @@
         if ($("authNickname")) $("authNickname").focus();
         return;
       }
+      var birth = parseBirth6($("authBirth") ? $("authBirth").value : "");
+      if (!birth.ok) {
+        setAuthError(birth.msg);
+        setFieldError("authBirth", birth.msg);
+        if ($("authBirth")) $("authBirth").focus();
+        return;
+      }
     }
 
     setAuthBusy(true, isSignup ? "가입 중…" : "로그인 중…");
@@ -2989,7 +3083,7 @@
           return null;
         }
         return isSignup
-          ? s.signUpUser(loginRaw, pw, { name: name, phone: phone, nickname: nickValue("auth") })
+          ? s.signUpUser(loginRaw, pw, { name: name, phone: phone, nickname: nickValue("auth"), birthDate: birth.date })
           : s.signInUser(loginRaw, pw);
       })
       .then(function (res) {
@@ -3118,6 +3212,7 @@
       '<p class="field__err" id="profilePhoneErr" hidden></p>' +
       "</div>" +
       nickFieldHtml("profile", nick, "쇼핑몰에 표시할 이름입니다. 2~12자, 공백 없이.") +
+      birthFieldHtml("profile", String(meta.birth_date || (p && p.birth_date) || "")) +
       '<p class="auth__error" id="profileError" role="alert" hidden></p>' +
       '<button class="btn btn--gold btn--block" type="submit" id="profileSave">가입 완료</button>' +
       '<button class="btn btn--text btn--block" type="button" data-auth-logout>다른 계정으로 로그인</button>' +
@@ -3151,6 +3246,7 @@
     var phone = digits(($("profilePhone") || {}).value || "");
     var phoneErr = $("profilePhoneErr");
     if (phoneErr) { phoneErr.textContent = ""; phoneErr.hidden = true; }
+    setFieldError("profileBirth", "");
     profileError("");
 
     if (!name) {
@@ -3183,6 +3279,13 @@
       if ($("profileNickname")) $("profileNickname").focus();
       return;
     }
+    var pBirth = parseBirth6($("profileBirth") ? $("profileBirth").value : "");
+    if (!pBirth.ok) {
+      profileError(pBirth.msg);
+      setFieldError("profileBirth", pBirth.msg);
+      if ($("profileBirth")) $("profileBirth").focus();
+      return;
+    }
 
     profileBusy(true);
     var ready = s.checkPhoneAvailable ? s.checkPhoneAvailable(phone) : Promise.resolve({ ok: true });
@@ -3197,7 +3300,7 @@
           if ($("profilePhone")) $("profilePhone").focus();
           return null;
         }
-        return s.saveMyProfile(name, phone, nick);
+        return s.saveMyProfile(name, phone, nick, pBirth.date);
       })
       .then(function (res) {
         if (!res) return;
@@ -4148,6 +4251,12 @@
     document.addEventListener("input", function (e) {
       var el = e.target;
       if (!el || !el.id) return;
+      if (el.id === "authBirth" || el.id === "profileBirth") {
+        var bclean = String(el.value || "").replace(/\D/g, "").slice(0, 6);
+        if (bclean !== el.value) el.value = bclean;
+        setFieldError(el.id, "");
+        return;
+      }
       var kind = el.id === "authNickname" ? "auth"
         : el.id === "profileNickname" ? "profile"
         : el.id === "mpNickname" ? "mypage" : "";
