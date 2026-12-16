@@ -5770,6 +5770,131 @@
       });
   }
 
+  /* ── 회원별 주문내역 (회원 카드 '총 결제' 클릭) ─────────────────
+     · 로그인 주문만 — 비회원 주문은 전화번호가 같아도 섞지 않습니다. (2026-12-15 지시)
+     · 맨 위 합계는 '총 결제'와 같은 기준(입금완료·개봉완료·발송준비중·발송완료)이고,
+       그 아래로 전체 주문을 최신순으로 보여 줍니다. (취소·입금대기는 흐리게) */
+  var MEMBER_PAID_STATUS = { paid: 1, opened: 1, preparing: 1, shipped: 1 };
+
+  function memberOrderRow(o) {
+    var st = STATUS[o.status] || STATUS.pending_payment;
+    var items = (o.items || []).map(function (it) {
+      return '<span class="morders__item">' + esc(it.product_name) + seatTagOf(it) +
+        ' <em>×' + (Number(it.qty) || 0) + "</em></span>";
+    }).join("");
+    var used = Number(o.used_points) || 0;
+    var earned = Number(o.earned_points) || 0;
+    var bonus = Number(o.bonus_points) || 0;
+    return (
+      '<li class="morders__row" data-status="' + esc(st.cls) + '">' +
+      '<div class="morders__head">' +
+      '<span class="morders__no">' + esc(o.order_no) + "</span>" +
+      statusPill(o.status) +
+      (o.admin_hidden === true ? '<span class="aorder__flag" title="사장님 목록에서 숨긴 주문">숨김</span>' : "") +
+      '<span class="morders__time">' + esc(stamp(o.created_at)) + "</span>" +
+      "</div>" +
+      '<div class="morders__items">' +
+      (items || '<span class="morders__item">상품 정보 없음</span>') + "</div>" +
+      '<div class="morders__foot">' +
+      '<span class="morders__amt">' + (o.payment_method === "card" ? "카드결제" : "입금") +
+      " <b>" + won(o.total_amount) + "</b></span>" +
+      (used > 0 ? '<span>적립금 사용 <b>-' + pts(used) + "</b></span>" : "") +
+      (earned > 0
+        ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(earned) + "</b></span>"
+        : "") +
+      (bonus > 0 ? '<span>선착순 보너스 <b>+' + pts(bonus) + "</b></span>" : "") +
+      "</div>" +
+      "</li>"
+    );
+  }
+
+  function memberOrdersHtml(list) {
+    if (!list || !list.length) {
+      return '<p class="phist__note">로그인 주문 내역이 없어요.</p>' +
+        '<p class="morders__hint">비회원으로 주문한 건은 회원 주문에 합치지 않습니다.</p>';
+    }
+    var paidSum = 0;
+    var paidN = 0;
+    list.forEach(function (o) {
+      if (MEMBER_PAID_STATUS[o.status]) { paidSum += Number(o.total_amount) || 0; paidN++; }
+    });
+    return (
+      '<div class="morders__sum">' +
+      '<span>주문 <b>' + list.length + "건</b></span>" +
+      '<span>총 결제 <b>' + won(paidSum) + "</b></span>" +
+      (list.length > paidN
+        ? '<span class="morders__sum-mute">취소·입금대기 ' + (list.length - paidN) + "건 제외</span>"
+        : "") +
+      "</div>" +
+      '<ul class="morders">' + list.map(memberOrderRow).join("") + "</ul>" +
+      '<p class="morders__hint">로그인 주문만 표시합니다 · 비회원 주문은 합산하지 않아요</p>'
+    );
+  }
+
+  /* 이미 받아 둔 주문 목록에서 이 회원 것만 (RPC 패치 전·DB 지연 대비) */
+  function memberOrdersFromLoaded(userId) {
+    return orders.filter(function (o) { return o.user_id === userId; })
+      .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+  }
+
+  function loadMemberOrders(row) {
+    var s = window.APOStore;
+    var box = row.querySelector("[data-order-hist-box]");
+    var btn = row.querySelector("[data-order-hist]");
+    if (!box) return;
+    var userId = row.getAttribute("data-user");
+
+    /* 다시 누르면 접기 */
+    if (!box.hidden) {
+      box.hidden = true;
+      if (btn) btn.setAttribute("aria-expanded", "false");
+      return;
+    }
+    box.hidden = false;
+    if (btn) btn.setAttribute("aria-expanded", "true");
+
+    /* 같은 카드에서 적립금 내역·적립금 조정이 열려 있으면 접어 둡니다 */
+    var pt = row.querySelector("[data-pt-hist]");
+    if (pt && !pt.hidden) pt.hidden = true;
+    var pedit = row.querySelector(".memprow__ptedit");
+    if (pedit && !pedit.hidden) pedit.hidden = true;
+
+    if (!s || (s.isDemo && s.isDemo())) {
+      box.innerHTML = '<p class="phist__note">DB 연동 후에 볼 수 있습니다.</p>';
+      return;
+    }
+    box.innerHTML = '<p class="phist__note">주문내역을 불러오는 중…</p>';
+
+    var shown = false;
+    var done = function (list) {
+      shown = true;
+      var host = box.isConnected ? box
+        : document.querySelector('#manageList .memprow[data-user="' + userId + '"] [data-order-hist-box]');
+      if (host) host.innerHTML = memberOrdersHtml(list || []);
+    };
+    var useLoaded = function () {
+      if (orderLoadedAt) return Promise.resolve(memberOrdersFromLoaded(userId));
+      return loadOrders().then(function () { return memberOrdersFromLoaded(userId); });
+    };
+    var failed = function (err) {
+      if (shown) return;
+      box.innerHTML = '<p class="phist__note">' +
+        esc((err && err.message) || "주문내역을 불러오지 못했습니다.") + "</p>";
+    };
+
+    if (!s.listMemberOrders) {
+      useLoaded().then(done, failed);
+      return;
+    }
+    s.listMemberOrders(userId)
+      .then(done)
+      .catch(function (err) {
+        /* DB 패치 전(함수 없음)이면 이미 받아 둔 주문 목록으로 대신 */
+        if (err && err.code === "NEED_UPGRADE") { useLoaded().then(done, failed); return; }
+        failed(err);
+      });
+  }
+
   function applyMemberPoints(row) {
     var s = window.APOStore;
     if (!s || !s.adjustPoints || memberBusy) return;
@@ -5962,8 +6087,10 @@
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
       '<span>' + esc(sub) + "</span></div>" +
-      '<div class="memprow__spent" title="입금완료된 주문의 실결제 금액 합계">' +
-      '<span>총 결제</span><b data-spent>' + won(m.total_spent) + "</b></div>" +
+      '<button class="memprow__spent" type="button" data-order-hist aria-expanded="false"' +
+      ' title="누르면 이 회원의 주문내역을 봅니다">' +
+      '<span>총 결제</span><b data-spent>' + won(m.total_spent) + "</b>" +
+      '<i class="memprow__spent-arrow" aria-hidden="true">▾</i></button>' +
       (gradeReady && grade ? gradeBadge(grade) : "") +
       (blocked ? '<span class="tag tag--danger">차단된 번호</span>' : "") +
       "</div>" +
@@ -5989,6 +6116,7 @@
       "</div>" +
       "</div>" +
       '<div class="memprow__hist" data-pt-hist hidden></div>' +
+      '<div class="memprow__hist memprow__orders" data-order-hist-box hidden></div>' +
       '<div class="memprow__grade">' +
       '<div class="memprow__pick"><span class="memprow__label">회원등급</span>' +
       '<select data-grade-select aria-label="회원등급"' + (gradeReady ? "" : " disabled") + ">" +
@@ -6893,6 +7021,7 @@
       }
       if (e.target.closest("[data-pt-apply]")) { applyMemberPoints(row); return; }
       if (e.target.closest("[data-point-history]")) { loadMemberHistory(row); return; }
+      if (e.target.closest("[data-order-hist]")) { loadMemberOrders(row); return; }
       if (e.target.closest("[data-member-edit]")) { openMemberEdit(row); return; }
       if (e.target.closest("[data-member-save]")) { saveMemberEdit(row); return; }
       if (e.target.closest("[data-phone-block]")) { togglePhoneBlock(row); return; }

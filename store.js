@@ -4594,6 +4594,27 @@
       });
   }
 
+  /* 사장님: 한 회원의 주문내역 (최신순 · 로그인 주문만)
+     회원 카드의 '총 결제'를 누르면 이 목록으로 그 회원 주문만 보여 줍니다.
+     비회원 주문(user_id 없음)은 전화번호가 같아도 섞지 않습니다. */
+  function listMemberOrders(userId, limit) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    if (!userId) return Promise.reject(new Error("회원을 선택해 주세요."));
+    return rpc("admin_member_orders", {
+      p_user_id: userId,
+      p_limit: clampInt(limit || 200, 1, 500),
+      p_pin: null,
+    })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(normalizeDbOrder);
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
   /* 사장님: 차단된 휴대폰 번호 목록 */
   function listBlockedPhones() {
     if (mode !== "db") return Promise.reject(demoAuthError());
@@ -5164,6 +5185,7 @@
     listMemberPoints: listMemberPoints,
     adjustPoints: adjustPoints,
     getMemberPointHistory: getMemberPointHistory,
+    listMemberOrders: listMemberOrders,
     listBlockedPhones: listBlockedPhones,
     blockPhone: blockPhone,
     unblockPhone: unblockPhone,

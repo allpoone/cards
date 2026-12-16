@@ -736,7 +736,7 @@
 .memprow__bal { display: flex; align-items: baseline; gap: 5px; flex: none; }
 .memprow__bal span { font-size: 0.68rem; color: var(--text-faint); }
 .memprow__bal b { font-size: 0.94rem; font-weight: 850; color: #8ff7cc; font-variant-numeric: tabular-nums; }
-/* 회원별 누적 결제금액 */
+/* 회원별 누적 결제금액 — 누르면 그 회원의 주문내역이 펼쳐집니다 */
 .memprow__spent {
   display: flex;
   align-items: baseline;
@@ -746,7 +746,15 @@
   border-radius: 999px;
   border: 1px solid rgba(227, 192, 122, 0.4);
   background: rgba(227, 192, 122, 0.1);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, background 0.15s, transform 0.06s;
 }
+.memprow__spent:hover { border-color: rgba(227, 192, 122, 0.72); background: rgba(227, 192, 122, 0.18); }
+.memprow__spent:active { transform: scale(0.97); }
+.memprow__spent:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .memprow__spent span { font-size: 0.66rem; color: var(--text-faint); }
 .memprow__spent b {
   font-size: 0.82rem;
@@ -755,6 +763,15 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
+.memprow__spent-arrow {
+  font-style: normal;
+  font-size: 0.58rem;
+  line-height: 1;
+  color: var(--gold-soft);
+  opacity: 0.85;
+  transition: transform 0.15s;
+}
+.memprow__spent[aria-expanded="true"] .memprow__spent-arrow { transform: rotate(180deg); }
 .memprow__edit { padding: 4px 13px 13px; border-top: 1px solid var(--line); }
 .memprow__fields { display: flex; flex-wrap: wrap; gap: 9px; padding: 10px 0 4px; }
 .memprow__fields .pf { flex: 1 1 130px; }
@@ -844,6 +861,79 @@
 .phist__amt.is-minus { color: #ffb6a0; }
 .phist__meta { flex: 1 1 120px; min-width: 0; color: var(--text-faint); font-size: 0.68rem; overflow-wrap: anywhere; }
 .phist__note { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-faint); line-height: 1.55; }
+
+/* 회원 카드 → 주문내역 (총 결제 클릭, 2026-12-16) */
+.morders__sum {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin: 6px 0 2px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+.morders__sum b { color: var(--gold); font-weight: 850; font-variant-numeric: tabular-nums; }
+.morders__sum-mute { color: var(--text-faint); font-size: 0.68rem; }
+.morders {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.morders::-webkit-scrollbar { width: 6px; }
+.morders::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 3px; }
+.morders__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  font-variant-numeric: tabular-nums;
+}
+.morders__row[data-status="cancelled"] { opacity: 0.6; }
+.morders__row[data-status="pending"] { opacity: 0.82; border-style: dashed; }
+.morders__head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; }
+.morders__no {
+  font-size: 0.7rem;
+  font-weight: 850;
+  color: var(--text-dim);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+.morders__head .status-pill { font-size: 0.62rem; padding: 1px 7px; }
+.morders__time {
+  margin-left: auto;
+  font-size: 0.66rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.morders__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.morders__item em { font-style: normal; font-weight: 800; color: var(--gold-soft); }
+.morders__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 0.7rem;
+  color: var(--text-faint);
+}
+.morders__foot b { font-weight: 800; color: var(--text-dim); }
+.morders__foot .morders__amt b { color: var(--gold); }
+.morders__hint { margin: 6px 0 0; font-size: 0.66rem; color: var(--text-faint); line-height: 1.5; }
 
 /* 주문 카드 적립금 줄 */
 .aorder__points { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0 0; }
