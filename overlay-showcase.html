@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261216204746";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216205812";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -82,20 +82,23 @@
   });
 })();
 </script>
-<title>ALL PO ONE — 라이브 오버레이 · 3D 홀로그램 카드 쇼케이스 (v1 · PSA 10 슬랩)</title>
+<title>ALL PO ONE — 라이브 오버레이 · 3D 홀로그램 카드 쇼케이스 (v2 · PSA 10 양면 슬랩 · 4초 플립)</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
   /* ══════════════════════════════════════════════════════════════════════
-     v1 (2026-12-16) — '어그로용 3D 홀로그램 PSA 10 카드 쇼케이스'
+     v2 (2026-12-16) — '어그로용 3D 홀로그램 PSA 10 카드 쇼케이스 · 양면 플립'
        · 캔버스 600×800 (세로 쇼케이스). 창을 줄이거나 키워도 중앙 정렬 + 통째 scale.
        · 배경은 기본 transparent(PRISM 웹 소스) · ?bg=1 이면 미리보기용 어두운 스튜디오.
-       · 카드 슬랩 = 투명 아크릴 베벨 + PSA 10 스타일 라벨(ALL PO ONE / GEM MT / LAST ONE·HIT).
+       · 슬랩 = 투명 아크릴 베벨 + PSA 10 스타일 라벨(ALL PO ONE / GEM MT / LAST ONE·HIT).
        · 부유(float) + perspective rotateX/rotateY 3D 틸트 + 무지개 프리즘 홀로그램 광택.
-       · 3.8초마다 골드·시안 빛 파동과 함께 Y축 360° 플립 → 다음 당첨 카드로 교체.
-         (뒷면은 빈 면이 아니라 다크 골드 ALL PO ONE 엠블럼)
-       · 하단 네온 다크 필 배지 = 현재 카드명 + 한 줄 어그로 문구(함께 부드럽게 전환).
-     검수용 : ?bg=1 · 프레임 고정 캡처는 window.__showcase.seek(ms) 참고
+       · 4.0초마다(3.2초 정면 감상 + 0.8초) Y축 180° 양면 플립.
+         앞면(A)과 뒷면(B)이 **둘 다 똑같은 PSA 10 슬랩 카드**이고, B 는 rotateY(180deg)로
+         미리 뒤집혀 있어 180° 넘어가면 좌우 반전 없이 다음 카드가 정면으로 앉는다.
+         → 화면에 보이지 않는 반대편 면에만 다음 카드를 미리 갈아 끼우므로
+           뒤집히는 순간 바로 다음 카드가 등장하고, 깜빡임/교체가 보이지 않는다.
+       · 하단 네온 다크 필 배지 = 현재 카드명 + 한 줄 어그로 문구(플립 90° 통과 시 부드럽게 교체).
+     검수용 : ?bg=1 · ?loop=4(앞 4장만 순환 — GIF 루프용) · window.__showcase.seek(ms)
      ══════════════════════════════════════════════════════════════════════ */
   :root{
     --gold:#f5c451;
@@ -111,7 +114,7 @@
     /* 기준 캔버스 600×800 · 슬랩 392×611 */
     --slab-w:392px;
     --slab-h:611px;
-    --cycle:3800ms;          /* 카드 1장당 시간 — JS CYCLE 과 같아야 한다 */
+    --cycle:4000ms;          /* 카드 1장당 시간 — JS CYCLE 과 같아야 한다 */
   }
   *{box-sizing:border-box;}
   html,body{
@@ -155,7 +158,7 @@
       radial-gradient(46% 32% at 50% 40%, rgba(245,196,81,.22), transparent 70%),
       radial-gradient(44% 26% at 50% 68%, rgba(94,242,255,.16), transparent 72%);
     filter:blur(14px);
-    animation:auraBreathe 7.6s ease-in-out infinite;
+    animation:auraBreathe 8s ease-in-out infinite;
     pointer-events:none;
   }
   @keyframes auraBreathe{
@@ -203,12 +206,12 @@
     margin-top:-16px;transform:translateX(-50%);
     background:radial-gradient(closest-side, rgba(245,196,81,.30), rgba(245,196,81,.06) 55%, transparent 78%);
     filter:blur(7px);
-    animation:floorBreathe 7.6s ease-in-out infinite;
+    animation:floorBreathe 8s ease-in-out infinite;
     pointer-events:none;
   }
   @keyframes floorBreathe{0%,100%{opacity:.7}50%{opacity:1}}
 
-  /* 플립 순간의 골드·시안 빛 파동 */
+  /* 플립 순간의 골드·시안 빛 파동 (플립 중앙 = 90% 지점) */
   .burst{
     position:absolute;left:50%;top:46%;width:520px;height:520px;
     transform:translate(-50%,-50%);
@@ -216,20 +219,20 @@
       radial-gradient(closest-side, rgba(255,255,255,.55), rgba(245,196,81,.34) 34%, rgba(94,242,255,.20) 58%, transparent 76%);
     opacity:0;
     filter:blur(10px);
-    animation:burstPulse var(--cycle,3800ms) linear infinite;
+    animation:burstPulse var(--cycle,4000ms) linear infinite;
     pointer-events:none;
   }
   @keyframes burstPulse{
-    0%,62%   {opacity:0;   transform:translate(-50%,-50%) scale(.72)}
-    70%      {opacity:.55; transform:translate(-50%,-50%) scale(1.02)}
-    79%      {opacity:.30; transform:translate(-50%,-50%) scale(1.14)}
-    88%,100% {opacity:0;   transform:translate(-50%,-50%) scale(1.24)}
+    0%,79%   {opacity:0;   transform:translate(-50%,-50%) scale(.72)}
+    88%      {opacity:.55; transform:translate(-50%,-50%) scale(1.02)}
+    94%      {opacity:.28; transform:translate(-50%,-50%) scale(1.14)}
+    100%     {opacity:0;   transform:translate(-50%,-50%) scale(1.24)}
   }
 
   .tilt{
     position:absolute;inset:0;
     transform-style:preserve-3d;
-    animation:floatTilt 13s ease-in-out infinite;
+    animation:floatTilt 16s ease-in-out infinite;
     will-change:transform;
   }
   @keyframes floatTilt{
@@ -243,24 +246,29 @@
   .flipper{
     position:absolute;inset:0;
     transform-style:preserve-3d;
-    animation:flipCycle var(--cycle,3800ms) linear infinite;
+    /* 8초 = 카드 2장 = 180° 두 번(누적 0→180→360). 2주기라 되감김 없이 무한 반복.
+       0~40%(0~3.2s) 정면 감상 → 40~50%(3.2~4.0s) 180° 플립 → 50~90% 정면 감상 → 90~100% 플립
+       (easing 을 대칭 cubic-bezier 로 둬서 50% 지점이 정확히 90° 가 된다) */
+    animation:flipCycle 8000ms linear infinite;
     will-change:transform;
   }
-  /* 0~66% 카드 정면 유지 → 66~83% 180° 회전(뒷면) → 83~100% 360° 복귀(다음 카드 정면)
-     카드 교체 시점(83%)은 뒷면이 화면을 완전히 덮고 있을 때라 바뀌는 게 보이지 않는다. */
   @keyframes flipCycle{
-    0%  {transform:rotateY(0deg);   animation-timing-function:cubic-bezier(.5,0,.2,1)}
-    66% {transform:rotateY(0deg) scale(1);        animation-timing-function:cubic-bezier(.42,0,.58,1)}
-    83% {transform:rotateY(180deg) scale(.965);    animation-timing-function:cubic-bezier(.42,0,.58,1)}
+    0%  {transform:rotateY(0deg)   scale(1);     animation-timing-function:linear}
+    40% {transform:rotateY(0deg)   scale(1);     animation-timing-function:cubic-bezier(.45,.05,.55,.95)}
+    50% {transform:rotateY(180deg) scale(.962);  animation-timing-function:linear}
+    90% {transform:rotateY(180deg) scale(.962);  animation-timing-function:cubic-bezier(.45,.05,.55,.95)}
     100%{transform:rotateY(360deg) scale(1)}
   }
 
+  /* 앞면(A) · 뒷면(B) — 둘 다 PSA 10 슬랩 카드.
+     B 는 미리 180° 돌려 두어, 슬랩이 180° 넘어가면 좌우 반전 없이 정방향으로 보인다. */
   .face{
     position:absolute;inset:0;
     -webkit-backface-visibility:hidden;backface-visibility:hidden;
     transform-style:preserve-3d;
   }
-  .face--back{transform:rotateY(180deg);}
+  .face--a{transform:rotateY(0deg);}
+  .face--b{transform:rotateY(180deg);}
 
   /* ── 아크릴 슬랩 ──────────────────────────────────────────────── */
   .slab{
@@ -292,7 +300,7 @@
       rgba(255,255,255,0) 46%, rgba(255,255,255,.20) 58%,
       rgba(255,255,255,0) 70%);
     mix-blend-mode:screen;
-    animation:slabSheen 9s ease-in-out infinite;
+    animation:slabSheen 8s ease-in-out infinite;
   }
   @keyframes slabSheen{
     0%,100%{opacity:.55;transform:translateX(-6%)}
@@ -388,7 +396,7 @@
       transparent 72%);
     background-size:280% 280%;
     mix-blend-mode:screen;opacity:.62;
-    animation:holoDrift 6.4s linear infinite;
+    animation:holoDrift 8s linear infinite;
   }
   @keyframes holoDrift{
     0%  {background-position:180% -30%}
@@ -402,7 +410,7 @@
       rgba(255,255,255,0) 1px 5px);
     background-size:190% 190%;
     mix-blend-mode:screen;opacity:.45;
-    animation:holoDrift 9.2s linear infinite reverse;
+    animation:holoDrift 8s linear infinite reverse;
   }
   /* 흐르는 하이라이트(글래어) */
   .glare{
@@ -415,7 +423,7 @@
       transparent 66%);
     background-size:260% 100%;
     mix-blend-mode:screen;
-    animation:glareSweep 4.8s ease-in-out infinite;
+    animation:glareSweep 4s ease-in-out infinite;
   }
   @keyframes glareSweep{
     0%  {background-position:150% 0}
@@ -435,7 +443,7 @@
     position:absolute;width:9px;height:9px;border-radius:50%;
     background:radial-gradient(closest-side,#fff,rgba(255,255,255,.55) 42%,transparent 72%);
     mix-blend-mode:screen;opacity:0;
-    animation:twinkle 3.4s ease-in-out infinite;
+    animation:twinkle 3.2s ease-in-out infinite;
     pointer-events:none;
   }
   .spark.s1{left:14%;top:22%;animation-delay:.2s}
@@ -446,60 +454,6 @@
     0%,100%{opacity:0;transform:scale(.4)}
     40%    {opacity:.95;transform:scale(1)}
     60%    {opacity:.75;transform:scale(.9)}
-  }
-
-  /* ── 뒷면 (다크 골드 ALL PO ONE 엠블럼) ────────────────────────── */
-  .slab--back{
-    background:
-      radial-gradient(64% 42% at 50% 32%, rgba(245,196,81,.28), transparent 66%),
-      repeating-linear-gradient(135deg, rgba(255,255,255,.016) 0 3px, rgba(255,255,255,0) 3px 10px),
-      linear-gradient(158deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.02) 50%, rgba(255,255,255,.10) 82%, rgba(255,255,255,.24) 100%),
-      linear-gradient(160deg,#221a0c 0%,#120e07 42%,#0a0805 66%,#1d160b 100%);
-    align-items:center;justify-content:center;
-  }
-  .slab--back::after{
-    content:"";position:absolute;inset:11px;border-radius:14px;pointer-events:none;
-    box-shadow:
-      inset 0 0 0 1px rgba(245,196,81,.34),
-      inset 0 0 26px rgba(245,196,81,.10);
-  }
-  .emblem{
-    position:relative;z-index:1;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-    padding:0 24px;
-    text-align:center;
-  }
-  /* 로고가 사각(검은 배경) 이미지라 — 다크 골드 메달리언에 담아 엠블럼처럼 */
-  .medal{
-    position:relative;width:148px;height:148px;border-radius:28px;overflow:hidden;
-    background:#07080c;
-    box-shadow:
-      0 0 0 1px rgba(245,196,81,.55),
-      0 0 0 5px rgba(245,196,81,.10),
-      0 18px 44px rgba(0,0,0,.72),
-      0 0 30px rgba(245,196,81,.16),
-      inset 0 0 0 1px rgba(255,255,255,.10);
-  }
-  .medal img{display:block;width:100%;height:100%;object-fit:cover;}
-  .medal::after{
-    content:"";position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(148deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 66%, rgba(255,255,255,.12) 100%);
-  }
-  .emblem .word{
-    font-size:19px;font-weight:900;letter-spacing:.32em;
-    background:linear-gradient(180deg,#fff3d0 0%,#f5c451 46%,#b9852a 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    text-indent:.32em;
-    filter:drop-shadow(0 2px 6px rgba(0,0,0,.7));
-  }
-  .emblem .rule{
-    width:158px;height:1px;
-    background:linear-gradient(90deg,transparent,rgba(245,196,81,.85),transparent);
-    box-shadow:0 0 10px rgba(245,196,81,.6);
-  }
-  .emblem .note{
-    font-size:9px;font-weight:800;letter-spacing:.26em;
-    color:rgba(245,196,81,.72);
   }
 
   /* ── 하단 어그로 배지 ─────────────────────────────────────────── */
@@ -516,16 +470,11 @@
       0 0 26px rgba(245,196,81,.16),
       inset 0 1px 0 rgba(255,255,255,.09),
       inset 0 -14px 26px rgba(94,242,255,.07);
-    animation:badgeIn .5s ease-out both;
   }
   .badge::after{
     content:"";position:absolute;left:8%;right:8%;bottom:-1px;height:1px;
     background:linear-gradient(90deg,transparent,rgba(94,242,255,.85),transparent);
     opacity:.75;
-  }
-  @keyframes badgeIn{
-    from{opacity:0;transform:translateX(-50%) translateY(7px) scale(.985)}
-    to  {opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
   }
   .badge__row{
     display:flex;align-items:center;justify-content:center;gap:8px;
@@ -581,23 +530,23 @@
       <div class="tilt">
         <div class="flipper" id="flipper">
 
-          <!-- 정면 : PSA 10 아크릴 슬랩 -->
-          <div class="face face--front">
+          <!-- 앞면(A) : PSA 10 아크릴 슬랩 -->
+          <div class="face face--a" id="faceA">
             <div class="slab">
               <div class="label">
-                <div class="label__psa"><b>PSA</b><i id="lbPsa">10</i></div>
+                <div class="label__psa"><b>PSA</b><i>10</i></div>
                 <div class="label__body">
-                  <div class="label__name" id="lbName">메가리자몽X ex SAR</div>
-                  <div class="label__sub" id="lbSub">ALL PO ONE · 2025 POKÉMON</div>
+                  <div class="label__name">&nbsp;</div>
+                  <div class="label__sub">&nbsp;</div>
                 </div>
                 <div class="label__right">
                   <div class="label__gem">GEM MT</div>
-                  <div class="label__hot" id="lbHot">LAST ONE</div>
+                  <div class="label__hot">HIT CARD</div>
                 </div>
               </div>
 
               <div class="frame">
-                <img class="card" id="cardImg" src="./img/showcase/m2_charizard_sar_110.png" alt="" />
+                <img class="card" src="./img/showcase/m2a_mewtwo_sar_237.png" alt="" />
                 <div class="holo"></div>
                 <div class="holo-lines"></div>
                 <div class="glare"></div>
@@ -610,14 +559,31 @@
             </div>
           </div>
 
-          <!-- 뒷면 : 다크 골드 ALL PO ONE 엠블럼 -->
-          <div class="face face--back">
-            <div class="slab slab--back">
-              <div class="emblem">
-                <div class="medal"><img src="./logo-280.png" alt="ALL PO ONE" /></div>
-                <div class="word">CARD SHOWCASE</div>
-                <div class="rule"></div>
-                <div class="note">PSA 10 · GEM MT</div>
+          <!-- 뒷면(B) : 똑같은 PSA 10 아크릴 슬랩 — 180° 뒤집혀 있어 다음 카드가 정방향으로 나온다 -->
+          <div class="face face--b" id="faceB">
+            <div class="slab">
+              <div class="label">
+                <div class="label__psa"><b>PSA</b><i>10</i></div>
+                <div class="label__body">
+                  <div class="label__name">&nbsp;</div>
+                  <div class="label__sub">&nbsp;</div>
+                </div>
+                <div class="label__right">
+                  <div class="label__gem">GEM MT</div>
+                  <div class="label__hot">HIT CARD</div>
+                </div>
+              </div>
+
+              <div class="frame">
+                <img class="card" src="./img/showcase/m2a_pikachu_sar_234.png" alt="" />
+                <div class="holo"></div>
+                <div class="holo-lines"></div>
+                <div class="glare"></div>
+                <div class="spark s1"></div>
+                <div class="spark s2"></div>
+                <div class="spark s3"></div>
+                <div class="spark s4"></div>
+                <div class="card-edge"></div>
               </div>
             </div>
           </div>
@@ -628,10 +594,10 @@
 
     <div class="badge" id="badge">
       <div class="badge__row">
-        <span class="badge__chip" id="bdChip">LAST ONE</span>
-        <span class="badge__name" id="bdName">인페르노X 메가리자몽X ex SAR</span>
+        <span class="badge__chip" id="bdChip">HIT CARD</span>
+        <span class="badge__name" id="bdName">로켓단의 뮤츠 ex SAR</span>
       </div>
-      <div class="badge__msg" id="bdMsg"><span class="em">👑</span>라스트원 · 150구에 단 1장</div>
+      <div class="badge__msg" id="bdMsg"><span class="em">🔥</span>지금 한 구 뽑아보세요</div>
     </div>
 
   </div>
@@ -642,41 +608,48 @@
   "use strict";
 
   /* ── 카드 목록 ───────────────────────────────────────────────────
+     순서 : 뮤츠 → 피카츄 → 팬텀 → 리자몽(라스트원) → 나머지 당첨 카드
      img  : img/showcase/ 에 넣은 웹용 이미지 (460×640 원본 그대로)
      name : 라벨(슬랩)에 들어가는 짧은 이름
-     full : 하단 배지에 들어가는 상품 표기 이름 (홈페이지 라인업 표기와 동일)
+     sub  : 라벨 아랫줄 (세트 표기)
+     full : 하단 배지에 들어가는 상품 표기 이름
      tag  : LAST ONE(라스트원) / HIT CARD(힛) */
   var CARDS = [
-    { img: "m2_charizard_sar_110.png", name: "메가리자몽X ex SAR", full: "인페르노X 메가리자몽X ex SAR", tag: "LAST ONE", last: true,  icon: "👑", msg: "라스트원 · 150구에 단 1장" },
-    { img: "m2a_gengar_sar_240.png",   name: "메가팬텀 ex SAR",    full: "메가드림 팬텀 ex SAR",        tag: "HIT CARD", last: false, icon: "🔥", msg: "당첨카드 전부 PSA 10" },
-    { img: "m2a_pikachu_sar_234.png",  name: "피카츄 ex SAR",      full: "피카츄 ex SAR",              tag: "HIT CARD", last: false, icon: "💎", msg: "150구 중 11구 당첨!" },
-    { img: "m2a_mewtwo_sar_237.png",   name: "로켓단의 뮤츠 ex SAR", full: "로켓단의 뮤츠 ex SAR",      tag: "HIT CARD", last: false, icon: "🔥", msg: "지금 한 구 뽑아보세요" },
-    { img: "m2a_dragonite_sar_246.png",name: "메가망나뇽 ex SAR",  full: "메가망나뇽 ex SAR",          tag: "HIT CARD", last: false, icon: "💎", msg: "SAR 6종 · 전부 PSA 10" },
-    { img: "m2a_zoroark_sar_242.png",  name: "N의 조로아크 ex SAR",full: "N의 조로아크 ex SAR",        tag: "HIT CARD", last: false, icon: "🔥", msg: "당첨카드 전부 PSA 10" },
-    { img: "m2a_zekrom_ar_210.png",    name: "제크로무 AR",        full: "제크로무 AR",                tag: "HIT CARD", last: false, icon: "💎", msg: "150구 중 11구 당첨!" },
-    { img: "sv9_reshiram_ar_109.png",  name: "레시라무 AR",        full: "배틀파트너즈 레시라무 AR",    tag: "HIT CARD", last: false, icon: "🔥", msg: "지금 한 구 뽑아보세요" }
+    { img: "m2a_mewtwo_sar_237.png",   name: "로켓단의 뮤츠 ex SAR", sub: "ALL PO ONE · MEGA DREAM ex", full: "로켓단의 뮤츠 ex SAR",      tag: "HIT CARD", last: false, icon: "🔥", msg: "지금 한 구 뽑아보세요" },
+    { img: "m2a_pikachu_sar_234.png",  name: "피카츄 ex SAR",        sub: "ALL PO ONE · MEGA DREAM ex", full: "피카츄 ex SAR",            tag: "HIT CARD", last: false, icon: "💎", msg: "150구 중 11구 당첨!" },
+    { img: "m2a_gengar_sar_240.png",   name: "메가팬텀 ex SAR",      sub: "ALL PO ONE · MEGA DREAM ex", full: "메가드림 팬텀 ex SAR",      tag: "HIT CARD", last: false, icon: "🔥", msg: "당첨카드 전부 PSA 10" },
+    { img: "m2_charizard_sar_110.png", name: "메가리자몽X ex SAR",   sub: "ALL PO ONE · INFERNO X",     full: "인페르노X 메가리자몽X ex SAR", tag: "LAST ONE", last: true,  icon: "👑", msg: "라스트원 · 150구에 단 1장" },
+    { img: "m2a_dragonite_sar_246.png",name: "메가망나뇽 ex SAR",    sub: "ALL PO ONE · MEGA DREAM ex", full: "메가망나뇽 ex SAR",        tag: "HIT CARD", last: false, icon: "💎", msg: "SAR 6종 · 전부 PSA 10" },
+    { img: "m2a_zoroark_sar_242.png",  name: "N의 조로아크 ex SAR",  sub: "ALL PO ONE · MEGA DREAM ex", full: "N의 조로아크 ex SAR",      tag: "HIT CARD", last: false, icon: "🔥", msg: "당첨카드 전부 PSA 10" },
+    { img: "m2a_zekrom_ar_210.png",    name: "제크로무 AR",          sub: "ALL PO ONE · MEGA DREAM ex", full: "제크로무 AR",              tag: "HIT CARD", last: false, icon: "💎", msg: "150구 중 11구 당첨!" },
+    { img: "sv9_reshiram_ar_109.png",  name: "레시라무 AR",          sub: "ALL PO ONE · BATTLE PARTNERS", full: "배틀파트너즈 레시라무 AR", tag: "HIT CARD", last: false, icon: "🔥", msg: "지금 한 구 뽑아보세요" }
   ];
 
-  /* 카드 이미지를 미리 다 받아 둔다 — 교체 순간에 빈 카드가 뜨지 않게 */
-  for (var pi = 0; pi < CARDS.length; pi++) { (new Image()).src = "./img/showcase/" + CARDS[pi].img; }
-  var CYCLE = 3800;                 /* 카드 1장당 시간(ms) — CSS var(--cycle) 과 같아야 한다 */
-  var SWAP_AT = 3150;               /* 플립 중간(뒷면이 화면을 덮는 순간) = 83% */
+  /* ?bg=1 : 미리보기·녹화용 스튜디오 배경
+     ?loop=4 : 앞 4장만 순환 — 4장 GIF 루프(16초)를 만들 때만 쓰는 검수용 옵션 */
+  var q = new URLSearchParams(location.search);
+  if (q.get("bg") === "1") document.body.classList.add("bg1");
+  var LOOP = parseInt(q.get("loop") || "0", 10);
+  if (LOOP >= 2 && LOOP < CARDS.length) CARDS = CARDS.slice(0, LOOP);
+
   var N = CARDS.length;
+  /* 카드 이미지를 미리 다 받아 둔다 — 교체 순간에 빈 카드가 뜨지 않게 */
+  for (var pi = 0; pi < N; pi++) { (new Image()).src = "./img/showcase/" + CARDS[pi].img; }
+
+  var CYCLE = 4000;                 /* 카드 1장당 시간(ms) — CSS var(--cycle) 과 같아야 한다 */
+  var FLIP  = 800;                  /* 마지막 0.8초 동안 180° 플립 */
+  var FLIP_AT = CYCLE - FLIP;       /* 3200 : 여기서부터 뒤집히기 시작 */
+  var BADGE_AT = FLIP_AT + FLIP / 2;/* 3600 : 플립 90° 통과 지점 — 배지 문구 교체 */
+  var FADE = 400;                   /* 배지 교체 크로스페이드 폭(ms) — 3400~3800 */
+  var PREP = 150;                   /* 앞면이 완전히 가려진 뒤에만 반대면 카드를 갈아 끼운다 */
 
   var $ = function (id) { return document.getElementById(id); };
   var stage   = $("stage");
   var flipper = $("flipper");
-  var cardImg = $("cardImg");
-  var lbName  = $("lbName");
-  var lbHot   = $("lbHot");
+  var badge   = $("badge");
   var bdChip  = $("bdChip");
   var bdName  = $("bdName");
   var bdMsg   = $("bdMsg");
-  var badge   = $("badge");
-
-  /* ── ?bg=1 : 미리보기·녹화용 스튜디오 배경 ─────────────────────── */
-  var q = new URLSearchParams(location.search);
-  if (q.get("bg") === "1") document.body.classList.add("bg1");
 
   /* ── 창 크기가 달라져도 잘리지 않게 통째로 scale + 중앙 정렬 ───── */
   function fit() {
@@ -686,75 +659,94 @@
   fit();
   addEventListener("resize", fit);
 
-  /* ── 카드 반영 ─────────────────────────────────────────────────── */
-  var cur = -1;
-  var seeking = false;
-  function paint(i) {
-    if (i === cur) return;
-    cur = i;
-    var c = CARDS[i % N];
+  /* ── 슬랩 한 면 — 카드 그림 + PSA 라벨을 통째로 갈아 끼운다 ───── */
+  function Face(root) {
+    this.img  = root.querySelector(".card");
+    this.name = root.querySelector(".label__name");
+    this.sub  = root.querySelector(".label__sub");
+    this.hot  = root.querySelector(".label__hot");
+    this.idx  = -1;
+  }
+  Face.prototype.paint = function (i) {
+    if (i === this.idx) return;       /* 이미 그 카드면 아무것도 하지 않는다(깜빡임 방지) */
+    this.idx = i;
+    var c = CARDS[i];
+    this.img.src = "./img/showcase/" + c.img;
+    this.name.textContent = c.name;
+    this.sub.textContent = c.sub;
+    this.hot.textContent = c.tag;
+    this.hot.classList.toggle("is-hit", !c.last);
+  };
+  var faceA = new Face($("faceA"));
+  var faceB = new Face($("faceB"));
 
-    cardImg.src = "./img/showcase/" + c.img;
-    lbName.textContent = c.name;
-    lbHot.textContent = c.tag;
-    lbHot.classList.toggle("is-hit", !c.last);
-
+  /* ── 배지 ─────────────────────────────────────────────────────── */
+  var bdIdx = -1;
+  function paintBadge(i) {
+    if (i === bdIdx) return;
+    bdIdx = i;
+    var c = CARDS[i];
     bdChip.textContent = c.tag;
     bdChip.classList.toggle("is-hit", !c.last);
     bdName.textContent = c.full;
     bdMsg.innerHTML = '<span class="em">' + c.icon + "</span>" + c.msg;
-
-    /* 배지가 바뀔 때 아주 짧게 다시 떠오르게 (부드러운 전환)
-       검수용 seek 중에는 애니메이션을 다시 걸지 않는다(프레임이 흔들리지 않게). */
-    if (!seeking) {
-      badge.style.animation = "none";
-      void badge.offsetWidth;
-      badge.style.animation = "badgeIn .5s ease-out both";
-    } else {
-      badge.style.animation = "none";
-      badge.style.opacity = "1";
-    }
   }
 
-  /* ── 진행 시계 = CSS 플립 애니메이션 자체 ───────────────────────
-     setInterval 로 따로 돌리면 몇 시간 뒤 CSS 와 어긋나므로,
-     매 프레임 플립 애니메이션의 실제 재생 시간을 읽어 카드를 맞춘다. */
-  function flipClock() {
+  var mod = function (a, n) { return ((a % n) + n) % n; };
+
+  /* ── 진행 시계 = CSS 플립 애니메이션 자체 (setInterval 로 따로 돌리면 어긋난다) ── */
+  function clock() {
     try {
       var a = flipper.getAnimations()[0];
-      return a ? a.currentTime || 0 : 0;
+      return a && typeof a.currentTime === "number" ? a.currentTime : 0;
     } catch (e) { return 0; }
   }
-  function idxAt(t) {
-    return Math.floor((t + (CYCLE - SWAP_AT)) / CYCLE) % N;
+
+  var booted = false;
+  function render(t) {
+    var n  = Math.floor(t / CYCLE);          /* 몇 번째 카드 구간인지 (무한히 증가) */
+    var ph = t - n * CYCLE;                  /* 이번 구간 안에서의 위치(ms) */
+    var front = mod(n, N);                   /* 지금 정면에 보이는 카드 */
+    var next  = mod(n + 1, N);               /* 이번 플립이 끝나면 드러날 카드 */
+
+    /* n 이 짝수면 A 가 앞면, 홀수면 B 가 앞면 (180° 씩 넘어가므로) */
+    var fFace = (mod(n, 2) === 0) ? faceA : faceB;
+    var bFace = (mod(n, 2) === 0) ? faceB : faceA;
+
+    fFace.paint(front);
+    /* 반대면(=지금 화면에 안 보이는 면)만 다음 카드로 미리 갈아 끼운다.
+       뒤집히기를 시작하기 전, 완전히 가려진 상태에서만 바꾸므로 교체가 보이지 않는다. */
+    if (!booted || ph >= PREP) bFace.paint(next);
+
+    /* 배지는 플립 90° 통과 지점에서 다음 카드로 (그 사이 0.4초는 부드럽게 사라졌다 나타난다) */
+    paintBadge(mod(Math.floor((t + (CYCLE - BADGE_AT)) / CYCLE), N));
+    var u = (ph - (BADGE_AT - FADE / 2)) / FADE;
+    badge.style.opacity = (u > 0 && u < 1) ? String(Math.abs(2 * u - 1)) : "";
+
+    booted = true;
+    return { n: n, front: front, angle: mod(n, 2) ? 180 : 0, ph: ph };
   }
 
-  paint(idxAt(flipClock()));
-
   (function loop() {
-    paint(idxAt(flipClock()));
+    render(clock());
     requestAnimationFrame(loop);
   })();
 
   /* ── 검수용 : 원하는 시각으로 고정 (window.__showcase.seek(ms)) ──
      모든 CSS 애니메이션을 멈추고 currentTime 을 ms 로 맞춘다.
-     30fps 로 프레임을 뽑아 미리보기 영상을 만들 때 쓴다. */
+     30fps/15fps 로 프레임을 뽑아 미리보기 영상·GIF 를 만들 때 쓴다. */
   window.__showcase = {
     cards: CARDS,
     cycle: CYCLE,
     seek: function (ms) {
-      seeking = true;
       var list = document.getAnimations({ subtree: true });
       for (var i = 0; i < list.length; i++) {
         try { list[i].pause(); list[i].currentTime = ms; } catch (e) {}
       }
-      paint(idxAt(ms));
-      return idxAt(ms);
+      var st = render(ms);
+      return st;
     },
     play: function () {
-      seeking = false;
-      badge.style.animation = "";
-      badge.style.opacity = "";
       var list = document.getAnimations({ subtree: true });
       for (var i = 0; i < list.length; i++) {
         try { list[i].play(); } catch (e) {}
