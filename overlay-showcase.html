@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261216205812";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216210227";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -476,6 +476,8 @@
     background:linear-gradient(90deg,transparent,rgba(94,242,255,.85),transparent);
     opacity:.75;
   }
+  /* 플립 순간 문구만 사라졌다 나타난다 — 필(배지 박스)은 그대로 남는다 */
+  .badge__inner{will-change:opacity;}
   .badge__row{
     display:flex;align-items:center;justify-content:center;gap:8px;
     min-width:0;
@@ -593,11 +595,13 @@
     </div>
 
     <div class="badge" id="badge">
-      <div class="badge__row">
-        <span class="badge__chip" id="bdChip">HIT CARD</span>
-        <span class="badge__name" id="bdName">로켓단의 뮤츠 ex SAR</span>
+      <div class="badge__inner" id="bdInner">
+        <div class="badge__row">
+          <span class="badge__chip" id="bdChip">HIT CARD</span>
+          <span class="badge__name" id="bdName">로켓단의 뮤츠 ex SAR</span>
+        </div>
+        <div class="badge__msg" id="bdMsg"><span class="em">🔥</span>지금 한 구 뽑아보세요</div>
       </div>
-      <div class="badge__msg" id="bdMsg"><span class="em">🔥</span>지금 한 구 뽑아보세요</div>
     </div>
 
   </div>
@@ -640,13 +644,14 @@
   var FLIP  = 800;                  /* 마지막 0.8초 동안 180° 플립 */
   var FLIP_AT = CYCLE - FLIP;       /* 3200 : 여기서부터 뒤집히기 시작 */
   var BADGE_AT = FLIP_AT + FLIP / 2;/* 3600 : 플립 90° 통과 지점 — 배지 문구 교체 */
-  var FADE = 400;                   /* 배지 교체 크로스페이드 폭(ms) — 3400~3800 */
+  var FADE = 280;                   /* 배지 문구 교체 페이드 폭(ms) — 3460~3740 */
   var PREP = 150;                   /* 앞면이 완전히 가려진 뒤에만 반대면 카드를 갈아 끼운다 */
 
   var $ = function (id) { return document.getElementById(id); };
   var stage   = $("stage");
   var flipper = $("flipper");
   var badge   = $("badge");
+  var bdInner = $("bdInner");
   var bdChip  = $("bdChip");
   var bdName  = $("bdName");
   var bdMsg   = $("bdMsg");
@@ -721,7 +726,7 @@
     /* 배지는 플립 90° 통과 지점에서 다음 카드로 (그 사이 0.4초는 부드럽게 사라졌다 나타난다) */
     paintBadge(mod(Math.floor((t + (CYCLE - BADGE_AT)) / CYCLE), N));
     var u = (ph - (BADGE_AT - FADE / 2)) / FADE;
-    badge.style.opacity = (u > 0 && u < 1) ? String(Math.abs(2 * u - 1)) : "";
+    bdInner.style.opacity = (u > 0 && u < 1) ? String(Math.abs(2 * u - 1)) : "";
 
     booted = true;
     return { n: n, front: front, angle: mod(n, 2) ? 180 : 0, ph: ph };
