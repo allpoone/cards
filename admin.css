@@ -874,6 +874,34 @@
 }
 .morders__sum b { color: var(--gold); font-weight: 850; font-variant-numeric: tabular-nums; }
 .morders__sum-mute { color: var(--text-faint); font-size: 0.68rem; }
+
+/* 주문내역 안 보기 전환 (전체 · 📦 배송목록) — 2026-12-17 */
+.morders__tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.morders__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.morders__tab b { font-weight: 850; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.morders__tab:hover { border-color: var(--gold-soft); color: var(--gold-soft); }
+.morders__tab.is-on {
+  border-color: transparent;
+  background: linear-gradient(180deg, #f0d9a9, #e3c07a);
+  color: #241a06;
+  box-shadow: 0 4px 12px -6px rgba(227, 192, 122, 0.9);
+}
+.morders__tab.is-on b { color: #241a06; }
+.morders__tab:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
 .morders {
   margin: 6px 0 0;
   padding: 0;
@@ -899,6 +927,7 @@
 }
 .morders__row[data-status="cancelled"] { opacity: 0.6; }
 .morders__row[data-status="pending"] { opacity: 0.82; border-style: dashed; }
+.morders__row[hidden] { display: none; }
 .morders__head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; }
 .morders__no {
   font-size: 0.7rem;
@@ -908,6 +937,17 @@
   overflow-wrap: anywhere;
 }
 .morders__head .status-pill { font-size: 0.62rem; padding: 1px 7px; }
+.morders__win {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f0d9a9, #e3c07a);
+  color: #241a06;
+  font-size: 0.62rem;
+  font-weight: 850;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
 .morders__time {
   margin-left: auto;
   font-size: 0.66rem;
@@ -924,6 +964,41 @@
   overflow-wrap: anywhere;
 }
 .morders__item em { font-style: normal; font-weight: 800; color: var(--gold-soft); }
+/* 🏷️ 당첨 상품 메모 — 주문관리 카드와 같은 금색 박스 */
+.morders__prize {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 1px 0 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 8px;
+  background: rgba(212, 175, 55, 0.1);
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
+.morders__prize-key {
+  flex: none;
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--gold-soft);
+  white-space: nowrap;
+}
+.morders__prize-val { flex: 1 1 auto; min-width: 0; font-weight: 850; color: var(--text); overflow-wrap: anywhere; }
+/* 🚚 택배사 · 송장번호 */
+.morders__track { margin: 1px 0 0; font-size: 0.7rem; font-weight: 700; color: #b7c6ff; overflow-wrap: anywhere; }
+/* 배송목록 0건 안내 */
+.morders__shipempty {
+  margin: 8px 0 0;
+  padding: 11px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 9px;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  text-align: center;
+}
 .morders__foot {
   display: flex;
   flex-wrap: wrap;
