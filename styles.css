@@ -3164,6 +3164,10 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .mypage__orders .lookup__count { margin-top: 0; }
 
+/* 마이페이지 주문내역: 필터 칩 (전체 · 배송목록) */
+.mypage__order-filters { margin: 0 0 12px; }
+.mypage__order-filters .chip { padding: 6px 11px; font-size: 0.76rem; }
+
 
 /* ============================================================
    오리파 — 당첨 라인업 (라스트원 · 힛)
