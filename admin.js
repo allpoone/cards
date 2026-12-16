@@ -5745,6 +5745,13 @@
       return;
     }
     box.hidden = false;
+    /* 주문내역이 열려 있으면 접어 둡니다 (한 번에 하나만) */
+    var ordBox = row.querySelector("[data-order-hist-box]");
+    if (ordBox && !ordBox.hidden) {
+      ordBox.hidden = true;
+      var ordBtn = row.querySelector("[data-order-hist]");
+      if (ordBtn) ordBtn.setAttribute("aria-expanded", "false");
+    }
     if (!s || !s.getMemberPointHistory) {
       box.innerHTML = '<p class="phist__note">DB 패치 필요 — supabase-patch-point-history.sql 을 실행한 뒤 다시 눌러 주세요.</p>';
       return;
