@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261216185940";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261216213605";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -107,7 +107,11 @@
        (당첨 시 오픈톡 안내 + ①②③ 참여 방법)으로 되돌렸다.
        ② '!손' 안내를 없애고 '일반 채팅 자동응모'로 바꿨다(2글자 이상·1글자/연속 도배 무효).
        ③ 참여자 칩 오른쪽 ×N(표 수) · 룰렛 칸 각도도 표 수 비율.
-     v20.1 (2026-12-14) — 왼쪽 위 '무효' 안내 줄 삭제(한 줄만) · 오른쪽 '당첨시 오픈톡…' 안내 확대. */
+     v20.1 (2026-12-14) — 왼쪽 위 '무효' 안내 줄 삭제(한 줄만) · 오른쪽 '당첨시 오픈톡…' 안내 확대.
+     v20.2 (2026-12-16) — 사장님 요청: 당첨 안내 문구를 '본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임
+       보내주세요'로 교체(아이디 → 사이트 닉네임). 오른쪽 상시 안내(당첨시 문의톡으로 / 본인 프로필
+       캡쳐 후 / 사이트 닉네임 보내주세요!)도 같이 바꾸고, 가로형 패널에서 한 줄에 들어가도록
+       .ws-note 폭 비례 배율을 .048 → .04 로 낮췄다. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -405,7 +409,9 @@
     display:inline-block;max-width:100%;
     /* v20.1 (2026-12-14) — 사장님 요청: '당첨시 오픈톡…' 안내를 눈에 띄게 크게(25 → 36px).
        가장 긴 줄('아이디 또는 닉네임 보내주세요!')이 36px 에서 413px · 오른쪽 칸 안쪽 459px 이라
-       ①②③ 과 겹치지 않고 박스 밖으로도 넘치지 않는다. */
+       ①②③ 과 겹치지 않고 박스 밖으로도 넘치지 않는다.
+       v20.2 (2026-12-16) — 문구를 '당첨시 문의톡으로 / 본인 프로필 캡쳐 후 / 사이트 닉네임 보내주세요!'로
+       바꿔 가장 긴 줄이 더 짧아졌다. 36px 그대로 둔다. */
     font-size:36px;font-weight:900;letter-spacing:-0.045em;line-height:1.34;
     color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
     text-shadow:0 2px 6px rgba(0,0,0,.72);
@@ -680,8 +686,11 @@
     box-shadow:0 6px 24px rgba(245,196,81,.35), inset 0 1px 0 rgba(255,255,255,.7);
   }
   .ws-note{
-    font-size:min(calc(var(--sw) * .048), 38px);font-weight:800;letter-spacing:-.02em;
-    color:rgba(255,231,178,.92);line-height:1.26;text-wrap:balance;
+    /* v20.2 (2026-12-16) — 문구가 '본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요'로
+       길어져 가로형(wide) 패널 폭에서 한 줄에 안 들어가 두 줄로 꺾였다. 폭 비례 배율을
+       .048 → .040 으로 낮춰 어떤 폭에서도 한 줄에 깔끔하게 들어가게 했다. */
+    font-size:min(calc(var(--sw) * .04), 38px);font-weight:800;letter-spacing:-.02em;
+    color:rgba(255,231,178,.92);line-height:1.26;text-wrap:balance;white-space:nowrap;
   }
   .ws-miss-big{font-size:min(calc(var(--sw) * .21), 154px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
   .ws-miss-sub{font-size:min(calc(var(--sw) * .07), 52px);font-weight:800;color:rgba(220,226,240,.78);}
@@ -803,7 +812,7 @@
     100%{opacity:1;transform:translateY(0) scale(1);}
   }
   .wc-badge b.no{color:#c3c8d4;font-size:1.06em;}
-  /* 당첨 화면에만 붙는 1줄 보조 안내(오픈톡으로 아이디) — 평소 화면에는 없다 */
+  /* 당첨 화면에만 붙는 1줄 보조 안내(문의톡으로 사이트 닉네임) — 평소 화면에는 없다 */
   .wc-note{
     display:none;margin-top:.55em;text-align:center;white-space:nowrap;
     font-size:calc(var(--wheel) * .038);font-weight:800;letter-spacing:-.02em;
@@ -975,7 +984,7 @@
 
       <div class="ev-right" id="evSide">
         <div class="ev-note" id="evNote">
-          <span id="evNoteChip">당첨시 오픈톡으로<br>유튜브 내페이지 클릭 캡쳐 후<br>아이디 또는 닉네임 보내주세요!</span>
+          <span id="evNoteChip">당첨시 문의톡으로<br>본인 프로필 캡쳐 후<br>사이트 닉네임 보내주세요!</span>
         </div>
         <div class="ev-how" id="evHowSide">
           <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b></span></div>
@@ -1030,7 +1039,7 @@
           <span class="bd-wait" id="wcWait">🎲 두구두구…</span>
           <span class="bd-win" id="wcWin"></span>
         </div>
-        <div class="wc-note" id="wcNote">📸 당첨 화면 캡쳐 → 오픈톡으로 아이디 보내주세요</div>
+        <div class="wc-note" id="wcNote">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
       </div>
 
       <div class="wheel-side" id="wheelSide">
@@ -1043,7 +1052,7 @@
           <div class="ws-tag">🎉 당첨을 축하합니다!</div>
           <div class="ws-name" id="wsName">@winner</div>
           <div class="ws-prize" id="wsPrize">3,000P</div>
-          <div class="ws-note">📸 당첨 화면 캡쳐 → 오픈톡으로 아이디 보내주세요</div>
+          <div class="ws-note">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
         </div>
         <div class="ws-miss">
           <div class="ws-tag">😅 아쉽지만 꽝!</div>
