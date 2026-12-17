@@ -32,7 +32,7 @@ done
 #  1) 이번에 실제로 바뀐 오버레이 파일만 BUILD_VER 를 새 값으로 올린다.
 #  2) 그 값들을 모아 overlay-version.json 을 다시 쓴다 — 각 오버레이 페이지가 20초마다
 #     이 파일을 확인해, 자기 버전이 더 새로우면 ?v=새버전 으로 한 번 새로고침한다.
-OVERLAYS="overlay-4man.html overlay-ev.html overlay-8gu.html overlay-event.html overlay.html overlay-event-v18.html overlay-showcase.html"
+OVERLAYS="overlay-4man.html overlay-ev.html overlay-8gu.html overlay-event.html overlay.html overlay-event-v18.html overlay-showcase.html overlay-sirfetchd.html"
 OV_VER=$(date +%Y%m%d%H%M%S)
 for f in $OVERLAYS; do
   [ -f "$f" ] || continue

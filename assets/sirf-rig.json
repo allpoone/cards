@@ -1,0 +1,104 @@
+{
+ "plain": {
+  "w": 526,
+  "h": 1000,
+  "layers": {
+   "body": {
+    "src": "assets/sirf-plain-body.png",
+    "left": 2.281,
+    "top": 1.2,
+    "width": 95.437,
+    "height": 97.6
+   },
+   "footL": {
+    "src": "assets/sirf-plain-foot-l.png",
+    "left": 31.369,
+    "top": 91.5,
+    "width": 16.54,
+    "height": 4.4,
+    "ox": 45.06,
+    "oy": 91.5
+   },
+   "footR": {
+    "src": "assets/sirf-plain-foot-r.png",
+    "left": 47.909,
+    "top": 91.5,
+    "width": 12.548,
+    "height": 4.8,
+    "ox": 50.95,
+    "oy": 91.5
+   }
+  }
+ },
+ "crown": {
+  "w": 526,
+  "h": 1000,
+  "layers": {
+   "body": {
+    "src": "assets/sirf-plain-body.png",
+    "left": 2.281,
+    "top": 1.2,
+    "width": 95.437,
+    "height": 97.6
+   },
+   "footL": {
+    "src": "assets/sirf-plain-foot-l.png",
+    "left": 31.369,
+    "top": 91.5,
+    "width": 16.54,
+    "height": 4.4,
+    "ox": 45.06,
+    "oy": 91.5
+   },
+   "footR": {
+    "src": "assets/sirf-plain-foot-r.png",
+    "left": 47.909,
+    "top": 91.5,
+    "width": 12.548,
+    "height": 4.8,
+    "ox": 50.95,
+    "oy": 91.5
+   },
+   "hat": {
+    "src": "assets/sirf-crown-hat.png",
+    "left": 36.122,
+    "top": 52.8,
+    "width": 26.616,
+    "height": 5.5,
+    "ox": 49.43,
+    "oy": 58.3
+   }
+  }
+ },
+ "broken": {
+  "w": 525,
+  "h": 1000,
+  "layers": {
+   "body": {
+    "src": "assets/sirf-broken-body.png",
+    "left": 3.429,
+    "top": 31.6,
+    "width": 93.905,
+    "height": 66.0
+   },
+   "footL": {
+    "src": "assets/sirf-broken-foot-l.png",
+    "left": 30.857,
+    "top": 91.8,
+    "width": 15.048,
+    "height": 4.7,
+    "ox": 41.9,
+    "oy": 91.8
+   },
+   "footR": {
+    "src": "assets/sirf-broken-foot-r.png",
+    "left": 45.905,
+    "top": 91.8,
+    "width": 16.0,
+    "height": 4.8,
+    "ox": 52.38,
+    "oy": 91.8
+   }
+  }
+ }
+}

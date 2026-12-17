@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex, nofollow" />
+<!-- ══ 배포 버전 자동 감지 · 자동 새로고침 (2026-12-17) ════════════════════
+     PRISM 주소에 ?v= 를 다시 넣지 않아도, 이 파일이 새로 배포되면 저절로 최신이 된다.
+     · deploy.sh 가 아래 BUILD_VER 줄과 overlay-version.json 을 같은 값으로 갱신한다.
+     · 20초마다 overlay-version.json 을 (캐시 무시) 확인해, 이 페이지의 배포 버전이
+       지금보다 새로우면 ?v=새버전 을 붙여 딱 한 번 새로고침한다.
+     ══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  "use strict";
+  var BUILD_VER = "20261217144151";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var VERSION_URL = "overlay-version.json";
+  var POLL_MS = 20000;
+  var GUARD_MS = 30000;
+  var KEY = "apo.ov.reload";
+  var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
+
+  function pick(j) {
+    if (!j) return "";
+    if (j.files && typeof j.files === "object") {
+      var k = Object.keys(j.files), i;
+      for (i = 0; i < k.length; i++) {
+        if (String(k[i]).toLowerCase() === FILE) return String(j.files[k[i]]);
+      }
+      return "";
+    }
+    return j.version ? String(j.version) : "";
+  }
+  function withVer(ver) {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set("v", ver);
+      return u.pathname + u.search + u.hash;
+    } catch (e) {
+      var h = location.href, re = /([?&])v=[^&#]*/;
+      if (re.test(h)) return h.replace(re, "$1v=" + encodeURIComponent(ver));
+      return h + (h.indexOf("?") < 0 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+    }
+  }
+  function reloadTo(ver) {
+    var now = Date.now();
+    try {
+      var g = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (g && g.ver === ver && now - g.at < GUARD_MS) return;
+      sessionStorage.setItem(KEY, JSON.stringify({ ver: ver, at: now }));
+    } catch (e) {}
+    location.replace(withVer(ver));
+  }
+  function check() {
+    fetch(VERSION_URL + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { var v = pick(j); if (v && v > BUILD_VER) reloadTo(v); })
+      .catch(function () {});
+  }
+  check();
+  setInterval(check, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") check();
+  });
+})();
+</script>
+<title>ALL PO ONE — 창파나이트 출몰 이벤트 오버레이</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  /* ══════════════════════════════════════════════════════════════════════
+     창파나이트 출몰 이벤트 (2026-12-17 · 실제 프레임 모션판)
+     · PRISM 세로 9:16 화면 전체에 얹는 '투명' 오버레이 (?bg=1 이면 미리보기 배경)
+     · 관리자 [이벤트] 탭에서 N분마다 M초 동안, 화면 안 안전 영역의 랜덤 위치에 나타난다.
+     · 그림은 tools 로 미리 뽑아 둔 투명 WebP 애니메이션 3종 루프를 쓴다.
+         - act  : 서기 → 대파 들기 → 찌르기·방어 (76프레임)
+         - walk : 왼쪽 보기 걷기 (19프레임) — 왼쪽으로 갈 때
+         - rwalk: 오른쪽 보기 걷기 (28프레임) — 오른쪽으로 갈 때
+       좌우 반전(scaleX)은 쓰지 않는다 — 무기를 든 손이 바뀌지 않도록 방향별 스프라이트를 따로 쓴다.
+     · 동선: 등장 → 찌르기·방어 → 왼쪽 대각선 걷기 → 찌르기·방어 → 회전 → 오른쪽 걷기 → 정지 → 퇴장
+     ══════════════════════════════════════════════════════════════════════ */
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent; overflow: hidden;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+                 "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; cursor: default;
+  }
+  body.bg1 { background: radial-gradient(120% 80% at 50% 0%, #232732 0%, #14161d 55%, #0a0b0f 100%); }
+  body.bg1::after {
+    content: "미리보기 — 실제 송출에서는 배경이 투명합니다";
+    position: fixed; left: 0; right: 0; bottom: 10px;
+    text-align: center; font-size: 13px; letter-spacing: .02em; color: rgba(255,255,255,.26);
+  }
+
+  /* ── 한 마리 — (left, top) = 발 위치(px) ─────────────────────── */
+  .sirf { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+  .sirf__stage { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .sirf__rig   { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .sirf__spr {
+    position: absolute; display: block; pointer-events: none;
+    -webkit-user-drag: none; visibility: hidden;
+    will-change: transform;
+  }
+  .sirf__spr.is-on { visibility: visible; }
+
+  /* 등장 · 퇴장 — 캐릭터 발을 기준으로 눌렸다 펴지는 연출 */
+  .sirf__rig { animation: sirfLand 520ms cubic-bezier(.18,1.5,.4,1) both; }
+  .sirf.is-out .sirf__rig { animation: sirfLeave 600ms cubic-bezier(.4,0,.7,1) forwards; }
+  @keyframes sirfLand {
+    0%   { opacity: 0; transform: translateY(calc(var(--h) * -0.05)) scale(.86, .84); }
+    62%  { opacity: 1; transform: translateY(0) scale(1.04, .96); }
+    82%  { transform: translateY(0) scale(.985, 1.015); }
+    100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+  }
+  @keyframes sirfLeave {
+    0%   { opacity: 1; transform: translateY(0) scale(1, 1); }
+    22%  { opacity: 1; transform: translateY(0) scale(1.06, .92); }
+    55%  { opacity: .95; transform: translateY(calc(var(--h) * -0.10)) scale(.96, 1.06); }
+    100% { opacity: 0; transform: translateY(calc(var(--h) * -0.22)) scale(.9, 1); }
+  }
+  /* 방향 전환 — 좌우 반전이 아니라 폭을 줄였다 늘리는 스쿼시 */
+  .sirf__rig.is-turn { animation: sirfTurn 180ms ease-in-out both; }
+  @keyframes sirfTurn {
+    0%   { transform: scaleX(1) scaleY(1); }
+    50%  { transform: scaleX(.32) scaleY(1.05) translateY(calc(var(--h) * -0.012)); }
+    100% { transform: scaleX(1) scaleY(1); }
+  }
+
+  /* ── 왕관 반짝임 · 착지 먼지 ────────────────────────────────── */
+  .sirf__spark { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .sirf__spark i {
+    position: absolute; display: block; font-style: normal; font-weight: 900;
+    color: #ffe07a; text-shadow: 0 0 12px rgba(255,206,84,.95);
+    opacity: 0; animation: sirfTwinkle 1.9s ease-in-out infinite;
+  }
+  @keyframes sirfTwinkle {
+    0%, 100% { opacity: 0; transform: scale(.4) rotate(-14deg); }
+    38%      { opacity: 1; transform: scale(1.08) rotate(10deg); }
+    72%      { opacity: .2; transform: scale(.7) rotate(0deg); }
+  }
+  .sirf__dust { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .sirf__dust i {
+    position: absolute; bottom: 1.5%;
+    width: calc(var(--h) * .028); height: calc(var(--h) * .020);
+    border-radius: 50%;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(255,255,255,.5), rgba(255,255,255,0) 72%);
+    opacity: 0; animation: sirfDust 700ms ease-out both;
+  }
+  .sirf__dust i:nth-child(1) { left: 30%; animation-delay: 0ms; }
+  .sirf__dust i:nth-child(2) { left: 40%; animation-delay: 70ms; }
+  .sirf__dust i:nth-child(3) { left: 56%; animation-delay: 40ms; }
+  .sirf__dust i:nth-child(4) { left: 66%; animation-delay: 110ms; }
+  @keyframes sirfDust {
+    0%   { opacity: 0; transform: translate(0, 0) scale(.4); }
+    18%  { opacity: .8; transform: translate(calc(var(--h) * -.012), 0) scale(1); }
+    100% { opacity: 0; transform: translate(calc(var(--h) * -.03), calc(var(--h) * -.02)) scale(1.5); }
+  }
+
+  /* ── 말풍선 (머리 위 꼬리) ──────────────────────────────────── */
+  .sirf__bubwrap {
+    position: absolute; left: 0; top: 0;
+    transform: translate(-50%, -100%) translateY(-10px);
+    max-width: 92vw; z-index: 9;
+  }
+  .sirf__bubble {
+    position: relative; display: flex; align-items: center; gap: .5em;
+    padding: 10px 16px 10px 18px; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(22,24,31,.96) 0%, rgba(10,11,15,.96) 100%);
+    border: 2px solid rgba(245,196,81,.92);
+    box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 0 4px rgba(245,196,81,.10),
+                inset 0 1px 0 rgba(255,255,255,.10);
+    color: #fff; white-space: nowrap;
+    animation: sirfBubble .34s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  .sirf__bubble::after {
+    content: ""; position: absolute; left: var(--tail, 50%); top: 100%; width: 0; height: 0;
+    transform: translateX(-50%);
+    border: 10px solid transparent; border-top-color: rgba(245,196,81,.92); border-bottom: 0;
+  }
+  .sirf.is-out .sirf__bubble { animation: sirfBubbleOut .36s ease-in forwards; }
+  @keyframes sirfBubble {
+    0%   { opacity: 0; transform: translateY(6px) scale(.88); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes sirfBubbleOut { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+  .sirf__btext { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+  .sirf__badge { font-weight: 800; letter-spacing: -.01em; font-size: var(--bsize, 28px); color: #ffe9a8;
+                 text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+  .sirf__notice { font-weight: 600; letter-spacing: -.01em; font-size: calc(var(--bsize, 28px) * .7);
+                  color: rgba(255,255,255,.94); }
+  .sirf__clock {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 2.4em; padding: 3px 10px; border-radius: 999px;
+    background: rgba(245,196,81,.16); border: 1.5px solid rgba(245,196,81,.55);
+    color: #ffd977; font-weight: 800; font-variant-numeric: tabular-nums;
+    font-size: calc(var(--bsize, 28px) * .8);
+  }
+</style>
+</head>
+<body>
+
+<div class="sirf" id="sirf" hidden>
+  <div class="sirf__bubwrap" id="bubwrap">
+    <div class="sirf__bubble" id="bubble">
+      <span class="sirf__btext">
+        <span class="sirf__badge" id="badge">🦆 창파나이트 출현!</span>
+        <span class="sirf__notice" id="notice">캡쳐 후 문의톡 보내면 포인트 지급!</span>
+      </span>
+      <span class="sirf__clock" id="clock">⏱ 10s</span>
+    </div>
+  </div>
+
+  <div class="sirf__stage" id="stage">
+    <div class="sirf__rig" id="rig">
+      <img class="sirf__spr" id="sprA" alt="창파나이트" />
+      <img class="sirf__spr" id="sprB" alt="" />
+      <span class="sirf__dust" id="dust"><i></i><i></i><i></i><i></i></span>
+      <span class="sirf__spark" id="spark"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── Supabase (사이트와 동일한 공개 키) ───────────────── */
+  var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
+  var POLL_MS = 3000;
+  var DEFAULT_NOTICE = "캡쳐 후 문의톡 보내면 포인트 지급!";
+  var MIN_INTERVAL = 1, MIN_DURATION = 3;
+
+  var params = new URLSearchParams(location.search);
+  var BG = params.get("bg") === "1";
+  var DEMO = params.get("demo") === "1";
+  var LOOP = params.get("loop") === "1";
+  var FORCE = (params.get("variant") || "").toLowerCase();
+  if (BG) document.body.classList.add("bg1");
+
+  /* ── 루프 스프라이트 (tools/build_sirf_webp.py 가 뽑은 투명 WebP) ──────────
+     piv : 스프라이트 안 '발' 좌표(px)   body : 몸통 높이(스프라이트 px)
+     head: 발 기준 머리 꼭대기 오프셋(px, 위가 +)   base: 루프 1회 길이(초) */
+  var LOOPS = {
+    act:   { w: 585, h: 529, piv: [150.0, 519.0], body: 244, head: [22, 244],  ext: [110, 153] },
+    walk:  { w: 345, h: 665, piv: [122.3, 653.5], body: 306, head: [44, 312],  ext: [110, 215] },
+    rwalk: { w: 595, h: 959, piv: [245.4, 945.0], body: 499, head: [36, 491],  ext: [199, 344] }
+  };
+  var ORDER = ["plain", "broken", "crown"];
+  var VARIANTS = {
+    plain:  { key: "plain",  badge: "🦆 창파나이트 출현!",             w: 65, dir: "assets/sirf/plain/" },
+    broken: { key: "broken", badge: "🥬 대파 부서진 창파나이트 출현!", w: 30, dir: "assets/sirf/broken/" },
+    crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     w: 5,  dir: "assets/sirf/crown/" }
+  };
+
+  var cfg = {
+    enabled: false, interval_minutes: 10, duration_seconds: 12,
+    notice_text: DEFAULT_NOTICE, test_trigger_at: null,
+    w_broken: 65, w_plain: 30, w_crown: 5
+  };
+
+  var el = {
+    root: document.getElementById("sirf"),
+    stage: document.getElementById("stage"),
+    rig: document.getElementById("rig"),
+    sprA: document.getElementById("sprA"),
+    sprB: document.getElementById("sprB"),
+    bubwrap: document.getElementById("bubwrap"),
+    bubble: document.getElementById("bubble"),
+    badge: document.getElementById("badge"),
+    notice: document.getElementById("notice"),
+    clock: document.getElementById("clock"),
+    spark: document.getElementById("spark"),
+    dust: document.getElementById("dust")
+  };
+
+  var shown = false, endAt = 0, clockTimer = 0, hideTimer = 0, rafId = 0, testUntil = 0;
+  var seenTest = null, lastVariant = "", demoTick = 0;
+  var anchorAt = 0;
+  var activeSpr = el.sprA, idleSpr = el.sprB;
+  var cur = { x: 0, y: 0, bodyH: 240, loop: "", variant: null };
+  var seq = null;      /* 지금 도는 타임라인 */
+  var seqStart = 0;
+
+  function toInt(v, def) {
+    var n = parseInt(String(v == null ? "" : v).replace(/[^0-9-]/g, ""), 10);
+    return isNaN(n) ? def : n;
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function smooth(u) { return u * u * (3 - 2 * u); }
+
+  /* ── 3종 확률 — 관리자에서 65/30/5 로 저장, 합이 100 이 아니어도 비율로 뽑는다 ── */
+  function weights() {
+    var w = {
+      broken: Math.max(0, Number(cfg.w_broken)), 
+      plain: Math.max(0, Number(cfg.w_plain)),
+      crown: Math.max(0, Number(cfg.w_crown))
+    };
+    if (!(w.broken + w.plain + w.crown > 0)) { w.broken = 65; w.plain = 30; w.crown = 5; }
+    return w;
+  }
+  function pickVariant() {
+    if (FORCE && VARIANTS[FORCE]) return VARIANTS[FORCE];
+    if (LOOP) { var k = ORDER[demoTick % ORDER.length]; demoTick++; return VARIANTS[k]; }
+    var w = weights(), total = w.broken + w.plain + w.crown, r = Math.random() * total;
+    if ((r -= w.broken) < 0) return VARIANTS.broken;
+    if ((r -= w.plain) < 0) return VARIANTS.plain;
+    return VARIANTS.crown;
+  }
+
+  /* ── 스프라이트 배치 ─────────────────────────────────────────
+     발 좌표(cur.x, cur.y)에 piv 를 맞춰 놓는다. bodyH 로 크기를 정한다. */
+  function placeSprite(img, loop, x, y) {
+    var L = LOOPS[loop];
+    var s = cur.bodyH / L.body;               /* 표시 배율 */
+    img.style.width = Math.round(L.w * s) + "px";
+    img.style.height = Math.round(L.h * s) + "px";
+    img.style.left = Math.round(x - L.piv[0] * s) + "px";
+    img.style.top = Math.round(y - L.piv[1] * s) + "px";
+  }
+
+  function setLoop(loop) {
+    if (cur.loop === loop) { placeSprite(activeSpr, loop, cur.x, cur.y); return; }
+    cur.loop = loop;
+    var next = idleSpr, prev = activeSpr;
+    placeSprite(next, loop, cur.x, cur.y);
+    next.onload = function () {
+      next.onload = null;
+      next.classList.add("is-on");
+      prev.classList.remove("is-on");
+      activeSpr = next;
+      idleSpr = prev;
+    };
+    next.src = cur.variant.dir + loop + ".webp";
+    /* 캐시에 있어 onload 가 즉시 끝나는 경우 */
+    if (next.complete && next.naturalWidth) {
+      next.onload = null;
+      next.classList.add("is-on");
+      prev.classList.remove("is-on");
+      activeSpr = next;
+      idleSpr = prev;
+    }
+    anchorBubble();
+  }
+
+  function applyPos() {
+    placeSprite(activeSpr, cur.loop || "act", cur.x, cur.y);
+    if (idleSpr.classList.contains("is-on")) placeSprite(idleSpr, cur.loop, cur.x, cur.y);
+    anchorBubble();
+  }
+
+  /* 말풍선은 머리 위 — 머리 꼭대기 좌표를 스프라이트에서 계산해 꼬리를 붙인다 */
+  function anchorBubble() {
+    var L = LOOPS[cur.loop] || LOOPS.act;
+    var s = cur.bodyH / L.body;
+    var hx = cur.x + L.head[0] * s;
+    var hy = cur.y - L.head[1] * s;
+    el.bubwrap.style.left = Math.round(hx) + "px";
+    el.bubwrap.style.top = Math.round(hy - 6) + "px";
+    /* 화면 밖으로 나가면 안쪽으로 밀되, 꼬리는 머리 위에 남긴다 */
+    var w = el.bubble.offsetWidth || 300;
+    var vw = window.innerWidth;
+    var over = 0;
+    if (hx - w / 2 < 8) over = 8 - (hx - w / 2);
+    else if (hx + w / 2 > vw - 8) over = (vw - 8) - (hx + w / 2);
+    el.bubwrap.style.transform = "translate(calc(-50% + " + Math.round(over) + "px), -100%) translateY(-10px)";
+    var tail = Math.round(clamp(hx - (hx - w / 2 + over), 44, w - 44));
+    el.bubble.style.setProperty("--tail", tail + "px");
+  }
+
+  /* ── 동선 계산 ──────────────────────────────────────────────── */
+  function buildPath(dirSign, dist) {
+    /* 대각선(곡선) 걷기 — 시작·끝점, 수직 오프셋 */
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x0 = cur.x, y0 = cur.y;
+    var dy = dirSign * (0.06 + Math.random() * 0.06) * vh * (Math.random() < 0.5 ? -1 : 1) * -1;
+    var x1 = clamp(x0 + dirSign * dist, cur.minX, cur.maxX);
+    var y1 = clamp(y0 + dy, cur.minY, cur.maxY);
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    var nx = -(y1 - y0), ny = (x1 - x0), nl = Math.hypot(nx, ny) || 1;
+    var bow = (Math.random() < 0.5 ? -1 : 1) * Math.min(70, dist * 0.16);
+    return { x0: x0, y0: y0, x1: x1, y1: y1, cx: mx + nx / nl * bow, cy: my + ny / nl * bow };
+  }
+  function pathAt(p, u) {
+    u = clamp(u, 0, 1);
+    var a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    return { x: a * p.x0 + b * p.cx + c * p.x1, y: a * p.y0 + b * p.cy + c * p.y1 };
+  }
+
+  /* ── 등장 ──────────────────────────────────────────────────── */
+  function show(force) {
+    if (shown) return;
+    if (!cfg.enabled && !force) return;
+    var v = pickVariant();
+    lastVariant = v.key;
+    var secs = Math.max(MIN_DURATION, toInt(cfg.duration_seconds, 12));
+    var vw = window.innerWidth || 1080;
+    var vh = window.innerHeight || 1920;
+
+    /* 크기 — 몸통 높이가 화면 높이의 13% (세로 1920 이면 약 250px) */
+    var sizePct = parseFloat(params.get("size") || "");
+    if (!isFinite(sizePct) || sizePct <= 0) sizePct = 0.155;
+    var bodyH = Math.round(vh * sizePct);
+    var maxH = vh * 0.34;
+    if (bodyH / LOOPS.act.body * LOOPS.act.h > maxH) {
+      bodyH = Math.round(maxH * LOOPS.act.body / LOOPS.act.h);
+    }
+    cur.bodyH = bodyH;
+    cur.variant = v;
+
+    /* 세로 여유: 스프라이트 위쪽(머리·말풍선)이 화면 밖으로 나가지 않게 */
+    var sAct = bodyH / LOOPS.act.body;
+    var topRoom = LOOPS.act.piv[1] * sAct + 26;      /* 발 위로 그림이 차지하는 높이 */
+    var bubbleH = el.bubble.offsetHeight || 52;
+    cur.minY = Math.max(vh * 0.16, topRoom + vh * 0.015, vh * 0.05 + bubbleH);
+    cur.maxY = vh * 0.86;
+    if (cur.maxY < cur.minY) { cur.minY = cur.maxY = vh * 0.5; }
+
+    /* 가로 여유 — 서 있는 자세의 실제 그림 폭(대파·방패 포함)이 화면 안에 들어오게 */
+    var sWy = bodyH / LOOPS.walk.body;
+    var sRw = bodyH / LOOPS.rwalk.body;
+    var leftNeed = Math.max(LOOPS.act.ext[0] * sAct, LOOPS.walk.ext[0] * sWy, LOOPS.rwalk.ext[0] * sRw);
+    var rightNeed = Math.max(LOOPS.act.ext[1] * sAct, LOOPS.walk.ext[1] * sWy, LOOPS.rwalk.ext[1] * sRw);
+    var pad = vw * 0.05;
+    cur.minX = clamp(leftNeed + pad, 0, vw / 2);
+    cur.maxX = clamp(vw - rightNeed - pad, vw / 2, vw);
+
+    var mid = (cur.minX + cur.maxX) / 2, half = (cur.maxX - cur.minX) / 2;
+    cur.x = clamp(mid + (Math.random() * 2 - 1) * half * 0.62, cur.minX, cur.maxX);
+    cur.y = cur.minY + Math.random() * (cur.maxY - cur.minY);
+
+    el.root.hidden = false;
+    el.root.classList.remove("is-out");
+    el.rig.classList.remove("is-turn");
+    /* 등장 연출 다시 재생 */
+    el.rig.style.animation = "none";
+    void el.rig.offsetWidth;
+    el.rig.style.animation = "";
+    el.badge.textContent = v.badge;
+    el.notice.textContent = cfg.notice_text || DEFAULT_NOTICE;
+    var bs = Math.max(16, Math.min(42, Math.round(vw * 0.026)));
+    el.bubble.style.setProperty("--bsize", bs + "px");
+
+    /* 왕관 반짝임 */
+    el.spark.innerHTML = "";
+    if (v.key === "crown") {
+      [[30, 16, 15], [70, 10, 19], [86, 24, 15], [18, 28, 14], [60, 30, 13]]
+        .forEach(function (sp, i) {
+          var s = document.createElement("i");
+          s.textContent = "✦";
+          s.style.left = sp[0] + "%";
+          s.style.top = sp[1] + "%";
+          s.style.fontSize = Math.round(sp[2] * (bs / 30)) + "px";
+          s.style.animationDelay = (i * 0.26).toFixed(2) + "s";
+          el.spark.appendChild(s);
+        });
+    }
+
+    cur.loop = "";
+    activeSpr = el.sprA;
+    idleSpr = el.sprB;
+    el.sprA.classList.remove("is-on");
+    el.sprB.classList.remove("is-on");
+    setLoop("rwalk");
+    applyPos();
+    el.stage.style.left = "0";
+    el.stage.style.top = "0";
+    el.rig.style.setProperty("--h", Math.round(bodyH / LOOPS.act.body * LOOPS.act.h) + "px");
+
+    /* 착지 먼지 */
+    el.dust.innerHTML = "";
+    for (var i = 0; i < 4; i++) el.dust.appendChild(document.createElement("i"));
+
+    shown = true;
+    seqStart = Date.now();
+    seq = buildTimeline(secs);
+    endAt = seqStart + secs * 1000;
+    paintClock();
+    clearInterval(clockTimer);
+    clockTimer = setInterval(paintClock, 120);
+
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(frame);
+
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, secs * 1000);
+  }
+
+  /* ── 타임라인: 등장 → 찌르기·방어 → 왼쪽 걷기 → 찌르기·방어 → 회전 → 오른쪽 걷기 → 정지 → 퇴장 ──
+     설정한 유지 시간에 맞춰 걷는 시간을 늘리거나 줄인다(너무 짧으면 찌르기 2번째를 생략). */
+  var POP = 0.38, ACT = 1.67, TURN = 0.18, HOLD = 0.30, OUT = 0.60;
+
+  function buildTimeline(secs) {
+    /* 걷는 시간은 짧게(화면 가장자리로 몰리지 않게), 남는 시간은 찌르기·방어와 마지막 정지로 채운다 */
+    var wl = clamp(secs * 0.24, 1.2, 2.9);
+    var wr = clamp(secs * 0.16, 0.9, 2.2);
+    var speedL = 96 * (cur.bodyH / 210);      /* 한 사이클 이동 거리 ÷ 사이클 길이 */
+    var speedR = 85 * (cur.bodyH / 210);
+    var pL = buildPath(-1, speedL * wl);
+    var pR = buildPath(1, speedR * wr);
+    var steps = [["pop", POP], ["act", ACT], ["walkL", wl, pL], ["act", ACT], ["turn", TURN], ["walkR", wr, pR]];
+    var rest = secs - (POP + ACT + ACT + TURN + OUT) - wl - wr;
+    var extra = 0;
+    while (rest > ACT + 0.5 && extra < 3) { steps.push(["act", ACT]); rest -= ACT; extra++; }
+    steps.push(["hold", Math.max(HOLD, rest)]);
+    steps.push(["out", OUT]);
+    return { steps: steps };
+  }
+
+  function phaseAt(t) {
+    var acc = 0;
+    for (var i = 0; i < seq.steps.length; i++) {
+      var st = seq.steps[i];
+      if (t < acc + st[1]) return { name: st[0], u: (t - acc) / st[1], step: st, i: i };
+      acc += st[1];
+    }
+    return { name: "done", u: 1, step: null, i: seq.steps.length };
+  }
+
+  var lastPhase = "";
+  function frame() {
+    if (!shown) return;
+    var t = (Date.now() - seqStart) / 1000;
+    var ph = phaseAt(t);
+
+    if (ph.name !== lastPhase) {
+      lastPhase = ph.name;
+      if (ph.name === "pop") { setLoop("rwalk"); }
+      else if (ph.name === "act") { setLoop("act"); }
+      else if (ph.name === "walkL") { cur.dir = -1; setLoop("walk"); }
+      else if (ph.name === "walkR") { cur.dir = 1; setLoop("rwalk"); }
+      else if (ph.name === "turn") {
+        el.rig.classList.remove("is-turn");
+        void el.rig.offsetWidth;
+        el.rig.classList.add("is-turn");
+      } else if (ph.name === "hold") { setLoop("rwalk"); }
+    }
+
+    if (ph.name === "walkL" || ph.name === "walkR") {
+      var p = ph.step[2];
+      if (ph.name === "walkL") { p.x0 = p.x0; }
+      var pt = pathAt(p, ph.u);
+      cur.x = pt.x; cur.y = pt.y;
+    }
+    applyPos();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function paintClock() {
+    var left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    el.clock.textContent = "⏱ " + (left < 10 ? "0" + left : left) + "s";
+  }
+
+  function hide() {
+    if (!shown) return;
+    shown = false;
+    clearInterval(clockTimer);
+    clearTimeout(hideTimer);
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    el.root.classList.add("is-out");
+    setTimeout(function () {
+      el.root.hidden = true;
+      el.root.classList.remove("is-out");
+      el.rig.classList.remove("is-turn");
+    }, 620);
+    anchorAt = Date.now();
+  }
+
+  /* ── 관리자 설정 ─────────────────────────────────────────────── */
+  function applyConfig(row) {
+    if (!row) return;
+    var wasOn = cfg.enabled;
+    cfg.enabled = row.enabled === true;
+    cfg.interval_minutes = Math.max(MIN_INTERVAL, toInt(row.interval_minutes, 10));
+    cfg.duration_seconds = Math.max(MIN_DURATION, toInt(row.duration_seconds, 12));
+    cfg.notice_text = String(row.notice_text == null ? "" : row.notice_text).trim() || DEFAULT_NOTICE;
+    if (row.w_broken != null) cfg.w_broken = toInt(row.w_broken, 65);
+    if (row.w_plain != null) cfg.w_plain = toInt(row.w_plain, 30);
+    if (row.w_crown != null) cfg.w_crown = toInt(row.w_crown, 5);
+
+    if (cfg.enabled && !wasOn) anchorAt = Date.now();
+    /* 꺼져 있어도 '테스트 등장'은 유지 시간만큼은 살려 둔다 */
+    if (!cfg.enabled) { anchorAt = 0; if (shown && Date.now() > testUntil) hide(); }
+
+    var tg = row.test_trigger_at || null;
+    if (tg && tg !== seenTest) {
+      seenTest = tg;
+      if (!DEMO) { testUntil = Date.now() + cfg.duration_seconds * 1000; show(true); }
+    }
+  }
+
+  function fetchConfig() {
+    var url = SUPABASE_URL + "/rest/v1/screen_event_config?id=eq.1" +
+              "&select=enabled,interval_minutes,duration_seconds,notice_text,test_trigger_at,w_broken,w_plain,w_crown";
+    fetch(url, {
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
+      cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) { if (Array.isArray(rows) && rows.length) applyConfig(rows[0]); })
+      .catch(function () {});
+  }
+
+  function tick() {
+    if (!cfg.enabled || shown) return;
+    if (!anchorAt) anchorAt = Date.now();
+    if (Date.now() - anchorAt >= Math.max(MIN_INTERVAL, cfg.interval_minutes) * 60000) show();
+  }
+
+  if (DEMO) {
+    cfg.enabled = true;
+    var dur = toInt(params.get("dur"), 8);
+    cfg.duration_seconds = dur;
+    setTimeout(function () {
+      show(true);
+      setInterval(function () { if (!shown) show(true); }, (dur + 1.4) * 1000);
+    }, toInt(params.get("delay"), 400));
+  } else {
+    setInterval(tick, 500);
+    fetchConfig();
+    setInterval(fetchConfig, POLL_MS);
+  }
+
+  window.addEventListener("resize", function () {
+    if (!shown) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    cur.maxX = vw - 20; cur.maxY = vh * 0.94;
+    cur.x = clamp(cur.x, 20, cur.maxX);
+    cur.y = clamp(cur.y, 20, cur.maxY);
+    applyPos();
+  });
+
+  window.__sirf = {
+    show: function (k) { if (k) FORCE = k; show(true); },
+    hide: hide,
+    cfg: cfg,
+    isShown: function () { return shown; },
+    variant: function () { return lastVariant; },
+    loop: function () { return cur.loop; },
+    phase: function () { return shown ? phaseAt((Date.now() - seqStart) / 1000).name : "idle"; }
+  };
+})();
+</script>
+</body>
+</html>
