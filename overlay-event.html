@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261217000046";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261217154105";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -1994,7 +1994,7 @@
       { a: "#828997", b: "#3a3f49", tx: "#ffffff", st: "rgba(0,0,0,.6)" }
     ];
 
-    var st = { rot: 0, names: [], winIdx: 0, raf: 0, onLanded: null, bounds: [] };
+    var st = { rot: 0, names: [], winIdx: 0, raf: 0, onLanded: null };
 
     function svgEl(name, attrs, parent) {
       var n = document.createElementNS(NS, name);
@@ -2060,12 +2060,6 @@
         acc += ang;
       }
       st.segs = segs;
-      /* 회전각(θ) 기준 칸 경계(핀) 위치 — 12시 화살표 아래를 칸 경계가 지날 때마다 θ ≡ -칸시작각 (mod 360) */
-      st.bounds = [];
-      if (n > 1) {
-        for (si = 0; si < n; si++) st.bounds.push(mod(-segs[si].from, 360));
-        st.bounds.sort(function (a, b) { return a - b; });
-      }
       var svg = svgEl("svg", { viewBox: "0 0 200 200", class: "wheel-disc" });
       var defs = svgEl("defs", null, svg);
       var gl = svgEl("filter", { id: "wheelWinGlow", x: "-40%", y: "-40%", width: "180%", height: "180%" }, defs);
@@ -2262,8 +2256,8 @@
         center = 0;
       } else if (angW < 359.5) {
         /* 당첨 칸 안이면 어디든 — 가운데 고정도, 경계에 아슬아슬하게 붙이지도 않는다.
-           양쪽 경계에서 칸 각의 15%(최대 4도)만 여백을 두고, 그 안쪽 전 구간에 균일 랜덤. */
-        var margin = Math.min(angW * 0.15, 4);
+           양쪽 경계에서 칸 각의 8%(최대 2도)만 여백을 두고, 그 안쪽 거의 전 구간에 균일 랜덤으로 선다. */
+        var margin = Math.min(angW * 0.08, 2);
         var room = angW - 2 * margin;
         if (room > 0) jit = (Math.random() - 0.5) * room;
       }
