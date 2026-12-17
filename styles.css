@@ -4358,6 +4358,53 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .odds__refund b { color: var(--gold-soft); }
 .odds__refund a { color: var(--gold-soft); text-decoration: underline; text-underline-offset: 2px; }
+.odds__stock {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.odds__stock b { color: var(--gold-soft); font-weight: 800; }
+.odds__min,
+.odds__ship {
+  margin: 7px 0 0;
+  font-size: 0.7rem;
+  line-height: 1.65;
+  color: var(--text-dim);
+  word-break: keep-all;
+}
+.odds__min b,
+.odds__ship b { color: var(--gold-soft); font-weight: 800; }
+
+/* 주문서(결제 전 화면) — 오리파 상품 정보 공개 */
+.co-odds {
+  margin: 14px 0 4px;
+  padding: 12px 12px 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 192, 122, 0.28);
+  background: rgba(227, 192, 122, 0.05);
+}
+.co-odds__title {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--gold-soft);
+}
+.co-odds__lede {
+  margin: 0 0 6px;
+  font-size: 0.7rem;
+  line-height: 1.55;
+  color: var(--text-faint);
+  word-break: keep-all;
+}
+.co-odds__item { margin: 8px 0 10px; }
+.co-odds__name {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.co-odds .odds { margin: 6px 0 6px; background: rgba(0, 0, 0, 0.18); }
 @media (max-width: 400px) {
   .odds__row { grid-template-columns: 46px minmax(0, 1fr) auto auto; gap: 6px; padding: 7px 8px; }
   .odds__rank { font-size: 0.62rem; }
