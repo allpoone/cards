@@ -1429,9 +1429,6 @@
         " · 잔여 <b class=\"seat__meta-left\">" +
         Math.max(0, counts.avail - picked.length) + "구</b>";
     }
-    /* 확률 고지 칸의 현재 잔여 수량도 번호판 상태와 같은 값으로 맞춥니다. */
-    var oddsRemain = document.querySelector("#modalBody [data-odds-remain]");
-    if (oddsRemain) oddsRemain.textContent = Math.max(0, counts.avail - picked.length) + "구";
 
     var label = document.querySelector("[data-seat-buy-label]");
     if (label) {
