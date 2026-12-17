@@ -814,7 +814,7 @@
         rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.shipBase)) +
           " 더 담으면 무료배송이에요.</p>");
       } else if (quote.reason === "oripa") {
-        rows.push('<p class="co-summary__note">오리파는 보내드릴 물건이 없어 배송비가 없습니다.</p>');
+        rows.push('<p class="co-summary__note">오리파 상품은 배송비가 부과되지 않습니다.</p>');
       } else if (quote.reason === "threshold") {
         rows.push('<p class="co-summary__note">' + (quote.arCard ? "상품 합계" : "일반 상품") + " " + won(quote.threshold) + " 이상 주문은 배송비가 무료입니다.</p>");
       }
@@ -950,16 +950,17 @@
     return "결제 수단별 적립률로 적립됩니다 · 상품 금액(적립금 사용분 제외) 기준, 배송비는 적립 대상이 아니고 적립 제외 상품은 빠지고 100원 단위로 반올림됩니다.";
   }
 
-  /* ── 개봉 후 환불 불가 동의 (1단계 필수 체크) ─────────────
-     사장님이 확정한 문구 그대로입니다. 문구를 바꾸려면 이 상수만 고치면 됩니다. */
+  /* ── 청약철회 · 환불 안내 동의 (1단계 필수 체크) ─────────────
+     개봉 전(미개봉) 7일 이내 청약철회 가능 / 개봉 후 환불 제한을 구분해 안내합니다. */
   var REFUND_AGREE_TEXT =
-    "개봉이 진행되는 오리파 · 박스깡 상품 특성상, 개봉 후에는 환불이 불가한 점 미리 안내드립니다.";
+    "상품을 개봉하지 않은 상태로 수령한 날부터 7일 이내에는 청약철회(환불)가 가능하며, 개봉하거나 포장·실링을 훼손한 뒤에는 환불이 제한됩니다.";
 
   /* 주문서 맨 아래 작은 안내 — 단계에 따라 내용을 바꿉니다.
-     1단계에서는 결제(입금) 안내를 미리 꺼내지 않고 환불 불가 안내로 둡니다. */
+     1단계에서는 결제(입금) 안내를 미리 꺼내지 않고 청약철회·환불 안내로 둡니다. */
   var CO_AGREE_NOTE = {
     1:
-      "개봉이 진행되는 오리파 · 박스깡 상품 특성상, <b>개봉 후에는 환불이 불가</b>합니다. " +
+      "상품을 개봉하지 않은 상태로 수령한 날부터 <b>7일 이내에는 청약철회(환불)가 가능</b>하며, " +
+      "<b>개봉하거나 포장·실링을 훼손한 뒤에는 환불이 제한</b>됩니다. " +
       "[주문하기]를 누르면 주문자 정보와 배송지 입력으로 넘어갑니다.",
     2:
       "[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.",
@@ -979,16 +980,45 @@
     if (note) note.innerHTML = coAgreeNote(step === 2 ? 2 : 1);
   }
 
+  /* ── 결제 전 화면 — 오리파 확률·잔여 수량·최저 구성·배송/환불 고지 ────
+     상품 상세의 같은 공개 표(app.js oddsMarkup)를 주문서 1단계에도 보여 줍니다. */
+  function oripaDisclosureMarkup(lines) {
+    var seen = {};
+    var items = [];
+    (lines || []).forEach(function (l) {
+      var p = l && l.product;
+      if (!p || p.type !== "oripa" || seen[p.id]) return;
+      seen[p.id] = true;
+      items.push(p);
+    });
+    var oddsFn = window.APOOdds && window.APOOdds.markup;
+    if (!items.length || !oddsFn) return "";
+    return (
+      '<div class="co-odds" id="coOddsDisclosure" aria-label="오리파 확률 및 배송·환불 안내">' +
+      '<h3 class="co-odds__title">오리파 상품 정보 공개</h3>' +
+      '<p class="co-odds__lede">결제 전에 상품 구성·등급별 당첨 확률·잔여 수량·최저 구성 상품과 배송·환불 기준을 확인해 주세요.</p>' +
+      items.map(function (p) {
+        return (
+          '<div class="co-odds__item">' +
+          '<p class="co-odds__name">' + esc(p.name) + "</p>" +
+          oddsFn(p) +
+          "</div>"
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+
   function refundAgreeMarkup() {
     return (
       '<label class="co-agree" id="coAgreeBox" for="coRefundAgree">' +
       '<input type="checkbox" id="coRefundAgree" name="refund_agree" value="Y" aria-describedby="coRefundErr" />' +
       '<span class="co-agree__text">' +
-      '<b>[필수] 개봉 후 환불 불가 안내에 동의합니다</b>' +
+      '<b>[필수] 개봉 후 환불 제한 및 청약철회 안내에 동의합니다</b>' +
       '<em>' + esc(REFUND_AGREE_TEXT) + "</em>" +
       "</span>" +
       "</label>" +
-      '<p class="co-agree__err" id="coRefundErr" hidden>환불 불가 안내에 동의해 주세요.</p>' +
+      '<p class="co-agree__err" id="coRefundErr" hidden>청약철회·환불 안내에 동의해 주세요.</p>' +
       '<p class="co-agree__legal">주문하면 <a href="terms.html" target="_blank" rel="noopener">이용약관</a> 및 ' +
       '<a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봅니다.</p>'
     );
@@ -1236,6 +1266,8 @@
       payMethodMarkup() +
 
       summaryMarkup(lines, total, quote, user) +
+
+      oripaDisclosureMarkup(lines) +
 
       refundAgreeMarkup() +
       "</div>" +
@@ -1826,7 +1858,7 @@
         : "") +
       (Number(order.oripa_qty) > 0 && missKind(order) && (order.user_id || missKind(order) === "ar_card")
         ? '<p class="done__oripa">' + (missKind(order) === "points_1000"
-          ? "💰 오리파 꽝 보상 · 입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 적립해 드립니다." + missOrderLine(order)
+          ? "💰 오리파 미당첨 보상 · 입금 확인 후 미당첨 구수만큼 적립해 드립니다." + missOrderLine(order)
           : "🃏 오리파 꽝 보상 · 일본판 AR 카드 1장을 함께 보내드립니다.") + "</p>"
         : "") +
       (Number(order.coupon_discount) > 0
@@ -2255,7 +2287,7 @@
       /* 꽝 보상 — 적립금 보상은 로그인 회원 주문에만(비회원은 적립금을 받을 수 없어 표시하지 않음). */
       (Number(o.oripa_qty) > 0 && missKind(o) && (o.user_id || missKind(o) === "ar_card")
         ? '<p class="order-card__oripa">' + (missKind(o) === "points_1000"
-          ? "💰 오리파 꽝 보상 " + missOrderAmount(o) +
+          ? "💰 오리파 미당첨 보상 " + missOrderAmount(o) +
             (o.miss_points_awarded ? " 적립 완료" : " 적립 예정")
           : "🃏 오리파 꽝 보상 AR 카드 1장") + "</p>"
         : "") +

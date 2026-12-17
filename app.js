@@ -115,6 +115,12 @@
         { tier: "hit", qty: 10, cards: "블래키 ex (마스터볼) · 님피아 ex · 리피아 ex · 샤미드 ex · 에브이 ex · 글레이시아 ex · 쥬피썬더 ex · 부스터 ex · 이브이 ex 2종" },
       ],
     },
+    "db-7a297a82ad": {
+      total: 10,
+      rows: [
+        { tier: "last", qty: 1, cards: "테라스탈 블래키 ex SAR PSA10" },
+      ],
+    },
   };
 
   /* 상품 행의 라인업(qty 있음)으로 표를 만들 수 있으면 그 값을 먼저 씁니다. */
@@ -164,46 +170,88 @@
     return { total: total, hit: hit, rest: total - hit, rows: rows };
   }
 
+  /* 오리파 현재 잔여 수량 */
+  function oripaRemainOf(p) {
+    var n = Number(p && p.remainingUnits);
+    if (!isFinite(n) || n < 0) n = 0;
+    return Math.floor(n);
+  }
+
+  /* 미당첨 보상 적립금 표시 (꺼져 있거나 0이면 빈 문자열) */
+  function missRewardText(p) {
+    if (!p || p.missRewardEnabled === false) return "";
+    var amt = Math.floor(Number(p.missRewardAmount) || 0);
+    if (!(amt > 0)) return "";
+    return amt.toLocaleString("ko-KR") + "P";
+  }
+
+  /* 최저 구성 상품(일반(비당첨) 구)의 내용과 가치 — PG 심사용 공개 항목 */
+  function lowestLineMarkup(p) {
+    var miss = missRewardText(p);
+    return (
+      '<p class="odds__min">' +
+      '<b>최저 구성 상품</b> · 일반(비당첨) 구에도 정품 TCG 실물 카드(일반 구 기본 구성)가 포함되어 배송됩니다.' +
+      (miss ? " 미당첨 시 구당 <b>" + miss + "</b>(1P = 1원 상당)가 추가 지급됩니다." : "") +
+      "</p>"
+    );
+  }
+
+  /* 배송 기한 · 미배송 처리 기준 */
+  function shipLineMarkup() {
+    return (
+      '<p class="odds__ship"><b>배송</b> · 결제 확인 후 <b>영업일 기준 1~3일 이내</b> 순차 발송(국내 택배). ' +
+      "재고 부족·배송 지연 등으로 미배송 시 개별 안내 후 전액 환불합니다.</p>"
+    );
+  }
+
   function oddsMarkup(p) {
     if (!p || p.type !== "oripa") return "";
     var t = oddsTableOf(p);
-    if (!t) {
-      var totalOnly = Math.max(0, Math.floor(Number(p.totalUnits) || 0));
-      return (
-        '<section class="odds" aria-label="구성 및 당첨 확률 안내">' +
-        '<div class="odds__head"><h3 class="odds__title">구성 및 당첨 확률</h3>' +
-        (totalOnly ? '<p class="odds__sum">총 <b>' + totalOnly + '구</b></p>' : "") + "</div>" +
-        '<p class="odds__note">등급별 당첨 카드와 수량·확률은 판매 개시 전에 이 표에 표시합니다. 라이브 방송에서도 같은 라인업으로 진행합니다.</p>' +
-        refundLineMarkup() +
-        "</section>"
-      );
-    }
-    return (
-      '<section class="odds" aria-label="구성 및 당첨 확률">' +
+    var total = t ? t.total : Math.max(0, Math.floor(Number(p.totalUnits) || 0));
+    var remain = oripaRemainOf(p);
+    var miss = missRewardText(p);
+    var head =
       '<div class="odds__head">' +
       '<h3 class="odds__title">구성 및 당첨 확률</h3>' +
-      '<p class="odds__sum">총 <b>' + t.total + '구</b> · 당첨 <b>' + t.hit + '구</b> (' +
-      (Math.round((t.hit / t.total) * 10000) / 100) + '%) · 일반 ' + t.rest + '구</p>' +
+      (t
+        ? '<p class="odds__sum">총 <b>' + t.total + '구</b> · 당첨 <b>' + t.hit + '구</b> (' +
+          (Math.round((t.hit / t.total) * 10000) / 100) + '%) · 일반 ' + t.rest + '구</p>'
+        : (total ? '<p class="odds__sum">총 <b>' + total + '구</b></p>' : "")) +
       "</div>" +
-      '<ul class="odds__list">' +
-      t.rows.map(function (r) {
-        return (
-          '<li class="odds__row ' + esc(r.cls) + '">' +
-          '<span class="odds__rank">' + esc(r.label) + "</span>" +
-          '<span class="odds__cards">' + esc(r.cards) + "</span>" +
-          '<span class="odds__qty">' + r.qty + "구</span>" +
-          '<span class="odds__pct">' + esc(r.pctText) + "%</span>" +
-          "</li>"
-        );
-      }).join("") +
-      '<li class="odds__row odds__row--rest">' +
-      '<span class="odds__rank">꽝</span>' +
-      '<span class="odds__cards">일반(비당첨) 팩</span>' +
-      '<span class="odds__qty">' + t.rest + "구</span>" +
-      '<span class="odds__pct">' + (Math.round((t.rest / t.total) * 10000) / 100) + "%</span>" +
-      "</li>" +
-      "</ul>" +
-      '<p class="odds__note">당첨 카드는 각 1장씩 전체 ' + t.total + '구 안에 들어 있으며, 확률은 (당첨 수량 ÷ 전체 구수) × 100 기준입니다. 라이브 방송에서도 같은 라인업으로 진행합니다.</p>' +
+      (total
+        ? '<p class="odds__stock">현재 잔여 <b data-odds-remain>' + remain + '구</b> / 전체 ' + total + '구</p>'
+        : "");
+    var body;
+    if (!t) {
+      body = '<p class="odds__note">등급별 당첨 카드와 수량·확률은 판매 개시 전에 이 표에 표시합니다.</p>';
+    } else {
+      body =
+        '<ul class="odds__list">' +
+        t.rows.map(function (r) {
+          return (
+            '<li class="odds__row ' + esc(r.cls) + '">' +
+            '<span class="odds__rank">' + esc(r.label) + "</span>" +
+            '<span class="odds__cards">' + esc(r.cards) + "</span>" +
+            '<span class="odds__qty">' + r.qty + "구</span>" +
+            '<span class="odds__pct">' + esc(r.pctText) + "%</span>" +
+            "</li>"
+          );
+        }).join("") +
+        '<li class="odds__row odds__row--rest">' +
+        '<span class="odds__rank">일반</span>' +
+        '<span class="odds__cards">일반(비당첨) 구 · 정품 TCG 실물 카드' + (miss ? " · 미당첨 보상 " + esc(miss) : "") + "</span>" +
+        '<span class="odds__qty">' + t.rest + "구</span>" +
+        '<span class="odds__pct">' + (Math.round((t.rest / t.total) * 10000) / 100) + "%</span>" +
+        "</li>" +
+        "</ul>" +
+        '<p class="odds__note">당첨 카드는 각 1장씩 전체 ' + t.total + '구 안에 들어 있으며, 확률은 (당첨 수량 ÷ 전체 구수) × 100 기준입니다.</p>';
+    }
+    return (
+      '<section class="odds" aria-label="구성 및 당첨 확률 안내">' +
+      head +
+      body +
+      lowestLineMarkup(p) +
+      shipLineMarkup() +
       refundLineMarkup() +
       "</section>"
     );
@@ -213,7 +261,7 @@
   function refundLineMarkup() {
     return (
       '<p class="odds__refund">미개봉 상태로 수령한 날부터 <b>7일 이내</b> 청약철회가 가능하며, ' +
-      "라이브 개봉이 진행되었거나 포장·실링을 훼손한 뒤에는 환불이 불가합니다. " +
+      "개봉하거나 포장·실링을 훼손한 뒤에는 환불이 제한됩니다. " +
       '<a href="terms.html" target="_blank" rel="noopener">이용약관 제9·10조</a></p>'
     );
   }
@@ -1051,10 +1099,10 @@
     return (
       '<div class="co-miss co-miss--detail" role="note" aria-label="오리파 꽝 보상 안내">' +
       '<div class="co-miss__head">' +
-      '<p class="co-miss__main">🎁 꽝 뽑을 시 구당 <b>' + per.toLocaleString("ko-KR") + "P</b> 지급</p>" +
+      '<p class="co-miss__main">🎁 미당첨 시 구당 <b>' + per.toLocaleString("ko-KR") + "P</b> 지급</p>" +
       '<span class="co-miss__badge">적립금 지급</span>' +
       "</div>" +
-      '<p class="co-miss__sub">입금 확인 후 방송 개봉이 끝나면 꽝 구수만큼 적립해 드립니다.</p>' +
+      '<p class="co-miss__sub">입금 확인 후 미당첨 구수만큼 적립해 드립니다.</p>' +
       "</div>"
     );
   }
@@ -1381,6 +1429,9 @@
         " · 잔여 <b class=\"seat__meta-left\">" +
         Math.max(0, counts.avail - picked.length) + "구</b>";
     }
+    /* 확률 고지 칸의 현재 잔여 수량도 번호판 상태와 같은 값으로 맞춥니다. */
+    var oddsRemain = document.querySelector("#modalBody [data-odds-remain]");
+    if (oddsRemain) oddsRemain.textContent = Math.max(0, counts.avail - picked.length) + "구";
 
     var label = document.querySelector("[data-seat-buy-label]");
     if (label) {
@@ -2145,6 +2196,12 @@
       unitWord: unitWord,
       won: won,
       esc: esc,
+    };
+    /* 주문서(결제 전 화면)에서도 같은 구성·확률·최저 구성·배송·환불 고지를 쓰도록 내보냅니다. */
+    window.APOOdds = {
+      markup: oddsMarkup,
+      tableOf: oddsTableOf,
+      remainOf: oripaRemainOf,
     };
   }
 
