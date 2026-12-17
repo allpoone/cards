@@ -4925,6 +4925,51 @@
     });
   }
 
+  /* ── 창파나이트 출몰 이벤트 (화면 오버레이) ─────────────────
+     방송 화면에 창파나이트가 N분마다 M초 동안 랜덤 위치에 나타나는 이벤트.
+     설정은 DB 한 줄(screen_event_config)에 있고, 오버레이가 공개 키로 그 줄을 읽는다. */
+  function screenEventConfig() {
+    if (mode !== "db") {
+      var e = new Error("이벤트는 DB 연동 후에 쓸 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_get_screen_event_config", {}).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  function saveScreenEventConfig(cfg) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var c = cfg || {};
+    function pct(v, def) {
+      var n = Math.round(Number(v));
+      if (!isFinite(n)) n = def;
+      return Math.min(100, Math.max(0, n));
+    }
+    return rpc("admin_save_screen_event_config", {
+      p_enabled: !!c.enabled,
+      p_interval_minutes: Math.round(Number(c.interval_minutes) || 10),
+      p_duration_seconds: Math.round(Number(c.duration_seconds) || 10),
+      p_notice_text: String(c.notice_text == null ? "" : c.notice_text),
+      p_w_broken: pct(c.w_broken, 65),
+      p_w_plain: pct(c.w_plain, 30),
+      p_w_crown: pct(c.w_crown, 5)
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  function triggerScreenEvent() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_trigger_screen_event", {}).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
   function startChatEventRound(durationMinutes, rewardPoints, force) {
     return rpc("admin_start_chat_event_round", {
       p_duration_minutes: Number(durationMinutes) || 30,
@@ -5268,6 +5313,11 @@
     drawChatEventWinner: drawChatEventWinner,
     linkChatEventMember: linkChatEventMember,
     grantChatEventWinner: grantChatEventWinner,
+
+    /* 창파나이트 출몰 이벤트 (화면 오버레이) */
+    screenEventConfig: screenEventConfig,
+    saveScreenEventConfig: saveScreenEventConfig,
+    triggerScreenEvent: triggerScreenEvent,
     deleteChatEventWinner: deleteChatEventWinner,
 
     /* 테스트 모드 화면 잠금 */

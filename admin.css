@@ -1055,7 +1055,7 @@
    ============================================================ */
 .admin-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   margin: 0 0 16px;
   padding: 5px;
@@ -3134,3 +3134,80 @@
   .photoed__btn--add { padding: 7px 9px; font-size: 0.7rem; }
 }
 .photoed__foot .btn[hidden] { display: none; }
+
+/* ══ 창파나이트 출몰 이벤트 ([이벤트] 탭) ══════════════════════════════ */
+.se-state {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 14px; padding: 9px 13px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(255,255,255,.03);
+  font-size: 0.82rem; color: var(--muted, #9aa3b2);
+}
+.se-state__dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #6b7280; box-shadow: 0 0 0 3px rgba(255,255,255,.04);
+  flex: 0 0 auto;
+}
+.se-state.is-on { color: #8df3c6; border-color: rgba(61,220,151,.35); background: rgba(61,220,151,.08); }
+.se-state.is-on .se-state__dot { background: #3ddc97; box-shadow: 0 0 0 3px rgba(61,220,151,.18); }
+.se-state.is-off .se-state__dot { background: #6b7280; }
+.se-state.is-err { color: #ffb4b4; border-color: rgba(255,107,107,.4); background: rgba(255,107,107,.08); }
+.se-state.is-err .se-state__dot { background: #ff6b6b; }
+
+.se-on { margin-top: 2px; }
+
+.se-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+  margin: 14px 0 0;
+}
+.se-grid .pf { min-width: 0; }
+.se-notice { margin-top: 12px; display: block; }
+.se-notice input { width: 100%; }
+
+.se-actions {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-top: 16px;
+}
+.se-actions .btn { flex: 0 0 auto; }
+
+.se-kinds { margin: 20px 0 4px; }
+.se-kinds__title { font-size: 0.86rem; color: var(--text, #e9edf5); }
+.se-kinds__title span { font-weight: 500; color: var(--muted, #9aa3b2); }
+.se-kinds__list {
+  display: flex; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none;
+}
+.se-kinds__list li {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 6px 10px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255,255,255,.03);
+}
+.se-kinds__list img {
+  display: block; width: auto; height: 96px; max-width: 100%;
+  object-fit: contain;
+}
+.se-kinds__list span { font-size: 0.74rem; color: var(--muted, #9aa3b2); text-align: center; }
+
+.se-guide { margin-top: 20px; }
+.se-guide code {
+  display: inline-block; padding: 1px 6px; border-radius: 6px;
+  background: rgba(255,255,255,.07); font-size: 0.78em; word-break: break-all;
+}
+
+@media (max-width: 520px) {
+  .se-grid { grid-template-columns: 1fr; }
+  .se-actions .btn { flex: 1 1 calc(50% - 4px); }
+  .se-kinds__list img { height: 78px; }
+}
+
+/* ══ 이벤트 탭 — 3종 등장 확률 ══════════════════════════════════════ */
+.se-odds { margin-top: 18px; }
+.se-odds__title { font-size: 0.86rem; color: var(--text, #e9edf5); }
+.se-odds__title span { font-weight: 500; color: var(--muted, #9aa3b2); font-size: 0.92em; }
+.se-odds__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.se-odds__grid .pf { min-width: 0; }
+.se-odds__sum { margin: 8px 0 0; font-size: 0.78rem; color: var(--muted, #9aa3b2); }
+.se-odds__sum.is-bad { color: #ffb4b4; }
+.se-odds__sum b { color: #8df3c6; }
+@media (max-width: 520px) { .se-odds__grid { grid-template-columns: 1fr; } }

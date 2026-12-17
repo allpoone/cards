@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612170230" />
-<link rel="stylesheet" href="admin.css?v=202612170230" />
+<link rel="stylesheet" href="styles.css?v=202612171441" />
+<link rel="stylesheet" href="admin.css?v=202612171441" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -102,6 +102,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       <button class="admin-tab" type="button" role="tab" data-admin-tab="products" aria-selected="false">상품 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="manage" aria-selected="false">회원 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="chat" aria-selected="false">채팅 이벤트</button>
+      <button class="admin-tab" type="button" role="tab" data-admin-tab="event" aria-selected="false">이벤트</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="events" aria-selected="false">입금 로그</button>
     </nav>
 
@@ -519,6 +520,97 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </section>
     </div>
 
+    <!-- ── 7. 이벤트 (창파나이트 출몰) ─────────────────── -->
+    <div class="admin-pane" data-admin-pane="event" hidden>
+
+      <section class="panel se" id="screenEventPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">🦆 창파나이트 출몰 이벤트</h2>
+            <p class="panel__desc">
+              방송 화면에 <b>창파나이트가 몇 분마다 몇 초 동안</b> 랜덤한 위치에 나타납니다.
+              시청자가 그 화면을 <b>캡쳐해서 문의톡으로 보내면 적립금</b>을 주는 이벤트입니다.
+              <b>3종(부서진 대파 · 그냥 · 뚫린 왕관)</b>이 나올 때마다 설정한 확률로 뽑히고, 실제로 걸어 다니며 대파를 휘두릅니다.
+            </p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="seReloadBtn">새로고침</button>
+        </header>
+
+        <p class="se-state" id="seState" role="status" aria-live="polite">
+          <span class="se-state__dot" aria-hidden="true"></span>
+          <span id="seStateText">설정을 불러오는 중…</span>
+        </p>
+
+        <div class="set-row se-on">
+          <div class="set-row__text">
+            <b id="seToggleTitle">창파나이트 출몰</b>
+            <p id="seToggleDesc">켜 두면 설정한 간격마다 방송 화면에 나타납니다. 끄면 바로 사라집니다.</p>
+          </div>
+          <button class="switch" type="button" id="seSwitch" role="switch" aria-checked="false" aria-labelledby="seToggleTitle">
+            <span class="switch__knob" aria-hidden="true"></span>
+            <span class="switch__state" id="seSwitchState">OFF</span>
+          </button>
+        </div>
+
+        <div class="se-grid">
+          <label class="pf"><span>등장 간격 <em>(분)</em></span>
+            <input type="number" id="seInterval" min="1" max="180" step="1" value="10" inputmode="numeric" aria-label="등장 간격(분)" />
+          </label>
+          <label class="pf"><span>유지 시간 <em>(초)</em></span>
+            <input type="number" id="seDuration" min="3" max="120" step="1" value="10" inputmode="numeric" aria-label="유지 시간(초)" />
+          </label>
+        </div>
+
+        <label class="pf pf--wide se-notice"><span>안내 문구 <em>(말풍선에 같이 나옵니다)</em></span>
+          <input type="text" id="seNotice" maxlength="60" autocomplete="off" value="캡쳐 후 문의톡 보내면 포인트 지급!" aria-label="안내 문구" />
+        </label>
+
+        <div class="se-odds">
+          <b class="se-odds__title">3종 등장 확률 <span>(합계 100% 로 맞춰 주세요 — 안 맞으면 비율대로 뽑습니다)</span></b>
+          <div class="se-odds__grid">
+            <label class="pf"><span>🥬 부서진 대파 <em>%</em></span>
+              <input type="number" id="seWBroken" min="0" max="100" step="1" value="65" inputmode="numeric" aria-label="부서진 대파 확률(%)" />
+            </label>
+            <label class="pf"><span>🦆 그냥 <em>%</em></span>
+              <input type="number" id="seWPlain" min="0" max="100" step="1" value="30" inputmode="numeric" aria-label="그냥 창파나이트 확률(%)" />
+            </label>
+            <label class="pf"><span>👑 뚫린 왕관 <em>%</em></span>
+              <input type="number" id="seWCrown" min="0" max="100" step="1" value="5" inputmode="numeric" aria-label="뚫린 왕관 확률(%)" />
+            </label>
+          </div>
+          <p class="se-odds__sum" id="seOddsSum">합계 100%</p>
+        </div>
+
+        <div class="se-actions">
+          <button class="btn btn--gold btn--sm" type="button" id="seSaveBtn">저장</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="seTestBtn">🎬 지금 바로 테스트 등장</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="seCopyBtn">PRISM 주소 복사</button>
+        </div>
+        <p class="set-hint" id="seHint" hidden></p>
+
+        <div class="se-kinds">
+          <b class="se-kinds__title">나타나는 창파나이트 3종 <span>(등장할 때마다 설정한 확률로 뽑습니다)</span></b>
+          <ul class="se-kinds__list">
+            <li><img src="assets/sirf/broken/stand.png" alt="부서진 대파 창파나이트" loading="lazy" /><span>🥬 부서진 대파 <b>65%</b></span></li>
+            <li><img src="assets/sirf/plain/stand.png" alt="그냥 창파나이트" loading="lazy" /><span>🦆 그냥 <b>30%</b></span></li>
+            <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span>👑 뚫린 왕관 <b>5%</b></span></li>
+          </ul>
+        </div>
+
+        <details class="ce-guide-box se-guide">
+          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body">
+            <b>1)</b> PRISM 의 웹 소스에 <b>오버레이 주소</b>를 넣습니다 — <code>https://allpoone.github.io/cards/overlay-sirfetchd.html</code>
+            (세로 9:16 화면 전체에 투명하게 얹히는 주소입니다). <b>[PRISM 주소 복사]</b>를 누르면 그대로 복사됩니다.
+            <b>2)</b> <b>등장 간격</b>과 <b>유지 시간</b>을 정하고 <b>[저장]</b>을 누르면 방송 화면에 바로 적용됩니다(켠 시점부터 한 간격을 셉니다).
+            <b>3)</b> <b>[지금 바로 테스트 등장]</b>을 누르면 설정과 상관없이 방송 화면에 <b>한 번</b> 나타납니다 — 3종 중 하나가 무작위로 나오니
+            여러 번 눌러 확인해 보세요. <b>4)</b> 이벤트가 도는 동안 적립금은 자동으로 지급되지 않습니다 —
+            시청자가 보낸 캡쳐를 확인하고 <b>[회원 관리]</b>에서 직접 지급해 주세요.
+          </p>
+        </details>
+      </section>
+    </div>
+
     <!-- ── 6. 입금 로그 ──────────────────────────────── -->
     <div class="admin-pane" data-admin-pane="events" hidden>
       <section class="panel" id="eventPanel">
@@ -816,8 +908,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612170230"></script>
-<script src="store.js?v=202612170230"></script>
-<script src="admin.js?v=202612170230"></script>
+<script src="cards.js?v=202612171441"></script>
+<script src="store.js?v=202612171441"></script>
+<script src="admin.js?v=202612171441"></script>
 </body>
 </html>

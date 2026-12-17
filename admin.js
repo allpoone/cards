@@ -124,9 +124,9 @@
 
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
-  var TAB_KEYS = ["orders", "chat", "products", "manage", "events"];
+  var TAB_KEYS = ["orders", "chat", "products", "manage", "event", "events"];
   /* 예전 '회원 적립금' 탭(#members)은 회원 관리 탭으로 이어 줍니다. */
-  var TAB_ALIASES = { members: "manage" };
+  var TAB_ALIASES = { members: "manage", sirfetchd: "event", screen: "event" };
   var TAB_MEMORY_KEY = "apo.admin.tab.v1";
 
   function tabKey(raw) {
@@ -194,6 +194,7 @@
       renderSettings();
       loadManage();
     }
+    else if (key === "event") loadScreenEvent();
     else if (key === "events") loadEvents();
   }
 
@@ -6888,6 +6889,200 @@
       });
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     창파나이트 출몰 이벤트 ([이벤트] 탭)
+     · 설정은 DB 한 줄(screen_event_config)에 저장하고, 방송 오버레이가 그 줄을 읽는다.
+     · [지금 바로 테스트 등장] 은 test_trigger_at 을 새 시각으로 찍는다 →
+       오버레이가 3초 안에 그 값을 보고 3종 중 하나를 무작위로 한 번 띄운다.
+     ═══════════════════════════════════════════════════════════════ */
+  var SE_OVERLAY_URL = "https://allpoone.github.io/cards/overlay-sirfetchd.html";
+  var seCfg = null;
+  var seBusy = false;
+
+  function seHint(text) {
+    var el = $("seHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+    if (!text) return;
+    clearTimeout(seHint._t);
+    seHint._t = setTimeout(function () { el.hidden = true; }, 5200);
+  }
+
+  function seState(cls, text) {
+    var box = $("seState");
+    var t = $("seStateText");
+    if (box) box.className = "se-state" + (cls ? " " + cls : "");
+    if (t) t.textContent = text;
+  }
+
+  function seTimeText(v) {
+    if (!v) return "";
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return "";
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+  }
+
+  function renderScreenEvent() {
+    var c = seCfg || {};
+    if ($("seSwitch")) {
+      $("seSwitch").setAttribute("aria-checked", c.enabled === true ? "true" : "false");
+      $("seSwitchState").textContent = c.enabled === true ? "ON" : "OFF";
+    }
+    if ($("seInterval") && c.interval_minutes != null) $("seInterval").value = String(c.interval_minutes);
+    if ($("seDuration") && c.duration_seconds != null) $("seDuration").value = String(c.duration_seconds);
+    if ($("seNotice") && c.notice_text != null) $("seNotice").value = String(c.notice_text);
+    if ($("seWBroken") && c.w_broken != null) $("seWBroken").value = String(c.w_broken);
+    if ($("seWPlain") && c.w_plain != null) $("seWPlain").value = String(c.w_plain);
+    if ($("seWCrown") && c.w_crown != null) $("seWCrown").value = String(c.w_crown);
+    seOddsSum();
+    if ($("seToggleDesc")) {
+      $("seToggleDesc").textContent = c.enabled === true
+        ? "지금 켜져 있습니다 — " + (c.interval_minutes || 10) + "분마다 " + (c.duration_seconds || 10) + "초 동안 방송 화면에 나타납니다."
+        : "켜 두면 설정한 간격마다 방송 화면에 나타납니다. 끄면 바로 사라집니다.";
+    }
+    if (c.enabled === true) {
+      seState("is-on", "켜짐 · " + (c.interval_minutes || 10) + "분마다 " + (c.duration_seconds || 10) + "초" +
+              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+    } else {
+      seState("is-off", "꺼짐 — 켜면 설정한 간격마다 나타납니다." +
+              (c.updated_at ? " (마지막 저장 " + seTimeText(c.updated_at) + ")" : ""));
+    }
+  }
+
+  function loadScreenEvent() {
+    var st = store();
+    if (!st || !st.screenEventConfig) {
+      seState("is-err", "이벤트 기능을 쓸 수 없습니다 — store.js 를 새로 배포해 주세요.");
+      return Promise.resolve(null);
+    }
+    if (!dbMode()) {
+      seState("is-err", "DB 연동 후에 쓸 수 있습니다(지금은 테스트 모드).");
+      return Promise.resolve(null);
+    }
+    seState("", "설정을 불러오는 중…");
+    return st.screenEventConfig()
+      .then(function (row) {
+        seCfg = row || {};
+        renderScreenEvent();
+        return row;
+      })
+      .catch(function (err) {
+        seState("is-err", "설정을 불러오지 못했습니다 — DB 패치(supabase-patch-screen-event.sql)가 적용됐는지 확인해 주세요.");
+        if (window.console && err) console.warn("[screen-event]", err.message || err);
+        return null;
+      });
+  }
+
+  function seOddsSum() {
+    var el = $("seOddsSum");
+    if (!el) return;
+    var a = parseInt(String(($("seWBroken") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
+    var b = parseInt(String(($("seWPlain") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
+    var c = parseInt(String(($("seWCrown") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
+    var t = a + b + c;
+    el.textContent = "합계 " + t + "%" + (t === 100 ? " · 정상" : (t === 0 ? " · 최소 하나는 1% 이상이어야 합니다" : " · 100% 로 맞춰 주세요(비율대로 뽑힙니다)"));
+    el.className = "se-odds__sum" + (t === 100 ? "" : " is-bad");
+  }
+
+  function collectScreenEvent() {
+    var interval = parseInt(String($("seInterval").value || "").replace(/[^0-9]/g, ""), 10);
+    var duration = parseInt(String($("seDuration").value || "").replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(interval)) interval = 10;
+    if (!isFinite(duration)) duration = 10;
+    interval = Math.min(180, Math.max(1, interval));
+    duration = Math.min(120, Math.max(3, duration));
+    $("seInterval").value = String(interval);
+    $("seDuration").value = String(duration);
+    function pct(id, def) {
+      var n = parseInt(String(($(id) || {}).value || "").replace(/[^0-9]/g, ""), 10);
+      if (!isFinite(n)) n = def;
+      n = Math.min(100, Math.max(0, n));
+      if ($(id)) $(id).value = String(n);
+      return n;
+    }
+    var wb = pct("seWBroken", 65), wp = pct("seWPlain", 30), wc = pct("seWCrown", 5);
+    if (wb + wp + wc === 0) { wb = 65; wp = 30; wc = 5; }
+    return {
+      enabled: $("seSwitch").getAttribute("aria-checked") === "true",
+      interval_minutes: interval,
+      duration_seconds: duration,
+      notice_text: String($("seNotice").value || "").trim(),
+      w_broken: wb,
+      w_plain: wp,
+      w_crown: wc
+    };
+  }
+
+  function saveScreenEvent() {
+    var st = store();
+    if (!st || !st.saveScreenEventConfig || !dbMode() || seBusy) return;
+    seBusy = true;
+    $("seSaveBtn").disabled = true;
+    var body = collectScreenEvent();
+    st.saveScreenEventConfig(body)
+      .then(function (row) {
+        seCfg = row || body;
+        renderScreenEvent();
+        toast("창파나이트 이벤트 설정을 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        seHint("저장하지 못했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"));
+        toast("이벤트 설정 저장 실패", "warn");
+      })
+      .then(function () {
+        seBusy = false;
+        $("seSaveBtn").disabled = false;
+      });
+  }
+
+  function triggerScreenEvent() {
+    var st = store();
+    if (!st || !st.triggerScreenEvent || !dbMode() || seBusy) return;
+    seBusy = true;
+    $("seTestBtn").disabled = true;
+    st.triggerScreenEvent()
+      .then(function (row) {
+        if (row) seCfg = row;
+        renderScreenEvent();
+        seHint("테스트 등장을 보냈습니다 — 방송 화면(PRISM)에 3초 안에 한 번 나타납니다. 3종 중 하나가 무작위로 나옵니다.");
+        toast("방송 화면에 창파나이트를 띄웠습니다.", "ok");
+      })
+      .catch(function (err) {
+        seHint("테스트 등장 실패: " + (err && err.message ? err.message : "알 수 없는 오류"));
+        toast("테스트 등장 실패", "warn");
+      })
+      .then(function () {
+        seBusy = false;
+        $("seTestBtn").disabled = false;
+      });
+  }
+
+  function copyOverlayUrl() {
+    var done = function () {
+      seHint("PRISM 주소를 복사했습니다: " + SE_OVERLAY_URL);
+      toast("오버레이 주소를 복사했습니다.", "ok");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(SE_OVERLAY_URL).then(done).catch(function () { fallbackCopy(); });
+      return;
+    }
+    fallbackCopy();
+    function fallbackCopy() {
+      var ta = document.createElement("textarea");
+      ta.value = SE_OVERLAY_URL;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch (e) { seHint("복사가 막혔습니다 — 주소를 직접 복사해 주세요: " + SE_OVERLAY_URL); }
+      document.body.removeChild(ta);
+    }
+  }
+
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
     /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 채팅 이벤트 · 입금 로그) ── */
@@ -6920,6 +7115,35 @@
         return;
       }
       doLogin(email, pw);
+    });
+
+    /* ── 창파나이트 출몰 이벤트 ([이벤트] 탭) ── */
+    if ($("seSwitch")) {
+      $("seSwitch").addEventListener("click", function () {
+        var on = $("seSwitch").getAttribute("aria-checked") === "true";
+        $("seSwitch").setAttribute("aria-checked", on ? "false" : "true");
+        $("seSwitchState").textContent = on ? "OFF" : "ON";
+      });
+    }
+    if ($("seSaveBtn")) $("seSaveBtn").addEventListener("click", saveScreenEvent);
+    if ($("seTestBtn")) $("seTestBtn").addEventListener("click", triggerScreenEvent);
+    if ($("seCopyBtn")) $("seCopyBtn").addEventListener("click", copyOverlayUrl);
+    if ($("seReloadBtn")) $("seReloadBtn").addEventListener("click", function () { loadScreenEvent(); });
+    ["seWBroken", "seWPlain", "seWCrown"].forEach(function (id) {
+      var elx = $(id);
+      if (elx) elx.addEventListener("input", seOddsSum);
+    });
+    /* 간격·유지 시간은 3~120 / 1~180 밖으로 나가면 저장할 때 정리한다 */
+    ["seInterval", "seDuration"].forEach(function (id) {
+      var elx = $(id);
+      if (!elx) return;
+      elx.addEventListener("blur", function () {
+        var n = parseInt(String(elx.value || "").replace(/[^0-9]/g, ""), 10);
+        if (!isFinite(n)) n = id === "seInterval" ? 10 : 10;
+        if (id === "seInterval") n = Math.min(180, Math.max(1, n));
+        else n = Math.min(120, Math.max(3, n));
+        elx.value = String(n);
+      });
     });
 
     /* ── 로그아웃 / (테스트 모드) 잠금 ── */
