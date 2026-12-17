@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="apple-touch-icon" href="logo-180.png" />
 <!-- 글꼴은 기기 기본 글꼴을 씁니다(외부 웹폰트 없음). -->
-<link rel="stylesheet" href="styles.css?v=202612100510" />
+<link rel="stylesheet" href="styles.css?v=202612172110" />
 </head>
 <body class="doc-body">
 <header class="doc-top">
@@ -275,6 +275,14 @@
       <p>© 2026 ALL PO ONE · 올포원 · 미개봉 박스 &amp; 오리파</p>
       <p class="site-footer__biz">상호 올포원 · 대표자 이준모 · 사업자등록번호 707-20-02451<br />사업장 경상북도 구미시 인동2길 14-9 (진평동) · Tel 010-5590-1170 · allpoone1@gmail.com</p>
     </div>
+    <div class="site-footer__escrow">
+      <a class="footer-escrow" href="https://okbfex.kbstar.com/quics?page=C021590&amp;cc=b034066:b035526&amp;mHValue=db80e0100e5f6607c1983089ec3dd8cf"
+         onclick="return onPopKBAuthMark();" target="_blank" rel="noopener noreferrer"
+         aria-label="KB국민은행 에스크로 구매안전 서비스 가입확인 (새 창으로 열기)">
+        <img src="img/kb-escrow-mark.png" alt="" width="44" height="44" decoding="async" loading="lazy" />
+        <span class="footer-escrow__text"><strong>KB에스크로</strong><small>구매안전 서비스 가입확인</small></span>
+      </a>
+    </div>
     <div class="site-footer__actions">
       <a class="footer-legal" href="terms.html" aria-current="page">이용약관</a>
       <a class="footer-legal" href="privacy.html">개인정보처리방침</a>
@@ -282,5 +290,13 @@
     </div>
   </div>
 </footer>
+
+<!-- KB에스크로 인증마크 팝업 (KB국민은행 제공) -->
+<script>
+function onPopKBAuthMark() {
+  window.open('https://okbfex.kbstar.com/quics?page=C021590&cc=b034066:b035526&mHValue=db80e0100e5f6607c1983089ec3dd8cf', 'KB_AUTHMARK', 'height=604,width=648,scrollbars=yes,resizable=yes');
+  return false;
+}
+</script>
 </body>
 </html>

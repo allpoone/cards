@@ -57,7 +57,7 @@
 </script>
 <!-- 글꼴은 기기 기본 글꼴을 씁니다(외부 웹폰트 없음). jsdelivr 는 supabase-js 로딩용. -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-<link rel="stylesheet" href="styles.css?v=202612171853" />
+<link rel="stylesheet" href="styles.css?v=202612172106" />
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js" defer></script>
 </head>
 <body class="auth-pending">
@@ -272,6 +272,14 @@
       <p id="footerNote"></p>
       <p id="footerBiz" class="site-footer__biz" hidden></p>
     </div>
+    <div class="site-footer__escrow">
+      <a class="footer-escrow" href="https://okbfex.kbstar.com/quics?page=C021590&amp;cc=b034066:b035526&amp;mHValue=db80e0100e5f6607c1983089ec3dd8cf"
+         onclick="return onPopKBAuthMark();" target="_blank" rel="noopener noreferrer"
+         aria-label="KB국민은행 에스크로 구매안전 서비스 가입확인 (새 창으로 열기)">
+        <img src="img/kb-escrow-mark.png" alt="" width="44" height="44" decoding="async" loading="lazy" />
+        <span class="footer-escrow__text"><strong>KB에스크로</strong><small>구매안전 서비스 가입확인</small></span>
+      </a>
+    </div>
     <div class="site-footer__actions">
       <a class="footer-legal" href="terms.html">이용약관</a>
       <a class="footer-legal" href="privacy.html">개인정보처리방침</a>
@@ -279,6 +287,14 @@
     </div>
   </div>
 </footer>
+
+<!-- KB에스크로 인증마크 팝업 (KB국민은행 제공) -->
+<script>
+function onPopKBAuthMark() {
+  window.open('https://okbfex.kbstar.com/quics?page=C021590&cc=b034066:b035526&mHValue=db80e0100e5f6607c1983089ec3dd8cf', 'KB_AUTHMARK', 'height=604,width=648,scrollbars=yes,resizable=yes');
+  return false;
+}
+</script>
 
 <!-- ── 상품 상세 (전체 화면 페이지 · 휴대폰 뒤로가기 지원) ─────── -->
 <div class="modal modal--page" id="detailModal" hidden>
@@ -389,9 +405,9 @@
 <!-- ── 토스트 ─────────────────────────────────────────────── -->
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612171853"></script>
-<script src="store.js?v=202612171853"></script>
-<script src="app.js?v=202612171853"></script>
-<script src="shop.js?v=202612171853"></script>
+<script src="cards.js?v=202612172106"></script>
+<script src="store.js?v=202612172106"></script>
+<script src="app.js?v=202612172106"></script>
+<script src="shop.js?v=202612172106"></script>
 </body>
 </html>

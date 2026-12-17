@@ -2377,6 +2377,30 @@ body.modal-open { overflow: hidden; }
   .site-footer__actions { width: 100%; margin-left: 0; }
 }
 
+/* ── KB에스크로 구매안전 인증마크 ─────────────────────────── */
+.site-footer__escrow { display: flex; align-items: center; }
+.footer-escrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+  text-decoration: none;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.footer-escrow img { display: block; width: 44px; height: 44px; flex: none; }
+.footer-escrow__text { display: flex; flex-direction: column; line-height: 1.32; }
+.footer-escrow__text strong { font-size: 0.74rem; font-weight: 700; color: var(--text-dim); letter-spacing: 0.01em; }
+.footer-escrow__text small { font-size: 0.66rem; color: var(--text-faint); }
+.footer-escrow:hover, .footer-escrow:focus-visible { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.055); }
+.footer-escrow:hover strong, .footer-escrow:focus-visible strong { color: var(--text); }
+.footer-escrow:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 860px) {
+  .site-footer__escrow { order: 3; width: 100%; }
+}
+
 /* ── 토스트 ─────────────────────────────────────────────── */
 .toast-stack {
   position: fixed;
