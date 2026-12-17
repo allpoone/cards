@@ -3476,10 +3476,14 @@
     var btn = row.querySelector("[data-product-save]");
     setBusy(btn, true, "저장 중…");
 
-    /* 오리파: 번호판(시작~끝 번호)을 먼저 바꿔 보고, 팔린·입금대기 번호 때문에 못 바꾸면 상품 저장도 하지 않습니다. */
+    /* 오리파: 번호판(시작~끝 번호)을 먼저 바꿔 보고, 팔린·입금대기 번호 때문에 못 바꾸면 상품 저장도 하지 않습니다.
+       재고(stock)는 화면 [재고] 칸 값이 아니라 번호판의 '남은 좌석 수'가 정답입니다.
+       (관리자 창을 열어 둔 사이 손님이 주문하면 [재고] 칸은 낡은 숫자가 되어, 그대로 저장하면 111 vs 110 처럼 어긋납니다) */
     var saving;
     if (isOripa && slots > 0 && id) {
-      saving = s.syncOripaSeats(id, slots, values.oripa_start_no).then(function () {
+      saving = s.syncOripaSeats(id, slots, values.oripa_start_no).then(function (res) {
+        var avail = res && res.available != null ? Math.floor(Number(res.available)) : NaN;
+        if (isFinite(avail) && avail >= 0) payload.stock = avail;
         return s.saveProduct(payload);
       });
     } else {
@@ -3515,6 +3519,7 @@
             (isOripa && slots > 0
               ? "번호판 " + values.oripa_start_no + "~" + (values.oripa_start_no + slots - 1) + "번으로 저장했습니다. "
               : "") +
+            (isOripa && p && p.stock != null ? "남은 " + p.stock + "구. " : "") +
             (bonus && bonus.is_active
               ? "선착순 " + bonus.total_slots + "구 · 구당 " + pts(bonus.points_per_slot) + " (남은 " +
                 Math.max(0, (Number(bonus.total_slots) || 0) - (Number(bonus.awarded_slots) || 0)) + "구 / 총 " + bonus.total_slots + "구)" +

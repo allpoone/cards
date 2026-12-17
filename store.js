@@ -2333,6 +2333,41 @@
     return e;
   }
 
+  /* 오리파: 재고(products.stock)는 번호판(oripa_tickets)의 남은 좌석 수가 정답입니다.
+     상품 저장 RPC 는 넘겨받은 재고를 그대로 쓰기 때문에, 관리자 화면의 낡은 [재고] 값이나
+     저장하는 사이 들어온 주문 때문에 번호판과 1구 이상 어긋날 수 있습니다.
+     저장이 끝나면 실제 번호판을 읽어 보고, 다를 때만 기존 sync RPC 로 재고를 다시 맞춥니다.
+     (저장된 총 구수와 번호판 범위가 같을 때만 부르므로 팔린 번호·입금대기 번호는 건드리지 않습니다) */
+  function reconcileOripaStock(pid) {
+    var id = String(pid || "");
+    if (mode !== "db" || !id) return Promise.resolve(false);
+    var prev = dbRowById[id];
+    if (!prev || prev.type !== "oripa") return Promise.resolve(false);
+    var total = Math.max(0, Math.floor(Number(prev.total_slots) || 0));
+    if (total < 1 || total > 500) return Promise.resolve(false);
+    var start = Math.max(1, Math.floor(Number(prev.oripa_start_no) || 1));
+
+    return getOripaBoard(id).then(function (board) {
+      if (!board || board.ready === false) return false;
+      /* 번호판 범위가 저장된 총 구수와 다르면(예전 데이터) 손대지 않습니다. */
+      if (Math.floor(Number(board.total_slots) || 0) !== total) return false;
+      var avail = Math.max(0, Math.floor(Number(board.available) || 0));
+      var p = getProduct(id);
+      if (p && Math.floor(Number(p.stock) || 0) === avail) return false;
+      return rpc("sync_oripa_tickets", { p_product_id: id, p_total_slots: total, p_start_no: start })
+        .then(function () { return fetchDbProducts(); })
+        .then(function () {
+          emit("products");
+          return true;
+        });
+    }).catch(function (err) {
+      if (window.console && console.warn) {
+        console.warn("[ALL PO ONE] 오리파 재고를 번호판과 맞추지 못했습니다:", err);
+      }
+      return false;
+    });
+  }
+
   /* 상품 저장: 새 상품(id 없음)도, 기존 상품 수정도 같은 함수로 처리합니다. */
   function saveProduct(data) {
     var id = data.id ? String(data.id) : "";
@@ -2429,7 +2464,10 @@
       return descJob.then(function () {
         return fetchDbProducts().then(function () {
           emit("products");
-          return getProduct(pid);
+          /* 오리파는 저장된 재고가 번호판 남은 좌석 수와 같은지 확인하고, 다르면 다시 맞춥니다. */
+          return reconcileOripaStock(pid).then(function () {
+            return getProduct(pid);
+          });
         });
       });
     }
