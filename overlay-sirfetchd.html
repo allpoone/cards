@@ -17,7 +17,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261217144151";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261217145054";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;
   var GUARD_MS = 30000;
@@ -428,7 +428,7 @@
     var sRw = bodyH / LOOPS.rwalk.body;
     var leftNeed = Math.max(LOOPS.act.ext[0] * sAct, LOOPS.walk.ext[0] * sWy, LOOPS.rwalk.ext[0] * sRw);
     var rightNeed = Math.max(LOOPS.act.ext[1] * sAct, LOOPS.walk.ext[1] * sWy, LOOPS.rwalk.ext[1] * sRw);
-    var pad = vw * 0.05;
+    var pad = vw * 0.085;
     cur.minX = clamp(leftNeed + pad, 0, vw / 2);
     cur.maxX = clamp(vw - rightNeed - pad, vw / 2, vw);
 
