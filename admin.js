@@ -5984,9 +5984,13 @@
         if (amountEl) amountEl.value = "";
         if (memoEl) memoEl.value = "";
         /* 다음에 열 때도 새 잔액으로 바로 보이도록 캐시도 맞춰 둡니다. */
-        for (var i = 0; i < manageMembers.length; i++) {
-          if (manageMembers[i].user_id === userId) { manageMembers[i].balance = res.balance; break; }
-        }
+        var patchBal = function (arr) {
+          for (var i = 0; i < (arr || []).length; i++) {
+            if (arr[i].user_id === userId) arr[i].balance = res.balance;
+          }
+        };
+        patchBal(manageMembers);
+        patchBal(manageAllMembers);
         writeManageCache();
         toast(name + " 님 " + label + " 완료 · 보유 " + pts(res.balance), "ok");
       })
@@ -6001,8 +6005,16 @@
   var manageQuery = "";
   var manageBusy = false;
   var manageMembers = [];
+  /* 검색어 없이 받아 둔 전체 목록 — 실시간 검색에서 글자를 칠 때 즉시 걸러 보여 주는 바탕 */
+  var manageAllMembers = [];
+  /* manageMembers 가 어느 검색어의 서버 응답인지 (null = 아직 없음) */
+  var manageServerQuery = null;
   var blockedPhones = [];
   var blockedKakao = [];
+  var MANAGE_SEARCH_DEBOUNCE = 120;
+  var manageSearchTimer = 0;
+  var manageSearchSeq = 0;
+  var manageSearchComposing = false;
 
   function isBlockedPhone(d) {
     var n = digits(d);
@@ -6288,6 +6300,148 @@
     host.innerHTML = list.map(manageRow).join("");
   }
 
+  /* ── 회원 관리 실시간 검색 ──────────────────────────────────
+     · 글자를 치는 즉시 이미 받아 둔 회원 목록(manageAllMembers)에서 걸러 보여 줍니다.
+     · 입력이 120ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 다시 물어
+       이메일 일치·200명 밖 회원까지 정확히 맞춥니다.
+     · 늦게 도착한 옛 응답은 순번(manageSearchSeq)으로 버리고,
+       목록(#manageList)만 다시 그려 검색 입력창의 포커스·커서·모바일 키보드를 유지합니다. */
+
+  function manageSearchValue() {
+    var el = $("manageSearch");
+    return el ? String(el.value || "").trim() : "";
+  }
+
+  /* 서버(admin_list_member_points)와 같은 규칙으로 한 회원이 검색어 q 에 맞는지 */
+  function manageMemberMatches(m, q) {
+    var t = String(q || "").trim().toLowerCase();
+    if (!t) return true;
+    var name = String((m && m.name) || "").trim();
+    var nick = String((m && m.nickname) || "").trim();
+    var user = String((m && m.username) || "").trim();
+    var phone = digits((m && m.phone) || "");
+    var dq = digits(t);
+    var hit = name.toLowerCase().indexOf(t) >= 0 ||
+      nick.toLowerCase().indexOf(t) >= 0 ||
+      user.toLowerCase().indexOf(t) >= 0 ||
+      (dq.length >= 3 && phone.indexOf(dq) >= 0);
+    if (!hit) return false;
+    /* 검색어가 있으면 이름·닉네임·아이디·번호가 모두 빈 계정은 서버와 같이 숨깁니다. */
+    return !!(name || nick || user || phone);
+  }
+
+  function filterManageList(list, q) {
+    var out = [];
+    (list || []).forEach(function (m) {
+      if (manageMemberMatches(m, q)) out.push(m);
+    });
+    return out;
+  }
+
+  /* 즉시 필터의 바탕 — 전체 목록 + 지금 서버가 돌려준 목록(중복 제거) */
+  function manageFilterPool() {
+    if (!manageAllMembers.length) {
+      var cached = readManageCache();
+      if (cached && cached.members && cached.members.length) manageAllMembers = cached.members;
+    }
+    var seen = {};
+    var out = [];
+    var add = function (arr) {
+      (arr || []).forEach(function (m) {
+        if (!m || !m.user_id || seen[m.user_id]) return;
+        seen[m.user_id] = 1;
+        out.push(m);
+      });
+    };
+    add(manageAllMembers);
+    add(manageMembers);
+    return out;
+  }
+
+  /* 서버 목록을 받으면 전체 목록(manageAllMembers)의 같은 회원 값을 최신으로 맞춥니다. */
+  function mergeManageAll(list) {
+    if (!manageAllMembers.length || !list || !list.length) return;
+    var byId = {};
+    list.forEach(function (m) { if (m && m.user_id) byId[m.user_id] = m; });
+    manageAllMembers.forEach(function (m, i) {
+      if (m && byId[m.user_id]) manageAllMembers[i] = byId[m.user_id];
+    });
+  }
+
+  /* 지금 검색어(q)에 맞는 목록을 화면에 그립니다 — 편집 중인 카드가 있으면 건드리지 않습니다. */
+  function paintManageSearch(q) {
+    if (manageRowBusy()) return;
+    if (q === manageServerQuery) { renderManage(manageMembers); return; }
+    if (!q && manageAllMembers.length) { renderManage(filterManageList(manageAllMembers, "")); return; }
+    renderManage(filterManageList(manageFilterPool(), q));
+  }
+
+  /* 서버에 q 로 회원 검색 — 응답이 오면 목록을 갱신합니다. */
+  function searchManageRemote(q) {
+    var s = window.APOStore;
+    if (manageSearchTimer) { clearTimeout(manageSearchTimer); manageSearchTimer = 0; }
+    var seq = ++manageSearchSeq;
+    if (!s || !s.listMemberPoints) return Promise.resolve([]);
+    if (s.isDemo()) return Promise.resolve(manageMembers || []);
+    return s.listMemberPoints(q).then(function (list) {
+      list = list || [];
+      if (seq !== manageSearchSeq) return list;           /* 더 새로운 검색이 이미 나감 */
+      if (manageSearchValue() !== q) return list;         /* 그 사이 입력이 바뀜 */
+      manageMembers = list;
+      manageServerQuery = q;
+      if (!q) {
+        manageAllMembers = list;
+        manageLoadedAt = Date.now();
+        writeManageCache();
+      } else {
+        mergeManageAll(list);
+      }
+      setManageLoading(false);
+      if (!manageRowBusy()) renderManage(manageMembers);
+      return list;
+    }).catch(function () {
+      if (seq !== manageSearchSeq) return [];
+      setManageLoading(false);
+      /* 실시간 검색의 일시 오류 — 이미 걸러 둔 목록을 그대로 둡니다. */
+      return [];
+    });
+  }
+
+  /* 입력이 120ms 멈추면 서버 검색 — 이미 같은 검색어의 서버 결과가 있으면 다시 묻지 않습니다. */
+  function queueManageSearchRemote(q) {
+    if (manageSearchTimer) { clearTimeout(manageSearchTimer); manageSearchTimer = 0; }
+    if (q === manageServerQuery) return;
+    manageSearchTimer = setTimeout(function () {
+      manageSearchTimer = 0;
+      if (manageSearchValue() !== q || manageQuery !== q) return;
+      searchManageRemote(q);
+    }, MANAGE_SEARCH_DEBOUNCE);
+  }
+
+  /* 글자 입력·지우기(x) — 즉시 거르고, 잠깐 멈추면 서버에서 정확히 다시 맞춥니다. */
+  function onManageSearchInput(e) {
+    var q = manageSearchValue();
+    manageQuery = q;
+    paintManageSearch(q);
+    if (manageSearchTimer) { clearTimeout(manageSearchTimer); manageSearchTimer = 0; }
+    /* 한글 조합 중에는 즉시 필터만 — 조합이 끝나면 compositionend 가 다시 불러 서버 검색을 겁니다. */
+    if (manageSearchComposing || (e && e.isComposing)) return;
+    queueManageSearchRemote(q);
+  }
+
+  /* [검색] 버튼·엔터 — 기다리지 않고 바로 서버에 묻습니다. */
+  function commitManageSearch() {
+    var q = manageSearchValue();
+    manageQuery = q;
+    if (manageSearchTimer) { clearTimeout(manageSearchTimer); manageSearchTimer = 0; }
+    if (!manageRowBusy()) {
+      if (q === manageServerQuery) renderManage(manageMembers);
+      else renderManage(filterManageList(q ? manageFilterPool() : manageAllMembers, q));
+    }
+    if (q === manageServerQuery) { setManageLoading(false); return; }
+    searchManageRemote(q);
+  }
+
   /* 카드를 다시 그리지 않고 숫자만 바꿉니다 (편집 중일 때) */
   function updateManageNumbers(list) {
     var host = $("manageList");
@@ -6346,6 +6500,8 @@
     blockedPhones = Array.isArray(cached.phones) ? cached.phones : [];
     blockedKakao = Array.isArray(cached.kakao) ? cached.kakao : [];
     manageMembers = cached.members;
+    manageAllMembers = cached.members;
+    manageServerQuery = "";
     renderBlockedPhones();
     renderBlockedKakao();
     renderManage(manageMembers);
@@ -6358,6 +6514,8 @@
     if (!s || !s.listMemberPoints) return Promise.resolve();
     if (s.isDemo()) {
       manageMembers = [];
+      manageAllMembers = [];
+      manageServerQuery = "";
       renderManage([]);
       loadBlockedPhones();
       loadBlockedKakao();
@@ -6367,9 +6525,16 @@
     var painted = opts.force ? false : paintManageCache();
     if (!painted) setManageLoading(true);
 
+    var q = manageQuery;
+    var reqSeq = ++manageSearchSeq;   /* 진행 중이던 실시간 검색 응답은 이걸로 버립니다 */
+
     /* 세 요청을 동시에 — 회원 목록이 차단 목록을 기다리지 않습니다. */
-    var pMembers = s.listMemberPoints(manageQuery).then(function (list) {
+    var pMembers = s.listMemberPoints(q).then(function (list) {
+      if (reqSeq !== manageSearchSeq) return manageMembers;
       manageMembers = list || [];
+      manageServerQuery = q;
+      if (!q) manageAllMembers = manageMembers;
+      else mergeManageAll(manageMembers);
       if (!manageRowBusy()) renderManage(manageMembers);
       else updateManageNumbers(manageMembers);
       return manageMembers;
@@ -6378,15 +6543,18 @@
     return Promise.all([pMembers, loadBlockedPhones(), loadBlockedKakao()])
       .then(function (out) {
         setManageLoading(false);
-        if (!manageRowBusy()) renderManage(manageMembers);
-        writeManageCache();
-        manageLoadedAt = Date.now();
+        if (reqSeq === manageSearchSeq) {
+          if (!manageRowBusy()) renderManage(manageMembers);
+          writeManageCache();
+          manageLoadedAt = Date.now();
+        }
         return out[0] || [];
       })
       .catch(function (err) {
         setManageLoading(false);
         clearManageCache();
         manageMembers = [];
+        manageServerQuery = null;
         renderManage([]);
         var empty = $("manageEmpty");
         if (empty) {
@@ -7267,14 +7435,20 @@
       refreshManageAll().then(function () { toast("회원 목록을 다시 불러왔습니다.", "ok"); });
     });
     $("manageSearchBtn").addEventListener("click", function () {
-      manageQuery = ($("manageSearch").value || "").trim();
-      loadManage();
+      commitManageSearch();
     });
     $("manageSearch").addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
       e.preventDefault();
-      manageQuery = ($("manageSearch").value || "").trim();
-      loadManage();
+      commitManageSearch();
+    });
+    /* 회원 관리 실시간 검색 — [검색] 버튼·엔터 없이 글자를 치거나 지우면(x) 바로바로 거릅니다. */
+    $("manageSearch").addEventListener("input", onManageSearchInput);
+    $("manageSearch").addEventListener("search", onManageSearchInput);
+    $("manageSearch").addEventListener("compositionstart", function () { manageSearchComposing = true; });
+    $("manageSearch").addEventListener("compositionend", function () {
+      manageSearchComposing = false;
+      onManageSearchInput();
     });
     $("blockList").addEventListener("click", function (e) {
       var btn = e.target.closest("[data-unblock-phone]");
@@ -7770,7 +7944,10 @@
   function cePts(n) { return (Number(n) || 0).toLocaleString("ko-KR"); }
 
   /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
-  var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {} };
+  var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {}, seq: {} };
+  /* 회원 연결 검색 — 이미 받아 둔 회원 목록에서 바로 거르고,
+     입력이 이만큼(ms) 멈추면 서버에 정확히 물어 봅니다. */
+  var CE_LINK_SEARCH_DEBOUNCE = 120;
 
   /* 카드 1개 = 당첨 1건. 그래서 키도 당첨 건 id 우선 — 같은 사람이 2회 당첨되면 카드가 2개다. */
   function ceKey(w) { return String((w && (w.id || w.user_key)) || ""); }
@@ -8189,10 +8366,28 @@
     if (empty) empty.hidden = winners.length > 0;
     /* 폴링으로 다시 그릴 때 검색 중인 입력을 지우지 않도록, 목록이 그대로면 건드리지 않는다. */
     if (sig === ceLink.sig && wl.childElementCount === winners.length) return;
+    /* 회원 검색창에 커서가 있으면 다시 그린 뒤에도 같은 카드의 검색창으로 포커스를 돌려놓는다. */
+    var act = document.activeElement;
+    var focusKey = "";
+    var focusSel = null;
+    if (act && act.classList && act.classList.contains("ce-link__q") && wl.contains(act)) {
+      var actLi = act.closest ? act.closest("[data-ce-key]") : null;
+      if (actLi) {
+        focusKey = actLi.getAttribute("data-ce-key") || "";
+        try { focusSel = [act.selectionStart, act.selectionEnd]; } catch (e) { focusSel = null; }
+      }
+    }
     ceLink.sig = sig;
     ceLink.rows = {};
     wl.textContent = "";
     winners.forEach(function (w) { wl.appendChild(ceWinnerRow(w)); });
+    if (focusKey && ceLink.rows[focusKey] && ceLink.rows[focusKey].input) {
+      var newInput = ceLink.rows[focusKey].input;
+      newInput.focus();
+      try {
+        if (focusSel && focusSel[0] != null) newInput.setSelectionRange(focusSel[0], focusSel[1]);
+      } catch (e2) { /* selectionRange 가 안 되는 입력이면 포커스만 */ }
+    }
   }
 
   /* [지급] — 사장님이 오픈톡에서 확인한 뒤 누르면 그때 적립금이 들어간다. */
@@ -8347,9 +8542,11 @@
 
     var input = document.createElement("input");
     input.className = "ce-link__q";
-    input.type = "text";
+    input.type = "search";   /* 오른쪽 x 지우기 버튼(모바일 키보드 포함) */
     input.autocomplete = "off";
+    input.enterKeyHint = "search";
     input.placeholder = "아이디·이름·닉네임·번호 검색";
+    input.setAttribute("aria-label", "회원 검색");
     input.value = ceLink.q[key] || "";
 
     var list = document.createElement("div");
@@ -8362,12 +8559,45 @@
     go.textContent = granted ? "연결 변경" : "회원 연결";
 
     var timer = null;
-    input.addEventListener("input", function () {
+    var composing = false;
+    /* 이미 받아 둔 회원 목록에서 즉시 거릅니다 (0ms) — 입력창(list 밖)은 그대로 두어 포커스·커서 유지 */
+    var ceLinkLocal = function () {
+      var q = String(input.value || "").trim();
       ceLink.q[key] = input.value;
       ceLink.pick[key] = null;
       go.disabled = true;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(function () { ceSearchMembers(key); }, 250);
+      ceLink.res[key] = q ? filterManageList(manageFilterPool(), q).slice(0, 8) : [];
+      cePaintMatches(key);
+      return q;
+    };
+    var ceLinkQueue = function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+      var q = String(ceLink.q[key] || "").trim();
+      if (!q) { ceLink.seq[key] = (ceLink.seq[key] || 0) + 1; return; }
+      timer = setTimeout(function () { timer = null; ceSearchMembers(key); }, CE_LINK_SEARCH_DEBOUNCE);
+    };
+    var ceLinkInput = function (e) {
+      var q = ceLinkLocal();
+      if (timer) { clearTimeout(timer); timer = null; }
+      /* 한글 조합 중에는 즉시 필터만 — 조합이 끝나면 compositionend 가 다시 불러 서버 검색을 겁니다. */
+      if (composing || (e && e.isComposing)) return;
+      /* x 로 다 지웠을 때 — 아직 나간 검색 응답이 와도 무시하도록 순번을 올린다 */
+      if (!q) { ceLink.seq[key] = (ceLink.seq[key] || 0) + 1; return; }
+      ceLinkQueue();
+    };
+    input.addEventListener("input", ceLinkInput);
+    input.addEventListener("search", ceLinkInput);
+    input.addEventListener("compositionstart", function () { composing = true; });
+    input.addEventListener("compositionend", function () {
+      composing = false;
+      ceLinkInput();
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (timer) { clearTimeout(timer); timer = null; }
+      ceLinkLocal();
+      ceSearchMembers(key);
     });
 
     go.addEventListener("click", function () {
@@ -8390,6 +8620,7 @@
           ceLink.res[key] = [];
           ceLink.pick[key] = null;
           ceLink.edit[key] = false;
+          ceLink.seq[key] = (ceLink.seq[key] || 0) + 1;
           ceLink.sig = "";
           return loadChatEvent();
         })
@@ -8435,16 +8666,21 @@
       cePaintMatches(key);
       return;
     }
-    row.list.textContent = "검색 중…";
+    var seq = (ceLink.seq[key] = (ceLink.seq[key] || 0) + 1);
+    /* 이미 걸러 보여 주는 결과가 있으면 '검색 중…' 으로 덮지 않고 조용히 서버 결과로 맞춥니다. */
+    if (!(ceLink.res[key] && ceLink.res[key].length)) row.list.textContent = "검색 중…";
     s.listMemberPoints(q)
       .then(function (list) {
+        if (seq !== ceLink.seq[key]) return;               /* 더 새로운 입력이 있음 */
         if (String(ceLink.q[key] || "").trim() !== q) return;
         ceLink.res[key] = (list || []).slice(0, 8);
-        cePaintMatches(key);
+        cePaintMatches(key);                               /* 카드가 다시 그려졌으면 새 카드에 그립니다 */
       })
       .catch(function (err) {
-        if (ceLink.rows[key] !== row) return;
-        row.list.textContent = (err && err.message) || "회원을 찾지 못했습니다.";
+        if (seq !== ceLink.seq[key]) return;
+        if (!ceLink.rows[key]) return;
+        if (ceLink.res[key] && ceLink.res[key].length) return;   /* 이미 보여 준 결과는 유지 */
+        ceLink.rows[key].list.textContent = (err && err.message) || "회원을 찾지 못했습니다.";
       });
   }
 
