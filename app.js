@@ -196,7 +196,7 @@
     var miss = missRewardText(p);
     return (
       '<p class="odds__min">' +
-      '<b>최저 구성 상품</b> · 일반(비당첨) 구에도 정품 TCG 실물 카드(일반 구 기본 구성)가 포함되어 배송됩니다.' +
+      '<b>최저 구성 상품</b> · 일반(비당첨) 구에도 일판 정품 AR 카드 1장이 포함되어 배송됩니다.' +
       (miss ? " 미당첨 시 구당 <b>" + miss + "</b>가 추가 지급됩니다." : "") +
       "</p>"
     );
@@ -245,7 +245,7 @@
         }).join("") +
         '<li class="odds__row odds__row--rest">' +
         '<span class="odds__rank">일반</span>' +
-        '<span class="odds__cards">일반(비당첨) 구 · 정품 TCG 실물 카드' + (miss ? " · 미당첨 보상 " + esc(miss) : "") + "</span>" +
+        '<span class="odds__cards">일반(비당첨) 구 · 일판 정품 AR 카드 1장' + (miss ? " · 미당첨 보상 " + esc(miss) : "") + "</span>" +
         '<span class="odds__qty">' + t.rest + "구</span>" +
         '<span class="odds__pct">' + (Math.round((t.rest / t.total) * 10000) / 100) + "%</span>" +
         "</li>" +
