@@ -708,6 +708,11 @@
     return " (" + f(info.qty) + "구 × " + missUnitLabel(info) + " · 최대 " + f(info.totalMax) + "P)";
   }
 
+  /* 미당첨 보상 적립금 '문구' 표시 스위치
+     2026-12-18: 지급 기능·주문 데이터는 그대로 두고 손님 화면 안내 문구만 숨깁니다.
+     다시 보여 주려면 true로 바꿉니다. */
+  var SHOW_MISS_REWARD_TEXT = false;
+
   /* 주문 1건의 꽝 보상 종류 — 보상 칸이 비어 저장된 예전 주문도
      주문 줄에 꽝 적립금이 켜진 오리파가 있으면 'points_1000' 으로 봅니다. */
   function missKind(o) {
@@ -1856,7 +1861,8 @@
       (Number(order.shipping_fee) > 0
         ? '<p class="done__ship">상품 ' + won(order.subtotal_amount) + " + 배송비 " + won(order.shipping_fee) + "</p>"
         : "") +
-      (Number(order.oripa_qty) > 0 && missKind(order) && (order.user_id || missKind(order) === "ar_card")
+      (Number(order.oripa_qty) > 0 && missKind(order) && (order.user_id || missKind(order) === "ar_card") &&
+        (SHOW_MISS_REWARD_TEXT || missKind(order) !== "points_1000")
         ? '<p class="done__oripa">' + (missKind(order) === "points_1000"
           ? "💰 오리파 미당첨 보상 · 입금 확인 후 미당첨 구수만큼 적립해 드립니다." + missOrderLine(order)
           : "🃏 오리파 꽝 보상 · 일본판 AR 카드 1장을 함께 보내드립니다.") + "</p>"
@@ -2285,7 +2291,8 @@
         ? '<p class="order-card__coupon">🎟️ 쿠폰 할인 <b>-' + won(o.coupon_discount) + "</b></p>"
         : "") +
       /* 꽝 보상 — 적립금 보상은 로그인 회원 주문에만(비회원은 적립금을 받을 수 없어 표시하지 않음). */
-      (Number(o.oripa_qty) > 0 && missKind(o) && (o.user_id || missKind(o) === "ar_card")
+      (Number(o.oripa_qty) > 0 && missKind(o) && (o.user_id || missKind(o) === "ar_card") &&
+        (SHOW_MISS_REWARD_TEXT || missKind(o) !== "points_1000")
         ? '<p class="order-card__oripa">' + (missKind(o) === "points_1000"
           ? "💰 오리파 미당첨 보상 " + missOrderAmount(o) +
             (o.miss_points_awarded ? " 적립 완료" : " 적립 예정")

@@ -177,8 +177,14 @@
     return Math.floor(n);
   }
 
+  /* 미당첨 보상 적립금 '문구' 표시 스위치
+     2026-12-18: 지급 기능(DB oripa_miss_reward_*)은 그대로 두고 화면 안내 문구만 숨깁니다.
+     다시 보여 주려면 true로 바꿉니다. */
+  var SHOW_MISS_REWARD_TEXT = false;
+
   /* 미당첨 보상 적립금 표시 (꺼져 있거나 0이면 빈 문자열) */
   function missRewardText(p) {
+    if (!SHOW_MISS_REWARD_TEXT) return "";
     if (!p || p.missRewardEnabled === false) return "";
     var amt = Math.floor(Number(p.missRewardAmount) || 0);
     if (!(amt > 0)) return "";
@@ -1093,6 +1099,7 @@
   }
 
   function detailMissMarkup(p, isOripa) {
+    if (!SHOW_MISS_REWARD_TEXT) return "";
     if (!isOripa || !p || p.missRewardEnabled === false) return "";
     var per = Math.max(0, Math.floor(Number(p.missRewardAmount) || 0));
     if (per <= 0) return "";
