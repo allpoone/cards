@@ -7172,6 +7172,10 @@
     var t = a + b + c;
     el.textContent = "합계 " + t + "%" + (t === 100 ? " · 정상" : (t === 0 ? " · 최소 하나는 1% 이상이어야 합니다" : " · 100% 로 맞춰 주세요(비율대로 뽑힙니다)"));
     el.className = "se-odds__sum" + (t === 100 ? "" : " is-bad");
+    /* 아래 '나타나는 창파나이트 3종' 카드의 확률 표시도 입력칸 값에 맞춰 바로 바꾼다 */
+    if ($("seKindBrokenPct")) $("seKindBrokenPct").textContent = a + "%";
+    if ($("seKindPlainPct")) $("seKindPlainPct").textContent = b + "%";
+    if ($("seKindCrownPct")) $("seKindCrownPct").textContent = c + "%";
   }
 
   function collectScreenEvent() {

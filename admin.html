@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612191558" />
-<link rel="stylesheet" href="admin.css?v=202612191558" />
+<link rel="stylesheet" href="styles.css?v=202612191600" />
+<link rel="stylesheet" href="admin.css?v=202612191600" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -591,9 +591,9 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="se-kinds">
           <b class="se-kinds__title">나타나는 창파나이트 3종 <span>(등장할 때마다 설정한 확률로 뽑습니다)</span></b>
           <ul class="se-kinds__list">
-            <li><img src="assets/sirf/broken/stand.png" alt="부서진 대파 창파나이트" loading="lazy" /><span>🥬 부서진 대파 <b>65%</b></span></li>
-            <li><img src="assets/sirf/plain/stand.png" alt="그냥 창파나이트" loading="lazy" /><span>🦆 그냥 <b>30%</b></span></li>
-            <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span>👑 뚫린 왕관 <b>5%</b></span></li>
+            <li><img src="assets/sirf/broken/stand.png" alt="부서진 대파 창파나이트" loading="lazy" /><span>🥬 부서진 대파 <b id="seKindBrokenPct">65%</b></span></li>
+            <li><img src="assets/sirf/plain/stand.png" alt="그냥 창파나이트" loading="lazy" /><span>🦆 그냥 <b id="seKindPlainPct">30%</b></span></li>
+            <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span>👑 뚫린 왕관 <b id="seKindCrownPct">5%</b></span></li>
           </ul>
         </div>
 
@@ -908,8 +908,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612191558"></script>
-<script src="store.js?v=202612191558"></script>
-<script src="admin.js?v=202612191558"></script>
+<script src="cards.js?v=202612191600"></script>
+<script src="store.js?v=202612191600"></script>
+<script src="admin.js?v=202612191600"></script>
 </body>
 </html>
