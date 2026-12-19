@@ -7070,6 +7070,9 @@
      ═══════════════════════════════════════════════════════════════ */
   var SE_OVERLAY_URL = "https://allpoone.github.io/cards/overlay-sirfetchd.html";
   var seCfg = null;
+  /* 예전 공통 안내 문구 — 오버레이는 이 값이면 종류별 차등 문구(1000P/3000P/10000P)를 보여 준다.
+     관리자 입력칸에는 '비어 있음'으로 보여 준다. */
+  var SE_LEGACY_NOTICE = "캡쳐 후 문의톡 보내면 포인트 지급!";
   var seBusy = false;
 
   function seHint(text) {
@@ -7105,7 +7108,10 @@
     }
     if ($("seInterval") && c.interval_minutes != null) $("seInterval").value = String(c.interval_minutes);
     if ($("seDuration") && c.duration_seconds != null) $("seDuration").value = String(c.duration_seconds);
-    if ($("seNotice") && c.notice_text != null) $("seNotice").value = String(c.notice_text);
+    if ($("seNotice") && c.notice_text != null) {
+      var nt = String(c.notice_text).trim();
+      $("seNotice").value = nt === SE_LEGACY_NOTICE ? "" : nt;
+    }
     if ($("seWBroken") && c.w_broken != null) $("seWBroken").value = String(c.w_broken);
     if ($("seWPlain") && c.w_plain != null) $("seWPlain").value = String(c.w_plain);
     if ($("seWCrown") && c.w_crown != null) $("seWCrown").value = String(c.w_crown);

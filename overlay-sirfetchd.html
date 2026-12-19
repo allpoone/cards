@@ -17,7 +17,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261217145054";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261219154248";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;
   var GUARD_MS = 30000;
@@ -211,7 +211,7 @@
     <div class="sirf__bubble" id="bubble">
       <span class="sirf__btext">
         <span class="sirf__badge" id="badge">🦆 창파나이트 출현!</span>
-        <span class="sirf__notice" id="notice">캡쳐 후 문의톡 보내면 포인트 지급!</span>
+        <span class="sirf__notice" id="notice">창파나이트 캡쳐후 문의톡 보내면 3000P 지급</span>
       </span>
       <span class="sirf__clock" id="clock">⏱ 10s</span>
     </div>
@@ -235,6 +235,8 @@
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
   var POLL_MS = 3000;
+  /* 예전 공통 안내 문구 — 지금은 종류별 VARIANTS[v].notice 를 쓴다.
+     DB notice_text 가 없거나 이 예전 기본값이면 종류별 문구, 다른 값을 넣었을 때만 그 문구로 대체 */
   var DEFAULT_NOTICE = "캡쳐 후 문의톡 보내면 포인트 지급!";
   var MIN_INTERVAL = 1, MIN_DURATION = 3;
 
@@ -255,10 +257,18 @@
   };
   var ORDER = ["plain", "broken", "crown"];
   var VARIANTS = {
-    plain:  { key: "plain",  badge: "🦆 창파나이트 출현!",             w: 65, dir: "assets/sirf/plain/" },
-    broken: { key: "broken", badge: "🥬 대파 부서진 창파나이트 출현!", w: 30, dir: "assets/sirf/broken/" },
-    crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     w: 5,  dir: "assets/sirf/crown/" }
+    plain:  { key: "plain",  badge: "🦆 창파나이트 출현!",             notice: "창파나이트 캡쳐후 문의톡 보내면 3000P 지급",  w: 65, dir: "assets/sirf/plain/" },
+    broken: { key: "broken", badge: "🥬 대파 부서진 창파나이트 출현!", notice: "창파나이트 캡쳐후 문의톡 보내면 1000P 지급",  w: 30, dir: "assets/sirf/broken/" },
+    crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     notice: "창파나이트 캡쳐후 문의톡 보내면 10000P 지급", w: 5,  dir: "assets/sirf/crown/" }
   };
+
+  /* 말풍선 아랫줄 — 종류별 차등 포인트 문구가 기본. 관리자가 '안내 문구'에
+     다른 문구를 직접 넣은 경우에만 그 문구를 3종 공통으로 쓴다. */
+  function noticeFor(v) {
+    var custom = String(cfg.notice_text == null ? "" : cfg.notice_text).trim();
+    if (custom && custom !== DEFAULT_NOTICE) return custom;
+    return (v && v.notice) || DEFAULT_NOTICE;
+  }
 
   var cfg = {
     enabled: false, interval_minutes: 10, duration_seconds: 12,
@@ -444,7 +454,7 @@
     void el.rig.offsetWidth;
     el.rig.style.animation = "";
     el.badge.textContent = v.badge;
-    el.notice.textContent = cfg.notice_text || DEFAULT_NOTICE;
+    el.notice.textContent = noticeFor(v);
     var bs = Math.max(16, Math.min(42, Math.round(vw * 0.026)));
     el.bubble.style.setProperty("--bsize", bs + "px");
 
