@@ -1,4 +1,11 @@
 -- ═══════════════════════════════════════════════════════════════════════
+-- 창파나이트 출몰 이벤트 (2026-12-19 · v3 — 등장 간격 초 단위)
+--
+--  jun님 요청(2026-12-19): "등장 간격을 분 말고 초로 해줘"
+--   → interval_seconds(5~3600초) 컬럼을 새로 두고, 예전 분 단위 값(interval_minutes)은
+--     처음 한 번만 ×60 해서 옮긴다(1분 → 60초). interval_minutes 는 예전 오버레이/
+--     화면 호환용으로 남겨 두고 저장할 때 초 값에서 분으로 다시 채운다.
+--
 -- 창파나이트 출몰 이벤트 (2026-12-17 · v2 — 3종 등장 확률 포함)
 --
 --  jun님 요청: "관리자페이지에 채팅이벤트말고 이벤트로 해서 창파나이트 몇분마다
@@ -6,7 +13,7 @@
 --              + "부서진 대파 / 그냥 / 뚫린 왕관 3종 확률(65 / 30 / 5) 설정"
 --
 --  1) public.screen_event_config : 한 줄(id=1) 설정 표
---       enabled · interval_minutes(1~180) · duration_seconds(3~120) ·
+--       enabled · interval_seconds(5~3600) · interval_minutes(1~180, 호환용) · duration_seconds(3~120) ·
 --       notice_text · test_trigger_at · updated_at
 --       + w_broken(65) · w_plain(30) · w_crown(5)  ← 3종 등장 확률(%)
 --  2) 오버레이(overlay-sirfetchd.html)는 anon 키로 이 표를 읽는다(SELECT 공개).
@@ -28,11 +35,26 @@ create table if not exists public.screen_event_config (
   id               int primary key default 1,
   enabled          boolean     not null default false,
   interval_minutes int         not null default 10,
+  interval_seconds int         not null default 60,
   duration_seconds int         not null default 10,
   notice_text      text        not null default '캡쳐 후 문의톡 보내면 포인트 지급!',
   test_trigger_at  timestamptz,
   updated_at       timestamptz not null default now()
 );
+
+-- 1-1) 등장 간격을 초 단위로 — 이미 표가 있는 DB에도 붙는다 --------------
+--   컬럼이 없던 표에는 기본 60초로 붙이고, 예전 분 단위 설정은 ×60 해서 한 번만 옮긴다.
+--   (지금 DB에 interval_minutes = 1 이 들어 있어도 1초가 아니라 60초가 된다)
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'screen_event_config'
+                    and column_name = 'interval_seconds') then
+    alter table public.screen_event_config add column interval_seconds int not null default 60;
+    update public.screen_event_config
+       set interval_seconds = least(greatest(coalesce(interval_minutes, 1) * 60, 5), 3600);
+  end if;
+end $$;
 
 -- 1-2) 3종 확률 컬럼 (이미 표가 있는 DB에도 붙는다) ---------------------
 alter table public.screen_event_config add column if not exists w_broken int not null default 65;
@@ -61,6 +83,13 @@ begin
       add constraint screen_event_config_weights
       check (w_broken between 0 and 100 and w_plain between 0 and 100 and w_crown between 0 and 100
              and (w_broken + w_plain + w_crown) > 0);
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.screen_event_config'::regclass
+                    and conname  = 'screen_event_config_seconds_range') then
+    alter table public.screen_event_config
+      add constraint screen_event_config_seconds_range
+      check (interval_seconds between 5 and 3600);
   end if;
 end $$;
 
@@ -99,6 +128,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'enabled', v.enabled,
+    'interval_seconds', v.interval_seconds,
     'interval_minutes', v.interval_minutes,
     'duration_seconds', v.duration_seconds,
     'notice_text', v.notice_text,
@@ -111,17 +141,21 @@ begin
 end;
 $$;
 
--- 4개 인자짜리 옛 판이 있으면 지운다(인자 목록이 달라지면 그대로 두면 모호해진다)
+-- 인자 목록이 달라지면 옛 판을 지운다(같은 이름으로 남겨 두면 모호해진다).
 drop function if exists public.admin_save_screen_event_config(boolean, integer, integer, text);
+drop function if exists public.admin_save_screen_event_config(boolean, integer, integer, text, integer, integer, integer);
 
+-- p_interval_seconds(초)가 정식 인자. 배포 직전 예전 관리자 화면이 보내는
+-- p_interval_minutes(분)도 같은 함수가 받아 ×60 해서 저장한다(호환).
 create or replace function public.admin_save_screen_event_config(
   p_enabled          boolean,
-  p_interval_minutes integer,
   p_duration_seconds integer,
   p_notice_text      text,
   p_w_broken         integer default 65,
   p_w_plain          integer default 30,
-  p_w_crown          integer default 5
+  p_w_crown          integer default 5,
+  p_interval_seconds integer default null,
+  p_interval_minutes integer default null
 )
 returns jsonb
 language plpgsql
@@ -133,6 +167,8 @@ declare
   wb int := least(greatest(coalesce(p_w_broken, 65), 0), 100);
   wp int := least(greatest(coalesce(p_w_plain, 30), 0), 100);
   wc int := least(greatest(coalesce(p_w_crown, 5), 0), 100);
+  v_sec int := least(greatest(coalesce(p_interval_seconds, p_interval_minutes * 60, 60), 5), 3600);
+  v_min int := least(greatest(ceil(v_sec / 60.0)::int, 1), 180);
 begin
   perform private.assert_admin(null);
 
@@ -141,11 +177,11 @@ begin
   end if;
 
   insert into public.screen_event_config
-    (id, enabled, interval_minutes, duration_seconds, notice_text, w_broken, w_plain, w_crown, updated_at)
+    (id, enabled, interval_seconds, interval_minutes, duration_seconds, notice_text, w_broken, w_plain, w_crown, updated_at)
   values (
     1,
     coalesce(p_enabled, false),
-    least(greatest(coalesce(p_interval_minutes, 10), 1), 180),
+    v_sec, v_min,
     least(greatest(coalesce(p_duration_seconds, 10), 3), 120),
     coalesce(nullif(btrim(coalesce(p_notice_text, '')), ''), '캡쳐 후 문의톡 보내면 포인트 지급!'),
     wb, wp, wc,
@@ -153,6 +189,7 @@ begin
   )
   on conflict (id) do update
      set enabled          = excluded.enabled,
+         interval_seconds = excluded.interval_seconds,
          interval_minutes = excluded.interval_minutes,
          duration_seconds = excluded.duration_seconds,
          notice_text      = excluded.notice_text,
@@ -165,6 +202,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'enabled', v.enabled,
+    'interval_seconds', v.interval_seconds,
     'interval_minutes', v.interval_minutes,
     'duration_seconds', v.duration_seconds,
     'notice_text', v.notice_text,
@@ -200,6 +238,7 @@ begin
     'ok', true,
     'test_trigger_at', v.test_trigger_at,
     'enabled', v.enabled,
+    'interval_seconds', v.interval_seconds,
     'interval_minutes', v.interval_minutes,
     'duration_seconds', v.duration_seconds,
     'notice_text', v.notice_text,
@@ -211,9 +250,9 @@ end;
 $$;
 
 grant execute on function public.admin_get_screen_event_config() to authenticated;
-grant execute on function public.admin_save_screen_event_config(boolean, integer, integer, text, integer, integer, integer) to authenticated;
+grant execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer) to authenticated;
 grant execute on function public.admin_trigger_screen_event() to authenticated;
 
 revoke execute on function public.admin_get_screen_event_config() from public, anon;
-revoke execute on function public.admin_save_screen_event_config(boolean, integer, integer, text, integer, integer, integer) from public, anon;
+revoke execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer) from public, anon;
 revoke execute on function public.admin_trigger_screen_event() from public, anon;

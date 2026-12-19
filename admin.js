@@ -7100,13 +7100,22 @@
     return (d.getMonth() + 1) + "/" + d.getDate() + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
   }
 
+  /* 등장 간격(초). 새 DB 는 interval_seconds, 아직 패치 전 행은 interval_minutes×60 으로 읽는다. */
+  function seIntervalSeconds(c) {
+    if (c && c.interval_seconds != null && isFinite(Number(c.interval_seconds))) return Math.round(Number(c.interval_seconds));
+    if (c && c.interval_minutes != null && isFinite(Number(c.interval_minutes))) return Math.round(Number(c.interval_minutes) * 60);
+    return 60;
+  }
+
   function renderScreenEvent() {
     var c = seCfg || {};
+    var iSec = seIntervalSeconds(c);
+    var dur = Number(c.duration_seconds) || 10;
     if ($("seSwitch")) {
       $("seSwitch").setAttribute("aria-checked", c.enabled === true ? "true" : "false");
       $("seSwitchState").textContent = c.enabled === true ? "ON" : "OFF";
     }
-    if ($("seInterval") && c.interval_minutes != null) $("seInterval").value = String(c.interval_minutes);
+    if ($("seInterval") && (c.interval_seconds != null || c.interval_minutes != null)) $("seInterval").value = String(iSec);
     if ($("seDuration") && c.duration_seconds != null) $("seDuration").value = String(c.duration_seconds);
     if ($("seNotice") && c.notice_text != null) {
       var nt = String(c.notice_text).trim();
@@ -7118,11 +7127,11 @@
     seOddsSum();
     if ($("seToggleDesc")) {
       $("seToggleDesc").textContent = c.enabled === true
-        ? "지금 켜져 있습니다 — " + (c.interval_minutes || 10) + "분마다 " + (c.duration_seconds || 10) + "초 동안 방송 화면에 나타납니다."
+        ? "지금 켜져 있습니다 — " + iSec + "초마다 " + dur + "초 동안 방송 화면에 나타납니다."
         : "켜 두면 설정한 간격마다 방송 화면에 나타납니다. 끄면 바로 사라집니다.";
     }
     if (c.enabled === true) {
-      seState("is-on", "켜짐 · " + (c.interval_minutes || 10) + "분마다 " + (c.duration_seconds || 10) + "초" +
+      seState("is-on", "켜짐 · " + iSec + "초마다 " + dur + "초" +
               (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
     } else {
       seState("is-off", "꺼짐 — 켜면 설정한 간격마다 나타납니다." +
@@ -7168,9 +7177,9 @@
   function collectScreenEvent() {
     var interval = parseInt(String($("seInterval").value || "").replace(/[^0-9]/g, ""), 10);
     var duration = parseInt(String($("seDuration").value || "").replace(/[^0-9]/g, ""), 10);
-    if (!isFinite(interval)) interval = 10;
+    if (!isFinite(interval)) interval = 60;
     if (!isFinite(duration)) duration = 10;
-    interval = Math.min(180, Math.max(1, interval));
+    interval = Math.min(3600, Math.max(5, interval));
     duration = Math.min(120, Math.max(3, duration));
     $("seInterval").value = String(interval);
     $("seDuration").value = String(duration);
@@ -7185,7 +7194,7 @@
     if (wb + wp + wc === 0) { wb = 65; wp = 30; wc = 5; }
     return {
       enabled: $("seSwitch").getAttribute("aria-checked") === "true",
-      interval_minutes: interval,
+      interval_seconds: interval,
       duration_seconds: duration,
       notice_text: String($("seNotice").value || "").trim(),
       w_broken: wb,
@@ -7312,14 +7321,14 @@
       var elx = $(id);
       if (elx) elx.addEventListener("input", seOddsSum);
     });
-    /* 간격·유지 시간은 3~120 / 1~180 밖으로 나가면 저장할 때 정리한다 */
+    /* 간격·유지 시간은 5~3600초 / 3~120초 밖으로 나가면 저장할 때 정리한다 */
     ["seInterval", "seDuration"].forEach(function (id) {
       var elx = $(id);
       if (!elx) return;
       elx.addEventListener("blur", function () {
         var n = parseInt(String(elx.value || "").replace(/[^0-9]/g, ""), 10);
-        if (!isFinite(n)) n = id === "seInterval" ? 10 : 10;
-        if (id === "seInterval") n = Math.min(180, Math.max(1, n));
+        if (!isFinite(n)) n = id === "seInterval" ? 60 : 10;
+        if (id === "seInterval") n = Math.min(3600, Math.max(5, n));
         else n = Math.min(120, Math.max(3, n));
         elx.value = String(n);
       });

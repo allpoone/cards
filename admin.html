@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612191545" />
-<link rel="stylesheet" href="admin.css?v=202612191545" />
+<link rel="stylesheet" href="styles.css?v=202612191558" />
+<link rel="stylesheet" href="admin.css?v=202612191558" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -528,7 +528,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <div>
             <h2 class="panel__title">🦆 창파나이트 출몰 이벤트</h2>
             <p class="panel__desc">
-              방송 화면에 <b>창파나이트가 몇 분마다 몇 초 동안</b> 랜덤한 위치에 나타납니다.
+              방송 화면에 <b>창파나이트가 몇 초마다 몇 초 동안</b> 랜덤한 위치에 나타납니다.
               시청자가 그 화면을 <b>캡쳐해서 문의톡으로 보내면 적립금</b>을 주는 이벤트입니다.
               <b>3종(부서진 대파 · 그냥 · 뚫린 왕관)</b>이 나올 때마다 설정한 확률로 뽑히고, 실제로 걸어 다니며 대파를 휘두릅니다.
             </p>
@@ -553,8 +553,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </div>
 
         <div class="se-grid">
-          <label class="pf"><span>등장 간격 <em>(분)</em></span>
-            <input type="number" id="seInterval" min="1" max="180" step="1" value="10" inputmode="numeric" aria-label="등장 간격(분)" />
+          <label class="pf"><span>등장 간격 <em>(초)</em></span>
+            <input type="number" id="seInterval" min="5" max="3600" step="1" value="60" inputmode="numeric" aria-label="등장 간격(초)" />
           </label>
           <label class="pf"><span>유지 시간 <em>(초)</em></span>
             <input type="number" id="seDuration" min="3" max="120" step="1" value="10" inputmode="numeric" aria-label="유지 시간(초)" />
@@ -908,8 +908,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612191545"></script>
-<script src="store.js?v=202612191545"></script>
-<script src="admin.js?v=202612191545"></script>
+<script src="cards.js?v=202612191558"></script>
+<script src="store.js?v=202612191558"></script>
+<script src="admin.js?v=202612191558"></script>
 </body>
 </html>

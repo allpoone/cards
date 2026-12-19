@@ -4964,7 +4964,7 @@
   }
 
   /* ── 창파나이트 출몰 이벤트 (화면 오버레이) ─────────────────
-     방송 화면에 창파나이트가 N분마다 M초 동안 랜덤 위치에 나타나는 이벤트.
+     방송 화면에 창파나이트가 N초마다 M초 동안 랜덤 위치에 나타나는 이벤트.
      설정은 DB 한 줄(screen_event_config)에 있고, 오버레이가 공개 키로 그 줄을 읽는다. */
   function screenEventConfig() {
     if (mode !== "db") {
@@ -4988,7 +4988,7 @@
     }
     return rpc("admin_save_screen_event_config", {
       p_enabled: !!c.enabled,
-      p_interval_minutes: Math.round(Number(c.interval_minutes) || 10),
+      p_interval_seconds: Math.min(3600, Math.max(5, Math.round(Number(c.interval_seconds != null ? c.interval_seconds : (Number(c.interval_minutes) || 1) * 60)) || 60)),
       p_duration_seconds: Math.round(Number(c.duration_seconds) || 10),
       p_notice_text: String(c.notice_text == null ? "" : c.notice_text),
       p_w_broken: pct(c.w_broken, 65),
