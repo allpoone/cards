@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261217154105";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221023731";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -401,7 +401,8 @@
   .ev-note{
     flex:1 1 auto;min-width:0;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7.68px;
-    padding:3.84px 2.16px 7.68px;
+    /* 2026-12-21 — 위 오른쪽 현재 시간 배지가 첫 줄 끝 글자와 걸리지 않게 위 여백만 늘림 */
+    padding:34px 2.16px 7.68px;
   }
   .ev-note > span{
     display:inline-block;max-width:100%;
@@ -738,6 +739,22 @@
      overlay.html 과 똑같은 CSS/스크립트를 그대로 쓰고, 안 쓰는 블록만 숨깁니다.
      → 배너·이벤트 박스의 크기·글자·여백·애니메이션이 기존과 100% 동일 */
   .split-top, .queues{display:none;}   /* 오리파 카드·대기열 자리를 빼서 배너와 이벤트가 붙는다 */
+
+  /* ══ 현재 시간(KST 24시간) 배지 (2026-12-21) — 오른쪽 안내 칸 맨 위 오른쪽 ══ */
+  .ev-right{position:relative;}
+  .ev-now{
+    position:absolute;top:0;right:0;
+    display:inline-flex;align-items:center;gap:5px;
+    padding:5px 9px 5px 7px;border-radius:11px;
+    background:linear-gradient(180deg,rgba(9,26,34,.96),rgba(6,14,22,.94));
+    border:1.4px solid rgba(110,231,249,.62);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 20px rgba(110,231,249,.22);
+    font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1;
+  }
+  .ev-now svg{width:19px;height:19px;flex:none;fill:none;stroke:#9af0ff;stroke-width:2.6;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .ev-now b{font-size:25px;font-weight:900;letter-spacing:-0.02em;line-height:1.1;color:#eafcff;}
+  .ev-now .sec{font-size:18px;font-weight:900;letter-spacing:-0.01em;color:#9af0ff;margin-left:-1px;}
 </style>
 </head>
 <body>
@@ -821,6 +838,7 @@
       </div>
 
       <div class="ev-right">
+        <span class="ev-now" id="evNow" aria-label="현재 시간 (한국 표준시)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2.1"/></svg><b id="evNowT">00:00</b><span class="sec" id="evNowS">:00</span></span>
         <div class="ev-note" id="evNote">
           <span id="evNoteChip">당첨시 문의톡으로<br>본인 프로필 캡쳐 후<br>사이트 닉네임 보내주세요!</span>
         </div>
@@ -2253,6 +2271,21 @@
     });
   }
 })();
+</script>
+<script>
+  /* 현재 시간(KST 24시간) — 매초 갱신 (Asia/Seoul) */
+  (function(){
+    var hm = document.getElementById("evNowT"), sc = document.getElementById("evNowS");
+    if (!hm) return;
+    var fmt = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    function tick(){
+      var p = {};
+      fmt.formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
+      hm.textContent = (p.hour === "24" ? "00" : p.hour) + ":" + p.minute;
+      if (sc) sc.textContent = ":" + p.second;
+    }
+    tick(); setInterval(tick, 250);
+  })();
 </script>
 </body>
 </html>

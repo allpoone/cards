@@ -36,15 +36,56 @@ begin
                               'message', '알림 내용이 비어 있습니다.');
   end if;
 
-  select replace(m[2], ',', '')::int
+  -- 1순위: KB스타기업뱅킹 · 입출금통지 형식 (2026-12-21)
+  --   알림이 "... {거래구분}입금 {금액} 잔액{잔액}" 으로 끝난다.
+  --   ^.* (탐욕 최장 매치) + 맨 끝 $ 앵커라서, 입금자명에 "입금 50000 잔액10" 같은
+  --   글자를 넣어도 맨 끝의 실제 "입금 {금액} … 잔액{잔액}$" 만 읽는다.
+  --   예) "입출금통지 이＊모(올포원)님 12/21 00:50 234937-**-***459 권지헌 전자금융입금 100 잔액46,600" → 100
+  select replace(m[1], ',', '')::int
     into v_amount
     from regexp_matches(
            v_text,
-           '(잔액|잔고)?[[:space:]:]*([0-9][0-9,]{0,12})[[:space:]]*원',
+           '^.*입금[[:space:]:]*([0-9][0-9,]{0,12})[[:space:]]*원?[[:space:]]*(잔액|잔고)[[:space:]:]*[0-9][0-9,]*[[:space:]]*원?[[:space:]]*$',
            'g'
          ) as m
-   where m[1] is null
    limit 1;
+
+  -- 2순위(기존 호환): '원'이 붙은 금액 (케이뱅크 "케이뱅크 입금 20,000원 … 잔액 20,000원" 등)
+  --   '입금'이 있는 줄을 먼저 읽고, 그런 줄이 없으면 알림 전체에서 첫 번째 금액을 읽는다.
+  --   '잔액 20,000원' 처럼 잔액/잔고 뒤 숫자는 건너뛰고,
+  --   출금 통지("...출금 100 잔액46,500")는 입금이 아니므로 처리하지 않는다.
+  if v_amount is null then
+    if v_text !~ '출금[[:space:]:]*[0-9][0-9,]*[[:space:]]*원?[[:space:]]*(잔액|잔고)[[:space:]:]*[0-9][0-9,]*[[:space:]]*원?[[:space:]]*$' then
+      select replace(mm.m[2], ',', '')::int
+        into v_amount
+        from regexp_split_to_table(v_text, E'\r?\n') with ordinality as t(line, ord)
+       cross join lateral (
+               select m
+                 from regexp_matches(
+                        t.line,
+                        '(잔액|잔고)?[[:space:]:]*([0-9][0-9,]{0,12})[[:space:]]*원',
+                        'g'
+                      ) as m
+                where m[1] is null
+                limit 1
+             ) as mm
+       where t.line ~ '입금'
+       order by t.ord
+       limit 1;
+
+      if v_amount is null then
+        select replace(m[2], ',', '')::int
+          into v_amount
+          from regexp_matches(
+                 v_text,
+                 '(잔액|잔고)?[[:space:]:]*([0-9][0-9,]{0,12})[[:space:]]*원',
+                 'g'
+               ) as m
+         where m[1] is null
+         limit 1;
+      end if;
+    end if;
+  end if;
 
   if v_amount is null or v_amount not between 1 and 2000000000 then
     insert into public.deposit_events (raw_text, status, reason)

@@ -37,7 +37,7 @@
 | `supabase-patch-shipping-2.sql` | 위 패치 **②** — `update_order_status`(택배사·송장 저장), `my_shipping_info`, `admin_set_shipping_settings` |
 | `supabase-patch-shipping-3.sql` | 위 패치 **③** — `create_order_row`, `order_core` (일반상품/오리파 금액 구분) |
 | `supabase-patch-shipping-4.sql` | 위 패치 **④** — `place_order` (배송비 계산·합배송 무료) |
-| `supabase-patch-shipping-5.sql` | 위 패치 **⑤** — `auto_confirm_deposit` (자동 입금확인 때도 합배송 배송비 환급 확인) |
+| `supabase-patch-shipping-5.sql` | 위 패치 **⑤** — `auto_confirm_deposit` (자동 입금확인 때도 합배송 배송비 환급 확인 + **KB스타기업뱅킹 `입출금통지 …입금 100 잔액46,600` 형식 금액 파싱**, 2026-12-21) |
 | `supabase-patch-clear-product-point-rate.sql` | **상품별 적립률 정리** — 예전 상품에 남아 있던 `point_rate` 를 모두 비워, 적립률이 언제나 [회원 관리] 기본 적립률만 따르게 함 (한 번 [Run]) |
 | `supabase-patch-discord-paid-only.sql` | **디스코드 새 주문 알림 끄기** — 새 주문은 디스코드로 보내지 않고, 입금완료 · 적립금 전액결제 · 사장님 직접 취소 알림만 남김 (한 번 [Run]) |
 | `supabase-patch-order-member-label.sql` | **주문 카드에 회원 아이디 표시** — `admin_list_orders` 가 주문마다 `member_username`(아이디) · `member_name` · `member_nickname` 을 함께 내려줍니다. 적립 완료/예정 앞에 `아이디 · 적립 완료` / `비회원 · 적립 완료` 로 보입니다 (한 번 [Run], 2026-12-12 적용됨) |
@@ -476,7 +476,9 @@ curl -s -X POST 'https://<프로젝트>.supabase.co/rest/v1/rpc/auto_confirm_dep
 | `ambiguous` | 같은 금액·입금자명의 입금대기 주문이 2건 이상 | **자동 확정하지 않음** → 관리자 페이지에서 직접 확인 |
 | `unmatched` | 금액·입금자명이 맞는 주문이 없음 (`no_candidate`), 이미 처리된 주문, 알림에 금액 없음 | 관리자 페이지에서 확인 |
 
-- 금액은 알림에서 **첫 번째 `숫자 + 원`** 을 사용하되, `잔액`·`잔고` 뒤에 오는 숫자는 건너뜁니다.
+- 금액 추출은 두 단계입니다.
+  1. **KB스타기업뱅킹 `입출금통지` 형식** — 알림 맨 끝의 `…입금 {금액} …잔액{잔액}$` 에서만 읽습니다. (예: `입출금통지 이＊모(올포원)님 12/21 00:50 234937-**-***459 권지헌 전자금융입금 100 잔액46,600` → 100) 앞쪽 입금자명에 `입금 50000 잔액10` 같은 글자를 넣어도 맨 끝의 실제 금액만 잡습니다.
+  2. **기존 형식(`원` 표기)** — 1순위가 없을 때만 `입금`이 있는 줄의 `숫자 + 원`을 먼저 읽고(케이뱅크 `케이뱅크 입금 20,000원` 등), `잔액`·`잔고` 뒤 숫자는 건너뜁니다. 출금 통지는 입금으로 처리하지 않습니다.
 - 입금자명은 주문의 `입금자명`(없으면 주문자명)이 알림 텍스트에 **그대로 포함**되어야 매칭됩니다.
 - 모든 시도는 `deposit_events` 에 남고, 사장님 페이지의 **자동 입금 확인 로그** 에서 확인할 수 있습니다.
 - 시크릿은 anon 키와 별개입니다. 시크릿을 모르면 다른 사람이 주문 상태를 바꿀 수 없습니다.
