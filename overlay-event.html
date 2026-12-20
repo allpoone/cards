@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221042558";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221050149";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -114,10 +114,13 @@
        .ws-note 폭 비례 배율을 .048 → .04 로 낮췄다.
      v20.3 (2026-12-21) — 최소 크기 제한 120/80 → 10 해제.
      v20.4 (2026-12-21) — fitStage 를 원래의 박스 꽉 채우기(scale(sx,sy))로 복원.
-     v20.5 (2026-12-21) — 비율 유지(min-fit) 스케일링으로 다시 변경 + 관리자 [이벤트] 탭에서
-       채팅 이벤트 높이(DB topbar_config.event_height, 기본 430 · 240~800px)를 실시간 조절.
-       높이 배율(--evk = event_height / 430)에 맞춰 안쪽 시계 배지·안내문·①②③·참여자 6칸이
-       함께 커지거나 줄어들어 어떤 높이에서도 잘리거나 겹치지 않는다. 주소 ?h=숫자(200~900) 우선. */
+     v20.6 (2026-12-21) — 채팅 이벤트 최종 확정판(SLIM v4, 높이 274px).
+       · 왼쪽: '채팅 칠수록 당첨확률 UP!' → ① 채팅 치면 자동응모 / ② N분 마다 1명 추첨 /
+         ③ 당첨 후 문의톡 시 3,000P 지급
+       · 오른쪽: '채팅치면 자동응모'(밝은 핑크 #ff9ac6) + 1/2 페이지 알약 + ⏳ 남은 시간 →
+         참여자 6칸(빈 칸은 1~6 점선 빈 슬롯) → KST 24시간 시계(오른쪽 칸 가로 100%)
+       · #evPrize 금액 = 형광 에메랄드 #5ef28f · 응모자 1번 핑크 강조(.roll-row.top) 제거(골드 통일)
+       · 기본 높이 EV_DEF = 274 · 관리자 event_height 5초 폴링(?h=)·min-fit 스케일링 유지 */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -351,11 +354,11 @@
     display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
     column-gap:13px;align-items:stretch;
     padding:7.68px 12.42px 8.16px 13.5px;border-radius:13px;overflow:hidden;
-    min-height:0;height:430px;   /* 2026-12-21 — 높이는 관리자 [이벤트] 탭의 event_height(기본 430 · 240~800px)가 정한다 */
+    min-height:0;height:274px;   /* 2026-12-21 — 높이는 관리자 [이벤트] 탭의 event_height(기본 274 · 240~800px)가 정한다 */
     --evr:46px;      /* 참여자 칩 한 줄 높이(컴팩트) */
     --evg:6.5px;     /* 칩 줄 사이 간격 */
     --evh:44px;      /* '지금 참여 중 N명' 제목 줄 높이 */
-    --evk:1;         /* 높이 배율 = event_height / 430 (JS 가 #evBox 에 넣는다) */
+    --evk:1;         /* 높이 배율 = event_height / 274 (JS 가 #evBox 에 넣는다) */
     --evkf:1;        /* 가로 고정 칸(참여자 칩) 글자 배율 = min(1, --evk) */
     background:
       radial-gradient(100% 160% at 4% 0%, rgba(255,143,200,.2), transparent 58%),
@@ -448,7 +451,8 @@
     background:linear-gradient(180deg,rgba(45,36,64,.85),rgba(16,14,26,.8));
     border:1.2px solid rgba(255,255,255,.12);min-width:0;
   }
-  .roll-row.empty{background:rgba(255,255,255,.022);border-color:rgba(255,255,255,.075);box-shadow:none;}
+  .roll-row.empty{background:rgba(255,255,255,.028);border:1px dashed rgba(255,255,255,.16);box-shadow:none;}
+  .roll-row.empty .roll-no{opacity:.3;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#cbd5e1;}
   .roll-row.top{
     border-color:rgba(255,143,200,.7);
     background:linear-gradient(90deg,rgba(90,32,64,.9),rgba(24,16,32,.8));
@@ -521,7 +525,7 @@
   .ev-left .roll-empty{height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
 
   /* ── C안 본체 — 안내 1줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ──
-     v20.5 (2026-12-21) — 높이 조절(--evk = event_height / 430)에 맞춰 모든 세로 치수·글자를 비례해서 키우거나 줄인다.
+     v20.5 (2026-12-21) — 높이 조절(--evk = event_height / 274)에 맞춰 모든 세로 치수·글자를 비례해서 키우거나 줄인다.
      그래서 240px(작게)에서도 800px(크게)에서도 잘리거나 겹치지 않는다. */
   .event{--evr:calc(68px * var(--evk,1));--evg:calc(8px * var(--evk,1));--evh:calc(44px * var(--evk,1));grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);}
   .event .clk-ic{display:block;width:calc(30px * var(--lk,1) * var(--evk,1));height:calc(30px * var(--lk,1) * var(--evk,1));}
@@ -542,9 +546,8 @@
   .event .ev-line .c-page{font-size:calc(23px * var(--lk,1) * var(--evk,1));margin-left:2px;}
   .event .roll{margin-top:calc(12px * var(--evk,1));}
   .event .roll-row{min-height:var(--evr);padding:0 8px 0 6px;gap:7px;border-radius:10px;}
-  /* 참여자 칩의 글자·번호·표 배지는 폭이 고정(칸 폭)이라 --evkf 로 키움을 1배(430px)에서 멈춘다 — 이름이 잘리지 않게 */
-  .event .roll-no{width:calc(38px * var(--evkf,1));height:calc(38px * var(--evkf,1));font-size:calc(26px * var(--evkf,1));border-radius:8px;}
-  .event .roll-name{font-size:calc(46px * var(--evkf,1));}
+  .event .roll-no{width:calc(38px * var(--evk,1));height:calc(38px * var(--evk,1));font-size:calc(26px * var(--evk,1));border-radius:8px;}
+  .event .roll-name{font-size:calc(46px * var(--evk,1));}
 
   /* ── 추첨 룰렛 · 당첨 연출 (이벤트 박스 위에 겹쳐 높이 변화 없음) ── */
   .ev-fx{
@@ -918,6 +921,115 @@
   .ev-now b{font-size:calc(25px * var(--evk,1));font-weight:900;letter-spacing:-0.02em;line-height:1.1;color:#eafcff;}
   .ev-now .sec{font-size:calc(18px * var(--evk,1));font-weight:900;letter-spacing:-0.01em;color:#9af0ff;margin-left:-1px;}
 
+  /* ═══ SLIM 시안 v3 (2026-12-21) — 시계 꽉 채움 ═════════════════════════
+     · 왼쪽: [채팅 칠수록 당첨확률 UP!] → [채팅치면 자동응모 + ⏳ 남은 시간 18:40] 한 줄 → 참여자 6칸
+     · 오른쪽: ① N분마다 1명 당첨 / ② 당첨 후 문의톡 주시면 3,000P 지급 →
+       그 아래 KST 24시간 시계 배지가 오른쪽 칸 가로 폭 100%를 꽉 채우고,
+       시계 글자는 배지 폭에 맞춰 JS(fitNow)가 최대 크기로 키운다.
+     · 전체 박스 높이는 콘텐츠 자연 높이(약 270px)에 딱 맞춘다. */
+  .event{
+    padding:8px 14px 9px 16px;
+    column-gap:14px;
+    --evr:calc(48px * var(--evk,1));
+    --evg:calc(5px * var(--evk,1));
+    --evh:calc(40px * var(--evk,1));
+    height:auto;
+  }
+  .event .ev-how{min-height:0;gap:calc(8px * var(--evk,1));}
+  .event .ev-how .how-row{height:calc(54px * var(--evk,1));}
+  /* 왼쪽 둘째 줄: '채팅치면 자동응모' + '⏳ 남은 시간 18:40' 배지 — 한 줄(폭이 모자라면 JS가 --ak로 줄임) */
+  .ev-left{min-height:0;}
+  .ev-auto-line{
+    flex:none;display:flex;align-items:center;justify-content:space-between;
+    align-self:stretch;gap:calc(8px * var(--ak,1) * var(--evk,1));
+    margin-top:calc(3px * var(--evk,1));height:calc(40px * var(--evk,1));min-width:0;
+  }
+  .ev-auto-line .auto-tx{
+    font-size:calc(33px * var(--ak,1) * var(--evk,1));font-weight:900;letter-spacing:-0.04em;
+    color:#ff9ac6;line-height:1;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.5);
+  }
+  .ev-auto-line .auto-tx b{color:#ff9ac6;}
+  .ev-auto-line .ev-pg-pill{
+    flex:none;font-size:calc(18px * var(--ak,1) * var(--evk,1));font-weight:800;line-height:1;
+    color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+    padding:calc(4px * var(--ak,1) * var(--evk,1)) calc(8px * var(--ak,1) * var(--evk,1));
+    border-radius:999px;font-variant-numeric:tabular-nums;
+  }
+  .ev-auto-line .ev-pg-pill[hidden]{display:none !important;}
+  .ev-auto-line .ev-clock{
+    flex:none;display:flex;align-items:center;margin:0;min-width:0;
+    gap:calc(5px * var(--ak,1) * var(--evk,1));
+  }
+  .event .ev-auto-line .ev-clock .clk-ic{display:block;width:calc(25px * var(--ak,1) * var(--evk,1));height:calc(25px * var(--ak,1) * var(--evk,1));flex:none;color:#9af0ff;}
+  .ev-auto-line .ev-clock .tk{font-size:calc(22px * var(--ak,1) * var(--evk,1));font-weight:900;letter-spacing:.03em;color:rgba(235,240,250,.82);white-space:nowrap;}
+  .ev-auto-line .ev-clock b{
+    font-size:calc(32px * var(--ak,1) * var(--evk,1));font-weight:900;letter-spacing:-0.04em;line-height:1;
+    padding:calc(2px * var(--evk,1)) calc(7px * var(--evk,1)) calc(2px * var(--evk,1));border-radius:8px;
+  }
+  /* 왼쪽: 참여자 6칸 (2열 × 3행) — 콤팩트 */
+  .event .roll{margin-top:calc(4px * var(--evk,1));gap:var(--evg) 9px;}
+  .event .roll-row{padding:0 7px 0 5px;gap:6px;border-radius:9px;}
+  /* 참여자 칩의 글자·번호·표 배지는 칸 폭이 고정이라 --evkf 로 키움을 1배(274px)에서 멈춘다 — 이름이 잘리지 않게 */
+  .event .roll-no{width:calc(30px * var(--evkf,1));height:calc(30px * var(--evkf,1));font-size:calc(20px * var(--evkf,1));border-radius:7px;}
+  .event .roll-name{font-size:calc(34px * var(--evkf,1));}
+  .event .roll-tk{height:calc(25px * var(--evkf,1));font-size:calc(18px * var(--evkf,1));padding:0 calc(6px * var(--evkf,1));border-radius:6px;margin-left:4px;}
+  /* 오른쪽: ①② 2줄 → 맨 아래 KST 시계 배지가 가로 100% 꽉 채움 */
+  .ev-right{
+    justify-content:flex-start;gap:calc(6px * var(--evk,1));
+    padding-left:calc(16px * var(--evk,1));padding-top:0;
+    border-left:1px solid rgba(255,255,255,.12);
+  }
+  .ev-right .ev-how{flex:1 1 auto;gap:calc(8px * var(--evk,1));justify-content:center;}
+  .event .ev-right .how-row{height:calc(50px * var(--evk,1));gap:calc(9px * var(--evk,1));}
+  .ev-right .how-row .num{
+    width:calc(40px * var(--evk,1));height:calc(40px * var(--evk,1));
+    font-size:calc(24px * var(--evk,1));
+  }
+  .ev-right .how-tx{font-size:calc(30px * var(--evk,1));}
+  .ev-right .how-tx b{margin:0;}
+  /* KST 24시간 시계(날짜+시각) — 오른쪽 칸 가로 폭 전체(100%)를 꽉 채우는 배지.
+     글자 크기는 fitNow() 가 배지 안쪽 폭에 맞춰 정한다(시원하고 균형 있게 최대한 크게). */
+  .ev-right .ev-now{
+    position:static;order:3;flex:none;align-self:stretch;
+    display:flex;align-items:center;justify-content:center;
+    width:100%;min-width:0;margin:0;gap:0;
+    padding:calc(7px * var(--evk,1)) calc(10px * var(--evk,1));
+    border-radius:calc(12px * var(--evk,1));
+  }
+  .ev-right .ev-now .now-in{
+    display:inline-flex;align-items:center;justify-content:center;
+    white-space:nowrap;line-height:1;
+    font-size:calc(40px * var(--evk,1));   /* fitNow() 가 배지 폭에 맞춰 다시 정한다 */
+  }
+  .ev-right .ev-now .now-in svg{width:.82em;height:.82em;flex:none;margin-right:.26em;fill:none;stroke:#9af0ff;stroke-width:2.6;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .ev-right .ev-now .now-in b{font-size:1em;font-weight:900;letter-spacing:-0.01em;line-height:1;color:#eafcff;font-variant-numeric:tabular-nums;}
+  .ev-right .ev-now .now-in .sec{font-size:.8em;font-weight:900;letter-spacing:-0.01em;line-height:1;color:#9af0ff;font-variant-numeric:tabular-nums;}
+
+
+  /* ═══ SLIM 시안 v4 (2026-12-21) — 좌우 영역 맞바꿈 ═══════════════════════
+     사용자가 사진에서 표시한 두 영역을 서로 바꿨다.
+     · 왼쪽: [채팅 칠수록 당첨확률 UP!] → ① 채팅 치면 자동응모 / ② 30분 마다 1명 추첨 / ③ 당첨 후 문의톡 3,000P 지급
+     · 오른쪽: [채팅치면 자동응모 + ⏳ 남은 시간 18:40] 한 줄 → 참여자 6칸 → 맨 아래 KST 24시간 시계(가로 100%) */
+  .ev-left{align-items:stretch;justify-content:flex-start;}
+  .ev-left #evHow{flex:none;}
+  .ev-left #evHowSide{flex:1 1 auto;justify-content:center;gap:calc(6px * var(--evk,1));}
+  .event .ev-left #evHowSide .how-row{height:calc(50px * var(--evk,1));gap:calc(9px * var(--evk,1));}
+  .ev-left #evHowSide .how-row .num{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;
+    width:calc(40px * var(--evk,1));height:calc(40px * var(--evk,1));border-radius:50%;
+    font-size:calc(24px * var(--evk,1));font-weight:900;line-height:1;color:#2a1206;
+    background:linear-gradient(180deg,#ffe6b8,#f5c451);
+    box-shadow:0 0 10px rgba(245,196,81,.38);
+  }
+  .ev-left #evHowSide .how-tx{font-size:calc(30px * var(--evk,1));}
+  /* 오른쪽: 한 줄(40) + 6칸(3×44+2×5) + 시계 배지가 박스 전체 높이 274px 안에 딱 들어가도록 콤팩트하게 맞춘다. */
+  .event{--evr:calc(44px * var(--evk,1));}
+  .ev-right .roll{width:100%;align-self:stretch;flex:none;}
+  .ev-right .ev-now{padding:calc(5px * var(--evk,1)) calc(10px * var(--evk,1));}
+  .ev-right .ev-auto-line{margin-top:calc(2px * var(--evk,1));}
+
+  #evPrize{color:#5ef28f !important;}
 </style>
 </head>
 <body>
@@ -986,31 +1098,27 @@
         <div class="ev-how" id="evHow">
           <div class="how-row" id="howRow1"><span class="how-tx" id="evHowAuto">채팅 칠수록 <b>당첨확률 UP!</b></span></div>
         </div>
-        <div class="ev-line" id="evLine">
+        <!-- SLIM v4 (좌우 맞바꿈): 왼쪽 제목 아래 ① ② ③ 참여 방법 -->
+        <div class="ev-how" id="evHowSide">
+          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b></span></div>
+          <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 <b>1명 추첨</b></span></div>
+          <div class="how-row" id="howRow3"><span class="num">3</span><span class="how-tx" id="evHowPrize">당첨 후 문의톡 시 <b class="jp" id="evPrize">3,000P</b> 지급</span></div>
+        </div>
+      </div>
+
+      <div class="ev-right" id="evSide">
+        <!-- SLIM v4 (좌우 맞바꿈): '채팅치면 자동응모' + '⏳ 남은 시간 18:40' 한 줄 → 참여자 6칸 → 맨 아래 KST 시계 배지(가로 100%) -->
+        <div class="ev-auto-line" id="evAutoLine">
+          <span class="auto-tx">채팅치면 <b>자동응모</b></span>
+          <span class="ev-pg-pill" id="evPage" hidden>1/2</span>
           <div class="ev-clock" id="evClockWrap">
             <span class="clk-ic" id="evClockIc" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2.1"/></svg></span>
             <span class="tk" id="evClockLabel">남은 시간</span>
             <b id="evClock">08:39</b>
           </div>
-          <div class="c-head">
-            <span class="c-title">🖐 참여 중</span><b id="evCount">0</b><span class="c-title">명</span>
-            <span class="c-page" id="evPage" hidden></span>
-          </div>
         </div>
         <div class="roll" id="evRoll"></div>
-        <div class="roll-empty" id="evEmpty" hidden>아직 응모 없음 — 채팅 치면 자동응모</div>
-      </div>
-
-      <div class="ev-right" id="evSide">
-        <span class="ev-now" id="evNow" aria-label="현재 시간 (한국 표준시)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2.1"/></svg><b id="evNowT">00:00</b><span class="sec" id="evNowS">:00</span></span>
-        <div class="ev-note" id="evNote">
-          <span id="evNoteChip">당첨시 문의톡으로<br>본인 프로필 캡쳐 후<br>사이트 닉네임 보내주세요!</span>
-        </div>
-        <div class="ev-how" id="evHowSide">
-          <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b></span></div>
-          <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 1명 추첨</span></div>
-          <div class="how-row"><span class="num">3</span><span class="how-tx">당첨 <b class="jp" id="evPrize">3,000P</b><i class="how-x">(당일소멸)</i></span></div>
-        </div>
+        <span class="ev-now" id="evNow" aria-label="현재 날짜·시간 (한국 표준시)"><span class="now-in" id="evNowIn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2.1"/></svg><b id="evNowT">00.00.00 00:00</b><span class="sec" id="evNowS">:00</span></span></span>
       </div>
 
       <div class="ev-fx" id="evFx" aria-live="assertive">
@@ -1163,10 +1271,10 @@
   }
 
   /* ══ 채팅 이벤트 높이 — DB 실시간 반영 (2026-12-21) ═══════════════════
-     관리자 [이벤트] 탭에서 저장한 topbar_config.event_height(기본 430 · 240~800px)를
-     5초마다 읽어, 값이 바뀌면 #evBox 높이와 내부 배율(--evk = 높이/430)을 다시 계산한다.
+     관리자 [이벤트] 탭에서 저장한 topbar_config.event_height(기본 274 · 240~800px)를
+     5초마다 읽어, 값이 바뀌면 #evBox 높이와 내부 배율(--evk = 높이/274)을 다시 계산한다.
      주소에 ?h=숫자 가 있으면 그 값(200~900px)이 우선(테스트용)이고 DB 값은 무시한다. */
-  var EV_DEF = 430, EV_MIN = 240, EV_MAX = 800;
+  var EV_DEF = 274, EV_MIN = 240, EV_MAX = 800;   /* SLIM v3 시안: 기본 높이 = 실측 자연 높이(274px) */
   var EV_URL_MIN = 200, EV_URL_MAX = 900;
   var EV_POLL_MS = 5000;
   var curEvH = EV_DEF;
@@ -1183,7 +1291,7 @@
       var k = curEvH / EV_DEF;
       evBoxEl.style.height = curEvH + "px";
       evBoxEl.style.setProperty("--evk", k.toFixed(4));          /* 세로 치수·간격 배율 */
-      evBoxEl.style.setProperty("--evkf", Math.min(1, k).toFixed(4)); /* 가로 고정 칸 글자 배율(키움은 430px 에서 멈춤) */
+      evBoxEl.style.setProperty("--evkf", Math.min(1, k).toFixed(4)); /* 가로 고정 칸 글자 배율(키움은 274px 에서 멈춤) */
     }
     refit();
   }
@@ -1476,7 +1584,8 @@
       items.push({ tx: tx, room: room });
     }
     if (!items.length || !isFinite(ratio)) return;
-    var fs = Math.min(maxBase * evk, Math.max(minBase * evk, ratio));
+    /* 하한은 키울 때(evk>1) 기본 크기(minBase)에서 멀춘이 멈춘다 — 큰 높이에서도 줄폭 안에 들어오게 */
+    var fs = Math.min(maxBase * evk, Math.max(Math.min(minBase * evk, minBase), ratio));
     for (var k = 0; k < 16; k++) {          /* 픽셀 반올림·자간 때문에 살짝 넘칠 때 2%씩 더줄임 */
       var over = false;
       for (i = 0; i < items.length; i++) {
@@ -1492,7 +1601,7 @@
   var HOW_FS_MAX = 54, HOW_FS_MIN = 20;
   function fitHowRows() {
     fitHowBox(document.getElementById("evHow"), HOW_FS_MAX, HOW_FS_MIN);
-    fitHowBox(document.getElementById("evHowSide"), 30, 18);
+    fitHowBox(document.getElementById("evHowSide"), 32, 18);   /* SLIM 시안: 2줄 문구가 길어져 최대 30 → 32 */
   }
 
   /* 캔버스 배율 + 글자 크기 맞춤을 한 번에 */
@@ -1503,32 +1612,40 @@
     refitRaf = requestAnimationFrame(function () { refitRaf = 0; refit(); });
   }
 
-  /* 오른쪽 당첨 안내(3줄) 글씨도 높이 배율(--evk)만큼 커지되,
-     줄이 접혀 줄 수가 늘어나지 않도록(세로로 넘치지 않도록) 폭 안에 들어가는 최대치로 제한한다. */
-  function fitEventNote() {
-    var span = document.getElementById("evNoteChip");
-    var note = document.getElementById("evNote");
-    if (!span || !note) return;
-    var cs = getComputedStyle(note);
-    /* note 안쪽 폭에서 양쪽 여백과 8px 여유를 뺀 값 — 3줄이 그대로 3줄로 유지되게 */
-    var avail = note.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8;
-    if (avail <= 0) return;
-    var want = 36 * (curEvH / EV_DEF);
-    span.style.whiteSpace = "nowrap";
-    span.style.fontSize = want + "px";
-    var w = span.scrollWidth;
-    if (w > avail) {
-      var fs = want * avail / w;
-      for (var i = 0; i < 14; i++) {
-        span.style.fontSize = fs.toFixed(2) + "px";
-        if (span.scrollWidth <= avail) break;
-        fs *= 0.97;
-      }
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitLine(); fitAutoLine(); fitNow(); }
+
+  /* SLIM v3 — 왼쪽 둘째 줄('채팅치면 자동응모' + '⏳ 남은 시간 18:40')이 한 줄 폭을 넘치면 --ak 로 함께 줄인다. */
+  function fitAutoLine() {
+    var line = document.getElementById("evAutoLine");
+    if (!line) return;
+    var k = 1, i;
+    line.style.setProperty("--ak", "1");
+    for (i = 0; i < 90; i++) {
+      if (line.scrollWidth <= line.clientWidth + 1) break;
+      k *= 0.97;
+      line.style.setProperty("--ak", k.toFixed(3));
     }
-    span.style.whiteSpace = "";
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitEventNote(); fitLine(); }
+  /* SLIM v3 — KST 시계 배지(가로 100%) 안에서 시계 글자가 배지 폭에 맞는 최대 크기가 되도록 맞춘다. */
+  function fitNow() {
+    var badge = document.getElementById("evNow");
+    var inner = document.getElementById("evNowIn");
+    if (!badge || !inner || !badge.offsetWidth) return;
+    var evk = curEvH / EV_DEF;
+    var cs = getComputedStyle(badge);
+    var avail = badge.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 4;
+    if (avail <= 0) return;
+    var lo = Math.min(20 * evk, 12), hi = 58 * evk, mid, i;
+    inner.style.fontSize = hi.toFixed(2) + "px";
+    if (inner.offsetWidth <= avail) return;
+    for (i = 0; i < 18; i++) {
+      mid = (lo + hi) / 2;
+      inner.style.fontSize = mid.toFixed(2) + "px";
+      if (inner.offsetWidth <= avail) lo = mid; else hi = mid;
+    }
+    inner.style.fontSize = lo.toFixed(2) + "px";
+  }
 
   /* C안 — '⏳ 남은 시간 08:39 | 🖐 참여 중 7명' 한 줄이 넘치면 --lk 로 두 덩어리를 함께 줄인다. */
   function fitLine() {
@@ -1942,18 +2059,21 @@
     var start = ev.page * perPage;
     var slice = ev.entries.slice(start, start + perPage);
     var i;
-    if (!total) return fitNames();
     for (i = 0; i < perPage; i++) {
       var it = slice[i];
       if (!it) {
-        /* 빈 칸: 자리만 지켜 줄 높이 유지 */
+        /* 빈 칸: 은은한 빈 슬롯 + 자리 번호 유지 */
         var blank = document.createElement("div");
         blank.className = "roll-row empty";
+        var bno = document.createElement("span");
+        bno.className = "roll-no";
+        bno.textContent = String(start + i + 1);
+        blank.appendChild(bno);
         el.evRoll.appendChild(blank);
         continue;
       }
       var row = document.createElement("div");
-      row.className = "roll-row" + (start + i === 0 ? " top" : "");
+      row.className = "roll-row" + "";
       var no = document.createElement("span");
       no.className = "roll-no";
       no.textContent = String(it.no != null ? it.no : start + i + 1);
@@ -2640,15 +2760,16 @@
 })();
 </script>
 <script>
-  /* 현재 시간(KST 24시간) — 매초 갱신 (Asia/Seoul) */
+  /* 현재 날짜·시간(KST 24시간) — 매초 갱신 (Asia/Seoul) · 26.12.21 04:17:25 형식 */
   (function(){
     var hm = document.getElementById("evNowT"), sc = document.getElementById("evNowS");
     if (!hm) return;
-    var fmt = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    var fmt = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour12:false,year:"2-digit",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
     function tick(){
       var p = {};
       fmt.formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
-      hm.textContent = (p.hour === "24" ? "00" : p.hour) + ":" + p.minute;
+      var hh = (p.hour === "24" ? "00" : p.hour);
+      hm.textContent = p.year + "." + p.month + "." + p.day + " " + hh + ":" + p.minute;
       if (sc) sc.textContent = ":" + p.second;
     }
     tick(); setInterval(tick, 250);
