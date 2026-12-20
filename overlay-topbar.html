@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221035101";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221035504";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -215,8 +215,8 @@
 
   function fitStage() {
     if (!stageEl) return;
-    var vw = Math.max(120, window.innerWidth || BASE_W);
-    var vh = Math.max(80, window.innerHeight || BASE_H);
+    var vw = Math.max(10, window.innerWidth || BASE_W);
+    var vh = Math.max(10, window.innerHeight || BASE_H);
     var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 */
     if (h > 40) BASE_H = h;
     var sx = vw / BASE_W, sy = vh / BASE_H;
