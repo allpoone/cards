@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612191600" />
-<link rel="stylesheet" href="admin.css?v=202612191600" />
+<link rel="stylesheet" href="styles.css?v=202612210055" />
+<link rel="stylesheet" href="admin.css?v=202612210055" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -561,22 +561,46 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           </label>
         </div>
 
-        <label class="pf pf--wide se-notice"><span>안내 문구 <em>(비워 두면 종류별 자동 — 부서진 대파 1000P · 그냥 3000P · 왕관 10000P / 직접 넣으면 3종 공통 문구)</em></span>
-          <input type="text" id="seNotice" maxlength="60" autocomplete="off" value="" placeholder="비워 두면 종류별 기본 문구가 나옵니다 (1000P / 3000P / 10000P)" aria-label="안내 문구" />
+        <label class="pf pf--wide se-notice"><span>안내 문구 <em>(비워 두면 종류별 자동 — 부서진 대파 <b data-se-pt="broken">1,000P</b> · 그냥 <b data-se-pt="plain">3,000P</b> · 뚫린 왕관 <b data-se-pt="crown">10,000P</b> / 직접 넣으면 3종 공통 문구)</em></span>
+          <input type="text" id="seNotice" maxlength="60" autocomplete="off" value="" placeholder="비워 두면 종류별 자동 (1000P / 3000P / 10000P)" aria-label="안내 문구" />
         </label>
 
         <div class="se-odds">
-          <b class="se-odds__title">3종 등장 확률 <span>(합계 100% 로 맞춰 주세요 — 안 맞으면 비율대로 뽑습니다)</span></b>
+          <b class="se-odds__title">3종 등장 확률·지급 포인트 <span>(확률 합계 100% 로 맞춰 주세요 — 안 맞으면 비율대로 뽑습니다)</span></b>
           <div class="se-odds__grid">
-            <label class="pf"><span>🥬 부서진 대파 <em>%</em></span>
-              <input type="number" id="seWBroken" min="0" max="100" step="1" value="65" inputmode="numeric" aria-label="부서진 대파 확률(%)" />
-            </label>
-            <label class="pf"><span>🦆 그냥 <em>%</em></span>
-              <input type="number" id="seWPlain" min="0" max="100" step="1" value="30" inputmode="numeric" aria-label="그냥 창파나이트 확률(%)" />
-            </label>
-            <label class="pf"><span>👑 뚫린 왕관 <em>%</em></span>
-              <input type="number" id="seWCrown" min="0" max="100" step="1" value="5" inputmode="numeric" aria-label="뚫린 왕관 확률(%)" />
-            </label>
+            <div class="se-odds__item">
+              <b class="se-odds__name">🥬 부서진 대파</b>
+              <div class="se-odds__pair">
+                <label class="pf"><span>확률 <em>%</em></span>
+                  <input type="number" id="seWBroken" min="0" max="100" step="1" value="65" inputmode="numeric" aria-label="부서진 대파 확률(%)" />
+                </label>
+                <label class="pf pf--pt"><span>포인트 <em>P</em></span>
+                  <input type="number" id="sePBroken" min="0" max="100000000" step="100" value="1000" inputmode="numeric" aria-label="부서진 대파 지급 포인트(P)" />
+                </label>
+              </div>
+            </div>
+            <div class="se-odds__item">
+              <b class="se-odds__name">🦆 그냥</b>
+              <div class="se-odds__pair">
+                <label class="pf"><span>확률 <em>%</em></span>
+                  <input type="number" id="seWPlain" min="0" max="100" step="1" value="30" inputmode="numeric" aria-label="그냥 창파나이트 확률(%)" />
+                </label>
+                <label class="pf pf--pt"><span>포인트 <em>P</em></span>
+                  <input type="number" id="sePPlain" min="0" max="100000000" step="100" value="3000" inputmode="numeric" aria-label="그냥 창파나이트 지급 포인트(P)" />
+                </label>
+              </div>
+            </div>
+            <div class="se-odds__item">
+              <b class="se-odds__name">👑 뚫린 왕관</b>
+              <div class="se-odds__pair">
+                <label class="pf"><span>확률 <em>%</em></span>
+                  <input type="number" id="seWCrown" min="0" max="100" step="1" value="5" inputmode="numeric" aria-label="뚫린 왕관 확률(%)" />
+                </label>
+                <label class="pf pf--pt"><span>포인트 <em>P</em></span>
+                  <input type="number" id="sePCrown" min="0" max="100000000" step="100" value="10000" inputmode="numeric" aria-label="뚫린 왕관 지급 포인트(P)" />
+                </label>
+              </div>
+            </div>
           </div>
           <p class="se-odds__sum" id="seOddsSum">합계 100%</p>
         </div>
@@ -589,11 +613,11 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <p class="set-hint" id="seHint" hidden></p>
 
         <div class="se-kinds">
-          <b class="se-kinds__title">나타나는 창파나이트 3종 <span>(등장할 때마다 설정한 확률로 뽑습니다)</span></b>
+          <b class="se-kinds__title">나타나는 창파나이트 3종 <span>(등장할 때마다 설정한 확률로 뽑고, 걸린 종류의 포인트를 말풍선에 띄웁니다)</span></b>
           <ul class="se-kinds__list">
-            <li><img src="assets/sirf/broken/stand.png" alt="부서진 대파 창파나이트" loading="lazy" /><span>🥬 부서진 대파 <b id="seKindBrokenPct">65%</b></span></li>
-            <li><img src="assets/sirf/plain/stand.png" alt="그냥 창파나이트" loading="lazy" /><span>🦆 그냥 <b id="seKindPlainPct">30%</b></span></li>
-            <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span>👑 뚫린 왕관 <b id="seKindCrownPct">5%</b></span></li>
+            <li><img src="assets/sirf/broken/stand.png" alt="부서진 대파 창파나이트" loading="lazy" /><span class="se-kinds__name">🥬 부서진 대파</span><span class="se-kinds__meta"><b id="seKindBrokenPct">65%</b><em id="seKindBrokenPt">1,000P</em></span></li>
+            <li><img src="assets/sirf/plain/stand.png" alt="그냥 창파나이트" loading="lazy" /><span class="se-kinds__name">🦆 그냥</span><span class="se-kinds__meta"><b id="seKindPlainPct">30%</b><em id="seKindPlainPt">3,000P</em></span></li>
+            <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span class="se-kinds__name">👑 뚫린 왕관</span><span class="se-kinds__meta"><b id="seKindCrownPct">5%</b><em id="seKindCrownPt">10,000P</em></span></li>
           </ul>
         </div>
 
@@ -908,8 +932,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612191600"></script>
-<script src="store.js?v=202612191600"></script>
-<script src="admin.js?v=202612191600"></script>
+<script src="cards.js?v=202612210055"></script>
+<script src="store.js?v=202612210055"></script>
+<script src="admin.js?v=202612210055"></script>
 </body>
 </html>

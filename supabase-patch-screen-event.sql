@@ -1,4 +1,11 @@
 -- ═══════════════════════════════════════════════════════════════════════
+-- 창파나이트 출몰 이벤트 (2026-12-21 · v4 — 종류별 지급 포인트)
+--
+--  jun님 요청(2026-12-21): "이거 각 칸 옆에 포인트 몇으로할지 설정할수있게해줘
+--                          포인트바꾸면 말풍선도 바뀌게"
+--   → p_broken(1000) · p_plain(3000) · p_crown(10000) 컬럼을 추가하고
+--     관리자 RPC(읽기·저장·테스트 등장)와 오버레이 말풍선이 이 값을 읽는다.
+--
 -- 창파나이트 출몰 이벤트 (2026-12-19 · v3 — 등장 간격 초 단위)
 --
 --  jun님 요청(2026-12-19): "등장 간격을 분 말고 초로 해줘"
@@ -61,6 +68,11 @@ alter table public.screen_event_config add column if not exists w_broken int not
 alter table public.screen_event_config add column if not exists w_plain  int not null default 30;
 alter table public.screen_event_config add column if not exists w_crown  int not null default 5;
 
+-- 1-3) 3종 지급 포인트 컬럼 (기존 행에는 기본값 1000 / 3000 / 10000 이 채워진다) ---
+alter table public.screen_event_config add column if not exists p_broken int not null default 1000;
+alter table public.screen_event_config add column if not exists p_plain  int not null default 3000;
+alter table public.screen_event_config add column if not exists p_crown  int not null default 10000;
+
 do $$
 begin
   if not exists (select 1 from pg_constraint
@@ -90,6 +102,14 @@ begin
     alter table public.screen_event_config
       add constraint screen_event_config_seconds_range
       check (interval_seconds between 5 and 3600);
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.screen_event_config'::regclass
+                    and conname  = 'screen_event_config_points') then
+    alter table public.screen_event_config
+      add constraint screen_event_config_points
+      check (p_broken between 0 and 100000000 and p_plain between 0 and 100000000
+             and p_crown between 0 and 100000000);
   end if;
 end $$;
 
@@ -135,6 +155,9 @@ begin
     'w_broken', v.w_broken,
     'w_plain', v.w_plain,
     'w_crown', v.w_crown,
+    'p_broken', v.p_broken,
+    'p_plain', v.p_plain,
+    'p_crown', v.p_crown,
     'test_trigger_at', v.test_trigger_at,
     'updated_at', v.updated_at
   );
@@ -144,6 +167,7 @@ $$;
 -- 인자 목록이 달라지면 옛 판을 지운다(같은 이름으로 남겨 두면 모호해진다).
 drop function if exists public.admin_save_screen_event_config(boolean, integer, integer, text);
 drop function if exists public.admin_save_screen_event_config(boolean, integer, integer, text, integer, integer, integer);
+drop function if exists public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer);
 
 -- p_interval_seconds(초)가 정식 인자. 배포 직전 예전 관리자 화면이 보내는
 -- p_interval_minutes(분)도 같은 함수가 받아 ×60 해서 저장한다(호환).
@@ -155,7 +179,10 @@ create or replace function public.admin_save_screen_event_config(
   p_w_plain          integer default 30,
   p_w_crown          integer default 5,
   p_interval_seconds integer default null,
-  p_interval_minutes integer default null
+  p_interval_minutes integer default null,
+  p_broken           integer default 1000,
+  p_plain            integer default 3000,
+  p_crown            integer default 10000
 )
 returns jsonb
 language plpgsql
@@ -167,6 +194,9 @@ declare
   wb int := least(greatest(coalesce(p_w_broken, 65), 0), 100);
   wp int := least(greatest(coalesce(p_w_plain, 30), 0), 100);
   wc int := least(greatest(coalesce(p_w_crown, 5), 0), 100);
+  ptb int := least(greatest(coalesce(p_broken, 1000), 0), 100000000);
+  ptp int := least(greatest(coalesce(p_plain, 3000), 0), 100000000);
+  ptc int := least(greatest(coalesce(p_crown, 10000), 0), 100000000);
   v_sec int := least(greatest(coalesce(p_interval_seconds, p_interval_minutes * 60, 60), 5), 3600);
   v_min int := least(greatest(ceil(v_sec / 60.0)::int, 1), 180);
 begin
@@ -177,7 +207,7 @@ begin
   end if;
 
   insert into public.screen_event_config
-    (id, enabled, interval_seconds, interval_minutes, duration_seconds, notice_text, w_broken, w_plain, w_crown, updated_at)
+    (id, enabled, interval_seconds, interval_minutes, duration_seconds, notice_text, w_broken, w_plain, w_crown, p_broken, p_plain, p_crown, updated_at)
   values (
     1,
     coalesce(p_enabled, false),
@@ -185,6 +215,7 @@ begin
     least(greatest(coalesce(p_duration_seconds, 10), 3), 120),
     coalesce(nullif(btrim(coalesce(p_notice_text, '')), ''), '캡쳐 후 문의톡 보내면 포인트 지급!'),
     wb, wp, wc,
+    ptb, ptp, ptc,
     now()
   )
   on conflict (id) do update
@@ -196,6 +227,9 @@ begin
          w_broken         = excluded.w_broken,
          w_plain          = excluded.w_plain,
          w_crown          = excluded.w_crown,
+         p_broken         = excluded.p_broken,
+         p_plain          = excluded.p_plain,
+         p_crown          = excluded.p_crown,
          updated_at       = now()
   returning * into v;
 
@@ -209,6 +243,9 @@ begin
     'w_broken', v.w_broken,
     'w_plain', v.w_plain,
     'w_crown', v.w_crown,
+    'p_broken', v.p_broken,
+    'p_plain', v.p_plain,
+    'p_crown', v.p_crown,
     'test_trigger_at', v.test_trigger_at,
     'updated_at', v.updated_at
   );
@@ -244,15 +281,18 @@ begin
     'notice_text', v.notice_text,
     'w_broken', v.w_broken,
     'w_plain', v.w_plain,
-    'w_crown', v.w_crown
+    'w_crown', v.w_crown,
+    'p_broken', v.p_broken,
+    'p_plain', v.p_plain,
+    'p_crown', v.p_crown
   );
 end;
 $$;
 
 grant execute on function public.admin_get_screen_event_config() to authenticated;
-grant execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer) to authenticated;
+grant execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer, integer, integer, integer) to authenticated;
 grant execute on function public.admin_trigger_screen_event() to authenticated;
 
 revoke execute on function public.admin_get_screen_event_config() from public, anon;
-revoke execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer) from public, anon;
+revoke execute on function public.admin_save_screen_event_config(boolean, integer, text, integer, integer, integer, integer, integer, integer, integer, integer) from public, anon;
 revoke execute on function public.admin_trigger_screen_event() from public, anon;

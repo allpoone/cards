@@ -17,7 +17,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261219155848";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221005541";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;
   var GUARD_MS = 30000;
@@ -262,18 +262,28 @@
     crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     notice: "캡쳐후 문의톡 보내면 10000P 지급", w: 5,  dir: "assets/sirf/crown/" }
   };
 
+  /* 종류별 지급 포인트 — 관리자 [이벤트] 탭에서 설정한 값(부서진 대파·그냥·뚫린 왕관) */
+  function variantPoints(key) {
+    var def = key === "broken" ? 1000 : (key === "plain" ? 3000 : 10000);
+    var n = toInt(cfg["p_" + key], def);
+    return clamp(n, 0, 100000000);
+  }
+
   /* 말풍선 아랫줄 — 종류별 차등 포인트 문구가 기본. 관리자가 '안내 문구'에
      다른 문구를 직접 넣은 경우에만 그 문구를 3종 공통으로 쓴다. */
   function noticeFor(v) {
     var custom = String(cfg.notice_text == null ? "" : cfg.notice_text).trim();
     if (custom && custom !== DEFAULT_NOTICE) return custom;
-    return (v && v.notice) || DEFAULT_NOTICE;
+    var key = v && v.key;
+    if (!key) return DEFAULT_NOTICE;
+    return "캡쳐후 문의톡 보내면 " + variantPoints(key) + "P 지급";
   }
 
   var cfg = {
     enabled: false, interval_seconds: 60, interval_minutes: 1, duration_seconds: 12,
     notice_text: DEFAULT_NOTICE, test_trigger_at: null,
-    w_broken: 65, w_plain: 30, w_crown: 5
+    w_broken: 65, w_plain: 30, w_crown: 5,
+    p_broken: 1000, p_plain: 3000, p_crown: 10000
   };
 
   var el = {
@@ -601,6 +611,9 @@
     if (row.w_broken != null) cfg.w_broken = toInt(row.w_broken, 65);
     if (row.w_plain != null) cfg.w_plain = toInt(row.w_plain, 30);
     if (row.w_crown != null) cfg.w_crown = toInt(row.w_crown, 5);
+    if (row.p_broken != null) cfg.p_broken = clamp(toInt(row.p_broken, 1000), 0, 100000000);
+    if (row.p_plain != null) cfg.p_plain = clamp(toInt(row.p_plain, 3000), 0, 100000000);
+    if (row.p_crown != null) cfg.p_crown = clamp(toInt(row.p_crown, 10000), 0, 100000000);
 
     if (cfg.enabled && !wasOn) anchorAt = Date.now();
     /* 꺼져 있어도 '테스트 등장'은 유지 시간만큼은 살려 둔다 */
@@ -615,7 +628,7 @@
 
   function fetchConfig() {
     var url = SUPABASE_URL + "/rest/v1/screen_event_config?id=eq.1" +
-              "&select=enabled,interval_seconds,interval_minutes,duration_seconds,notice_text,test_trigger_at,w_broken,w_plain,w_crown";
+              "&select=enabled,interval_seconds,interval_minutes,duration_seconds,notice_text,test_trigger_at,w_broken,w_plain,w_crown,p_broken,p_plain,p_crown";
     fetch(url, {
       headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
       cache: "no-store"

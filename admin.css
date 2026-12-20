@@ -3163,6 +3163,7 @@
 .se-grid .pf { min-width: 0; }
 .se-notice { margin-top: 12px; display: block; }
 .se-notice input { width: 100%; }
+.se-notice em b { font-weight: 700; color: #ffd977; }
 
 .se-actions {
   display: flex; flex-wrap: wrap; gap: 8px;
@@ -3188,6 +3189,10 @@
   object-fit: contain;
 }
 .se-kinds__list span { font-size: 0.74rem; color: var(--muted, #9aa3b2); text-align: center; }
+.se-kinds__list .se-kinds__name { color: var(--text-dim, #c3cad6); font-weight: 700; }
+.se-kinds__list .se-kinds__meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 6px; line-height: 1.25; }
+.se-kinds__meta b { color: var(--text, #e9edf5); font-weight: 800; }
+.se-kinds__meta em { font-style: normal; color: #ffd977; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 .se-guide { margin-top: 20px; }
 .se-guide code {
@@ -3205,9 +3210,25 @@
 .se-odds { margin-top: 18px; }
 .se-odds__title { font-size: 0.86rem; color: var(--text, #e9edf5); }
 .se-odds__title span { font-weight: 500; color: var(--muted, #9aa3b2); font-size: 0.92em; }
-.se-odds__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.se-odds__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; margin-top: 10px; }
 .se-odds__grid .pf { min-width: 0; }
+.se-odds__item {
+  min-width: 0; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.se-odds__name { font-size: 0.8rem; color: var(--text, #e9edf5); letter-spacing: -.01em; }
+.se-odds__pair { display: grid; grid-template-columns: 1fr 1.15fr; gap: 8px; }
+.se-odds__pair .pf { min-width: 0; }
+.se-odds__pair .pf input { width: 100%; }
+.se-odds__pair .pf--pt > span { color: #ffd977; }
+.se-odds__pair .pf--pt > span em { color: #ffd977; opacity: .75; }
+.se-odds__pair .pf--pt input { color: #ffd977; font-weight: 800; }
 .se-odds__sum { margin: 8px 0 0; font-size: 0.78rem; color: var(--muted, #9aa3b2); }
 .se-odds__sum.is-bad { color: #ffb4b4; }
 .se-odds__sum b { color: #8df3c6; }
-@media (max-width: 520px) { .se-odds__grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .se-odds__grid { grid-template-columns: 1fr; gap: 8px; }
+  .se-odds__item { padding: 9px 10px 11px; }
+  .se-odds__pair { grid-template-columns: 1fr 1.15fr; gap: 8px; }
+}
