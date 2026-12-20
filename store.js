@@ -5016,6 +5016,32 @@
     });
   }
 
+  /* ── 상단 배너 두께 (overlay-topbar.html) ───────────────────
+     설정은 DB 한 줄(topbar_config)에 있고, 오버레이가 공개 키로 그 줄을 5초마다 읽는다.
+     기본 94px · 50~260px. */
+  function topbarHeight() {
+    if (mode !== "db") {
+      var e = new Error("상단 배너 두께는 DB 연동 후에 쓸 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_get_topbar_height", {}).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  function saveTopbarHeight(h) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var n = Math.round(Number(h));
+    if (!isFinite(n)) n = 94;
+    n = Math.min(260, Math.max(50, n));
+    return rpc("admin_save_topbar_height", { p_height: n }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
   function startChatEventRound(durationMinutes, rewardPoints, force) {
     return rpc("admin_start_chat_event_round", {
       p_duration_minutes: Number(durationMinutes) || 30,
@@ -5364,6 +5390,10 @@
     screenEventConfig: screenEventConfig,
     saveScreenEventConfig: saveScreenEventConfig,
     triggerScreenEvent: triggerScreenEvent,
+
+    /* 상단 배너 두께 (overlay-topbar.html) */
+    topbarHeight: topbarHeight,
+    saveTopbarHeight: saveTopbarHeight,
     deleteChatEventWinner: deleteChatEventWinner,
 
     /* 테스트 모드 화면 잠금 */
