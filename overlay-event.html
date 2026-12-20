@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221050149";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221052007";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -646,11 +646,12 @@
   .wheel-side{
     --sw:520px;              /* JS(fitWheel)가 카드의 실제 안쪽 폭으로 갱신 — 글자 크기 기준 */
     display:none;
-    flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;
     flex:1 1 0;min-width:0;max-width:min(900px, 58vw);
     min-height:calc(var(--wheel, 300px) * 1.24);
     max-height:calc(100vh - 10px);
-    padding:clamp(16px, 1.8vw, 34px) clamp(16px, 2vw, 38px);
+    /* 2026-12-21 시안 — 짧은 박스(274px)에서도 글자 영역이 박스 안에 들어오게 세로 여백을 vh 비례로 줄인다 */
+    padding:clamp(6px, 3.6vh, 34px) clamp(16px, 2vw, 38px);
     border-radius:min(40px, 26px);
     background:
       radial-gradient(88% 66% at 50% -10%, rgba(255,143,200,.24), transparent 62%),
@@ -670,7 +671,7 @@
     0%{transform:translateX(18px) scale(.9);opacity:0;}
     100%{transform:translateX(0) scale(1);opacity:1;}
   }
-  .ws-wait,.ws-win,.ws-miss{display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px, 2vh, 26px);width:100%;}
+  .ws-wait,.ws-win,.ws-miss{display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(5px, 2vh, 26px);width:100%;}
   .wheel-layer:not(.won):not(.blank) .ws-wait{display:flex;}
   .wheel-layer.won:not(.blank) .ws-win{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
   .wheel-layer.won.blank .ws-miss{display:flex;animation:badgeIn .44s cubic-bezier(.2,.9,.24,1) .05s both;}
@@ -678,24 +679,24 @@
   .ws-tag{
     display:inline-flex;align-items:center;gap:.35em;
     padding:.3em .9em;border-radius:999px;
-    font-size:min(calc(var(--sw) * .085), 58px);font-weight:900;letter-spacing:-.02em;
+    font-size:min(calc(var(--sw) * .085), calc(100vh * .10), 58px);font-weight:900;letter-spacing:-.02em;
     color:#ffe6a8;background:rgba(245,196,81,.14);border:1.2px solid rgba(245,196,81,.48);
   }
   .wheel-layer:not(.won) .ws-tag{animation:waitPulse 1.25s ease-in-out infinite;}
   .wheel-layer.blank .ws-tag{color:#d8deec;background:rgba(160,170,196,.12);border-color:rgba(160,170,196,.42);}
-  .ws-wait-sub{font-size:min(calc(var(--sw) * .115), 78px);font-weight:900;color:#fff;letter-spacing:-.03em;line-height:1.22;}
-  .ws-wait-info{font-size:min(calc(var(--sw) * .062), 44px);font-weight:800;color:rgba(238,232,250,.72);}
+  .ws-wait-sub{font-size:min(calc(var(--sw) * .115), calc(100vh * .17), 78px);font-weight:900;color:#fff;letter-spacing:-.03em;line-height:1.22;}
+  .ws-wait-info{font-size:min(calc(var(--sw) * .062), calc(100vh * .09), 44px);font-weight:800;color:rgba(238,232,250,.72);}
 
   .ws-name{
     width:100%;max-width:100%;
-    font-size:min(calc(var(--sw) * .195), 150px);font-weight:900;letter-spacing:-.04em;line-height:1.04;
+    font-size:min(calc(var(--sw) * .195), calc(100vh * .27), 150px);font-weight:900;letter-spacing:-.04em;line-height:1.04;
     color:#ffd76a;text-align:center;word-break:break-all;overflow-wrap:anywhere;hyphens:auto;padding:0 .02em;box-sizing:border-box;
     text-shadow:0 4px 20px rgba(245,196,81,.36), 0 3px 10px rgba(0,0,0,.85);
   }
   .ws-prize{
     display:inline-flex;align-items:center;justify-content:center;
     padding:.28em .95em;border-radius:999px;
-    font-size:min(calc(var(--sw) * .125), 104px);font-weight:900;letter-spacing:-.02em;
+    font-size:min(calc(var(--sw) * .125), calc(100vh * .155), 104px);font-weight:900;letter-spacing:-.02em;
     color:#2b1204;max-width:100%;
     background:linear-gradient(180deg,#ffe99f,#f5c451);
     box-shadow:0 6px 24px rgba(245,196,81,.35), inset 0 1px 0 rgba(255,255,255,.7);
@@ -704,11 +705,14 @@
     /* v20.2 (2026-12-16) — 문구가 '본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요'로
        길어져 가로형(wide) 패널 폭에서 한 줄에 안 들어가 두 줄로 꺾였다. 폭 비례 배율을
        .048 → .040 으로 낮춰 어떤 폭에서도 한 줄에 깔끔하게 들어가게 했다. */
-    font-size:min(calc(var(--sw) * .04), 38px);font-weight:800;letter-spacing:-.02em;
+    font-size:min(calc(var(--sw) * .04), calc(100vh * .055), 38px);font-weight:800;letter-spacing:-.02em;
     color:rgba(255,231,178,.92);line-height:1.26;text-wrap:balance;white-space:nowrap;
   }
-  .ws-miss-big{font-size:min(calc(var(--sw) * .21), 154px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
-  .ws-miss-sub{font-size:min(calc(var(--sw) * .07), 52px);font-weight:800;color:rgba(220,226,240,.78);}
+  .ws-miss-big{font-size:min(calc(var(--sw) * .21), calc(100vh * .26), 154px);font-weight:900;color:#e6e9f2;letter-spacing:-.04em;}
+  .ws-miss-sub{font-size:min(calc(var(--sw) * .07), calc(100vh * .09), 52px);font-weight:800;color:rgba(220,226,240,.78);}
+
+  /* 2026-12-21 시안 — 당첨 결과 맨 아래 묶음(작은 안내문 + 🎉 당첨을 축하합니다! 태그) */
+  .ws-foot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(3px, .8vh, 10px);width:100%;}
 
   .wheel-card{
     --wheel:820px;   /* JS 가 화면 박스에 맞춰 다시 계산한다(fitWheel) */
@@ -1177,10 +1181,12 @@
           <div class="ws-wait-info" id="wsSub">추첨 진행 중</div>
         </div>
         <div class="ws-win">
-          <div class="ws-tag">🎉 당첨을 축하합니다!</div>
           <div class="ws-name" id="wsName">@winner</div>
           <div class="ws-prize" id="wsPrize">3,000P</div>
-          <div class="ws-note">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
+          <div class="ws-foot">
+            <div class="ws-note">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
+            <div class="ws-tag">🎉 당첨을 축하합니다!</div>
+          </div>
         </div>
         <div class="ws-miss">
           <div class="ws-tag">😅 아쉽지만 꽝!</div>
