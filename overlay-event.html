@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221023731";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221035101";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -82,7 +82,7 @@
   });
 })();
 </script>
-<title>ALL PO ONE — 라이브 오버레이 · 채팅 이벤트(일반 채팅 자동응모) v20</title>
+<title>ALL PO ONE — 라이브 오버레이 · 채팅 이벤트(일반 채팅 자동응모) v20 · 상단 배너 분리</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <style>
@@ -885,7 +885,7 @@
   .q-row .nums, .current .nums{flex:1 1 0;max-width:none;}
 
 
-  /* ═══ 이 파일은 [상단 배너 + 30분 채팅 이벤트(일반 채팅 자동응모)]만 그립니다 ══════════
+  /* ═══ 이 파일은 [30분 채팅 이벤트(일반 채팅 자동응모)]만 그립니다 — 상단 띠 배너는 overlay-topbar.html 로 분리 (2026-12-21) ══════════
      overlay.html 과 똑같은 CSS/스크립트를 그대로 쓰고, 안 쓰는 블록만 숨깁니다.
      → 배너·이벤트 박스의 크기·글자·여백·애니메이션이 기존과 100% 동일 */
   .split-top, .queues{display:none;}   /* 오리파 카드·대기열 자리를 빼서 배너와 이벤트가 붙는다 */
@@ -909,12 +909,8 @@
 </style>
 </head>
 <body>
-<!-- 상단 배너(프로필 링크 구매 · 회원가입 5,000P) + 30분 채팅 이벤트(일반 채팅 자동응모) 전용. PRISM 미리보기는 ?preview=1 -->
+<!-- 30분 채팅 이벤트(일반 채팅 자동응모) 전용 — 상단 띠 배너는 overlay-topbar.html 로 분리 (2026-12-21). PRISM 미리보기는 ?preview=1 -->
   <div class="stage" id="stage">
-    <div class="topbar" id="topbar">
-      <b id="topText">📌 프로필 링크 구매 · 🎁 회원가입 이벤트 적립금 <em>5,000P</em> 즉시지급</b>
-    </div>
-
     <div class="split-top">
       <section class="panel left" id="panelL" aria-live="polite">
         <div class="p-title" id="titleBoxL"><span class="t" id="titleL">1구 2.5만 · 100구</span></div>
