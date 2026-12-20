@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221035752";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221040138";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -112,9 +112,8 @@
        보내주세요'로 교체(아이디 → 사이트 닉네임). 오른쪽 상시 안내(당첨시 문의톡으로 / 본인 프로필
        캡쳐 후 / 사이트 닉네임 보내주세요!)도 같이 바꾸고, 가로형 패널에서 한 줄에 들어가도록
        .ws-note 폭 비례 배율을 .048 → .04 로 낮췄다.
-     v20.3 (2026-12-21) — fitStage 를 꽉 채우기(scale(sx,sy))에서 비율 유지
-       (s = min(sx,sy) → scale(s,s)) 로 변경, 최소 크기 제한 120/80 → 10 해제.
-       폰 PRISM 처럼 세로가 크게 잡히고 좌우만 줄어도 원래 비율 그대로 위에 붙어 축소된다. */
+     v20.3 (2026-12-21) — 최소 크기 제한 120/80 → 10 해제.
+     v20.4 (2026-12-21) — fitStage 를 원래의 박스 꽉 채우기(scale(sx,sy))로 복원. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -1114,23 +1113,23 @@
     if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
   })();
 
-  /* ══ 기준 캔버스 + 비율 유지 스케일링 (2026-12-21) ══════════════════════
-       PRISM 웹 소스 박스의 가로(vw)·세로(vh) 중 작은 쪽에 맞춰 정비례 축소/확대.
+  /* ══ 기준 캔버스 + 꽉 채우기 스케일링 (v13) ══════════════════════════════
+     overlay-4man.html(v13) 과 같은 방식.
+       PRISM 웹 소스 박스의 가로(vw)·세로(vh)에 100% 맞춘다.
          sx = vw / 1080        (가로)
          sy = vh / BASE_H      (세로 · BASE_H = 콘텐츠 자연 높이, 실측 ≈530)
-         s  = Math.min(sx, sy)
-         transform: scale(s, s)  · transform-origin: top left · body overflow hidden
-     → 폰 PRISM처럼 세로가 크게 잡히고 좌우만 줄어도 1080×BASE_H 원래 비율 그대로
-       위쪽에 딱 붙어 줄어들고 남는 아래는 투명하게 비어 다른 화면을 가리지 않는다.
+         transform: scale(sx, sy)  · transform-origin: top left · body overflow hidden
+     → 어떤 박스에서도 좌우·상하 여백 0. 박스가 납작하면 세로만 눌러 채운다
+       (가로 글씨 크기는 그대로 → 멀리서도 큼직).
      · transform 은 레이아웃 높이를 바꾸지 않으므로 offsetHeight 로 자연 높이를
        재도 배율 때문에 값이 흔들리지 않는다(v12 zoom 의 재계산 루프 없음).
      · 콘텐츠 높이가 바뀌면(참여자·안내문·배지) ResizeObserver → refit 이 다시 잰다.
-     · getBoundingClientRect 는 화면 px 이므로 폭은 s 로 나눈다. */
+     · getBoundingClientRect 는 화면 px 이므로 폭은 sx, 높이는 sy 로 나눈다. */
   var BASE_W = 1080;              /* 캔버스 폭(px) */
   var BASE_H = 530;               /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
   var VH = 19.2, VW = 10.8;       /* 예전 1080×1920 캔버스의 1vh(px) / 1vw(px) */
   var stageEl = document.getElementById("stage");
-  var curScale = 1, curScaleY = 1; /* 가로·세로 공통 배율 s */
+  var curScale = 1, curScaleY = 1; /* 가로 배율 sx / 세로 배율 sy */
   var lastFitKey = "";
 
   function fitStage() {
@@ -1142,18 +1141,16 @@
     var sx = vw / BASE_W, sy = vh / BASE_H;
     if (!isFinite(sx) || sx <= 0) sx = 1;
     if (!isFinite(sy) || sy <= 0) sy = 1;
-    var s = Math.min(sx, sy);             /* 비율 유지 — 작은 쪽에 맞춰 통째로 축소/확대 */
-    if (!isFinite(s) || s <= 0) s = 1;
-    curScale = s; curScaleY = s;
+    curScale = sx; curScaleY = sy;
     stageEl.style.zoom = "";              /* v12 zoom 방식 폐기 */
     stageEl.style.left = "0px";
     stageEl.style.top = "0px";
-    stageEl.style.transform = "scale(" + s.toFixed(5) + "," + s.toFixed(5) + ")";
+    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
     var key = vw + "x" + vh + "@" + Math.round(BASE_H);
     if (key !== lastFitKey) { lastFitKey = key; fitWheel(); }
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + s.toFixed(3) +
-      " · " + Math.round(BASE_W * s) + "×" + Math.round(BASE_H * s) + " · base " + BASE_H + " · fit";
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
+      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · base " + BASE_H + " · fill";
   }
 
   /* 추첨 원판(고정 레이어) — 캔버스가 아니라 '화면 박스' 기준으로 크기를 잡아
