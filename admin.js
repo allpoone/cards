@@ -194,7 +194,7 @@
       renderSettings();
       loadManage();
     }
-    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); }
+    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); }
     else if (key === "events") loadEvents();
   }
 
@@ -7363,7 +7363,8 @@
     var t = bar.querySelector("b");
     if (t) {
       var max = Math.max(2.9 * 19.2, h * 0.45), min = 0.9 * 19.2;
-      var avail = 1080 - 15.12 - 4;
+      /* 실제 overlay-topbar.html 과 같게: stage 좌우 4px + bar 좌우 2px + 여유 6px */
+      var avail = 1080 - 8 - 4 - 6;
       t.style.fontSize = max + "px";
       if (t.offsetWidth > avail) {
         var lo = min, hi = max, mid, i;
@@ -7468,6 +7469,138 @@
       });
   }
 
+  /* ═════════════════════════════════════════════════════════════════
+     🎁 채팅 이벤트 높이 조절 (overlay-event.html)
+     · 설정은 DB 한 줄(topbar_config.event_height, 기본 430 · 240~800px).
+     · 저장하면 오버레이가 5초마다 그 값을 읽어 방송 화면에 새로고침 없이 반영한다.
+     ═══════════════════════════════════════════════════════════════ */
+  var EVH_DEF = 430, EVH_MIN = 240, EVH_MAX = 800;
+  var evhCfg = null, evhBusy = false;
+
+  function evhClamp(v) {
+    var n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n)) n = EVH_DEF;
+    return Math.min(EVH_MAX, Math.max(EVH_MIN, n));
+  }
+
+  function evhHint(text) {
+    var el = $("evhHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+    if (!text) return;
+    clearTimeout(evhHint._t);
+    evhHint._t = setTimeout(function () { el.hidden = true; }, 5200);
+  }
+
+  function evhState(cls, text) {
+    var box = $("evhState");
+    var t = $("evhStateText");
+    if (box) box.className = "se-state" + (cls ? " " + cls : "");
+    if (t) t.textContent = text;
+  }
+
+  /* 실제 방송 비율(1080px 기준)로 줄여 그리는 미리보기 — 높이에 맞춰 박스 높이를 바꿔 보여준다 */
+  function evhPaintPreview(h) {
+    var box = $("evhPreview"), stage = $("evhPreviewStage"), bx = $("evhPreviewBox");
+    if (!box || !stage || !bx) return;
+    var w = box.clientWidth || 320;
+    var k = w / 1080;
+    bx.style.height = h + "px";
+    if ($("evhPreviewH")) $("evhPreviewH").textContent = h + "px";
+    stage.style.transform = "scale(" + k.toFixed(5) + ")";
+    box.style.height = Math.max(24, Math.round(h * k)) + "px";
+  }
+
+  function evhQuickMark(h) {
+    var qs = document.querySelectorAll("[data-evh-quick]");
+    for (var i = 0; i < qs.length; i++) {
+      var on = parseInt(qs[i].getAttribute("data-evh-quick"), 10) === h;
+      qs[i].classList.toggle("is-on", on);
+      qs[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  /* 저장된 높이를 화면에 채운다 (draft 를 주면 '고르는 중' 값으로 표시만 바꾼다) */
+  function renderEventOverlayHeight(draft) {
+    var c = evhCfg || {};
+    var saved = evhClamp(c.event_height != null ? c.event_height : EVH_DEF);
+    var h = draft != null ? evhClamp(draft) : saved;
+    if ($("evhRange")) $("evhRange").value = String(h);
+    if ($("evhNum")) $("evhNum").value = String(h);
+    if ($("evhValueLabel")) $("evhValueLabel").textContent = h + "px";
+    evhQuickMark(h);
+    evhPaintPreview(h);
+    if (draft == null) {
+      evhState("is-on", "저장된 높이 " + h + "px" +
+              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+    } else {
+      evhState("is-off", "고른 높이 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
+              (h === saved ? " (지금 저장된 값과 같음)" : ""));
+    }
+  }
+
+  function evhSetDraft(v) {
+    var h = evhClamp(v);
+    if ($("evhRange")) $("evhRange").value = String(h);
+    if ($("evhNum")) $("evhNum").value = String(h);
+    if ($("evhValueLabel")) $("evhValueLabel").textContent = h + "px";
+    evhQuickMark(h);
+    evhPaintPreview(h);
+    var saved = evhClamp((evhCfg || {}).event_height != null ? evhCfg.event_height : EVH_DEF);
+    evhState("is-off", "고른 높이 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
+            (h === saved ? " (지금 저장된 값과 같음)" : ""));
+  }
+
+  function loadEventOverlayHeight() {
+    var st = store();
+    if (!st || !st.eventOverlayHeight) {
+      evhState("is-err", "채팅 이벤트 높이 기능을 쓸 수 없습니다 — store.js 를 새로 배포해 주세요.");
+      return Promise.resolve(null);
+    }
+    if (!dbMode()) {
+      evhState("is-err", "DB 연동 후에 쓸 수 있습니다(지금은 테스트 모드).");
+      return Promise.resolve(null);
+    }
+    evhState("", "설정을 불러오는 중…");
+    return st.eventOverlayHeight()
+      .then(function (row) {
+        evhCfg = row || {};
+        renderEventOverlayHeight();
+        return row;
+      })
+      .catch(function (err) {
+        evhState("is-err", "설정을 불러오지 못했습니다 — DB 패치(supabase-patch-event-overlay-height.sql)가 적용됐는지 확인해 주세요.");
+        if (window.console && err) console.warn("[event-height]", err.message || err);
+        return null;
+      });
+  }
+
+  function saveEventOverlayHeight() {
+    var st = store();
+    if (!st || !st.saveEventOverlayHeight || !dbMode() || evhBusy) return;
+    var h = evhClamp(($("evhNum") || {}).value || ($("evhRange") || {}).value);
+    evhSetDraft(h);
+    evhBusy = true;
+    $("evhSaveBtn").disabled = true;
+    st.saveEventOverlayHeight(h)
+      .then(function (row) {
+        evhCfg = row || { event_height: h, updated_at: new Date().toISOString() };
+        renderEventOverlayHeight();
+        evhHint("저장했습니다 — 방송 화면 채팅 이벤트 박스에 5초 안에 반영됩니다.");
+        toast("채팅 이벤트 높이를 " + evhClamp(evhCfg.event_height) + "px 로 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        evhHint("저장하지 못했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"));
+        toast("채팅 이벤트 높이 저장 실패", "warn");
+        renderEventOverlayHeight();
+      })
+      .then(function () {
+        evhBusy = false;
+        $("evhSaveBtn").disabled = false;
+      });
+  }
+
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
     /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 채팅 이벤트 · 입금 로그) ── */
@@ -7564,6 +7697,31 @@
     window.addEventListener("resize", function () {
       var r = $("tbRange");
       if (r && tbCfg) tbPaintPreview(tbClamp(r.value));
+    });
+
+    /* ── 🎁 채팅 이벤트 높이 조절 ── */
+    if ($("evhRange")) {
+      $("evhRange").addEventListener("input", function () { evhSetDraft($("evhRange").value); });
+    }
+    if ($("evhNum")) {
+      $("evhNum").addEventListener("input", function () {
+        var raw = String($("evhNum").value || "").replace(/[^0-9]/g, "");
+        if (!raw) return;   /* 입력 중(빈 칸)에는 건드리지 않는다 */
+        var n = parseInt(raw, 10);
+        if (n < EVH_MIN || n > EVH_MAX) return;   /* 범위 밖은 입력 중 그대로 두고 blur 에서 보정 */
+        evhSetDraft(n);
+      });
+      $("evhNum").addEventListener("blur", function () { evhSetDraft($("evhNum").value); });
+    }
+    document.addEventListener("click", function (e) {
+      var q = e.target.closest("[data-evh-quick]");
+      if (q) { evhSetDraft(q.getAttribute("data-evh-quick")); return; }
+      if (e.target.closest("#evhSaveBtn")) saveEventOverlayHeight();
+      else if (e.target.closest("#evhReloadBtn")) loadEventOverlayHeight();
+    });
+    window.addEventListener("resize", function () {
+      var r = $("evhRange");
+      if (r && evhCfg) evhPaintPreview(evhClamp(r.value));
     });
 
     /* ── 로그아웃 / (테스트 모드) 잠금 ── */
