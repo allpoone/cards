@@ -194,7 +194,7 @@
       renderSettings();
       loadManage();
     }
-    else if (key === "event") loadScreenEvent();
+    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); }
     else if (key === "events") loadEvents();
   }
 
@@ -7322,6 +7322,152 @@
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     📌 상단 배너 두께 조절 (overlay-topbar.html)
+     · 설정은 DB 한 줄(topbar_config.topbar_height, 기본 94 · 50~260px).
+     · 저장하면 오버레이가 5초마다 그 값을 읽어 방송 화면에 새로고침 없이 반영한다.
+     ═══════════════════════════════════════════════════════════════ */
+  var TB_DEF = 94, TB_MIN = 50, TB_MAX = 260;
+  var tbCfg = null, tbBusy = false;
+
+  function tbClamp(v) {
+    var n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n)) n = TB_DEF;
+    return Math.min(TB_MAX, Math.max(TB_MIN, n));
+  }
+
+  function tbHint(text) {
+    var el = $("tbHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+    if (!text) return;
+    clearTimeout(tbHint._t);
+    tbHint._t = setTimeout(function () { el.hidden = true; }, 5200);
+  }
+
+  function tbState(cls, text) {
+    var box = $("tbState");
+    var t = $("tbStateText");
+    if (box) box.className = "se-state" + (cls ? " " + cls : "");
+    if (t) t.textContent = text;
+  }
+
+  /* 실제 방송 비율(1080px 기준)로 줄여 그리는 미리보기 — 두께·글자 크기를 같은 식으로 계산 */
+  function tbPaintPreview(h) {
+    var box = $("tbPreview"), stage = $("tbPreviewStage"), bar = $("tbPreviewBar");
+    if (!box || !stage || !bar) return;
+    var w = box.clientWidth || 320;
+    var k = w / 1080;
+    bar.style.height = h + "px";
+    var t = bar.querySelector("b");
+    if (t) {
+      var max = Math.max(2.9 * 19.2, h * 0.45), min = 0.9 * 19.2;
+      var avail = 1080 - 15.12 - 4;
+      t.style.fontSize = max + "px";
+      if (t.offsetWidth > avail) {
+        var lo = min, hi = max, mid, i;
+        for (i = 0; i < 12; i++) {
+          mid = (lo + hi) / 2;
+          t.style.fontSize = mid + "px";
+          if (t.offsetWidth <= avail) lo = mid; else hi = mid;
+        }
+        t.style.fontSize = lo + "px";
+      }
+    }
+    stage.style.transform = "scale(" + k.toFixed(5) + ")";
+    box.style.height = Math.max(24, Math.round(h * k)) + "px";
+  }
+
+  function tbQuickMark(h) {
+    var qs = document.querySelectorAll("[data-tb-quick]");
+    for (var i = 0; i < qs.length; i++) {
+      var on = parseInt(qs[i].getAttribute("data-tb-quick"), 10) === h;
+      qs[i].classList.toggle("is-on", on);
+      qs[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  /* 저장된 두께를 화면에 채운다 (draft 를 주면 '고르는 중' 값으로 표시만 바꾼다) */
+  function renderTopbarHeight(draft) {
+    var c = tbCfg || {};
+    var saved = tbClamp(c.topbar_height != null ? c.topbar_height : TB_DEF);
+    var h = draft != null ? tbClamp(draft) : saved;
+    if ($("tbRange")) $("tbRange").value = String(h);
+    if ($("tbNum")) $("tbNum").value = String(h);
+    if ($("tbValueLabel")) $("tbValueLabel").textContent = h + "px";
+    tbQuickMark(h);
+    tbPaintPreview(h);
+    if (draft == null) {
+      tbState("is-on", "저장된 두께 " + h + "px" +
+              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+    } else {
+      tbState("is-off", "고른 두께 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
+              (h === saved ? " (지금 저장된 값과 같음)" : ""));
+    }
+  }
+
+  function tbSetDraft(v) {
+    var h = tbClamp(v);
+    if ($("tbRange")) $("tbRange").value = String(h);
+    if ($("tbNum")) $("tbNum").value = String(h);
+    if ($("tbValueLabel")) $("tbValueLabel").textContent = h + "px";
+    tbQuickMark(h);
+    tbPaintPreview(h);
+    var saved = tbClamp((tbCfg || {}).topbar_height != null ? tbCfg.topbar_height : TB_DEF);
+    tbState("is-off", "고른 두께 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
+            (h === saved ? " (지금 저장된 값과 같음)" : ""));
+  }
+
+  function loadTopbarHeight() {
+    var st = store();
+    if (!st || !st.topbarHeight) {
+      tbState("is-err", "상단 배너 두께 기능을 쓸 수 없습니다 — store.js 를 새로 배포해 주세요.");
+      return Promise.resolve(null);
+    }
+    if (!dbMode()) {
+      tbState("is-err", "DB 연동 후에 쓸 수 있습니다(지금은 테스트 모드).");
+      return Promise.resolve(null);
+    }
+    tbState("", "설정을 불러오는 중…");
+    return st.topbarHeight()
+      .then(function (row) {
+        tbCfg = row || {};
+        renderTopbarHeight();
+        return row;
+      })
+      .catch(function (err) {
+        tbState("is-err", "설정을 불러오지 못했습니다 — DB 패치(supabase-patch-topbar-height.sql)가 적용됐는지 확인해 주세요.");
+        if (window.console && err) console.warn("[topbar-height]", err.message || err);
+        return null;
+      });
+  }
+
+  function saveTopbarHeight() {
+    var st = store();
+    if (!st || !st.saveTopbarHeight || !dbMode() || tbBusy) return;
+    var h = tbClamp(($("tbNum") || {}).value || ($("tbRange") || {}).value);
+    tbSetDraft(h);
+    tbBusy = true;
+    $("tbSaveBtn").disabled = true;
+    st.saveTopbarHeight(h)
+      .then(function (row) {
+        tbCfg = row || { topbar_height: h, updated_at: new Date().toISOString() };
+        renderTopbarHeight();
+        tbHint("저장했습니다 — 방송 화면 상단 배너에 5초 안에 반영됩니다.");
+        toast("상단 배너 두께를 " + tbClamp(tbCfg.topbar_height) + "px 로 저장했습니다.", "ok");
+      })
+      .catch(function (err) {
+        tbHint("저장하지 못했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"));
+        toast("상단 배너 두께 저장 실패", "warn");
+        renderTopbarHeight();
+      })
+      .then(function () {
+        tbBusy = false;
+        $("tbSaveBtn").disabled = false;
+      });
+  }
+
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
     /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 채팅 이벤트 · 입금 로그) ── */
@@ -7393,6 +7539,31 @@
         else n = Math.min(120, Math.max(3, n));
         elx.value = String(n);
       });
+    });
+
+    /* ── 📌 상단 배너 두께 조절 ── */
+    if ($("tbRange")) {
+      $("tbRange").addEventListener("input", function () { tbSetDraft($("tbRange").value); });
+    }
+    if ($("tbNum")) {
+      $("tbNum").addEventListener("input", function () {
+        var raw = String($("tbNum").value || "").replace(/[^0-9]/g, "");
+        if (!raw) return;   /* 입력 중(빈 칸)에는 건드리지 않는다 */
+        var n = parseInt(raw, 10);
+        if (n < TB_MIN || n > TB_MAX) return;   /* 범위 밖은 입력 중 그대로 두고 blur 에서 보정 */
+        tbSetDraft(n);
+      });
+      $("tbNum").addEventListener("blur", function () { tbSetDraft($("tbNum").value); });
+    }
+    document.addEventListener("click", function (e) {
+      var q = e.target.closest("[data-tb-quick]");
+      if (q) { tbSetDraft(q.getAttribute("data-tb-quick")); return; }
+      if (e.target.closest("#tbSaveBtn")) saveTopbarHeight();
+      else if (e.target.closest("#tbReloadBtn")) loadTopbarHeight();
+    });
+    window.addEventListener("resize", function () {
+      var r = $("tbRange");
+      if (r && tbCfg) tbPaintPreview(tbClamp(r.value));
     });
 
     /* ── 로그아웃 / (테스트 모드) 잠금 ── */

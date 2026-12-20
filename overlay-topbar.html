@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221040352";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221040924";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -86,10 +86,13 @@
 <!-- ══ 상단 띠 배너 단독 오버레이 (2026-12-21) ══════════════════════════════
      work/cards-live/overlay-event.html 의 맨 위 띠 배너(.topbar)만 떼어 만든 단독 오버레이.
        · .topbar / #topText / sheen 애니메이션 / Pretendard 폰트 / fitTopbar 자동 폭 맞춤 /
-         1080px 고정 캔버스 + fitStage 꽉 채우기(scale(sx,sy)) 스케일링.
+         1080px 고정 캔버스 + 비율 유지(min) 스케일링 — sc = Math.min(vw/1080, vh/BASE_H).
+         위쪽에 붙여 그리고 아래 남는 영역은 투명으로 비운다(두께 50~260px 가 그대로 보이도록).
+       · 두께는 관리자 [이벤트] 탭의 📌 상단 배너 두께 조절 값(DB topbar_config.topbar_height,
+         기본 94px · 50~260px)을 5초마다 읽어 새로고침 없이 실시간 반영한다.
+       · 주소에 ?h=150 (px, 40~400) 이 있으면 그 값이 우선 적용(테스트용)되고 DB 값은 무시한다.
        · 실제 PRISM에서는 배경 투명. ?preview=1 또는 ?bg=1 이면 어두운 방송 배경이 깔린다(확인용).
        · 위쪽 여백은 ?top= (값 1 = 19.2px) 로 준다.
-       · 배너 두께는 ?h=150 (px, 40~400) 으로 조절한다(없으면 기본 94.08px).
      채팅 이벤트(30분 자동응모)는 overlay-event.html 이 따로 그린다. -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
@@ -203,48 +206,57 @@
     var bpad = parseFloat(params.get("bottom"));
     if (stage && isFinite(t)) stage.style.paddingTop = (t * 19.2) + "px";
     if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
-    /* 배너 두께 ?h=150 (px, 40~400) — 없으면 CSS 기본 94.08px 그대로 */
-    var barEl = document.getElementById("topbar");
-    var hp = parseFloat(params.get("h"));
-    if (barEl && isFinite(hp)) {
-      hp = Math.max(40, Math.min(400, hp));
-      barEl.style.height = hp + "px";
-    }
   })();
 
-  /* ══ 기준 캔버스 + 꽉 채우기 스케일링 — overlay-event.html fitStage 그대로 ══
+  /* ══ 상단 배너 두께 — DB 실시간 반영 ═══════════════════════════════════
+     관리자 [이벤트] 탭에서 저장한 topbar_config.topbar_height(기본 94 · 50~260px)를
+     5초마다 읽어, 값이 바뀌면 바로 .topbar 높이와 글자·스케일을 다시 계산한다.
+     주소에 ?h=숫자 가 있으면 그 값이 우선(테스트용)이고 DB 값은 무시한다. */
+  var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
+  var POLL_MS = 5000;
+  var DEF_H = 94, MIN_H = 50, MAX_H = 260;
+
+  /* ══ 기준 캔버스 + 비율 유지(min) 스케일링 ══════════════════════════════
        1080px 폭 고정 캔버스에 1:1 로 굳힌 뒤, 콘텐츠 자연 높이(BASE_H)를 재서
-         sx = vw / 1080, sy = vh / BASE_H → transform: scale(sx, sy) */
+         sc = Math.min(vw / 1080, vh / BASE_H) → transform: scale(sc)
+       · 가로·세로를 따로 늘리는 scale(sx, sy) 를 쓰면 PRISM 박스가 큰 네모일 때
+         박스 전체에 꽉 차버려 관리자의 두께(50~260px) 조절이 화면에 안 보인다.
+       · 위쪽 왼쪽에 붙여 그리고, 아래 남는 영역은 투명으로 비워 둔다. */
   var BASE_W = 1080;              /* 캔버스 폭(px) */
   var BASE_H = 94.08;             /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
   var VH = 19.2;                  /* 예전 1080×1920 캔버스의 1vh(px) */
   var stageEl = document.getElementById("stage");
-  var curScale = 1, curScaleY = 1;
+  var barEl = document.getElementById("topbar");
+  var curScale = 1;
+  var curH = DEF_H;
+
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
   function fitStage() {
     if (!stageEl) return;
     var vw = Math.max(10, window.innerWidth || BASE_W);
     var vh = Math.max(10, window.innerHeight || BASE_H);
-    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 (?h= 두께도 여기 반영) */
-    if (h >= 40) BASE_H = h;              /* ?h=40 최소 두께까지 BASE_H 에 반영 */
-    var sx = vw / BASE_W, sy = vh / BASE_H;
-    if (!isFinite(sx) || sx <= 0) sx = 1;
-    if (!isFinite(sy) || sy <= 0) sy = 1;
-    curScale = sx; curScaleY = sy;
+    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 (두께 + ?top 여백) */
+    if (h > 40) BASE_H = h;
+    var sc = Math.min(vw / BASE_W, vh / BASE_H);
+    if (!isFinite(sc) || sc <= 0) sc = 1;
+    curScale = sc;
     stageEl.style.zoom = "";
     stageEl.style.left = "0px";
     stageEl.style.top = "0px";
-    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
+    stageEl.style.transform = "scale(" + sc.toFixed(5) + ")";
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
-      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · base " + BASE_H + " · fill";
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sc.toFixed(3) +
+      " · " + Math.round(BASE_W * sc) + "×" + Math.round(BASE_H * sc) +
+      " · base " + BASE_H + " · h " + curH + " · min-fit";
   }
 
   /* scale 이 걸려 있으면 getBoundingClientRect 는 '화면 px' 로 돌아온다.
      글자 폭을 잴 때는 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
   function lw(node) { return node ? node.getBoundingClientRect().width / (curScale || 1) : 0; }
 
-  /* 상단 바 문구도 폭에 맞춰 최대한 키운다 — overlay-event.html fitTopbar 그대로 */
+  /* 상단 바 문구도 폭에 맞춰 최대한 키운다 — 두께가 커지면 글자 상한도 같이 커진다 */
   function fitTopbar() {
     var vh = VH;
     var text = document.getElementById("topText");
@@ -252,7 +264,8 @@
     if (!vh || !text || !bar) return;
     var cs = getComputedStyle(bar);
     var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
-    var max = 2.9 * vh, min = 0.9 * vh;
+    var h = bar.offsetHeight || curH;
+    var max = Math.max(2.9 * vh, h * 0.45), min = 0.9 * vh;
     var lo = min, hi = max, mid, i;
     text.style.fontSize = hi + "px";
     if (lw(text) <= avail) return;
@@ -265,6 +278,43 @@
   }
 
   function refit() { fitStage(); fitTopbar(); }
+
+  /* 두께 적용 — 50~260px 로 맞춰 .topbar 높이를 바꾸고 글자·스케일을 다시 계산 */
+  function applyHeight(h) {
+    if (!barEl) return;
+    curH = Math.round(clampNum(Number(h) || DEF_H, MIN_H, MAX_H));
+    barEl.style.height = curH + "px";
+    refit();
+  }
+
+  var urlH = parseFloat(params.get("h"));
+  var hasUrlH = isFinite(urlH);
+  if (hasUrlH) {
+    /* ?h= 테스트 값(40~400px)이 있으면 우선 적용하고 DB 폴링은 하지 않는다 */
+    curH = Math.round(clampNum(urlH, 40, 400));
+  } else {
+    curH = DEF_H;
+  }
+  if (barEl) barEl.style.height = curH + "px";
+
+  function fetchHeight() {
+    if (hasUrlH) return;
+    var url = SUPABASE_URL + "/rest/v1/topbar_config?id=eq.1&select=topbar_height";
+    fetch(url, {
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
+      cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        var h = Number(rows[0].topbar_height);
+        if (!isFinite(h)) h = DEF_H;
+        h = Math.round(clampNum(h, MIN_H, MAX_H));
+        if (h !== curH) applyHeight(h);
+      })
+      .catch(function () { /* 네트워크 오류면 지금 두께를 그대로 둔다 */ });
+  }
+
   refit();
   window.addEventListener("resize", refit);
   window.addEventListener("orientationchange", function () { setTimeout(refit, 120); });
@@ -272,6 +322,19 @@
     document.fonts.ready.then(function () { refit(); }, function () {});
   }
   setTimeout(refit, 400);
+  if (!hasUrlH) {
+    fetchHeight();
+    setInterval(fetchHeight, POLL_MS);
+  }
+
+  /* 확인·검증용 */
+  window.__topbar = {
+    height: function () { return curH; },
+    scale: function () { return curScale; },
+    baseH: function () { return BASE_H; },
+    source: function () { return hasUrlH ? "url" : "db"; },
+    refresh: fetchHeight
+  };
 })();
 </script>
 </body>
