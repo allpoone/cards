@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612210409" />
-<link rel="stylesheet" href="admin.css?v=202612210409" />
+<link rel="stylesheet" href="styles.css?v=202612210426" />
+<link rel="stylesheet" href="admin.css?v=202612210426" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -683,10 +683,67 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <details class="ce-guide-box se-guide">
           <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
           <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-topbar.html</code> 을 넣습니다(배경 투명).
+            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-topbar.html</code> 을 넣습니다(배경 투명 · 배경·테두리 없이 글자만 표시).
             <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(94 / 140 / 180) 중 편한 방법으로 두께를 고르고 <b>[저장]</b>을 누릅니다.
             <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면 상단 배너에 새로고침 없이 적용됩니다 — 배너는 비율을 유지해 위쪽에 붙고,
             두께가 커지면 글자 크기도 그에 맞춰 함께 커집니다. <b>4)</b> 주소 끝에 <code>?h=160</code> 을 붙이면 그 화면에서만 테스트로 두께를 바꿔 볼 수 있습니다.
+          </p>
+        </details>
+      </section>
+
+      <section class="panel tb" id="eventHeightPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">🎁 채팅 이벤트 높이 조절</h2>
+            <p class="panel__desc">
+              방송 화면의 채팅 이벤트 박스(<code>overlay-event.html</code>)의 높이(세로 두께)를 정합니다.
+              <b>240~800px</b> 사이에서 고르고 <b>[저장]</b>을 누르면 방송 화면에 <b>5초 안에</b> 새로고침 없이 바로 반영됩니다.
+            </p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="evhReloadBtn">새로고침</button>
+        </header>
+
+        <p class="se-state" id="evhState" role="status" aria-live="polite">
+          <span class="se-state__dot" aria-hidden="true"></span>
+          <span id="evhStateText">설정을 불러오는 중…</span>
+        </p>
+
+        <!-- 실제 방송 비율(1080px 기준) 미리보기 -->
+        <div class="tb-preview" id="evhPreview" aria-hidden="true">
+          <div class="tb-preview__stage" id="evhPreviewStage">
+            <div class="tb-preview__box" id="evhPreviewBox">
+              <span>🎁 채팅 이벤트 <b id="evhPreviewH">430px</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tb-control">
+          <label class="tb-control__label" for="evhRange">높이 <b id="evhValueLabel">430px</b></label>
+          <input class="tb-range" type="range" id="evhRange" min="240" max="800" step="1" value="430" aria-label="채팅 이벤트 높이 슬라이더(px)" />
+          <div class="tb-control__row">
+            <label class="pf pf--tbnum"><span>직접 입력 <em>px</em></span>
+              <input type="number" id="evhNum" min="240" max="800" step="1" value="430" inputmode="numeric" aria-label="채팅 이벤트 높이(px)" />
+            </label>
+            <div class="tb-quick" role="group" aria-label="빠른 선택">
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="360">360</button>
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="430">430</button>
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="520">520</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="se-actions">
+          <button class="btn btn--gold btn--sm" type="button" id="evhSaveBtn">저장</button>
+        </div>
+        <p class="set-hint" id="evhHint" hidden></p>
+
+        <details class="ce-guide-box se-guide">
+          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body">
+            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-event.html</code> 을 넣습니다(배경 투명).
+            <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(360 / 430 / 520) 중 편한 방법으로 높이를 고르고 <b>[저장]</b>을 누릅니다.
+            <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면의 채팅 이벤트 박스에 새로고침 없이 적용됩니다 — 박스는 1080px 기준 비율을 유지한 채 위쪽에 붙고,
+            높이에 맞춰 안쪽 시계·안내문·①②③·참여자 6칸도 함께 맞춰집니다. <b>4)</b> 주소 끝에 <code>?h=520</code> 을 붙이면 그 화면에서만 테스트로 높이를 바꿔 볼 수 있습니다.
           </p>
         </details>
       </section>
@@ -989,8 +1046,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612210409"></script>
-<script src="store.js?v=202612210409"></script>
-<script src="admin.js?v=202612210409"></script>
+<script src="cards.js?v=202612210426"></script>
+<script src="store.js?v=202612210426"></script>
+<script src="admin.js?v=202612210426"></script>
 </body>
 </html>

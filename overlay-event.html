@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221040138";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221042558";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -113,7 +113,11 @@
        캡쳐 후 / 사이트 닉네임 보내주세요!)도 같이 바꾸고, 가로형 패널에서 한 줄에 들어가도록
        .ws-note 폭 비례 배율을 .048 → .04 로 낮췄다.
      v20.3 (2026-12-21) — 최소 크기 제한 120/80 → 10 해제.
-     v20.4 (2026-12-21) — fitStage 를 원래의 박스 꽉 채우기(scale(sx,sy))로 복원. */
+     v20.4 (2026-12-21) — fitStage 를 원래의 박스 꽉 채우기(scale(sx,sy))로 복원.
+     v20.5 (2026-12-21) — 비율 유지(min-fit) 스케일링으로 다시 변경 + 관리자 [이벤트] 탭에서
+       채팅 이벤트 높이(DB topbar_config.event_height, 기본 430 · 240~800px)를 실시간 조절.
+       높이 배율(--evk = event_height / 430)에 맞춰 안쪽 시계 배지·안내문·①②③·참여자 6칸이
+       함께 커지거나 줄어들어 어떤 높이에서도 잘리거나 겹치지 않는다. 주소 ?h=숫자(200~900) 우선. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -347,10 +351,12 @@
     display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
     column-gap:13px;align-items:stretch;
     padding:7.68px 12.42px 8.16px 13.5px;border-radius:13px;overflow:hidden;
-    min-height:428px;   /* v19: 이벤트 박스 높이 428px 유지(내용은 늘어난 여백만큼 칸이 채운다) */
+    min-height:0;height:430px;   /* 2026-12-21 — 높이는 관리자 [이벤트] 탭의 event_height(기본 430 · 240~800px)가 정한다 */
     --evr:46px;      /* 참여자 칩 한 줄 높이(컴팩트) */
     --evg:6.5px;     /* 칩 줄 사이 간격 */
     --evh:44px;      /* '지금 참여 중 N명' 제목 줄 높이 */
+    --evk:1;         /* 높이 배율 = event_height / 430 (JS 가 #evBox 에 넣는다) */
+    --evkf:1;        /* 가로 고정 칸(참여자 칩) 글자 배율 = min(1, --evk) */
     background:
       radial-gradient(100% 160% at 4% 0%, rgba(255,143,200,.2), transparent 58%),
       radial-gradient(90% 160% at 100% 6%, rgba(110,231,249,.16), transparent 62%),
@@ -392,7 +398,7 @@
     position:absolute;left:2.16px;right:0;bottom:0;margin:0;padding:0;
     height:calc(var(--evr) * 3 + var(--evg) * 2);   /* 예약한 3줄 자리 안에서 세로 가운데 */
     display:flex;align-items:center;
-    font-size:28.08px;white-space:nowrap;
+    font-size:calc(28.08px * var(--evk,1));white-space:nowrap;
   }
   .ev-left .roll-empty[hidden]{display:none;}
 
@@ -400,12 +406,13 @@
      사장님 요청으로 '🏆 이달의 결제 TOP 5'는 뺐다. ①②③ 은 참여자 칸과 같은 줄 높이(--evr)·간격(--evg)을 쓴다. */
   .ev-right{
     min-width:0;display:flex;flex-direction:column;justify-content:flex-end;
-    padding-left:12px;border-left:1px solid rgba(255,255,255,.12);
+    padding-left:12px;padding-top:calc(42px * var(--evk,1));   /* 오른쪽 위 시계 배지가 들어갈 자리를 늘 비워 둔다(겹침 방지) */
+    border-left:1px solid rgba(255,255,255,.12);
   }
   .ev-note{
     flex:1 1 auto;min-width:0;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-    padding:2px 2px 8px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(6px * var(--evk,1));
+    padding:calc(2px * var(--evk,1)) calc(2px * var(--evk,1)) calc(8px * var(--evk,1));
   }
   .ev-note > span{
     display:inline-block;max-width:100%;
@@ -414,19 +421,19 @@
        ①②③ 과 겹치지 않고 박스 밖으로도 넘치지 않는다.
        v20.2 (2026-12-16) — 문구를 '당첨시 문의톡으로 / 본인 프로필 캡쳐 후 / 사이트 닉네임 보내주세요!'로
        바꿔 가장 긴 줄이 더 짧아졌다. 36px 그대로 둔다. */
-    font-size:36px;font-weight:900;letter-spacing:-0.045em;line-height:1.34;
+    font-size:calc(36px * var(--evk,1));font-weight:900;letter-spacing:-0.045em;line-height:1.34;
     color:#ffe6a8;white-space:normal;text-align:center;text-wrap:balance;word-break:keep-all;
     text-shadow:0 2px 6px rgba(0,0,0,.72);
   }
-  .ev-right .how-row{height:var(--evr);gap:7px;}
+  .ev-right .how-row{height:var(--evr);gap:calc(7px * var(--evk,1));}
   .ev-right .how-row .num{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:44px;height:44px;border-radius:50%;
-    font-size:26px;font-weight:900;line-height:1;color:#2a1206;
+    width:calc(44px * var(--evk,1));height:calc(44px * var(--evk,1));border-radius:50%;
+    font-size:calc(26px * var(--evk,1));font-weight:900;line-height:1;color:#2a1206;
     background:linear-gradient(180deg,#ffe6b8,#f5c451);
     box-shadow:0 0 10px rgba(245,196,81,.38);
   }
-  .ev-right .how-tx{font-size:30px;}
+  .ev-right .how-tx{font-size:calc(30px * var(--evk,1));}
   .c-head{display:flex;align-items:center;gap:4.32px;height:var(--evh);flex:none;}
   .c-title{font-size:42.12px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;color:#ffd6ea;}
   .c-head b{font-size:43.74px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;}
@@ -449,19 +456,19 @@
   }
   .roll-no{
     flex:none;display:inline-flex;align-items:center;justify-content:center;
-    width:31px;height:31px;margin-right:1px;border-radius:6px;
-    font-size:23px;font-weight:900;line-height:1;color:#2a1206;font-variant-numeric:tabular-nums;
+    width:calc(31px * var(--evkf,1));height:calc(31px * var(--evkf,1));margin-right:1px;border-radius:6px;
+    font-size:calc(23px * var(--evkf,1));font-weight:900;line-height:1;color:#2a1206;font-variant-numeric:tabular-nums;
     background:linear-gradient(180deg,#ffe6b8,var(--gold));
   }
   .roll-row.top .roll-no{background:linear-gradient(180deg,#ffd9ea,var(--pink));}
-  .roll-name{flex:1 1 auto;min-width:0;font-size:34px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .roll-name{flex:1 1 auto;min-width:0;font-size:calc(34px * var(--evkf,1));font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   /* v20 — 보유 표 수(칩 오른쪽) · 채팅을 많이 칠수록 커진다 */
   .roll-tk{flex:none;display:inline-flex;align-items:center;justify-content:center;
-    margin-left:4px;padding:0 6px;height:31px;border-radius:7px;
-    font-size:23px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
+    margin-left:4px;padding:0 calc(6px * var(--evkf,1));height:calc(31px * var(--evkf,1));border-radius:7px;
+    font-size:calc(23px * var(--evkf,1));font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
     color:#2a1405;background:linear-gradient(180deg,#ffe6b8,#f5c451);white-space:nowrap;}
   .roll-row.top .roll-tk{background:linear-gradient(180deg,#ffd9ea,#ff8fc8);color:#3a0a1f;}
-  .roll-empty{grid-column:1 / -1;font-size:38.4px;font-weight:800;color:rgba(255,255,255,.55);padding:9.6px 0 3.84px;}
+  .roll-empty{grid-column:1 / -1;font-size:calc(38.4px * var(--evk,1));font-weight:800;color:rgba(255,255,255,.55);padding:9.6px 0 3.84px;}
 
   /* v19 — 응모 안내를 왼쪽 열 맨 위에 (C안에서는 배경·테두리 없이 글씨만).
      v20.1 (2026-12-14) — 사장님 요청으로 '1글자·연속 도배는 무효!' 줄을 지우고
@@ -513,28 +520,31 @@
   .roll:empty{min-height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
   .ev-left .roll-empty{height:calc(var(--evr) * var(--evrows) + var(--evg) * (var(--evrows) - 1));}
 
-  /* ── C안 본체 — 안내 1줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ── */
-  .event{--evr:68px;--evg:8px;--evh:44px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);}
-  .event .clk-ic{display:block;width:calc(30px * var(--lk,1));height:calc(30px * var(--lk,1));}
-  .event .ev-how{background:none;border:0;box-shadow:none;padding:0;margin-top:0;gap:6px;
+  /* ── C안 본체 — 안내 1줄(제목급) · 타이머+인원 한 줄 · 참여자 6칸 ──
+     v20.5 (2026-12-21) — 높이 조절(--evk = event_height / 430)에 맞춰 모든 세로 치수·글자를 비례해서 키우거나 줄인다.
+     그래서 240px(작게)에서도 800px(크게)에서도 잘리거나 겹치지 않는다. */
+  .event{--evr:calc(68px * var(--evk,1));--evg:calc(8px * var(--evk,1));--evh:calc(44px * var(--evk,1));grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);}
+  .event .clk-ic{display:block;width:calc(30px * var(--lk,1) * var(--evk,1));height:calc(30px * var(--lk,1) * var(--evk,1));}
+  .event .ev-how{background:none;border:0;box-shadow:none;padding:0;margin-top:0;gap:calc(6px * var(--evk,1));
     /* v20.1 (2026-12-14) — '무효' 줄을 지운 자리(56px 줄 + 6px 간격)를 그대로 예약해 둔다.
        그래야 한 줄만 남아도 아래 '남은 시간·참여 중' 줄과 참여자 칸 높이가 예전 그대로다. */
-    min-height:calc(56px * 2 + 6px);}
-  .event .how-row{height:56px;}
-  .ev-line{display:flex;flex:none;align-self:stretch;align-items:center;gap:10px;
-    justify-content:space-between;margin-top:12px;}
-  .event .ev-line .ev-clock{margin:0;gap:7px;}
-  .event .ev-line .ev-clock .tk{font-size:calc(27px * var(--lk,1));}
-  .event .ev-line .ev-clock b{font-size:calc(31px * var(--lk,1));padding:2px 7px 3px;border-radius:9px;}
-  .event .ev-line .c-head{margin:0;height:auto;gap:5px;}
+    min-height:calc((56px * 2 + 6px) * var(--evk,1));}
+  .event .how-row{height:calc(56px * var(--evk,1));gap:calc(6px * var(--evk,1));}
+  .ev-line{display:flex;flex:none;align-self:stretch;align-items:center;gap:calc(10px * var(--evk,1));
+    justify-content:space-between;margin-top:calc(12px * var(--evk,1));}
+  .event .ev-line .ev-clock{margin:0;gap:calc(7px * var(--evk,1));}
+  .event .ev-line .ev-clock .tk{font-size:calc(27px * var(--lk,1) * var(--evk,1));}
+  .event .ev-line .ev-clock b{font-size:calc(31px * var(--lk,1) * var(--evk,1));padding:calc(2px * var(--evk,1)) calc(7px * var(--evk,1)) calc(3px * var(--evk,1));border-radius:9px;}
+  .event .ev-line .c-head{margin:0;height:auto;gap:calc(5px * var(--evk,1));}
   .event .ev-line .c-head > .c-title:last-of-type{margin-left:-4px;}
-  .event .ev-line .c-title{font-size:calc(29px * var(--lk,1));}
-  .event .ev-line .c-head b{font-size:calc(31px * var(--lk,1));}
-  .event .ev-line .c-page{font-size:calc(23px * var(--lk,1));margin-left:2px;}
-  .event .roll{margin-top:12px;}
+  .event .ev-line .c-title{font-size:calc(29px * var(--lk,1) * var(--evk,1));}
+  .event .ev-line .c-head b{font-size:calc(31px * var(--lk,1) * var(--evk,1));}
+  .event .ev-line .c-page{font-size:calc(23px * var(--lk,1) * var(--evk,1));margin-left:2px;}
+  .event .roll{margin-top:calc(12px * var(--evk,1));}
   .event .roll-row{min-height:var(--evr);padding:0 8px 0 6px;gap:7px;border-radius:10px;}
-  .event .roll-no{width:38px;height:38px;font-size:26px;border-radius:8px;}
-  .event .roll-name{font-size:46px;}
+  /* 참여자 칩의 글자·번호·표 배지는 폭이 고정(칸 폭)이라 --evkf 로 키움을 1배(430px)에서 멈춘다 — 이름이 잘리지 않게 */
+  .event .roll-no{width:calc(38px * var(--evkf,1));height:calc(38px * var(--evkf,1));font-size:calc(26px * var(--evkf,1));border-radius:8px;}
+  .event .roll-name{font-size:calc(46px * var(--evkf,1));}
 
   /* ── 추첨 룰렛 · 당첨 연출 (이벤트 박스 위에 겹쳐 높이 변화 없음) ── */
   .ev-fx{
@@ -896,17 +906,17 @@
   .ev-right{position:relative;}
   .ev-now{
     position:absolute;top:0;right:0;
-    display:inline-flex;align-items:center;gap:5px;
-    padding:5px 9px 5px 7px;border-radius:11px;
+    display:inline-flex;align-items:center;gap:calc(5px * var(--evk,1));
+    padding:calc(5px * var(--evk,1)) calc(9px * var(--evk,1)) calc(5px * var(--evk,1)) calc(7px * var(--evk,1));border-radius:calc(11px * var(--evk,1));
     background:linear-gradient(180deg,rgba(9,26,34,.96),rgba(6,14,22,.94));
     border:1.4px solid rgba(110,231,249,.62);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 20px rgba(110,231,249,.22);
     font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1;
   }
-  .ev-now svg{width:19px;height:19px;flex:none;fill:none;stroke:#9af0ff;stroke-width:2.6;
+  .ev-now svg{width:calc(19px * var(--evk,1));height:calc(19px * var(--evk,1));flex:none;fill:none;stroke:#9af0ff;stroke-width:2.6;
     stroke-linecap:round;stroke-linejoin:round;}
-  .ev-now b{font-size:25px;font-weight:900;letter-spacing:-0.02em;line-height:1.1;color:#eafcff;}
-  .ev-now .sec{font-size:18px;font-weight:900;letter-spacing:-0.01em;color:#9af0ff;margin-left:-1px;}
+  .ev-now b{font-size:calc(25px * var(--evk,1));font-weight:900;letter-spacing:-0.02em;line-height:1.1;color:#eafcff;}
+  .ev-now .sec{font-size:calc(18px * var(--evk,1));font-weight:900;letter-spacing:-0.01em;color:#9af0ff;margin-left:-1px;}
 
 </style>
 </head>
@@ -1113,44 +1123,97 @@
     if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
   })();
 
-  /* ══ 기준 캔버스 + 꽉 채우기 스케일링 (v13) ══════════════════════════════
-     overlay-4man.html(v13) 과 같은 방식.
-       PRISM 웹 소스 박스의 가로(vw)·세로(vh)에 100% 맞춘다.
-         sx = vw / 1080        (가로)
-         sy = vh / BASE_H      (세로 · BASE_H = 콘텐츠 자연 높이, 실측 ≈530)
-         transform: scale(sx, sy)  · transform-origin: top left · body overflow hidden
-     → 어떤 박스에서도 좌우·상하 여백 0. 박스가 납작하면 세로만 눌러 채운다
-       (가로 글씨 크기는 그대로 → 멀리서도 큼직).
+  /* ══ 기준 캔버스 + 비율 유지(min) 스케일링 (v20.5 · 2026-12-21) ══════════════
+     1080px 폭 고정 캔버스에 1:1 로 굳힌 뒤, 콘텐츠 자연 높이(BASE_H)를 재서
+         sc = Math.min(vw / 1080, vh / BASE_H) → transform: scale(sc)
+     · 가로·세로를 따로 늘리는 scale(sx, sy) 를 쓰면 PRISM 박스가 큰 네모일 때
+       박스 전체에 꽉 차버려 관리자의 높이(240~800px) 조절이 화면에 안 보인다.
+     · 위쪽 왼쪽에 붙여 그리고, 아래 남는 영역은 투명으로 비워 둔다.
      · transform 은 레이아웃 높이를 바꾸지 않으므로 offsetHeight 로 자연 높이를
-       재도 배율 때문에 값이 흔들리지 않는다(v12 zoom 의 재계산 루프 없음).
-     · 콘텐츠 높이가 바뀌면(참여자·안내문·배지) ResizeObserver → refit 이 다시 잰다.
-     · getBoundingClientRect 는 화면 px 이므로 폭은 sx, 높이는 sy 로 나눈다. */
+       재도 배율 때문에 값이 흔들리지 않는다.
+     · 콘텐츠 높이가 바뀌면(높이 설정·참여자·안내문·배지) ResizeObserver → refit 이 다시 잰다.
+     · getBoundingClientRect 는 화면 px 이므로 레이아웃 px 로 바꾸려면 curScale 로 나눈다. */
   var BASE_W = 1080;              /* 캔버스 폭(px) */
-  var BASE_H = 530;               /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
+  var BASE_H = 430;               /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
   var VH = 19.2, VW = 10.8;       /* 예전 1080×1920 캔버스의 1vh(px) / 1vw(px) */
   var stageEl = document.getElementById("stage");
-  var curScale = 1, curScaleY = 1; /* 가로 배율 sx / 세로 배율 sy */
+  var evBoxEl = document.getElementById("evBox");
+  var curScale = 1, curScaleY = 1; /* 화면 배율 sc (가로·세로 같은 배율) */
   var lastFitKey = "";
 
   function fitStage() {
     if (!stageEl) return;
     var vw = Math.max(10, window.innerWidth || BASE_W);
     var vh = Math.max(10, window.innerHeight || BASE_H);
-    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 */
+    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이(= 이벤트 박스 높이) */
     if (h > 40) BASE_H = h;
-    var sx = vw / BASE_W, sy = vh / BASE_H;
-    if (!isFinite(sx) || sx <= 0) sx = 1;
-    if (!isFinite(sy) || sy <= 0) sy = 1;
-    curScale = sx; curScaleY = sy;
-    stageEl.style.zoom = "";              /* v12 zoom 방식 폐기 */
+    var sc = Math.min(vw / BASE_W, vh / BASE_H);
+    if (!isFinite(sc) || sc <= 0) sc = 1;
+    curScale = sc; curScaleY = sc;
+    stageEl.style.zoom = "";
     stageEl.style.left = "0px";
     stageEl.style.top = "0px";
-    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
+    stageEl.style.transform = "scale(" + sc.toFixed(5) + ")";
     var key = vw + "x" + vh + "@" + Math.round(BASE_H);
     if (key !== lastFitKey) { lastFitKey = key; fitWheel(); }
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
-      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · base " + BASE_H + " · fill";
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sc.toFixed(3) +
+      " · " + Math.round(BASE_W * sc) + "×" + Math.round(BASE_H * sc) + " · base " + BASE_H +
+      " · h " + curEvH + " · min-fit";
+  }
+
+  /* ══ 채팅 이벤트 높이 — DB 실시간 반영 (2026-12-21) ═══════════════════
+     관리자 [이벤트] 탭에서 저장한 topbar_config.event_height(기본 430 · 240~800px)를
+     5초마다 읽어, 값이 바뀌면 #evBox 높이와 내부 배율(--evk = 높이/430)을 다시 계산한다.
+     주소에 ?h=숫자 가 있으면 그 값(200~900px)이 우선(테스트용)이고 DB 값은 무시한다. */
+  var EV_DEF = 430, EV_MIN = 240, EV_MAX = 800;
+  var EV_URL_MIN = 200, EV_URL_MAX = 900;
+  var EV_POLL_MS = 5000;
+  var curEvH = EV_DEF;
+
+  function evClamp(v, lo, hi) {
+    var n = Math.round(Number(v));
+    if (!isFinite(n)) n = EV_DEF;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function applyEventHeight(h) {
+    curEvH = Math.round(h);
+    if (evBoxEl) {
+      var k = curEvH / EV_DEF;
+      evBoxEl.style.height = curEvH + "px";
+      evBoxEl.style.setProperty("--evk", k.toFixed(4));          /* 세로 치수·간격 배율 */
+      evBoxEl.style.setProperty("--evkf", Math.min(1, k).toFixed(4)); /* 가로 고정 칸 글자 배율(키움은 430px 에서 멈춤) */
+    }
+    refit();
+  }
+
+  var urlEvH = parseFloat(params.get("h"));
+  var hasUrlEvH = isFinite(urlEvH);
+  if (hasUrlEvH) curEvH = evClamp(urlEvH, EV_URL_MIN, EV_URL_MAX);
+  if (evBoxEl) {
+    var evK0 = curEvH / EV_DEF;
+    evBoxEl.style.height = curEvH + "px";
+    evBoxEl.style.setProperty("--evk", evK0.toFixed(4));
+    evBoxEl.style.setProperty("--evkf", Math.min(1, evK0).toFixed(4));
+  }
+
+  function fetchEventHeight() {
+    if (hasUrlEvH) return;
+    var url = SUPABASE_URL + "/rest/v1/topbar_config?id=eq.1&select=event_height";
+    fetch(url, {
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
+      cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        var h = Number(rows[0].event_height);
+        if (!isFinite(h)) h = EV_DEF;
+        h = evClamp(h, EV_MIN, EV_MAX);
+        if (h !== curEvH) applyEventHeight(h);
+      })
+      .catch(function () { /* 네트워크 오류면 지금 높이를 그대로 둔다 */ });
   }
 
   /* 추첨 원판(고정 레이어) — 캔버스가 아니라 '화면 박스' 기준으로 크기를 잡아
@@ -1391,14 +1454,12 @@
     text.style.fontSize = lo + "px";
   }
 
-  /* v17 — 응모 방법 2줄.
-     문구가 길어서(② 룰렛 당첨시 N,000P 지급 (당일소멸)) 51.84px 로는 오른쪽 박스를 넘친다.
-     두 줄을 같은 글자 크기로 키우되 박스 폭 안에 들어가는 최대치까지만 키운다(줄 높이 --evr 는 그대로).
+  /* v17 — 응모 방법 줄 맞춤. 왼쪽(#evHow)과 오른쪽(#evHowSide) 모두 같은 식으로
+     줄 폭 안에 들어가는 최대 글자 크기를 찾는다. 높이 배율(--evk)만큼 글자 크기도 함께 키우거나 줄인다.
      10,000P·100,000P 처럼 금액 자릿수가 커져도 같은 방식으로 다시 맞춘다. */
-  var HOW_FS_MAX = 54, HOW_FS_MIN = 20;
-  function fitHowRows() {
-    var box = document.getElementById("evHow");
+  function fitHowBox(box, maxBase, minBase) {
     if (!box) return;
+    var evk = curEvH / EV_DEF;
     var rows = box.querySelectorAll(".how-row");
     var items = [], ratio = Infinity, i;
     for (i = 0; i < rows.length; i++) {
@@ -1415,7 +1476,7 @@
       items.push({ tx: tx, room: room });
     }
     if (!items.length || !isFinite(ratio)) return;
-    var fs = Math.max(HOW_FS_MIN, Math.min(HOW_FS_MAX, ratio));
+    var fs = Math.min(maxBase * evk, Math.max(minBase * evk, ratio));
     for (var k = 0; k < 16; k++) {          /* 픽셀 반올림·자간 때문에 살짝 넘칠 때 2%씩 더줄임 */
       var over = false;
       for (i = 0; i < items.length; i++) {
@@ -1428,6 +1489,11 @@
       fs *= 0.98;
     }
   }
+  var HOW_FS_MAX = 54, HOW_FS_MIN = 20;
+  function fitHowRows() {
+    fitHowBox(document.getElementById("evHow"), HOW_FS_MAX, HOW_FS_MIN);
+    fitHowBox(document.getElementById("evHowSide"), 30, 18);
+  }
 
   /* 캔버스 배율 + 글자 크기 맞춤을 한 번에 */
   var refitRaf = 0;
@@ -1437,7 +1503,32 @@
     refitRaf = requestAnimationFrame(function () { refitRaf = 0; refit(); });
   }
 
-  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitLine(); }
+  /* 오른쪽 당첨 안내(3줄) 글씨도 높이 배율(--evk)만큼 커지되,
+     줄이 접혀 줄 수가 늘어나지 않도록(세로로 넘치지 않도록) 폭 안에 들어가는 최대치로 제한한다. */
+  function fitEventNote() {
+    var span = document.getElementById("evNoteChip");
+    var note = document.getElementById("evNote");
+    if (!span || !note) return;
+    var cs = getComputedStyle(note);
+    /* note 안쪽 폭에서 양쪽 여백과 8px 여유를 뺀 값 — 3줄이 그대로 3줄로 유지되게 */
+    var avail = note.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8;
+    if (avail <= 0) return;
+    var want = 36 * (curEvH / EV_DEF);
+    span.style.whiteSpace = "nowrap";
+    span.style.fontSize = want + "px";
+    var w = span.scrollWidth;
+    if (w > avail) {
+      var fs = want * avail / w;
+      for (var i = 0; i < 14; i++) {
+        span.style.fontSize = fs.toFixed(2) + "px";
+        if (span.scrollWidth <= avail) break;
+        fs *= 0.97;
+      }
+    }
+    span.style.whiteSpace = "";
+  }
+
+  function fitAll() { fitTitles(); fitOripa(); fitTopbar(); fitHowRows(); fitEventNote(); fitLine(); }
 
   /* C안 — '⏳ 남은 시간 08:39 | 🖐 참여 중 7명' 한 줄이 넘치면 --lk 로 두 덩어리를 함께 줄인다. */
   function fitLine() {
@@ -2504,7 +2595,7 @@
     }
   }
 
-  /* ── 캔버스 자동 스케일링 + 글자 크기 맞춤 (폭에 꽉 차게) ─────── */
+  /* ── 캔버스 자동 스케일링 + 글자 크기 맞춤 (비율 유지 min-fit) ─────── */
   refit();
   window.addEventListener("resize", refit);
   window.addEventListener("orientationchange", function () { setTimeout(refit, 120); });
@@ -2512,10 +2603,28 @@
     document.fonts.ready.then(function () { refit(); }, function () {});
   }
   setTimeout(refit, 400);
-  /* 참여자·안내문·배지 등으로 콘텐츠 높이가 바뀌면 캔버스 높이를 다시 재서 맞춘다 */
+  /* 참여자·안내문·배지·높이 설정으로 콘텐츠 높이가 바뀌면 캔버스 높이를 다시 재서 맞춘다 */
   if (window.ResizeObserver && stageEl) {
     try { new ResizeObserver(function () { scheduleRefit(); }).observe(stageEl); } catch (e) {}
   }
+
+  /* 높이 설정을 DB에서 5초마다 읽어 실시간 반영 (?h= 가 있으면 그 값을 쓰고 DB는 무시) */
+  if (!hasUrlEvH) {
+    fetchEventHeight();
+    setInterval(fetchEventHeight, EV_POLL_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) fetchEventHeight();
+    });
+  }
+
+  /* 확인·검증용 */
+  window.__eventOverlay = {
+    height: function () { return curEvH; },
+    scale: function () { return curScale; },
+    baseH: function () { return BASE_H; },
+    source: function () { return hasUrlEvH ? "url" : "db"; },
+    refresh: fetchEventHeight
+  };
 
   if (DEMO) {
     paintDemo();
