@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221035504";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261221035601";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -86,7 +86,7 @@
 <!-- ══ 상단 띠 배너 단독 오버레이 (2026-12-21) ══════════════════════════════
      work/cards-live/overlay-event.html 의 맨 위 띠 배너(.topbar)만 떼어 만든 단독 오버레이.
        · .topbar / #topText / sheen 애니메이션 / Pretendard 폰트 / fitTopbar 자동 폭 맞춤 /
-         1080px 고정 캔버스 + fitStage 꽉 채우기 스케일링 — 원본 그대로.
+         1080px 고정 캔버스 + fitStage 비율 유지(min(sx,sy)) 스케일링.
        · 실제 PRISM에서는 배경 투명. ?preview=1 또는 ?bg=1 이면 어두운 방송 배경이 깔린다(확인용).
        · 위쪽 여백은 ?top= (값 1 = 19.2px) 로 준다.
      채팅 이벤트(30분 자동응모)는 overlay-event.html 이 따로 그린다. -->
@@ -204,9 +204,10 @@
     if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
   })();
 
-  /* ══ 기준 캔버스 + 꽉 채우기 스케일링 — overlay-event.html fitStage 그대로 ══
+  /* ══ 기준 캔버스 + 비율 유지 스케일링 — overlay-event.html fitStage 를 개편 ══
        1080px 폭 고정 캔버스에 1:1 로 굳힌 뒤, 콘텐츠 자연 높이(BASE_H)를 재서
-         sx = vw / 1080, sy = vh / BASE_H → transform: scale(sx, sy) */
+         sx = vw / 1080, sy = vh / BASE_H → s = Math.min(sx, sy) 한 값으로 통째로 scale(s, s)
+       세로가 아무리 길어도(모바일 PRISM 등) 좌우에 맞춰 비율 그대로 줄어들고 위에 붙는다 */
   var BASE_W = 1080;              /* 캔버스 폭(px) */
   var BASE_H = 96;                /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
   var VH = 19.2;                  /* 예전 1080×1920 캔버스의 1vh(px) */
@@ -222,14 +223,16 @@
     var sx = vw / BASE_W, sy = vh / BASE_H;
     if (!isFinite(sx) || sx <= 0) sx = 1;
     if (!isFinite(sy) || sy <= 0) sy = 1;
-    curScale = sx; curScaleY = sy;
+    var s = Math.min(sx, sy);             /* 비율 유지 — 작은 쪽에 맞춰 통째로 축소/확대 */
+    if (!isFinite(s) || s <= 0) s = 1;
+    curScale = s; curScaleY = s;
     stageEl.style.zoom = "";
     stageEl.style.left = "0px";
     stageEl.style.top = "0px";
-    stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
+    stageEl.style.transform = "scale(" + s.toFixed(5) + "," + s.toFixed(5) + ")";
     var dbg = document.getElementById("dbg");
-    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
-      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · base " + BASE_H + " · fill";
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + s.toFixed(3) +
+      " · " + Math.round(BASE_W * s) + "×" + Math.round(BASE_H * s) + " · base " + BASE_H + " · fit";
   }
 
   /* scale 이 걸려 있으면 getBoundingClientRect 는 '화면 px' 로 돌아온다.
