@@ -7107,6 +7107,38 @@
     return 60;
   }
 
+  /* 종류별 지급 포인트 — DB 값이 없으면 기본값(부서진 대파 1000 / 그냥 3000 / 뚫린 왕관 10000) */
+  var SE_POINT_DEF = { broken: 1000, plain: 3000, crown: 10000 };
+
+  function sePtNum(id, def) {
+    var n = parseInt(String(($(id) || {}).value || "").replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n)) n = def;
+    return Math.min(100000000, Math.max(0, n));
+  }
+
+  function sePtComma(n) {
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  /* 안내 문구 설명·placeholder 와 하단 3종 카드의 포인트 표시를 입력칸 값에 맞춰 바로 바꾼다 */
+  function seSyncPointLabels() {
+    var vals = {
+      broken: sePtNum("sePBroken", SE_POINT_DEF.broken),
+      plain: sePtNum("sePPlain", SE_POINT_DEF.plain),
+      crown: sePtNum("sePCrown", SE_POINT_DEF.crown)
+    };
+    Object.keys(vals).forEach(function (k) {
+      var t = sePtComma(vals[k]) + "P";
+      var nodes = document.querySelectorAll("[data-se-pt='" + k + "']");
+      for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t;
+    });
+    var nt = $("seNotice");
+    if (nt) nt.placeholder = "비워 두면 종류별 자동 (" + vals.broken + "P / " + vals.plain + "P / " + vals.crown + "P)";
+    if ($("seKindBrokenPt")) $("seKindBrokenPt").textContent = sePtComma(vals.broken) + "P";
+    if ($("seKindPlainPt")) $("seKindPlainPt").textContent = sePtComma(vals.plain) + "P";
+    if ($("seKindCrownPt")) $("seKindCrownPt").textContent = sePtComma(vals.crown) + "P";
+  }
+
   function renderScreenEvent() {
     var c = seCfg || {};
     var iSec = seIntervalSeconds(c);
@@ -7124,6 +7156,9 @@
     if ($("seWBroken") && c.w_broken != null) $("seWBroken").value = String(c.w_broken);
     if ($("seWPlain") && c.w_plain != null) $("seWPlain").value = String(c.w_plain);
     if ($("seWCrown") && c.w_crown != null) $("seWCrown").value = String(c.w_crown);
+    if ($("sePBroken")) $("sePBroken").value = String(c.p_broken != null ? c.p_broken : SE_POINT_DEF.broken);
+    if ($("sePPlain")) $("sePPlain").value = String(c.p_plain != null ? c.p_plain : SE_POINT_DEF.plain);
+    if ($("sePCrown")) $("sePCrown").value = String(c.p_crown != null ? c.p_crown : SE_POINT_DEF.crown);
     seOddsSum();
     if ($("seToggleDesc")) {
       $("seToggleDesc").textContent = c.enabled === true
@@ -7176,6 +7211,7 @@
     if ($("seKindBrokenPct")) $("seKindBrokenPct").textContent = a + "%";
     if ($("seKindPlainPct")) $("seKindPlainPct").textContent = b + "%";
     if ($("seKindCrownPct")) $("seKindCrownPct").textContent = c + "%";
+    seSyncPointLabels();
   }
 
   function collectScreenEvent() {
@@ -7196,6 +7232,14 @@
     }
     var wb = pct("seWBroken", 65), wp = pct("seWPlain", 30), wc = pct("seWCrown", 5);
     if (wb + wp + wc === 0) { wb = 65; wp = 30; wc = 5; }
+    function pt(id, def) {
+      var n = sePtNum(id, def);
+      if ($(id)) $(id).value = String(n);
+      return n;
+    }
+    var pb = pt("sePBroken", SE_POINT_DEF.broken);
+    var pp = pt("sePPlain", SE_POINT_DEF.plain);
+    var pc = pt("sePCrown", SE_POINT_DEF.crown);
     return {
       enabled: $("seSwitch").getAttribute("aria-checked") === "true",
       interval_seconds: interval,
@@ -7203,7 +7247,10 @@
       notice_text: String($("seNotice").value || "").trim(),
       w_broken: wb,
       w_plain: wp,
-      w_crown: wc
+      w_crown: wc,
+      p_broken: pb,
+      p_plain: pp,
+      p_crown: pc
     };
   }
 
@@ -7324,6 +7371,16 @@
     ["seWBroken", "seWPlain", "seWCrown"].forEach(function (id) {
       var elx = $(id);
       if (elx) elx.addEventListener("input", seOddsSum);
+    });
+    ["sePBroken", "sePPlain", "sePCrown"].forEach(function (id) {
+      var elx = $(id);
+      if (!elx) return;
+      elx.addEventListener("input", seOddsSum);
+      elx.addEventListener("blur", function () {
+        var def = id === "sePBroken" ? SE_POINT_DEF.broken : (id === "sePPlain" ? SE_POINT_DEF.plain : SE_POINT_DEF.crown);
+        elx.value = String(sePtNum(id, def));
+        seOddsSum();
+      });
     });
     /* 간격·유지 시간은 5~3600초 / 3~120초 밖으로 나가면 저장할 때 정리한다 */
     ["seInterval", "seDuration"].forEach(function (id) {

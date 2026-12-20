@@ -4986,6 +4986,11 @@
       if (!isFinite(n)) n = def;
       return Math.min(100, Math.max(0, n));
     }
+    function pts(v, def) {
+      var n = Math.round(Number(v));
+      if (!isFinite(n)) n = def;
+      return Math.min(100000000, Math.max(0, n));
+    }
     return rpc("admin_save_screen_event_config", {
       p_enabled: !!c.enabled,
       p_interval_seconds: Math.min(3600, Math.max(5, Math.round(Number(c.interval_seconds != null ? c.interval_seconds : (Number(c.interval_minutes) || 1) * 60)) || 60)),
@@ -4993,7 +4998,10 @@
       p_notice_text: String(c.notice_text == null ? "" : c.notice_text),
       p_w_broken: pct(c.w_broken, 65),
       p_w_plain: pct(c.w_plain, 30),
-      p_w_crown: pct(c.w_crown, 5)
+      p_w_crown: pct(c.w_crown, 5),
+      p_broken: pts(c.p_broken, 1000),
+      p_plain: pts(c.p_plain, 3000),
+      p_crown: pts(c.p_crown, 10000)
     }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
