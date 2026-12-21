@@ -511,12 +511,13 @@
   border: 1px solid rgba(255, 176, 32, 0.35);
   background: rgba(255, 176, 32, 0.1);
 }
-/* 카드 하단 — 판매 상태 배지 */
+/* 카드 하단 — [👁 손님 화면 보기] 만 오른쪽에 (판매 상태 배지는 제목 옆으로 옮김) */
 .prow__foot {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 0 12px 11px;
+  padding: 0 12px 9px;
 }
 .prow__thumb {
   flex: none;
@@ -532,10 +533,18 @@
 }
 .prow__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .prow__meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.prow__title { font-size: 0.86rem; font-weight: 750; }
+/* 제목 줄 — 상품명 옆에 [판매중] 배지. 이름이 길면 배지가 자연스럽게 다음 줄로 내려갑니다. */
+.prow__titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.prow__title { font-size: 0.86rem; font-weight: 750; min-width: 0; overflow-wrap: anywhere; }
 .prow__sub { font-size: 0.68rem; color: var(--text-faint); }
 .prow__state {
-  justify-self: start;
+  flex: 0 0 auto;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 0.66rem;
@@ -547,14 +556,31 @@
 .prow__state[data-status="available"] { color: #6ff0bb; border-color: rgba(61, 220, 151, 0.4); background: rgba(61, 220, 151, 0.1); }
 .prow__state[data-status="low"] { color: #ffc76b; border-color: rgba(255, 176, 32, 0.4); background: rgba(255, 176, 32, 0.1); }
 .prow__state[data-status="soldout"] { color: #c2c8d4; border-color: var(--line-strong); background: rgba(255, 255, 255, 0.05); }
+/* 폰(600px 이하) — 1행: [썸네일] … [▲][▼][수정][숨김] 우상단, 2행: 상품명·설명·배지가 전체 너비로.
+   가운데 칸이 좁아져 글씨가 한 글자씩 세로로 깨지던 문제를 막습니다. (601px 이상은 기존 3열 그대로) */
+@media (max-width: 600px) {
+  .prow__top {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "thumb . btns"
+      "meta meta meta";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 9px;
+  }
+  .prow__thumb { grid-area: thumb; }
+  .prow__topbtns { grid-area: btns; }
+  .prow__meta { grid-area: meta; }
+}
 .prow__earn {
   align-self: flex-start;
   margin-top: 3px;
   font-size: 0.66rem;
   font-weight: 800;
-  color: #8ff7cc;
-  border: 1px solid rgba(61, 220, 151, 0.35);
-  background: rgba(61, 220, 151, 0.1);
+  /* 적립 배지 — 초록(판매중)·금색(결제)과 겹치지 않는 코랄/레드 계열 (2026-12-21 사장님 확정) */
+  color: #ff8a96;
+  border: 1px solid rgba(255, 92, 108, 0.45);
+  background: rgba(255, 92, 108, 0.12);
   border-radius: 999px;
   padding: 1px 7px;
   white-space: nowrap;
