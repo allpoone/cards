@@ -2587,7 +2587,11 @@
       '<div class="prow__top">' +
       '<div class="prow__thumb" data-id="' + esc(p.id) + '">' + thumbMarkup(p) + "</div>" +
       '<div class="prow__meta" role="button" tabindex="0" aria-label="' + esc(p.name) + ' 손님 화면 미리보기">' +
+      /* 제목 줄 — 상품명 바로 옆에 [판매중] 배지 */
+      '<div class="prow__titleline">' +
       '<b class="prow__title" data-title>' + esc(p.name) + "</b>" +
+      '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
+      "</div>" +
       '<span class="prow__sub" data-sub>' + esc(rowMeta(p)) + "</span>" +
       roundPillMarkup(p) +
       earnBadgeMarkup(p) +
@@ -2606,9 +2610,8 @@
         : '<button class="btn btn--ghost btn--xs" type="button" data-quick-hide>숨김</button>') +
       "</div>" +
       "</div>" +
-      /* 판매 상태 배지는 카드 아래로 (상단은 [수정][숨김]만) */
+      /* 카드 아래 — [👁 손님 화면 보기] 만 (판매 상태 배지는 제목 옆으로 옮김) */
       '<div class="prow__foot">' +
-      '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
       '<button class="prow__peek" type="button" data-pv-open="' + esc(p.id) + '" aria-label="' + esc(p.name) + ' 손님이 보는 화면 보기">👁 손님 화면 보기</button>' +
       "</div>" +
 
