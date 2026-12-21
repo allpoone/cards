@@ -704,8 +704,8 @@
   }
 
   /* ── 🏆 상위 힛 3 (방송 현황판 표시 · 상품관리에서 직접 입력) ─────────
-     · 순위 1~3: 카드/상품 이름 직접 입력 + 당첨자 회원 실시간 검색(아이디·이름·닉네임·번호)
-     · 선택한 회원의 사이트 아이디(username)를 저장 → 오버레이에 '✓ 아이디님 당첨' 표시
+     · 순위 1~3: 카드/상품 이름 직접 입력 + 당첨자 회원 실시간 검색(닉네임·이름·번호)
+     · 선택한 회원의 닉네임 우선(m.nickname || m.username || m.name)을 저장 → 오버레이에 '✓ 닉네임님 당첨' 표시
      · 선택하지 않거나 [미출현 초기화] → '미출현 · 도전 가능' */
   function topHitRowMarkup(item, rank) {
     var it = item || {};
@@ -720,7 +720,7 @@
       '<input type="text" maxlength="60" data-field="top_hit_name" value="' + esc(name) + '" placeholder="예: 리자몽 ex SAR · PSA10" /></label>' +
       '<div class="top-hit__who">' +
       '<div class="top-hit__search">' +
-      '<input type="search" data-top-hit-search placeholder="회원 검색 (아이디·이름·번호)" aria-label="' + rank + '순위 당첨자 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />' +
+      '<input type="search" data-top-hit-search placeholder="회원 검색 (닉네임·이름·번호)" aria-label="' + rank + '순위 당첨자 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />' +
       '</div>' +
       '<div class="top-hit__picked">' +
       '<span class="top-hit__pickstate" data-top-hit-state>' + (won ? "✓ " + esc(username) + "님 당첨" : "미출현 · 도전 가능") + '</span>' +
@@ -734,14 +734,16 @@
   }
 
   function topHitResultRow(m, idx) {
+    /* 닉네임이 있으면 맨 앞(굵게)에 — 닉네임 우선 표시 */
+    var top = String(m.nickname || m.name || m.username || "").trim() || "회원";
     var sub = [
-      m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + m.username : "",
+      (m.nickname && m.name && m.name !== m.nickname) ? m.name : "",
+      m.username ? "아이디 " + memberIdLabel(m) : "",
       m.phone ? phoneText(m.phone) : "",
     ].filter(Boolean).join(" · ");
     return (
       '<button class="top-hit__result" type="button" role="option" data-top-hit-pick="' + idx + '">' +
-      '<b>' + esc(m.name || m.username || "회원") + '</b>' +
+      '<b>' + esc(top) + '</b>' +
       (sub ? '<span>' + esc(sub) + '</span>' : '') +
       '</button>'
     );
@@ -761,8 +763,8 @@
     for (var i = 0; i < 3; i++) rows += topHitRowMarkup(list[i] || null, i + 1);
     return (
       '<div class="oripa-miss" data-top-hits-box>' +
-      '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판 표시 · 당첨자는 사이트 아이디로 표시)</em></p>' +
-      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 상품 [저장]을 누르면 함께 저장됩니다.</p>' +
+      '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판 표시 · 당첨자는 닉네임으로 표시)</em></p>' +
+      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하면 회원의 <b>닉네임</b>으로 “✓ 닉네임님 당첨” 이 표시됩니다. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 상품 [저장]을 누르면 함께 저장됩니다.</p>' +
       '<div class="top-hit-list">' + rows + '</div>' +
       '</div>'
     );
@@ -810,7 +812,8 @@
     var list = (res && res._list) || [];
     var m = list[Number(btn.getAttribute("data-top-hit-pick"))];
     if (!row || !m) return;
-    topHitSetPick(row, m.username || "");
+    /* 닉네임 우선 — 사이트 아이디가 비어 있는 카카오 회원도 닉네임으로 바로 들어간다 */
+    topHitSetPick(row, String(m.nickname || m.username || m.name || "").trim());
   }
 
   function onTopHitSearchInput(input, composing) {
@@ -839,7 +842,7 @@
         res.innerHTML = list.map(function (m, i) { return topHitResultRow(m, i); }).join("");
         res.hidden = false;
       }).catch(function () { /* 일시 오류 — 다음 입력에서 다시 검색 */ });
-    }, 160);
+    }, 100);
   }
 
   /* 오리파 시작 번호 입력칸 — 재고 바로 아래에 붙습니다. (새 상품 기본값 1) */
@@ -1171,6 +1174,19 @@
     if (d.length === 11) return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
     if (d.length === 10) return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
     return d;
+  }
+
+  /* 회원 아이디 표시 — 카카오 등 소셜로 가입해 사이트 아이디가 없는 회원은
+     DB(admin_list_member_points)가 username 에 카카오 계정 이메일/식별자를 넣어 내려 준다.
+     이메일처럼 보이면 뒤에 (카카오) 를 붙여 사이트 아이디와 구분한다. */
+  function memberIdLabel(m) {
+    var u = String((m && m.username) || "").trim();
+    if (!u) return "";
+    var p = String((m && m.provider) || "").toLowerCase();
+    if (p && p !== "email" && u.toLowerCase().indexOf(p) !== 0) {
+      return u + " (" + (p === "kakao" ? "카카오" : p) + ")";
+    }
+    return u;
   }
 
   function stamp(iso) {
@@ -6446,7 +6462,7 @@
     var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
     var sub = [
       m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + m.username : "",
+      m.username ? "아이디 " + memberIdLabel(m) : "",
       d ? phoneText(d) : "번호 없음",
       m.joined_at ? stamp(m.joined_at) + " 가입" : "",
     ].filter(Boolean).join(" · ");
@@ -7059,6 +7075,9 @@
       phone: digits(f.phone ? f.phone.value : ""),
       grade: String(f.grade && f.grade.value ? f.grade.value : cur.grade),
     };
+    /* 카카오·이메일 계정은 아이디 칸이 잠겨 있다 — 안의 표시값(카카오 계정 이메일 등)을 저장·검사하지 않는다 */
+    var usernameLocked = !!(f.username && f.username.disabled);
+    if (usernameLocked) next.username = cur.username;
 
     if (next.name && next.name.length > 30) {
       toast("이름은 30자까지 입력할 수 있습니다.", "warn");
@@ -7073,7 +7092,7 @@
         return;
       }
     }
-    if (next.username && !/^[a-z0-9_-]{4,20}$/.test(next.username)) {
+    if (!usernameLocked && next.username && !/^[a-z0-9_-]{4,20}$/.test(next.username)) {
       toast("아이디는 영문 소문자·숫자·_·- 4~20자로 입력해 주세요.", "warn");
       if (f.username) f.username.focus();
       return;
@@ -7682,7 +7701,7 @@
   function seGrantResultRow(m) {
     var sub = [
       m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + m.username : "",
+      m.username ? "아이디 " + memberIdLabel(m) : "",
       m.phone ? phoneText(m.phone) : "",
     ].filter(Boolean).join(" · ");
     return (
@@ -7797,7 +7816,7 @@
     }
     var sub = [
       m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + m.username : "",
+      m.username ? "아이디 " + memberIdLabel(m) : "",
       m.phone ? phoneText(m.phone) : "",
     ].filter(Boolean).join(" · ");
     if ($("seGrantPickedName")) $("seGrantPickedName").textContent = m.name || m.username || "회원";
@@ -10107,7 +10126,7 @@
       bnm.textContent = ceMemberName(m);
       bnm.style.cssText = "color:var(--text);font-size:0.8rem;font-weight:700;overflow:hidden;text-overflow:ellipsis";
       var ids = document.createElement("span");
-      ids.textContent = (m.username ? "아이디 " + m.username : "아이디 없음(카카오·이메일)")
+      ids.textContent = (m.username ? "아이디 " + memberIdLabel(m) : "아이디 없음")
         + (m.nickname ? " · " + m.nickname : "");
       ids.style.cssText = "color:var(--text-faint);font-size:0.7rem;font-weight:400;overflow:hidden;text-overflow:ellipsis";
       who.appendChild(bnm);

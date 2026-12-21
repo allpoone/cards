@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222030928";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222035009";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -88,7 +88,7 @@
 <style>
   /* ══ 오리파 현황판 v2 (2026-12-22) — 1080×480 고정 캔버스 ═══════════════════════
      왼쪽: 상품명 + 1구 가격 + 상품 사진 + 선착순 배지 + N번째 힛 배지 + 남은 구수 게이지
-     오른쪽 위: 🏆 상위 힛 3 (사진 없이 순위·이름·당첨자 사이트 아이디 / 미출현)
+     오른쪽 위: 🏆 상위 힛 3 (사진 없이 순위·이름·당첨자 닉네임 / 미출현)
      오른쪽 아래: 🔥 실시간 주문 (진행 중 + 개봉대기/입금대기)
      · PRISM 소스 박스에 꽉 채우기: 가로 vw/1080, 세로 vh/480 2축 scale.
      · ?preview=1 — 확인용 어두운 배경 / ?demo=1 — 가짜 데이터(DB 안 건드림) */
@@ -197,19 +197,19 @@
   .b-hit .pt{color:#ffd76a;font-size:19px;letter-spacing:-.035em;margin-left:2px;}
   .b-hit .tail{color:#ffe3b0;font-size:15px;margin-left:1px;}
 
-  /* 남은 구수 */
-  .remain{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-top:2px;}
-  .remain .lbl-row{display:flex;align-items:baseline;justify-content:space-between;flex:none;}
-  .remain .lbl{font-size:15px;font-weight:900;color:#dffbf3;}
-  .remain .lbl small{font-size:13px;font-weight:800;color:rgba(220,235,248,.6);margin-left:4px;}
-  .remain .pct{font-size:14px;font-weight:900;color:rgba(165,245,220,.72);}
-  .remain .big-row{display:flex;align-items:flex-end;justify-content:space-between;min-width:0;margin-top:1px;}
+  /* 남은 구수 — 2026-12-22 글자 확대 (남은 구수 총 N구 중 · N% 남음 · N구 판매 완료) */
+  .remain{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-top:0;}
+  .remain .lbl-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex:none;}
+  .remain .lbl{font-size:19px;font-weight:900;color:#dffbf3;white-space:nowrap;line-height:1.1;letter-spacing:-.03em;}
+  .remain .lbl small{font-size:16px;font-weight:800;color:rgba(224,238,250,.78);margin-left:3px;letter-spacing:-.02em;}
+  .remain .pct{font-size:22px;font-weight:900;color:#9bfbe0;white-space:nowrap;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums;}
+  .remain .big-row{display:flex;align-items:flex-end;justify-content:space-between;min-width:0;margin-top:2px;}
   .remain .big{display:flex;align-items:baseline;gap:5px;line-height:.9;white-space:nowrap;flex:none;}
   .remain .big b{font-size:54px;font-weight:900;letter-spacing:-.055em;color:var(--mint);font-variant-numeric:tabular-nums;}
   .remain .big span{font-size:22px;font-weight:900;letter-spacing:-.03em;color:rgba(165,245,220,.72);}
-  .remain .sold{font-size:14px;font-weight:800;color:rgba(220,230,245,.65);padding-bottom:5px;white-space:nowrap;}
-  .remain .sold b{color:#c9fff0;font-size:15px;}
-  .remain .bar{height:11px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;flex:none;margin-top:8px;}
+  .remain .sold{font-size:20px;font-weight:900;color:rgba(232,240,250,.88);padding-bottom:4px;white-space:nowrap;line-height:1;letter-spacing:-.03em;}
+  .remain .sold b{color:#eafff9;font-size:26px;font-weight:900;letter-spacing:-.04em;margin-right:1px;}
+  .remain .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;flex:none;margin-top:5px;}
   .remain .bar i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#1eb98c,#3ddcb0 68%,#9bfbe0);transition:width .35s ease;}
 
   /* ══ 오른쪽 열: 위 상위 힛 3 / 아래 실시간 주문 ══ */
@@ -224,7 +224,7 @@
     font-variant-numeric:tabular-nums;
   }
 
-  /* 상위 힛 3 — 사진 없이 순위 배지 + 카드/상품 이름 + 당첨(사이트 아이디)/미출현 */
+  /* 상위 힛 3 — 사진 없이 순위 배지 + 카드/상품 이름 + 당첨(닉네임)/미출현 */
   .hits{padding:10px 12px 10px 18px;display:flex;flex-direction:column;}
   .hit-list{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;margin-top:4px;}
   .hit-row{
@@ -502,7 +502,7 @@
     image: "",
     bonus: null,        /* get_oripa_board().bonus — 선착순 프로그램 */
     hitReward: null,    /* get_oripa_board().hit_reward — N번째 힛 적립금 배너 */
-    topHits: []         /* get_oripa_board().top_hits — [{ name, username }] 최대 3개 */
+    topHits: []         /* get_oripa_board().top_hits — [{ name, nickname, username }] 최대 3개 · 당첨자는 닉네임 우선 표시 */
   };
 
   /* 시안·확인용 강제 배지: ?bonusdemo=10,2500,4 (총 구수, 구당 P, 남은 선착순 구수) */
@@ -730,7 +730,7 @@
     fitBadge(el.hit, 19, 11);
   }
 
-  /* ── 🏆 상위 힛 3 — 사진 없이 순위·이름·당첨자 사이트 아이디 ── */
+  /* ── 🏆 상위 힛 3 — 사진 없이 순위·이름·당첨자 닉네임 (없으면 예전 아이디/이름) ── */
   function paintTopHits() {
     var list = Array.isArray(state.topHits) ? state.topHits : [];
     for (var i = 0; i < el.hitRows.length; i++) {
@@ -738,12 +738,13 @@
       if (!row) continue;
       var it = list[i] || {};
       var name = String(it.name == null ? "" : it.name).trim();
-      var username = String(it.username == null ? "" : it.username).trim();
-      var won = !!username;
+      /* 닉네임 우선 — 새 저장값은 username 에도 닉네임이 들어 있고, 예전 아이디도 DB 가 닉네임으로 바꿔 내려 준다 */
+      var nickname = String(it.nickname || it.username || "").trim();
+      var won = !!nickname;
       row.classList.toggle("won", won);
       row.classList.toggle("miss", !won);
       setText(row.querySelector("[data-hit-name]"), name || ("상위 힛 " + (i + 1)));
-      setText(row.querySelector("[data-hit-status]"), won ? ("✓ " + username + "님 당첨") : "미출현 · 도전 가능");
+      setText(row.querySelector("[data-hit-status]"), won ? ("✓ " + nickname + "님 당첨") : "미출현 · 도전 가능");
     }
   }
 
@@ -954,9 +955,9 @@
       text: "4, 6, 8, 10번째 힛 당첨 시 70,000P 지급!"
     };
     state.topHits = [
-      { name: "리자몽 ex SAR · PSA10", username: "hong123" },
-      { name: "뮤츠 ex SAR · PSA10", username: "" },
-      { name: "피카츄 ex SAR · PSA10", username: "jun54" }
+      { name: "리자몽 ex SAR · PSA10", nickname: "만재", username: "만재" },
+      { name: "뮤츠 ex SAR · PSA10", nickname: "", username: "" },
+      { name: "피카츄 ex SAR · PSA10", nickname: "원주윽박", username: "원주윽박" }
     ];
     paintShot();
     paintHead();
