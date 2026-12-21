@@ -1440,7 +1440,7 @@
   /* ── 배송비 · 합배송 ──────────────────────────────────────
      · 오리파 상품만 담으면 금액과 상관없이 배송비 0원
      · 일반 상품(미개봉 박스·낱팩 등)은 무료배송 기준 금액 이상이면 0원
-     · 기준 미만이어도 이미 입금완료(paid)된 미발송 일반상품 주문이 있으면 합배송 0원
+     · 기준 미만이어도 이미 입금완료(paid)된 미배송 일반상품 주문이 있으면 합배송 0원
      · 그 합계가 나중에 기준을 넘으면 앞서 낸 배송비를 적립금으로 돌려줍니다(서버 처리)
      서버(place_order)와 같은 규칙이고, 화면 표시용으로만 먼저 계산합니다. */
   var shipInfo = { loaded: false, at: 0, hasPaid: false, regularTotal: 0, loading: null };
@@ -1643,7 +1643,7 @@
     return { has: has, amount: sum };
   }
 
-  /* 로그인 회원의 합배송 가능 여부 (입금완료·미발송 일반상품 주문 유무) */
+  /* 로그인 회원의 합배송 가능 여부 (입금완료·미배송 일반상품 주문 유무) */
   function refreshShippingInfo(force) {
     var user = currentUser();
     if (mode !== "db" || !user || !shippingReady()) {
@@ -1762,7 +1762,7 @@
       oripa_amount: Number(o.oripa_amount) || 0,
       oripa_result: o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : ""),
       hit_count: Number(o.hit_count) || 0,
-      /* 관리자 전용 — 이 주문에서 나온 당첨 상품 / 발송(포장) 메모 */
+      /* 관리자 전용 — 이 주문에서 나온 당첨 상품 / 배송(포장) 메모 */
       prize_note: o.prize_note ? String(o.prize_note) : "",
       miss_points: Number(o.miss_points) || 0,
       miss_points_awarded: !!o.miss_points_awarded,
@@ -2056,8 +2056,8 @@
         if (shipping.tracking) target.tracking_no = String(shipping.tracking);
       }
     }
-    /* 힛 개수: 개봉완료·발송준비중·발송완료로 옮길 때만 기록합니다.
-       (발송준비중 → 개봉완료 되돌리기는 0으로 초기화) */
+    /* 힛 개수: 개봉완료·배송준비중·배송완료로 옮길 때만 기록합니다.
+       (배송준비중 → 개봉완료 되돌리기는 0으로 초기화) */
     if (hitCount !== null && hitCount !== undefined && hitCount !== "" &&
         (status === "opened" || status === "preparing" || status === "shipped")) {
       target.hit_count = Math.max(0, Math.min(200, Math.floor(Number(hitCount)) || 0));
@@ -2071,8 +2071,8 @@
     return target;
   }
 
-  /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/발송준비중/발송완료에서만)
-     prizeNote: 이 주문에서 나온 당첨 상품 / 발송 메모(null·undefined = 그대로 두기, '' = 지우기) */
+  /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/배송준비중/배송완료에서만)
+     prizeNote: 이 주문에서 나온 당첨 상품 / 배송 메모(null·undefined = 그대로 두기, '' = 지우기) */
   function setOrderStatus(orderNo, status, shipping, hitCount, prizeNote) {
     var company = shipping && shipping.company ? String(shipping.company).trim() : "";
     var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
@@ -2122,7 +2122,7 @@
     });
   }
 
-  /* ── 관리자: 당첨 상품 / 발송 메모만 저장 ────────────────
+  /* ── 관리자: 당첨 상품 / 배송 메모만 저장 ────────────────
      주문 카드에서 나중에 메모만 고칩니다. 빈 값이면 지웁니다.
      상태·재고·적립금은 건드리지 않습니다. */
   function setOrderPrizeNote(orderNo, note) {
@@ -2579,7 +2579,7 @@
       });
   }
 
-  /* ── 관리자: 주문 삭제 (취소 · 발송완료 주문만) ─────────── */
+  /* ── 관리자: 주문 삭제 (취소 · 배송완료 주문만) ─────────── */
   function deleteOrder(orderNo) {
     var no = String(orderNo == null ? "" : orderNo).trim();
     if (!no) return Promise.reject(new Error("주문번호가 없습니다."));
@@ -2597,7 +2597,7 @@
     }
 
     /* p_pin 은 null — 서버가 JWT(app_metadata.role = 'admin')로 관리자를 확인합니다.
-       취소 주문은 삭제, 발송완료 주문은 admin_hidden = true 로 목록에서만 숨깁니다. */
+       취소 주문은 삭제, 배송완료 주문은 admin_hidden = true 로 목록에서만 숨깁니다. */
     return rpc("admin_delete_order", { p_order_no: no, p_pin: null })
       .then(function (data) {
         var raw = Array.isArray(data) ? data[0] : data;
@@ -2618,7 +2618,7 @@
       });
   }
 
-  /* ── 관리자: 주문 숨김 / 다시 보이기 (취소 · 발송완료 주문만) ── */
+  /* ── 관리자: 주문 숨김 / 다시 보이기 (취소 · 배송완료 주문만) ── */
   function setOrderHidden(orderNo, hidden) {
     var no = String(orderNo == null ? "" : orderNo).trim();
     if (!no) return Promise.reject(new Error("주문번호가 없습니다."));
@@ -2817,7 +2817,7 @@
     return Math.max(0, Math.floor(Number(p.totalUnits) || 0));
   }
 
-  /* 테스트 모드: 주문 기록으로 번호 상태(입금대기=held, 입금완료·발송=sold)를 만듭니다. */
+  /* 테스트 모드: 주문 기록으로 번호 상태(입금대기=held, 입금완료·배송=sold)를 만듭니다. */
   function localSeatMarks(id) {
     var marks = {};
     var total = localSeatTotal(id);
@@ -3001,7 +3001,7 @@
 
   /* 사장님: [상품 관리] 오리파 카드의 '이번 회차 결제금액'
      · 이번 회차 = 마지막 [새 회차 초기화](products.oripa_round_reset_at) 이후 만들어진 주문.
-     · 세는 상태 = paid(입금완료)·opened(개봉완료)·preparing(발송준비중)·shipped(발송완료).
+     · 세는 상태 = paid(입금완료)·opened(개봉완료)·preparing(배송준비중)·shipped(배송완료).
      · 한 주문에 여러 상품이 섞였으면 line_total 비율로 그 상품 몫만 셉니다(서버 계산).
      · id 를 비우면 오리파 상품 전체를 요청 1번으로 받습니다.
      · 예전 DB(패치 전)면 null — 화면은 금액 줄을 숨깁니다. */

@@ -13,8 +13,8 @@
     pending_payment: { label: "입금대기", cls: "pending" },
     paid: { label: "입금완료", cls: "paid" },
     opened: { label: "개봉완료", cls: "opened" },
-    preparing: { label: "발송준비중", cls: "preparing" },
-    shipped: { label: "발송완료", cls: "shipped" },
+    preparing: { label: "배송준비중", cls: "preparing" },
+    shipped: { label: "배송완료", cls: "shipped" },
     cancelled: { label: "취소됨", cls: "cancelled" },
   };
 
@@ -798,7 +798,7 @@
   /* ── 이번 회차 결제금액 (상품 관리 · 오리파) ──────────────
      · 회차 기준: products.oripa_round_reset_at — [새 회차 초기화] 때 now() 로 밀립니다.
        그래서 초기화를 누르면 카드 금액이 바로 ₩0 부터 다시 쌓입니다.
-     · 세는 주문: 입금완료·개봉완료·발송준비중·발송완료 (주문 관리 '확정 매출 합계'와 같은 기준).
+     · 세는 주문: 입금완료·개봉완료·배송준비중·배송완료 (주문 관리 '확정 매출 합계'와 같은 기준).
      · 금액: 실결제(포인트·쿠폰 반영, 배송비 제외)를 크게, 정가·구수·건수·포인트 결제를 아래 줄에. */
   var roundStats = { at: 0, busy: false, again: false, byId: {} };
 
@@ -840,7 +840,7 @@
     }
     if (noteEl) {
       var when = stat.reset_at ? bonusStartedText(stat.reset_at) + " [새 회차 초기화] 이후" : "처음부터 누적";
-      noteEl.textContent = when + " · 입금완료·개봉완료·발송준비중·발송완료 주문 합계";
+      noteEl.textContent = when + " · 입금완료·개봉완료·배송준비중·배송완료 주문 합계";
     }
   }
 
@@ -1312,8 +1312,8 @@
     var cancelBtn = card
       ? cardCancel
       : '<button class="btn btn--danger btn--xs" type="button" data-act="cancelled" data-no="' + no + '">주문 취소(재고복구)</button>';
-    var prepBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>';
-    var shipBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">발송완료</button>';
+    var prepBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">배송준비중</button>';
+    var shipBtn = '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="shipped" data-no="' + no + '">배송완료</button>';
     var openBtn = '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="opened" data-no="' + no + '">개봉완료</button>';
     /* 오리파 주문 중 꽝 적립금(보상)이 없는 주문 — [개봉완료]만 누르면 적립금 없이 넘어갑니다.
        보상 칸이 비어 저장된 주문도 주문 줄에 꽝 적립금이 켜진 오리파가 있으면 꽝 적립금 주문으로 봅니다. */
@@ -1328,34 +1328,34 @@
         '<button class="btn btn--gold btn--xs aorder__primary" type="button" data-act="paid" data-no="' + no + '">입금확인 완료</button>'
       );
     }
-    /* 입금완료: 오리파는 [적립금 지급](꽝 보상 칸)과 [발송준비중]으로 나뉘다.
+    /* 입금완료: 오리파는 [적립금 지급](꽝 보상 칸)과 [배송준비중]으로 나뉘다.
        꽝 적립금이 꺼진(또는 보상 없는) 오리파는 [개봉완료]만 누르면 됩니다. */
     if (o.status === "paid") {
       if (isOripa) return cancelBtn + (oripaNoReward ? openBtn : "") + prepBtn;
       return cancelBtn + shipBtn;
     }
-    /* 개봉완료: 적립금 지급까지 끝난 오리파 주문. 실물 힛카드가 있으면 발송준비중으로 넘긴다. */
+    /* 개봉완료: 적립금 지급까지 끝난 오리파 주문. 실물 힛카드가 있으면 배송준비중으로 넘긴다. */
     if (o.status === "opened") {
       return (
         '<span class="aorder__done">개봉 완료</span>' +
-        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">발송준비중</button>'
+        '<button class="btn btn--ghost btn--xs aorder__primary" type="button" data-act="preparing" data-no="' + no + '">배송준비중</button>'
       );
     }
-    /* 발송준비중: 송장번호를 넣고 [발송완료]를 누른다.
+    /* 배송준비중: 송장번호를 넣고 [배송완료]를 누른다.
        실수로 넘겼을 때를 위해 [개봉완료 되돌리기](힛 0개 초기화)도 둔다. */
     if (o.status === "preparing") {
       return cancelBtn +
         '<button class="btn btn--ghost btn--xs" type="button" data-act="reopen" data-no="' + no + '">개봉완료 되돌리기</button>' +
         shipBtn;
     }
-    /* 발송완료: 송장 수정·숨기기와 함께, 실수로 넘겼을 때를 위한
-       [발송준비중 되돌리기](힛 개수는 그대로 보존)도 둔다. */
+    /* 배송완료: 송장 수정·숨기기와 함께, 실수로 넘겼을 때를 위한
+       [배송준비중 되돌리기](힛 개수는 그대로 보존)도 둔다. */
     if (o.status === "shipped") {
       return (
         unhide +
-        '<span class="aorder__done">발송 처리 완료</span>' +
+        '<span class="aorder__done">배송 처리 완료</span>' +
         '<button class="btn btn--ghost btn--xs" type="button" data-act="shipped" data-no="' + no + '">송장 수정</button>' +
-        '<button class="btn btn--ghost btn--xs" type="button" data-act="backprep" data-no="' + no + '">발송준비중 되돌리기</button>' +
+        '<button class="btn btn--ghost btn--xs" type="button" data-act="backprep" data-no="' + no + '">배송준비중 되돌리기</button>' +
         hidePrimaryBtn
       );
     }
@@ -1404,7 +1404,7 @@
     return Math.max(0, Math.floor(Number(slots) || 0)) * 1000;
   }
 
-  /* ── 이름표(별칭) 보조: 힛 개수는 발송으로 넘긴 오리파 주문에만 표시 ── */
+  /* ── 이름표(별칭) 보조: 힛 개수는 배송으로 넘긴 오리파 주문에만 표시 ── */
   function hitBadge(o) {
     if (["preparing", "shipped"].indexOf(o.status) < 0) return "";
     if ((Number(o.oripa_qty) || 0) <= 0) return "";
@@ -1412,8 +1412,8 @@
       '<span>방송 화면 남은 힛 ' + oripaRemainingHits(null) + "개</span></p>";
   }
 
-  /* ── 당첨 상품 / 발송 메모 ────────────────────────────────
-     [발송준비중] 모달에서 적은 "이 주문에서 어떤 상품이 나왔는지"를
+  /* ── 당첨 상품 / 배송 메모 ────────────────────────────────
+     [배송준비중] 모달에서 적은 "이 주문에서 어떤 상품이 나왔는지"를
      주문 카드에 그대로 보여 줍니다(택배 포장할 때 바로 확인).
      카드의 [수정] 을 누르면 메모만 다시 고칠 수 있습니다. */
   function prizeNoteText(o) {
@@ -1424,7 +1424,7 @@
     var note = prizeNoteText(o);
     var no = esc(o.order_no);
     if (!note) {
-      /* 발송 단계에서 메모를 깜빡했을 때 — 카드에서 바로 적을 수 있는 작은 버튼.
+      /* 배송 단계에서 메모를 깜빡했을 때 — 카드에서 바로 적을 수 있는 작은 버튼.
          힛이 나온 오리파 주문에만 보입니다(꽝·일반 상품 카드는 그대로). */
       if (["opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
       if ((Number(o.oripa_qty) || 0) <= 0) return "";
@@ -1765,7 +1765,7 @@
     );
   }
 
-  /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문 전용) ── */
+  /* ── 기간 검색 (개봉완료 · 배송완료 · 숨긴 주문 전용) ── */
   var DATE_TABS = { opened: 1, shipped: 1, hidden: 1 };
   var dateRange = { preset: "all", from: "", to: "" };
 
@@ -1816,11 +1816,11 @@
 
   /* ── 확정 매출: 기간별 조회 창 ─────────────────────────────
      상단 [확정 매출 합계] 카드와 같은 기준입니다 —
-     입금완료(paid) · 개봉완료(opened) · 발송준비중(preparing) · 발송완료(shipped)의
+     입금완료(paid) · 개봉완료(opened) · 배송준비중(preparing) · 배송완료(shipped)의
      total_amount 합계. 취소·입금대기는 빠지고, 날짜는 한국 시간 주문일(created_at) 기준입니다.
      숨긴 주문도 매출에는 들어갑니다(그래야 [전체] 합계가 상단 카드와 같은 숫자가 됩니다). */
   var REV_STATUSES = ["paid", "opened", "preparing", "shipped"];
-  var REV_STATUS_LABEL = { paid: "입금완료", opened: "개봉완료", preparing: "배송준비중", shipped: "발송완료" };
+  var REV_STATUS_LABEL = { paid: "입금완료", opened: "개봉완료", preparing: "배송준비중", shipped: "배송완료" };
   var REV_WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
   var revRange = { preset: "all", from: "", to: "" };
   var revTab = "day";
@@ -2142,7 +2142,7 @@
   }
 
   /* ── 주문 상태 변경 · 숨김 처리 ──────────────────────── */
-  /* 취소 주문은 삭제, 취소·발송완료 주문은 목록에서만 숨김 */
+  /* 취소 주문은 삭제, 취소·배송완료 주문은 목록에서만 숨김 */
   function askDeleteOrder(orderNo) {
     var s = window.APOStore;
     if (!s || !s.deleteOrder) {
@@ -2208,7 +2208,7 @@
     });
   }
 
-  /* ── 발송완료: 택배사 · 송장번호 입력 창 ────────────── */
+  /* ── 배송완료: 택배사 · 송장번호 입력 창 ────────────── */
   var shipNo = "";
   var shipBusy = false;
 
@@ -2235,8 +2235,8 @@
     var desc = $("shipModalDesc");
     if (desc) {
       desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") +
-        " 님 주문을 [발송완료]로 바꿉니다. 택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. " +
-        "보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.";
+        " 님 주문을 [배송완료]로 바꿉니다. 택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. " +
+        "보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [배송완료]를 눌러도 됩니다.";
     }
 
     shipBusy = false;
@@ -2245,7 +2245,7 @@
     var modal = $("shipModal");
     if (modal) modal.hidden = false;
     document.body.classList.add("modal-open");
-    /* 발송준비중 주문은 바로 송장번호를 남길 수 있게 입력란으로 커서를 옴깁니다. */
+    /* 배송준비중 주문은 바로 송장번호를 남길 수 있게 입력란으로 커서를 옴깁니다. */
     if (target.status === "preparing" && tr) {
       setTimeout(function () { try { tr.focus(); } catch (e) { /* 무시 */ } }, 80);
     }
@@ -2276,7 +2276,7 @@
       return;
     }
     if (company && !tracking) {
-      toast("송장번호를 넣어 주세요. (송장번호 없이 발송완료만 하려면 택배사를 [선택 안 함]으로 두세요)", "warn");
+      toast("송장번호를 넣어 주세요. (송장번호 없이 배송완료만 하려면 택배사를 [선택 안 함]으로 두세요)", "warn");
       if (tr) tr.focus();
       return;
     }
@@ -2296,7 +2296,7 @@
         shipBusy = false;
         setBusy(btn, false);
         closeShipModal();
-        toast(no + " · 발송완료 처리했습니다." + (tracking ? " (" + company + " " + tracking + ")" : ""), "ok");
+        toast(no + " · 배송완료 처리했습니다." + (tracking ? " (" + company + " " + tracking + ")" : ""), "ok");
         return loadOrders();
       })
       .catch(function (err) {
@@ -2304,22 +2304,22 @@
         setBusy(btn, false);
         var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
         var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
-          ? "택배사·송장번호를 저장하려면 SQL 패치(supabase-patch-shipping-2.sql)가 필요합니다. 지금은 택배사·송장번호를 비우고 [발송완료]만 할 수 있습니다."
-          : ((err && err.message) || "발송완료로 바꾸지 못했습니다.");
+          ? "택배사·송장번호를 저장하려면 SQL 패치(supabase-patch-shipping-2.sql)가 필요합니다. 지금은 택배사·송장번호를 비우고 [배송완료]만 할 수 있습니다."
+          : ((err && err.message) || "배송완료로 바꾸지 못했습니다.");
         toast(msg, "warn");
       });
   }
 
-  /* ── 발송준비중: 이번 주문에서 나온 힛 개수 선택 ──────────
-     [발송준비중]을 누르면 바로 바꾸지 않고, 이번 주문에서 나온 힛 카드 수를
+  /* ── 배송준비중: 이번 주문에서 나온 힛 개수 선택 ──────────
+     [배송준비중]을 누르면 바로 바꾸지 않고, 이번 주문에서 나온 힛 카드 수를
      고르게 한 뒤 상태(preparing)와 hit_count 를 함께 저장합니다.
-     방송 화면의 '남은 힛' = 14 − (발송준비중·발송완료 오리파 주문의 hit_count 합) */
+     방송 화면의 '남은 힛' = 14 − (배송준비중·배송완료 오리파 주문의 hit_count 합) */
   var HIT_TOTAL = 14;
   var hitNo = "";
   var hitBusy = false;
   var hitPick = "1";   /* 숫자 문자열 = 빠른 선택, "custom" = 직접 입력 */
 
-  /* 지금 남은 힛(고른 주문 제외) — 서버 계산과 같은 기준(발송준비중·발송완료 + 오리파) */
+  /* 지금 남은 힛(고른 주문 제외) — 서버 계산과 같은 기준(배송준비중·배송완료 + 오리파) */
   function oripaRemainingHits(skipNo) {
     var left = HIT_TOTAL;
     orders.forEach(function (o) {
@@ -2367,8 +2367,8 @@
     paintHitPreview();
   }
 
-  /* ── 오리파 2구 이상 "한 번에 처리" (꽝 적립금 + 🏆 당첨 + 발송준비중) ──
-     [발송준비중] 모달에서 꽝 적립금 지급 · 당첨 표시를 함께 처리할 주문인지 봅니다.
+  /* ── 오리파 2구 이상 "한 번에 처리" (꽝 적립금 + 🏆 당첨 + 배송준비중) ──
+     [배송준비중] 모달에서 꽝 적립금 지급 · 당첨 표시를 함께 처리할 주문인지 봅니다.
      · 오리파 2구 이상 · 꽝 적립금(points_1000) · 회원 주문 · 아직 미지급 */
   function comboEligibleOf(o) {
     if (!o) return false;
@@ -2415,7 +2415,7 @@
       desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
         (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
         "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다." +
-        (combo ? "<br />🏆 <b>한 번에 처리</b> — 꽝 적립금 지급 · 🏆 당첨 표시 · 발송준비중을 <b>확인 한 번</b>으로 끝냅니다." : "");
+        (combo ? "<br />🏆 <b>한 번에 처리</b> — 꽝 적립금 지급 · 🏆 당첨 표시 · 배송준비중을 <b>확인 한 번</b>으로 끝냅니다." : "");
     }
     if ($("hitCustomInput")) $("hitCustomInput").value = "";
     /* 이미 적어 둔 당첨 상품 메모가 있으면 그대로 보여 줍니다(고쳐서 저장 가능). */
@@ -2456,7 +2456,7 @@
     }
     var sub = $("hitSubmitBtn");
     if (sub) {
-      sub.textContent = combo ? "한 번에 처리" : "발송준비중으로";
+      sub.textContent = combo ? "한 번에 처리" : "배송준비중으로";
       delete sub.dataset.label;
     }
 
@@ -2510,7 +2510,7 @@
     }
 
     /* 당첨 결과 — 아직 안 골랐으면 힛 개수로 정하고(1개 이상 [당첨], 0개 [꽝]),
-       2구 이상 주문은 발송준비중으로 넘기면서 [당첨]으로 표시합니다(일부 당첨). */
+       2구 이상 주문은 배송준비중으로 넘기면서 [당첨]으로 표시합니다(일부 당첨). */
     var autoResult = "";
     if (comboOn) {
       if (!(n > 0) && target && !target.oripa_result) autoResult = "miss";
@@ -2525,7 +2525,7 @@
 
     var awarded = null;
     var steps = Promise.resolve();
-    /* 1) 꽝 적립금 지급 (필요하면 [당첨] 표시까지) → 2) [발송준비중] + 메모 저장 */
+    /* 1) 꽝 적립금 지급 (필요하면 [당첨] 표시까지) → 2) [배송준비중] + 메모 저장 */
     if (comboOn) {
       var wantWin = n > 0;
       steps = steps.then(function () {
@@ -2548,9 +2548,9 @@
         if (comboOn) {
           var amt = awarded && awarded.amount != null ? awarded.amount : missPointsFor(target, comboSlots);
           msg = no + " · " + (n > 0 ? "🏆 당첨 + " : "") + "꽝 적립금 " + pts(amt) +
-            " + 힛 " + n + "개 [발송준비중] 한 번에 처리했습니다." + (note ? " 🏷️ " + note : "");
+            " + 힛 " + n + "개 [배송준비중] 한 번에 처리했습니다." + (note ? " 🏷️ " + note : "");
         } else {
-          msg = no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다." +
+          msg = no + " · 힛 " + n + "개로 [배송준비중] 처리했습니다." +
             (note ? " 🏷️ " + note : "") +
             (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : "");
         }
@@ -2563,14 +2563,14 @@
       var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
       var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
         ? "힛 개수를 저장하려면 SQL 패치(supabase-patch-oripa-hit-count.sql)가 필요합니다."
-        : ((err && err.message) || "발송준비중으로 바꾸지 못했습니다.");
+        : ((err && err.message) || "배송준비중으로 바꾸지 못했습니다.");
       toast(msg, "warn");
       /* 한 번에 처리 중 적립금 지급까지 끝난 뒤 실패했을 수 있어 목록을 맞춥니다. */
       loadOrders();
     });
   }
 
-  /* ── 당첨 상품 / 발송 메모만 고치기 (주문 카드 [수정]) ──── */
+  /* ── 당첨 상품 / 배송 메모만 고치기 (주문 카드 [수정]) ──── */
   var noteNo = "";
   var noteBusy = false;
 
@@ -2631,8 +2631,8 @@
     });
   }
 
-  /* ── 실수 복구: 발송준비중 → 개봉완료 (힛 0개로 초기화) ─────
-     잘못 누른 [발송준비중]을 되돌려 오버레이의 남은 힛을 다시 채웁니다.
+  /* ── 실수 복구: 배송준비중 → 개봉완료 (힛 0개로 초기화) ─────
+     잘못 누른 [배송준비중]을 되돌려 오버레이의 남은 힛을 다시 채웁니다.
      적립금(꽝 보상)은 이 함수에서 건드리지 않으므로 중복 지급될 일이 없습니다. */
   function askReopen(orderNo) {
     var s = window.APOStore;
@@ -2641,7 +2641,7 @@
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
     var hit = target ? Number(target.hit_count) || 0 : 0;
     var back = oripaRemainingHits(orderNo);
-    var msg = "실수로 [발송준비중]으로 넘겼나요?\n\n" + orderNo + " 주문을 [개봉완료]로 되돌립니다.\n" +
+    var msg = "실수로 [배송준비중]으로 넘겼나요?\n\n" + orderNo + " 주문을 [개봉완료]로 되돌립니다.\n" +
       (hit ? "기록된 힛 " + hit + "개가 0개로 초기화되고, " : "힛 개수가 0개로 초기화되고, ") +
       "방송 화면의 남은 힛이 " + back + "개로 돌아갑니다.\n\n" +
       "(적립금·꽝 보상은 그대로 두고 상태만 되돌립니다. 송장번호를 이미 넣었다면 그대로 남습니다.)";
@@ -2655,8 +2655,8 @@
     });
   }
 
-  /* ── 실수 복구: 발송완료 → 발송준비중 ───────────────────
-     송장을 잘못 넣었거나 실수로 [발송완료]를 눌렀을 때 되돌립니다.
+  /* ── 실수 복구: 배송완료 → 배송준비중 ───────────────────
+     송장을 잘못 넣었거나 실수로 [배송완료]를 눌렀을 때 되돌립니다.
      hit_count 는 넘기지 않아(null) 이미 차감된 힛 개수를 그대로 보존하고,
      적립금 지급/회수 함수는 부르지 않습니다(중복 지급·회수 방지). */
   function askBackPreparing(orderNo) {
@@ -2668,16 +2668,16 @@
     var track = target && (target.shipping_company || target.tracking_no)
       ? "\n송장(" + [target.shipping_company, target.tracking_no].filter(Boolean).join(" ") + ")은 그대로 남습니다."
       : "";
-    var msg = "이 주문을 발송준비중 상태로 되돌리시겠어요?\n\n" + orderNo + " 주문을 [발송완료] → [발송준비중]으로 되돌립니다.\n" +
+    var msg = "이 주문을 배송준비중 상태로 되돌리시겠어요?\n\n" + orderNo + " 주문을 [배송완료] → [배송준비중]으로 되돌립니다.\n" +
       "차감된 힛 " + hit + "개는 그대로 보존되고, 적립금도 건드리지 않습니다." + track;
     if (!window.confirm(msg)) return;
 
     s.setOrderStatus(orderNo, "preparing").then(function () {
       filter = "preparing";
-      toast(orderNo + " · [발송준비중]으로 되돌렸습니다 — 힛 " + hit + "개 그대로", "ok");
+      toast(orderNo + " · [배송준비중]으로 되돌렸습니다 — 힛 " + hit + "개 그대로", "ok");
       return loadOrders();
     }).catch(function (err) {
-      toast((err && err.message) || "발송준비중으로 되돌리지 못했습니다.", "warn");
+      toast((err && err.message) || "배송준비중으로 되돌리지 못했습니다.", "warn");
     });
   }
 
@@ -2687,10 +2687,10 @@
     var target = null;
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
 
-    /* 발송완료는 택배사·송장번호를 넣는 창을 거칩니다(빈칸 완료 가능). */
+    /* 배송완료는 택배사·송장번호를 넣는 창을 거칩니다(빈칸 완료 가능). */
     if (status === "shipped") { openShipModal(orderNo); return; }
 
-    /* 발송준비중은 이번 주문에서 나온 힛 개수를 먼저 고릅니다. */
+    /* 배송준비중은 이번 주문에서 나온 힛 개수를 먼저 고릅니다. */
     if (status === "preparing") { openHitModal(orderNo); return; }
 
     var ask = {
@@ -5938,7 +5938,7 @@
 
   /* ── 회원별 주문내역 (회원 카드 '총 결제' 클릭) ─────────────────
      · 로그인 주문만 — 비회원 주문은 전화번호가 같아도 섞지 않습니다. (2026-12-15 지시)
-     · 맨 위 합계는 '총 결제'와 같은 기준(입금완료·개봉완료·발송준비중·발송완료)이고,
+     · 맨 위 합계는 '총 결제'와 같은 기준(입금완료·개봉완료·배송준비중·배송완료)이고,
        그 아래로 전체 주문을 최신순으로 보여 줍니다. (취소·입금대기는 흐리게) */
   var MEMBER_PAID_STATUS = { paid: 1, opened: 1, preparing: 1, shipped: 1 };
 
@@ -5953,7 +5953,7 @@
         ' <em>×' + (Number(it.qty) || 0) + "</em></span>";
     }).join("");
     var used = Number(o.used_points) || 0;
-    /* 당첨 상품 메모(주문관리 [발송준비중]에서 적은 것) · 택배사/송장 — 포장할 때 바로 보이게 */
+    /* 당첨 상품 메모(주문관리 [배송준비중]에서 적은 것) · 택배사/송장 — 포장할 때 바로 보이게 */
     var note = String(o.prize_note == null ? "" : o.prize_note).trim();
     var isWin = o.oripa_result === "win";
     var track = [String(o.shipping_company || "").trim(), String(o.tracking_no || "").trim()]
@@ -6018,12 +6018,12 @@
       shipN + "</b></button>" +
       "</div>" +
       '<ul class="morders">' + list.map(memberOrderRow).join("") + "</ul>" +
-      '<p class="morders__shipempty" data-morders-empty hidden>발송준비중·발송완료 주문이 없어요.</p>' +
+      '<p class="morders__shipempty" data-morders-empty hidden>배송준비중·배송완료 주문이 없어요.</p>' +
       '<p class="morders__hint">로그인 주문만 표시합니다 · 비회원 주문은 합산하지 않아요</p>'
     );
   }
 
-  /* [전체] ↔ [📦 배송목록(발송준비중·발송완료)] — 그 회원 카드 안에서만 즉시 전환 */
+  /* [전체] ↔ [📦 배송목록(배송준비중·배송완료)] — 그 회원 카드 안에서만 즉시 전환 */
   function switchMemberOrders(row, btn) {
     var box = row && row.querySelector("[data-order-hist-box]");
     if (!box || !btn) return;
@@ -8326,7 +8326,7 @@
       paintRevModal();
     });
 
-    /* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ── */
+    /* ── 기간 검색 (개봉완료 · 배송완료 · 숨긴 주문) ── */
     $("dateFilter").addEventListener("click", function (e) {
       var chip = e.target.closest(".adate__quick .chip");
       if (!chip) return;
@@ -8482,7 +8482,7 @@
       if (el && el.matches && el.matches("[data-comma]")) formatCommaInput(el, { normalize: true });
     }, true);
 
-    /* ── 발송완료: 택배사 · 송장번호 창 ── */
+    /* ── 배송완료: 택배사 · 송장번호 창 ── */
     if ($("shipForm")) $("shipForm").addEventListener("submit", function (e) {
       e.preventDefault();
       submitShip();
@@ -8501,7 +8501,7 @@
       if (e.key === "Escape" && modal && !modal.hidden) closeShipModal();
     });
 
-    /* ── 발송준비중: 힛 개수 선택 창 ── */
+    /* ── 배송준비중: 힛 개수 선택 창 ── */
     if ($("hitForm")) $("hitForm").addEventListener("submit", function (e) {
       e.preventDefault();
       submitHit();
@@ -8531,7 +8531,7 @@
       if (e.key === "Escape" && modal && !modal.hidden) closeHitModal();
     });
 
-    /* ── 당첨 상품 / 발송 메모 창 ── */
+    /* ── 당첨 상품 / 배송 메모 창 ── */
     if ($("prizeNoteForm")) $("prizeNoteForm").addEventListener("submit", function (e) {
       e.preventDefault();
       submitPrizeNote();

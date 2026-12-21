@@ -2091,7 +2091,7 @@ body.modal-open { overflow: hidden; }
 .order-card__ship { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-faint); }
 .done__ship { margin: 4px 0 0; font-size: 0.74rem; color: var(--text-faint); }
 
-/* 발송완료 → 택배사 · 송장번호 · 배송 조회 (배송중 안내 줄을 누르면 펼침) */
+/* 배송완료 → 택배사 · 송장번호 · 배송 조회 (배송중 안내 줄을 누르면 펼침) */
 .track-box { margin: 10px 0 0; }
 .track-toggle {
   display: flex;

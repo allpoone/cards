@@ -168,7 +168,7 @@
   .filters--product .chip__n { margin-left: 2px; font-size: 0.68rem; }
 }
 
-/* ── 기간 검색 (개봉완료 · 발송완료 · 숨긴 주문) ─────────── */
+/* ── 기간 검색 (개봉완료 · 배송완료 · 숨긴 주문) ─────────── */
 .adate {
   display: grid;
   gap: 8px;
@@ -281,7 +281,7 @@
 .aorder__info a { color: var(--gold-soft); text-decoration: none; }
 .aorder__dep { color: var(--gold-soft); font-weight: 700; }
 .aorder__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
-/* 위험한 [취소]는 왼쪽, 주 액션([입금확인 완료]/[발송완료])은 오른쪽 끝에 둡니다. */
+/* 위험한 [취소]는 왼쪽, 주 액션([입금확인 완료]/[배송완료])은 오른쪽 끝에 둡니다. */
 .aorder__actions .aorder__primary { margin-left: auto; }
 .aorder__done { font-size: 0.74rem; color: var(--text-faint); }
 
@@ -1797,7 +1797,7 @@
 .memprow__note b { color: var(--gold-soft); font-weight: 800; }
 
 /* ============================================================
-   배송비 설정 · 발송완료(택배사·송장번호)
+   배송비 설정 · 배송완료(택배사·송장번호)
    ============================================================ */
 .ship-set { min-width: 0; }
 .ship-set__grid { display: grid; gap: 9px; margin-top: 10px; }
@@ -1825,7 +1825,7 @@
 .shipmodal__actions { display: flex; gap: 8px; margin-top: 6px; }
 .shipmodal__actions .btn { flex: 1; text-align: center; }
 
-/* ── 발송준비중: 이번 주문의 힛 개수 선택 (2026-12-03) ─────────── */
+/* ── 배송준비중: 이번 주문의 힛 개수 선택 (2026-12-03) ─────────── */
 .hitpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
 .hitpick__btn {
   display: flex;
@@ -1859,7 +1859,7 @@
 .hitpreview { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.5; color: var(--text-faint); }
 .hitpreview b { color: var(--gold-soft); }
 
-/* ── 발송준비중 모달: 오리파 2구 이상 한 번에 처리 (당첨 표시 + 꽝 적립금) ── */
+/* ── 배송준비중 모달: 오리파 2구 이상 한 번에 처리 (당첨 표시 + 꽝 적립금) ── */
 .hitcombo {
   padding: 10px 11px;
   border-radius: 11px;
@@ -1925,7 +1925,7 @@
 .aorder__hit b { font-weight: 900; }
 .aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
 
-/* ── 당첨 상품 / 발송 메모 (2026-12-10) — 모달 입력칸 · 주문 카드 배지 ── */
+/* ── 당첨 상품 / 배송 메모 (2026-12-10) — 모달 입력칸 · 주문 카드 배지 ── */
 .hitnote { margin-top: 2px; }
 .hitnote em { font-style: normal; font-size: 0.63rem; font-weight: 600; color: var(--text-faint); }
 .hitnote__hint { margin: -4px 0 0; font-size: 0.66rem; line-height: 1.5; color: var(--text-faint); }
