@@ -124,9 +124,9 @@
 
   /* ── 사장님 페이지 탭 ─────────────────────────────────── */
   var adminTab = "orders";
-  var TAB_KEYS = ["orders", "chat", "products", "manage", "event", "events"];
-  /* 예전 '회원 적립금' 탭(#members)은 회원 관리 탭으로 이어 줍니다. */
-  var TAB_ALIASES = { members: "manage", sirfetchd: "event", screen: "event" };
+  var TAB_KEYS = ["orders", "products", "manage", "event", "events"];
+  /* 예전 '회원 적립금' 탭(#members)은 회원 관리 탭으로, '채팅 이벤트' 탭(#chat)은 이벤트 탭(#event)으로 이어 줍니다. */
+  var TAB_ALIASES = { members: "manage", sirfetchd: "event", screen: "event", chat: "event" };
   var TAB_MEMORY_KEY = "apo.admin.tab.v1";
 
   function tabKey(raw) {
@@ -188,13 +188,15 @@
   /* 탭 하나에 필요한 데이터만 부릅니다 (보지 않는 탭은 뒤에서 프리패치) */
   function loadTabData(key) {
     if (key === "orders") loadOrders();
-    else if (key === "chat") loadChatEvent();
     else if (key === "products") renderProducts();
     else if (key === "manage") {
       renderSettings();
       loadManage();
     }
-    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); loadChatEventGauge(); }
+    else if (key === "event" || key === "chat") {
+      /* 예전 '채팅 이벤트' 탭(#chat)은 [이벤트] 탭 하나로 합쳐졌습니다 — 옛 호출이 와도 이벤트 탭 전체를 읽습니다. */
+      loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); loadChatEventGauge(); loadChatEvent();
+    }
     else if (key === "events") loadEvents();
   }
 
@@ -8511,7 +8513,7 @@
 
   /* ── 이벤트 ───────────────────────────────────────────── */
   function wire() {
-    /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 채팅 이벤트 · 입금 로그) ── */
+    /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 이벤트 · 입금 로그) ── */
     document.addEventListener("click", function (e) {
       var tab = e.target.closest("[data-admin-tab]");
       if (!tab) return;
@@ -10676,7 +10678,7 @@
     if (savePpl) savePpl.addEventListener("click", ceSavePpl);
 
     setInterval(function () {
-      if (loggedIn() && dbMode() && adminTab === "chat" && !document.hidden) loadChatEvent();
+      if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden) loadChatEvent();
     }, 15000);
     /* [상품 관리]를 열어 둔 동안에는 이번 회차 결제금액을 30초마다 새로 읽습니다(방송 중 주문이 들어오면 숫자가 따라 오름). */
     setInterval(function () {

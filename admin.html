@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612220309" />
-<link rel="stylesheet" href="admin.css?v=202612220309" />
+<link rel="stylesheet" href="styles.css?v=202612220314" />
+<link rel="stylesheet" href="admin.css?v=202612220314" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -101,7 +101,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       <button class="admin-tab" type="button" role="tab" data-admin-tab="orders" aria-selected="true">주문 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="products" aria-selected="false">상품 관리</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="manage" aria-selected="false">회원 관리</button>
-      <button class="admin-tab" type="button" role="tab" data-admin-tab="chat" aria-selected="false">채팅 이벤트</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="event" aria-selected="false">이벤트</button>
       <button class="admin-tab" type="button" role="tab" data-admin-tab="events" aria-selected="false">입금 로그</button>
     </nav>
@@ -178,115 +177,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
         </div>
       </section>
-    </div>
-
-    <!-- ── 5. 채팅 이벤트 (일반 채팅 자동응모) — 위에서부터 ① 포인트 지급(오늘 당첨자) ② 오늘 룰렛 내역 ③ 회차 세팅 ④ 설명서 ── -->
-    <div class="admin-pane" data-admin-pane="chat" hidden>
-
-      <section class="panel ce" id="chatEventPanel">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">🎉 채팅 이벤트 (일반 채팅 자동응모)</h2>
-          </div>
-          <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
-        </header>
-
-        <!-- ① 맨 위 — 포인트 지급: 오늘 당첨자 (설명 없이 바로 [지급]) -->
-        <div class="ce-paybox">
-          <h3 class="ce-h ce-h--pay">💰 오늘 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
-          <ul class="ce-list ce-list--winners" id="ceWinners"></ul>
-          <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
-        </div>
-
-        <!-- ② 오늘 룰렛 내역 — 꽝까지 포함 + 회차별 ✅지급완료 / ⏳미지급 배지 -->
-        <div class="ce-history">
-          <h3 class="ce-h">🎡 오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
-          <ul class="ce-list ce-list--history" id="ceHistory"></ul>
-          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
-        </div>
-
-        <!-- ③ 중간 — 회차 세팅 (현재 회차·타이머·시작/추첨·시간/금액/인원·응모자) -->
-        <div class="ce-set">
-        <h3 class="ce-h">⚙️ 회차 세팅</h3>
-        <p class="panel__desc ce-guide__desc">회차 시간·당첨 포인트·최소 인원을 정하고 <b>[▶ N분 시작]</b> 또는 <b>[🎲 추첨 돌리기]</b>로 진행합니다. 여기서 정하는 것은 <b>정시 룰렛</b>이고, <b>게이지 보너스 룰렛</b>(목표 채팅 수·보너스 포인트·2배 키워드/멘트)은 <b>[이벤트] 탭</b>에서 정합니다. 자세한 규칙은 <b>맨 아래 설명서</b>에 있습니다.</p>
-
-        <div class="ce-top">
-          <div class="ce-stat"><span>현재 회차</span><strong id="ceRound">없음</strong></div>
-          <div class="ce-stat"><span>남은 시간</span><strong id="ceClock">--:--</strong></div>
-          <div class="ce-stat"><span>응모자</span><strong id="ceCount">0</strong></div>
-          <div class="ce-stat"><span>오늘 추첨</span><strong id="ceDraws">0</strong></div>
-          <div class="ce-stat"><span>회차 시간</span><strong id="ceDur">30분</strong></div>
-          <div class="ce-stat"><span>당첨 포인트</span><strong id="cePrize">5,000P</strong></div>
-          <div class="ce-stat"><span>최소 인원</span><strong id="ceMinPpl">1명</strong></div>
-          <div class="ce-actions">
-            <button class="btn btn--gold btn--sm" type="button" id="ceStartBtn">▶ 30분 시작</button>
-            <button class="btn btn--ghost btn--sm" type="button" id="ceDrawBtn">🎲 추첨 돌리기</button>
-          </div>
-        </div>
-
-        <div class="ce-dur" id="ceDurBar">
-          <span class="ce-dur__label">⏱️ 회차 시간</span>
-          <div class="ce-dur__chips" id="ceMinChips">
-            <button class="ce-chip" type="button" data-ce-min="10">10분</button>
-            <button class="ce-chip" type="button" data-ce-min="20">20분</button>
-            <button class="ce-chip is-on" type="button" data-ce-min="30">30분</button>
-            <button class="ce-chip" type="button" data-ce-min="60">60분</button>
-          </div>
-          <label class="ce-dur__input" for="ceMinutes">
-            <input id="ceMinutes" type="number" min="1" max="180" step="1" value="30" inputmode="numeric"><span>분</span>
-          </label>
-          <button class="btn btn--ghost btn--sm" type="button" id="ceSaveMinBtn">시간 저장</button>
-          <span class="ce-dur__hint" id="ceMinHint">저장한 시간은 다음 회차부터 적용됩니다.</span>
-        </div>
-
-        <div class="ce-dur ce-prize" id="cePrizeBar">
-          <span class="ce-dur__label">🎁 당첨 포인트</span>
-          <div class="ce-dur__chips" id="cePrizeChips">
-            <button class="ce-chip" type="button" data-ce-prize="1000">1,000P</button>
-            <button class="ce-chip" type="button" data-ce-prize="3000">3,000P</button>
-            <button class="ce-chip is-on" type="button" data-ce-prize="5000">5,000P</button>
-            <button class="ce-chip" type="button" data-ce-prize="10000">10,000P</button>
-          </div>
-          <label class="ce-dur__input" for="cePrizeInput">
-            <input id="cePrizeInput" type="number" min="100" max="100000" step="100" value="5000" inputmode="numeric"><span>P</span>
-          </label>
-          <button class="btn btn--ghost btn--sm" type="button" id="ceSavePrizeBtn">금액 저장</button>
-          <span class="ce-dur__hint" id="cePrizeHint">저장한 금액은 다음 회차부터 적용됩니다. 지금 바로 바꾸려면 [▶ N분 시작]을 누르세요.</span>
-        </div>
-
-        <div class="ce-dur ce-ppl" id="cePplBar">
-          <span class="ce-dur__label">👥 최소 인원</span>
-          <div class="ce-dur__chips" id="cePplChips">
-            <button class="ce-chip is-on" type="button" data-ce-ppl="1">1명</button>
-            <button class="ce-chip" type="button" data-ce-ppl="2">2명</button>
-            <button class="ce-chip" type="button" data-ce-ppl="3">3명</button>
-            <button class="ce-chip" type="button" data-ce-ppl="5">5명</button>
-          </div>
-          <label class="ce-dur__input" for="cePplInput">
-            <input id="cePplInput" type="number" min="1" max="50" step="1" value="1" inputmode="numeric"><span>명</span>
-          </label>
-          <button class="btn btn--ghost btn--sm" type="button" id="ceSavePplBtn">인원 저장</button>
-          <span class="ce-dur__hint" id="cePplHint">저장하면 지금 회차부터 바로 적용됩니다. 이 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.</span>
-        </div>
-
-        <p class="ce-state" id="ceState">⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.</p>
-        <p class="ce-result" id="ceResult" hidden></p>
-
-        <div class="ce-col">
-          <h3 class="ce-h">응모자 <span id="ceCount2">0</span>명</h3>
-          <p class="ce-live" id="ceLive" hidden></p>
-          <ul class="ce-list" id="ceEntries"></ul>
-          <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
-        </div>
-        </div>
-
-        <!-- ④ 맨 밑 — 긴 설명서 (접기/펼치기, 기본은 접힘) -->
-        <details class="ce-guide-box" id="ceGuide">
-          <summary class="ce-guide-box__sum">📖 채팅 이벤트 사용 설명서 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body"><b>v20</b> — <b>시청자가 치는 일반 채팅이 자동으로 응모</b>됩니다. <b>2글자 이상</b>부터 표가 쌓이고, <b>채팅을 많이 칠수록 당첨확률이 올라갑니다</b>(예: 10표 vs 5표 → 10/15 : 5/15, 오버레이 룰렛 칸도 같은 비율). 한 글자 채팅(<b>ㅋ</b>·<b>ㅋㅋㅋㅋ</b>·<b>ㅎㅎㅎ</b>·<b>1111</b>·<b>아</b>)은 표로 세지 않고, 같은 말을 연속으로 치면(<b>ㅋㅋㅋㅋ</b> 다음 <b>ㅋㅋ</b>) 카운트되지 않습니다. 2초 안 연타도 1표만 인정됩니다. 아래 <b>응모자</b> 목록의 <b>×N</b>이 그 사람의 표 수입니다. <b>회차 시간</b>은 <b>[⏱️ 회차 시간]</b>에서 <b>1~180분</b> 사이로 직접 정할 수 있고(기본 30분 · 10/20/30/60분 버튼), <b>당첨 포인트</b>는 <b>[🎁 당첨 포인트]</b>에서 <b>100~100,000P</b> 사이로 직접 정할 수 있습니다(기본 5,000P · 1,000/3,000/5,000/10,000P 버튼). <b>최소 인원</b>은 <b>[👥 최소 인원]</b>에서 <b>1~50명</b> 사이로 정할 수 있고(기본 1명 · 1/2/3/5명 버튼), 회차 시간·금액과 달리 <b>저장하면 지금 회차부터 바로 적용</b>됩니다 — 최소 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다. <b>[▶ N분 시작]</b>을 누르면 그 시간만큼 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>지금 회차의 당첨 포인트</b>를 드리고, 같은 사람은 <b>정시 룰렛 1회 · 게이지 보너스 룰렛 1회</b>로 <b>각각 하루 1회까지</b> 당첨됩니다(정시에서 당첨돼도 게이지 룰렛에는 다시 응모되고, 그 반대도 같습니다). 오버레이 아래 <b>🎁 게이지</b>가 목표 채팅 수에 도달하면 시간과 상관없이 <b>보너스 룰렛이 1회 즉시</b> 돌고 게이지가 0으로 리셋됩니다(설정은 [이벤트] 탭의 <b>🎯 채팅 게이지 보너스 룰렛</b>에서). <b>최소 인원</b>을 넘겨 <b>참여자(추첨 가능 인원)가 1명 이상</b>이면 인원수와 상관없이 <b>꽝 칸 없이 그 참여자들로만 룰렛</b>을 돌려 1명이 당첨됩니다(칸 넓이는 표 수 비율). <b>응모자 0명</b>일 때만 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>최소 인원보다 적으면</b> 응모자를 그대로 두고 <b>설정한 시간만큼 자동 연장</b>, <b>최소 인원 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 회차가 자동으로 열립니다. 추첨을 해도 <b>적립금은 자동으로 지급되지 않습니다</b> — <b>오늘 당첨자</b>에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>한 뒤, 오픈톡에서 당첨자 본인 확인이 되면 <b>[지급]</b> 버튼을 눌러 그때 <b>그 당첨 건의 포인트</b>를 지급합니다. (이벤트만 참여하고 나가는 사람에게 자동으로 들어가지 않게 하려는 것입니다.) <b>채팅 이벤트 적립금은 지급한 날 24:00까지 쓰지 않으면 자동 소멸</b>하고, 손님이 적립금을 쓰면 <b>이 적립금부터 먼저 차감</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있고, 회차마다 <b>✅ 지급완료 / ⏳ 미지급</b>이 표시됩니다.</p>
-        </details>
-      </section>
-
     </div>
 
     <!-- ── 2. 상품 관리 ──────────────────────────────── -->
@@ -520,7 +410,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </section>
     </div>
 
-    <!-- ── 7. 이벤트 (창파나이트 출몰) ─────────────────── -->
+    <!-- ── 5. 이벤트 (적립금 지급 · 채팅 이벤트 · 창파나이트 출몰 · 상단 띠 배너) ─────────────────── -->
     <div class="admin-pane" data-admin-pane="event" hidden>
 
       <!-- 🎁 적립금 바로 지급 — 이벤트 탭 맨 위에서 회원을 검색해 바로 지급 -->
@@ -569,6 +459,258 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <ul class="se-grant__recent-list" id="seGrantRecentList"></ul>
         </div>
       </section>
+
+      <div class="admin-sec-head"><span>🎉 채팅 이벤트</span></div>
+
+      <!-- 🎯 채팅 게이지 보너스 룰렛 — 목표 채팅 수 · 보너스 포인트 · 2배 키워드/멘트 · 수동 리셋 -->
+      <section class="panel cg" id="chatGaugePanel" aria-labelledby="cgTitle">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title" id="cgTitle">🎯 채팅 게이지 보너스 룰렛</h2>
+            <p class="panel__desc">
+              방송 화면(<code>overlay-event.html</code>) 아래 <b>🎁 룰렛 발동까지</b> 게이지가 가득 차면
+              <b>시간과 상관없이 보너스 룰렛이 1회 즉시</b> 돌고 게이지가 <b>0으로 리셋</b>됩니다.
+              기존 <b>30분 정시 룰렛</b>과는 따로 <b>각각 1번씩</b> 돌아가고, 하루 당첨도
+              <b>정시 1회 · 게이지 1회</b>로 각각 따로 셉니다.
+            </p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="cgReloadBtn">새로고침</button>
+        </header>
+
+        <p class="se-state" id="cgState" role="status" aria-live="polite">
+          <span class="se-state__dot" aria-hidden="true"></span>
+          <span id="cgStateText">설정을 불러오는 중…</span>
+        </p>
+
+        <!-- 지금 게이지 현황 -->
+        <div class="cg-now">
+          <div class="cg-now__bar"><i id="cgNowFill"></i></div>
+          <div class="cg-now__meta">
+            <span>지금 <b id="cgNowScore">0</b> / <span id="cgNowGoal">50</span> 채팅 (<b id="cgNowPct">0%</b>)</span>
+            <span><span id="cgNowCycle">1</span>번째 판 · 보너스 <b id="cgNowPoints">3,000P</b></span>
+          </div>
+        </div>
+
+        <div class="cg-grid">
+          <label class="pf"><span>목표 채팅 수 <em>(게이지량)</em></span>
+            <input type="number" id="cgGoal" min="1" max="10000" step="1" value="50" inputmode="numeric" aria-label="목표 채팅 수" />
+          </label>
+          <label class="pf pf--pt"><span>보너스 룰렛 당첨 포인트 <em>P</em></span>
+            <input type="number" id="cgPoints" min="100" max="100000" step="100" value="3000" inputmode="numeric" aria-label="보너스 룰렛 당첨 포인트(P)" />
+          </label>
+          <label class="pf"><span>2배 키워드 <em>(비우면 키워드 미션 없음)</em></span>
+            <input type="text" id="cgKeyword" maxlength="30" autocomplete="off" value="올포원 온!" placeholder="예: 올포원 온!" aria-label="2배 키워드" />
+          </label>
+          <label class="pf"><span>배수 <em>(키워드 채팅에 곱함)</em></span>
+            <input type="number" id="cgMult" min="1" max="10" step="1" value="2" inputmode="numeric" aria-label="키워드 게이지 배수" />
+          </label>
+        </div>
+
+        <label class="pf pf--wide cg-mission"><span>2배 미션 멘트 <em>(오버레이에 표시 · 비우면 기본 문구 · {키워드}·{배수} 사용 가능)</em></span>
+          <input type="text" id="cgMission" maxlength="80" autocomplete="off" value="" placeholder="비우면 기본: 지금 '{키워드}' 치면 게이지 {배수}배!" aria-label="2배 미션 멘트" />
+        </label>
+
+        <!-- 오버레이 미리보기 -->
+        <div class="cg-preview" id="cgPreview" aria-hidden="true">
+          <div class="cg-preview__top"><span>🎁 룰렛 발동까지</span><b><i id="cgPvScore">38</i> / <span id="cgPvGoal">50</span> 채팅</b><em id="cgPvLeft">12개 남음!</em></div>
+          <div class="cg-preview__bar" id="cgPvBar"><i id="cgPvFill"><span id="cgPvPct">76%</span></i><span class="cg-preview__gift">🎁</span></div>
+          <div class="cg-preview__mission" id="cgPvMission">⚡ <span id="cgPvMissionInner">지금 <b class="cg-preview__kw">'올포원 온!'</b> 치면 <b class="cg-preview__gold">게이지 2배!</b></span></div>
+        </div>
+
+        <div class="cg-quick" role="group" aria-label="빠른 선택">
+          <span class="cg-quick__lbl">목표</span>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="30">30</button>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="50">50</button>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="100">100</button>
+          <span class="cg-quick__lbl">포인트</span>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="1000">1,000P</button>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="3000">3,000P</button>
+          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="5000">5,000P</button>
+        </div>
+
+        <div class="se-actions cg-actions">
+          <button class="btn btn--gold btn--sm" type="button" id="cgSaveBtn">저장</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="cgResetBtn">게이지 수동 리셋</button>
+        </div>
+        <p class="set-hint" id="cgHint" hidden></p>
+
+        <details class="ce-guide-box se-guide">
+          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body">
+            <b>1)</b> <b>목표 채팅 수</b>는 게이지가 가득 차기까지 필요한 인정 채팅 점수입니다(기본 50).
+            게이지는 <b>정상 채팅 +1</b>, <b>키워드가 들어간 채팅 +배수(기본 2배)</b>로 오릅니다 — 한 글자 도배·같은 말 연속은 오르지 않습니다.
+            <b>2)</b> <b>보너스 룰렛 당첨 포인트</b>는 게이지가 가득 찰 때 돌아가는 보너스 룰렛의 당첨 적립금입니다(기본 3,000P).
+            <b>3)</b> <b>2배 키워드</b>와 <b>배수</b>를 정하고, <b>2배 미션 멘트</b>를 비워 두면 오버레이에 <code>⚡ 지금 '{키워드}' 치면 게이지 {배수}배!</code> 기본 문구가 나옵니다 —
+            직접 넣으면 그 문구가 그대로 표시되고, <code>{키워드}</code>·<code>{배수}</code> 자리는 자동으로 바뀌며 키워드는 오버레이에서 금색 알약으로 강조됩니다.
+            <b>4)</b> 게이지가 <b>100%</b>가 되면 그 채팅에서 바로 <b>보너스 룰렛이 1회</b> 돌고 게이지가 <b>0으로 리셋</b>되어 다음 판을 셉니다.
+            정시 룰렛과 게이지 룰렛은 <b>각각 1번씩</b> 따로 돌아가며, 당첨자도 <b>정시 1회 · 게이지 1회(하루)</b>로 각각 따로 셉니다.
+            <b>5)</b> <b>[게이지 수동 리셋]</b>은 룰렛을 돌리지 않고 지금 게이지와 이번 판 참여 점수만 0으로 지웁니다.
+          </p>
+        </details>
+      </section>
+
+      <section class="panel ce" id="chatEventPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">🎉 채팅 이벤트 (일반 채팅 자동응모)</h2>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
+        </header>
+
+        <!-- ① 맨 위 — 포인트 지급: 오늘 당첨자 (설명 없이 바로 [지급]) -->
+        <div class="ce-paybox">
+          <h3 class="ce-h ce-h--pay">💰 오늘 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <ul class="ce-list ce-list--winners" id="ceWinners"></ul>
+          <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
+        </div>
+
+        <!-- ② 오늘 룰렛 내역 — 꽝까지 포함 + 회차별 ✅지급완료 / ⏳미지급 배지 -->
+        <div class="ce-history">
+          <h3 class="ce-h">🎡 오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
+          <ul class="ce-list ce-list--history" id="ceHistory"></ul>
+          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
+        </div>
+
+        <!-- ③ 중간 — 회차 세팅 (현재 회차·타이머·시작/추첨·시간/금액/인원·응모자) -->
+        <div class="ce-set">
+        <h3 class="ce-h">⚙️ 회차 세팅</h3>
+        <p class="panel__desc ce-guide__desc">회차 시간·당첨 포인트·최소 인원을 정하고 <b>[▶ N분 시작]</b> 또는 <b>[🎲 추첨 돌리기]</b>로 진행합니다. 여기서 정하는 것은 <b>정시 룰렛</b>이고, <b>게이지 보너스 룰렛</b>(목표 채팅 수·보너스 포인트·2배 키워드/멘트)은 바로 위 <b>🎯 채팅 게이지 보너스 룰렛</b>에서 정합니다. 자세한 규칙은 <b>맨 아래 설명서</b>에 있습니다.</p>
+
+        <div class="ce-top">
+          <div class="ce-stat"><span>현재 회차</span><strong id="ceRound">없음</strong></div>
+          <div class="ce-stat"><span>남은 시간</span><strong id="ceClock">--:--</strong></div>
+          <div class="ce-stat"><span>응모자</span><strong id="ceCount">0</strong></div>
+          <div class="ce-stat"><span>오늘 추첨</span><strong id="ceDraws">0</strong></div>
+          <div class="ce-stat"><span>회차 시간</span><strong id="ceDur">30분</strong></div>
+          <div class="ce-stat"><span>당첨 포인트</span><strong id="cePrize">5,000P</strong></div>
+          <div class="ce-stat"><span>최소 인원</span><strong id="ceMinPpl">1명</strong></div>
+          <div class="ce-actions">
+            <button class="btn btn--gold btn--sm" type="button" id="ceStartBtn">▶ 30분 시작</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="ceDrawBtn">🎲 추첨 돌리기</button>
+          </div>
+        </div>
+
+        <div class="ce-dur" id="ceDurBar">
+          <span class="ce-dur__label">⏱️ 회차 시간</span>
+          <div class="ce-dur__chips" id="ceMinChips">
+            <button class="ce-chip" type="button" data-ce-min="10">10분</button>
+            <button class="ce-chip" type="button" data-ce-min="20">20분</button>
+            <button class="ce-chip is-on" type="button" data-ce-min="30">30분</button>
+            <button class="ce-chip" type="button" data-ce-min="60">60분</button>
+          </div>
+          <label class="ce-dur__input" for="ceMinutes">
+            <input id="ceMinutes" type="number" min="1" max="180" step="1" value="30" inputmode="numeric"><span>분</span>
+          </label>
+          <button class="btn btn--ghost btn--sm" type="button" id="ceSaveMinBtn">시간 저장</button>
+          <span class="ce-dur__hint" id="ceMinHint">저장한 시간은 다음 회차부터 적용됩니다.</span>
+        </div>
+
+        <div class="ce-dur ce-prize" id="cePrizeBar">
+          <span class="ce-dur__label">🎁 당첨 포인트</span>
+          <div class="ce-dur__chips" id="cePrizeChips">
+            <button class="ce-chip" type="button" data-ce-prize="1000">1,000P</button>
+            <button class="ce-chip" type="button" data-ce-prize="3000">3,000P</button>
+            <button class="ce-chip is-on" type="button" data-ce-prize="5000">5,000P</button>
+            <button class="ce-chip" type="button" data-ce-prize="10000">10,000P</button>
+          </div>
+          <label class="ce-dur__input" for="cePrizeInput">
+            <input id="cePrizeInput" type="number" min="100" max="100000" step="100" value="5000" inputmode="numeric"><span>P</span>
+          </label>
+          <button class="btn btn--ghost btn--sm" type="button" id="ceSavePrizeBtn">금액 저장</button>
+          <span class="ce-dur__hint" id="cePrizeHint">저장한 금액은 다음 회차부터 적용됩니다. 지금 바로 바꾸려면 [▶ N분 시작]을 누르세요.</span>
+        </div>
+
+        <div class="ce-dur ce-ppl" id="cePplBar">
+          <span class="ce-dur__label">👥 최소 인원</span>
+          <div class="ce-dur__chips" id="cePplChips">
+            <button class="ce-chip is-on" type="button" data-ce-ppl="1">1명</button>
+            <button class="ce-chip" type="button" data-ce-ppl="2">2명</button>
+            <button class="ce-chip" type="button" data-ce-ppl="3">3명</button>
+            <button class="ce-chip" type="button" data-ce-ppl="5">5명</button>
+          </div>
+          <label class="ce-dur__input" for="cePplInput">
+            <input id="cePplInput" type="number" min="1" max="50" step="1" value="1" inputmode="numeric"><span>명</span>
+          </label>
+          <button class="btn btn--ghost btn--sm" type="button" id="ceSavePplBtn">인원 저장</button>
+          <span class="ce-dur__hint" id="cePplHint">저장하면 지금 회차부터 바로 적용됩니다. 이 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.</span>
+        </div>
+
+        <p class="ce-state" id="ceState">⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.</p>
+        <p class="ce-result" id="ceResult" hidden></p>
+
+        <div class="ce-col">
+          <h3 class="ce-h">응모자 <span id="ceCount2">0</span>명</h3>
+          <p class="ce-live" id="ceLive" hidden></p>
+          <ul class="ce-list" id="ceEntries"></ul>
+          <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
+        </div>
+        </div>
+
+        <!-- ④ 맨 밑 — 긴 설명서 (접기/펼치기, 기본은 접힘) -->
+        <details class="ce-guide-box" id="ceGuide">
+          <summary class="ce-guide-box__sum">📖 채팅 이벤트 사용 설명서 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body"><b>v20</b> — <b>시청자가 치는 일반 채팅이 자동으로 응모</b>됩니다. <b>2글자 이상</b>부터 표가 쌓이고, <b>채팅을 많이 칠수록 당첨확률이 올라갑니다</b>(예: 10표 vs 5표 → 10/15 : 5/15, 오버레이 룰렛 칸도 같은 비율). 한 글자 채팅(<b>ㅋ</b>·<b>ㅋㅋㅋㅋ</b>·<b>ㅎㅎㅎ</b>·<b>1111</b>·<b>아</b>)은 표로 세지 않고, 같은 말을 연속으로 치면(<b>ㅋㅋㅋㅋ</b> 다음 <b>ㅋㅋ</b>) 카운트되지 않습니다. 2초 안 연타도 1표만 인정됩니다. 아래 <b>응모자</b> 목록의 <b>×N</b>이 그 사람의 표 수입니다. <b>회차 시간</b>은 <b>[⏱️ 회차 시간]</b>에서 <b>1~180분</b> 사이로 직접 정할 수 있고(기본 30분 · 10/20/30/60분 버튼), <b>당첨 포인트</b>는 <b>[🎁 당첨 포인트]</b>에서 <b>100~100,000P</b> 사이로 직접 정할 수 있습니다(기본 5,000P · 1,000/3,000/5,000/10,000P 버튼). <b>최소 인원</b>은 <b>[👥 최소 인원]</b>에서 <b>1~50명</b> 사이로 정할 수 있고(기본 1명 · 1/2/3/5명 버튼), 회차 시간·금액과 달리 <b>저장하면 지금 회차부터 바로 적용</b>됩니다 — 최소 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다. <b>[▶ N분 시작]</b>을 누르면 그 시간만큼 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>지금 회차의 당첨 포인트</b>를 드리고, 같은 사람은 <b>정시 룰렛 1회 · 게이지 보너스 룰렛 1회</b>로 <b>각각 하루 1회까지</b> 당첨됩니다(정시에서 당첨돼도 게이지 룰렛에는 다시 응모되고, 그 반대도 같습니다). 오버레이 아래 <b>🎁 게이지</b>가 목표 채팅 수에 도달하면 시간과 상관없이 <b>보너스 룰렛이 1회 즉시</b> 돌고 게이지가 0으로 리셋됩니다(설정은 위 <b>🎯 채팅 게이지 보너스 룰렛</b>에서). <b>최소 인원</b>을 넘겨 <b>참여자(추첨 가능 인원)가 1명 이상</b>이면 인원수와 상관없이 <b>꽝 칸 없이 그 참여자들로만 룰렛</b>을 돌려 1명이 당첨됩니다(칸 넓이는 표 수 비율). <b>응모자 0명</b>일 때만 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>최소 인원보다 적으면</b> 응모자를 그대로 두고 <b>설정한 시간만큼 자동 연장</b>, <b>최소 인원 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 회차가 자동으로 열립니다. 추첨을 해도 <b>적립금은 자동으로 지급되지 않습니다</b> — <b>오늘 당첨자</b>에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>한 뒤, 오픈톡에서 당첨자 본인 확인이 되면 <b>[지급]</b> 버튼을 눌러 그때 <b>그 당첨 건의 포인트</b>를 지급합니다. (이벤트만 참여하고 나가는 사람에게 자동으로 들어가지 않게 하려는 것입니다.) <b>채팅 이벤트 적립금은 지급한 날 24:00까지 쓰지 않으면 자동 소멸</b>하고, 손님이 적립금을 쓰면 <b>이 적립금부터 먼저 차감</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있고, 회차마다 <b>✅ 지급완료 / ⏳ 미지급</b>이 표시됩니다.</p>
+        </details>
+      </section>
+
+      <section class="panel tb" id="eventHeightPanel">
+        <header class="panel__head">
+          <div>
+            <h2 class="panel__title">🎁 채팅 이벤트 높이 조절</h2>
+            <p class="panel__desc">
+              방송 화면의 채팅 이벤트 박스(<code>overlay-event.html</code>)의 높이(세로 두께)를 정합니다.
+              <b>240~800px</b> 사이에서 고르고 <b>[저장]</b>을 누르면 방송 화면에 <b>5초 안에</b> 새로고침 없이 바로 반영됩니다.
+            </p>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="evhReloadBtn">새로고침</button>
+        </header>
+
+        <p class="se-state" id="evhState" role="status" aria-live="polite">
+          <span class="se-state__dot" aria-hidden="true"></span>
+          <span id="evhStateText">설정을 불러오는 중…</span>
+        </p>
+
+        <!-- 실제 방송 비율(1080px 기준) 미리보기 -->
+        <div class="tb-preview" id="evhPreview" aria-hidden="true">
+          <div class="tb-preview__stage" id="evhPreviewStage">
+            <div class="tb-preview__box" id="evhPreviewBox">
+              <span>🎁 채팅 이벤트 <b id="evhPreviewH">533px</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tb-control">
+          <label class="tb-control__label" for="evhRange">높이 <b id="evhValueLabel">533px</b></label>
+          <input class="tb-range" type="range" id="evhRange" min="240" max="800" step="1" value="533" aria-label="채팅 이벤트 높이 슬라이더(px)" />
+          <div class="tb-control__row">
+            <label class="pf pf--tbnum"><span>직접 입력 <em>px</em></span>
+              <input type="number" id="evhNum" min="240" max="800" step="1" value="533" inputmode="numeric" aria-label="채팅 이벤트 높이(px)" />
+            </label>
+            <div class="tb-quick" role="group" aria-label="빠른 선택">
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="430">430</button>
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="533">533</button>
+              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="640">640</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="se-actions">
+          <button class="btn btn--gold btn--sm" type="button" id="evhSaveBtn">저장</button>
+        </div>
+        <p class="set-hint" id="evhHint" hidden></p>
+
+        <details class="ce-guide-box se-guide">
+          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
+          <p class="panel__desc ce-guide-box__body">
+            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-event.html</code> 을 넣습니다(배경 투명).
+            <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(430 / 533 / 640) 중 편한 방법으로 높이를 고르고 <b>[저장]</b>을 누릅니다. 기본 <b>533px</b> 이 확정 시안(1080×533) 비율입니다.
+            <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면의 채팅 이벤트 박스에 새로고침 없이 적용됩니다 — 박스는 1080px 기준 비율을 유지한 채 위쪽에 붙고,
+            높이에 맞춰 안쪽 시계·안내문·①②③·참여자 6칸과 아래 게이지 바도 함께 맞춰집니다. <b>4)</b> 주소 끝에 <code>?h=430</code> 을 붙이면 그 화면에서만 테스트로 높이를 바꿔 볼 수 있습니다.
+          </p>
+        </details>
+      </section>
+
+      <div class="admin-sec-head"><span>🦆 창파나이트 · 📌 상단 띠 배너</span></div>
 
       <section class="panel se" id="screenEventPanel">
         <header class="panel__head">
@@ -734,150 +876,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(94 / 140 / 180) 중 편한 방법으로 두께를 고르고 <b>[저장]</b>을 누릅니다.
             <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면 상단 배너에 새로고침 없이 적용됩니다 — 배너는 비율을 유지해 위쪽에 붙고,
             두께가 커지면 글자 크기도 그에 맞춰 함께 커집니다. <b>4)</b> 주소 끝에 <code>?h=160</code> 을 붙이면 그 화면에서만 테스트로 두께를 바꿔 볼 수 있습니다.
-          </p>
-        </details>
-      </section>
-
-      <section class="panel tb" id="eventHeightPanel">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">🎁 채팅 이벤트 높이 조절</h2>
-            <p class="panel__desc">
-              방송 화면의 채팅 이벤트 박스(<code>overlay-event.html</code>)의 높이(세로 두께)를 정합니다.
-              <b>240~800px</b> 사이에서 고르고 <b>[저장]</b>을 누르면 방송 화면에 <b>5초 안에</b> 새로고침 없이 바로 반영됩니다.
-            </p>
-          </div>
-          <button class="btn btn--ghost btn--sm" type="button" id="evhReloadBtn">새로고침</button>
-        </header>
-
-        <p class="se-state" id="evhState" role="status" aria-live="polite">
-          <span class="se-state__dot" aria-hidden="true"></span>
-          <span id="evhStateText">설정을 불러오는 중…</span>
-        </p>
-
-        <!-- 실제 방송 비율(1080px 기준) 미리보기 -->
-        <div class="tb-preview" id="evhPreview" aria-hidden="true">
-          <div class="tb-preview__stage" id="evhPreviewStage">
-            <div class="tb-preview__box" id="evhPreviewBox">
-              <span>🎁 채팅 이벤트 <b id="evhPreviewH">533px</b></span>
-            </div>
-          </div>
-        </div>
-
-        <div class="tb-control">
-          <label class="tb-control__label" for="evhRange">높이 <b id="evhValueLabel">533px</b></label>
-          <input class="tb-range" type="range" id="evhRange" min="240" max="800" step="1" value="533" aria-label="채팅 이벤트 높이 슬라이더(px)" />
-          <div class="tb-control__row">
-            <label class="pf pf--tbnum"><span>직접 입력 <em>px</em></span>
-              <input type="number" id="evhNum" min="240" max="800" step="1" value="533" inputmode="numeric" aria-label="채팅 이벤트 높이(px)" />
-            </label>
-            <div class="tb-quick" role="group" aria-label="빠른 선택">
-              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="430">430</button>
-              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="533">533</button>
-              <button class="btn btn--ghost btn--sm tb-quick__btn" type="button" data-evh-quick="640">640</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="se-actions">
-          <button class="btn btn--gold btn--sm" type="button" id="evhSaveBtn">저장</button>
-        </div>
-        <p class="set-hint" id="evhHint" hidden></p>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-event.html</code> 을 넣습니다(배경 투명).
-            <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(430 / 533 / 640) 중 편한 방법으로 높이를 고르고 <b>[저장]</b>을 누릅니다. 기본 <b>533px</b> 이 확정 시안(1080×533) 비율입니다.
-            <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면의 채팅 이벤트 박스에 새로고침 없이 적용됩니다 — 박스는 1080px 기준 비율을 유지한 채 위쪽에 붙고,
-            높이에 맞춰 안쪽 시계·안내문·①②③·참여자 6칸과 아래 게이지 바도 함께 맞춰집니다. <b>4)</b> 주소 끝에 <code>?h=430</code> 을 붙이면 그 화면에서만 테스트로 높이를 바꿔 볼 수 있습니다.
-          </p>
-        </details>
-      </section>
-
-      <!-- 🎯 채팅 게이지 보너스 룰렛 — 목표 채팅 수 · 보너스 포인트 · 2배 키워드/멘트 · 수동 리셋 -->
-      <section class="panel cg" id="chatGaugePanel" aria-labelledby="cgTitle">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title" id="cgTitle">🎯 채팅 게이지 보너스 룰렛</h2>
-            <p class="panel__desc">
-              방송 화면(<code>overlay-event.html</code>) 아래 <b>🎁 룰렛 발동까지</b> 게이지가 가득 차면
-              <b>시간과 상관없이 보너스 룰렛이 1회 즉시</b> 돌고 게이지가 <b>0으로 리셋</b>됩니다.
-              기존 <b>30분 정시 룰렛</b>과는 따로 <b>각각 1번씩</b> 돌아가고, 하루 당첨도
-              <b>정시 1회 · 게이지 1회</b>로 각각 따로 셉니다.
-            </p>
-          </div>
-          <button class="btn btn--ghost btn--sm" type="button" id="cgReloadBtn">새로고침</button>
-        </header>
-
-        <p class="se-state" id="cgState" role="status" aria-live="polite">
-          <span class="se-state__dot" aria-hidden="true"></span>
-          <span id="cgStateText">설정을 불러오는 중…</span>
-        </p>
-
-        <!-- 지금 게이지 현황 -->
-        <div class="cg-now">
-          <div class="cg-now__bar"><i id="cgNowFill"></i></div>
-          <div class="cg-now__meta">
-            <span>지금 <b id="cgNowScore">0</b> / <span id="cgNowGoal">50</span> 채팅 (<b id="cgNowPct">0%</b>)</span>
-            <span><span id="cgNowCycle">1</span>번째 판 · 보너스 <b id="cgNowPoints">3,000P</b></span>
-          </div>
-        </div>
-
-        <div class="cg-grid">
-          <label class="pf"><span>목표 채팅 수 <em>(게이지량)</em></span>
-            <input type="number" id="cgGoal" min="1" max="10000" step="1" value="50" inputmode="numeric" aria-label="목표 채팅 수" />
-          </label>
-          <label class="pf pf--pt"><span>보너스 룰렛 당첨 포인트 <em>P</em></span>
-            <input type="number" id="cgPoints" min="100" max="100000" step="100" value="3000" inputmode="numeric" aria-label="보너스 룰렛 당첨 포인트(P)" />
-          </label>
-          <label class="pf"><span>2배 키워드 <em>(비우면 키워드 미션 없음)</em></span>
-            <input type="text" id="cgKeyword" maxlength="30" autocomplete="off" value="올포원 온!" placeholder="예: 올포원 온!" aria-label="2배 키워드" />
-          </label>
-          <label class="pf"><span>배수 <em>(키워드 채팅에 곱함)</em></span>
-            <input type="number" id="cgMult" min="1" max="10" step="1" value="2" inputmode="numeric" aria-label="키워드 게이지 배수" />
-          </label>
-        </div>
-
-        <label class="pf pf--wide cg-mission"><span>2배 미션 멘트 <em>(오버레이에 표시 · 비우면 기본 문구 · {키워드}·{배수} 사용 가능)</em></span>
-          <input type="text" id="cgMission" maxlength="80" autocomplete="off" value="" placeholder="비우면 기본: 지금 '{키워드}' 치면 게이지 {배수}배!" aria-label="2배 미션 멘트" />
-        </label>
-
-        <!-- 오버레이 미리보기 -->
-        <div class="cg-preview" id="cgPreview" aria-hidden="true">
-          <div class="cg-preview__top"><span>🎁 룰렛 발동까지</span><b><i id="cgPvScore">38</i> / <span id="cgPvGoal">50</span> 채팅</b><em id="cgPvLeft">12개 남음!</em></div>
-          <div class="cg-preview__bar" id="cgPvBar"><i id="cgPvFill"><span id="cgPvPct">76%</span></i><span class="cg-preview__gift">🎁</span></div>
-          <div class="cg-preview__mission" id="cgPvMission">⚡ <span id="cgPvMissionInner">지금 <b class="cg-preview__kw">'올포원 온!'</b> 치면 <b class="cg-preview__gold">게이지 2배!</b></span></div>
-        </div>
-
-        <div class="cg-quick" role="group" aria-label="빠른 선택">
-          <span class="cg-quick__lbl">목표</span>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="30">30</button>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="50">50</button>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-goal="100">100</button>
-          <span class="cg-quick__lbl">포인트</span>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="1000">1,000P</button>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="3000">3,000P</button>
-          <button class="btn btn--ghost btn--sm cg-quick__btn" type="button" data-cg-points="5000">5,000P</button>
-        </div>
-
-        <div class="se-actions cg-actions">
-          <button class="btn btn--gold btn--sm" type="button" id="cgSaveBtn">저장</button>
-          <button class="btn btn--ghost btn--sm" type="button" id="cgResetBtn">게이지 수동 리셋</button>
-        </div>
-        <p class="set-hint" id="cgHint" hidden></p>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> <b>목표 채팅 수</b>는 게이지가 가득 차기까지 필요한 인정 채팅 점수입니다(기본 50).
-            게이지는 <b>정상 채팅 +1</b>, <b>키워드가 들어간 채팅 +배수(기본 2배)</b>로 오릅니다 — 한 글자 도배·같은 말 연속은 오르지 않습니다.
-            <b>2)</b> <b>보너스 룰렛 당첨 포인트</b>는 게이지가 가득 찰 때 돌아가는 보너스 룰렛의 당첨 적립금입니다(기본 3,000P).
-            <b>3)</b> <b>2배 키워드</b>와 <b>배수</b>를 정하고, <b>2배 미션 멘트</b>를 비워 두면 오버레이에 <code>⚡ 지금 '{키워드}' 치면 게이지 {배수}배!</code> 기본 문구가 나옵니다 —
-            직접 넣으면 그 문구가 그대로 표시되고, <code>{키워드}</code>·<code>{배수}</code> 자리는 자동으로 바뀌며 키워드는 오버레이에서 금색 알약으로 강조됩니다.
-            <b>4)</b> 게이지가 <b>100%</b>가 되면 그 채팅에서 바로 <b>보너스 룰렛이 1회</b> 돌고 게이지가 <b>0으로 리셋</b>되어 다음 판을 셉니다.
-            정시 룰렛과 게이지 룰렛은 <b>각각 1번씩</b> 따로 돌아가며, 당첨자도 <b>정시 1회 · 게이지 1회(하루)</b>로 각각 따로 셉니다.
-            <b>5)</b> <b>[게이지 수동 리셋]</b>은 룰렛을 돌리지 않고 지금 게이지와 이번 판 참여 점수만 0으로 지웁니다.
           </p>
         </details>
       </section>
@@ -1195,8 +1193,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612220309"></script>
-<script src="store.js?v=202612220309"></script>
-<script src="admin.js?v=202612220309"></script>
+<script src="cards.js?v=202612220314"></script>
+<script src="store.js?v=202612220314"></script>
+<script src="admin.js?v=202612220314"></script>
 </body>
 </html>
