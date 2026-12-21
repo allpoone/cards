@@ -38,8 +38,8 @@
     box-shadow:0 6px 18px rgba(0,0,0,.45);
     padding-top:env(safe-area-inset-top);
   }
-  .bar-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px 0;}
-  .bar-row:last-child{padding-bottom:8px;}
+  .bar-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px 0;}
+  .bar-row:last-child{padding-bottom:7px;}
   .brand{display:flex;align-items:center;gap:7px;min-width:0;margin-right:auto;}
   .brand b{font-size:16px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;}
   .brand .live{
@@ -52,17 +52,17 @@
   .seg button{
     appearance:none;border:0;background:transparent;color:var(--dim);
     font:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.02em;
-    padding:7px 9px;border-radius:8px;line-height:1;cursor:pointer;
+    padding:6px 9px;border-radius:8px;line-height:1;cursor:pointer;
   }
   .seg button.on{background:#2a3447;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);}
   .tog{
     appearance:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);
-    color:var(--dim);font:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.02em;
-    padding:8px 10px;border-radius:10px;line-height:1;cursor:pointer;white-space:nowrap;
+    color:var(--dim);font:inherit;font-size:12px;font-weight:800;letter-spacing:-.02em;
+    padding:6px 9px;border-radius:9px;line-height:1;cursor:pointer;white-space:nowrap;
   }
   .tog.on{color:#0c1a10;background:var(--green);border-color:transparent;}
 
-  .sub{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:12px;color:var(--dim);padding-top:6px;}
+  .subwrap{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:12px;color:var(--dim);padding:5px 12px 7px;}
   .conn{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;}
   .dot{width:9px;height:9px;border-radius:50%;background:#6b7382;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.05);}
   .dot.ok{background:var(--green);box-shadow:0 0 8px rgba(94,242,143,.7);}
@@ -131,12 +131,10 @@
       </div>
     </div>
   </div>
-  <div class="bar-row sub">
+  <div class="subwrap">
     <span class="conn"><span class="dot" id="dot"></span><span id="connText">연결 중…</span></span>
     <span id="recvText"></span>
     <span id="gaugeText"></span>
-  </div>
-  <div class="bar-row sub" style="padding-top:0">
     <button type="button" class="tog on" id="scrollBtn" aria-pressed="true">⬇ 자동 스크롤 켜짐</button>
   </div>
 </header>
@@ -159,7 +157,7 @@
   var PALETTE = [
     "#ffd166", "#7ee787", "#79c0ff", "#ff9ac6", "#c297ff",
     "#ffa657", "#56d4dd", "#f778ba", "#a5d6ff", "#b197fc",
-    "#ffb86b", "#8ee08e", "#ff8f8f", "#6fd3ff"
+    "#ffb86b", "#8ee08e", "#ff8f8f", "#6fd3ff", "#e3c7ff", "#ffd6a5"
   ];
 
   var elList = document.getElementById("list");
@@ -202,9 +200,12 @@
 
   function colorFor(name) {
     var s = String(name || "");
-    var h = 0;
-    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return PALETTE[h % PALETTE.length];
+    var h = 2166136261; /* FNV-1a */
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return PALETTE[(h >>> 0) % PALETTE.length];
   }
 
   /* ── REST 헬퍼 (publishable 키는 apikey 헤더만) ─────────────────── */
