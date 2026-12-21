@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612210520" />
-<link rel="stylesheet" href="admin.css?v=202612210520" />
+<link rel="stylesheet" href="styles.css?v=202612211738" />
+<link rel="stylesheet" href="admin.css?v=202612211738" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -621,6 +621,53 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           </ul>
         </div>
 
+        <!-- 🎁 적립금 바로 지급 — 회원을 검색해 이 화면에서 바로 지급 -->
+        <section class="se-grant" id="seGrant" aria-labelledby="seGrantTitle">
+          <b class="se-grant__title" id="seGrantTitle">🎁 적립금 바로 지급 <span>(회원을 검색해 바로 지급)</span></b>
+
+          <div class="se-grant__search">
+            <input type="search" id="seGrantSearch" placeholder="아이디 · 이름 · 닉네임 · 휴대폰 번호로 검색" aria-label="지급할 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <button class="btn btn--ghost btn--sm" type="button" id="seGrantSearchClear" hidden>지우기</button>
+          </div>
+          <p class="se-grant__hint" id="seGrantHint" role="status" aria-live="polite" hidden></p>
+          <div class="se-grant__results" id="seGrantResults" role="listbox" aria-label="검색된 회원" hidden></div>
+
+          <p class="se-grant__empty" id="seGrantNoPick">위 검색칸에서 회원을 찾아 눌러 선택해 주세요.</p>
+
+          <div class="se-grant__picked" id="seGrantPicked" hidden>
+            <div class="se-grant__who">
+              <b id="seGrantPickedName">회원</b>
+              <span id="seGrantPickedSub"></span>
+            </div>
+            <div class="se-grant__bal"><span>보유 적립금</span><b id="seGrantPickedBal">0P</b></div>
+            <button class="btn btn--text btn--xs" type="button" id="seGrantClearPick">선택 해제</button>
+          </div>
+
+          <div class="se-grant__form" id="seGrantForm" hidden>
+            <div class="se-grant__chips" role="group" aria-label="빠른 금액 선택">
+              <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="broken" aria-pressed="false">🥬 부서진 대파 <b id="seGrantChipBroken">1,000P</b></button>
+              <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="plain" aria-pressed="false">🦆 그냥 <b id="seGrantChipPlain">3,000P</b></button>
+              <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="crown" aria-pressed="false">👑 뚫린 왕관 <b id="seGrantChipCrown">10,000P</b></button>
+            </div>
+            <div class="se-grant__row">
+              <label class="pf pf--pt se-grant__amount"><span>지급 금액 <em>P</em></span>
+                <input type="text" inputmode="numeric" autocomplete="off" data-comma id="seGrantAmount" maxlength="11" placeholder="예: 1,000" aria-label="지급 금액(P)" />
+              </label>
+              <label class="pf se-grant__memo"><span>메모 <em>(선택)</em></span>
+                <input type="text" id="seGrantMemo" maxlength="60" autocomplete="off" value="창파나이트 출몰 이벤트" placeholder="예: 창파나이트 출몰 이벤트" aria-label="지급 메모" />
+              </label>
+            </div>
+            <div class="se-grant__actions">
+              <button class="btn btn--gold btn--sm" type="button" id="seGrantApply">🎁 적립금 지급하기</button>
+            </div>
+          </div>
+
+          <div class="se-grant__recent" id="seGrantRecent" hidden>
+            <b class="se-grant__recent-title">최근 바로 지급 내역</b>
+            <ul class="se-grant__recent-list" id="seGrantRecentList"></ul>
+          </div>
+        </section>
+
         <details class="ce-guide-box se-guide">
           <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
           <p class="panel__desc ce-guide-box__body">
@@ -629,7 +676,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <b>2)</b> <b>등장 간격</b>과 <b>유지 시간</b>을 정하고 <b>[저장]</b>을 누르면 방송 화면에 바로 적용됩니다(켠 시점부터 한 간격을 셉니다).
             <b>3)</b> <b>[지금 바로 테스트 등장]</b>을 누르면 설정과 상관없이 방송 화면에 <b>한 번</b> 나타납니다 — 3종 중 하나가 무작위로 나오니
             여러 번 눌러 확인해 보세요. <b>4)</b> 이벤트가 도는 동안 적립금은 자동으로 지급되지 않습니다 —
-            시청자가 보낸 캡쳐를 확인하고 <b>[회원 관리]</b>에서 직접 지급해 주세요.
+            시청자가 보낸 캡쳐를 확인하고 아래 <b>🎁 적립금 바로 지급</b>에서 회원을 검색해 바로 지급하거나, <b>[회원 관리]</b> 탭에서 직접 지급해 주세요.
           </p>
         </details>
       </section>
@@ -1046,8 +1093,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612210520"></script>
-<script src="store.js?v=202612210520"></script>
-<script src="admin.js?v=202612210520"></script>
+<script src="cards.js?v=202612211738"></script>
+<script src="store.js?v=202612211738"></script>
+<script src="admin.js?v=202612211738"></script>
 </body>
 </html>
