@@ -977,7 +977,7 @@ button.badge[aria-pressed="true"]::after {
     background: #0a0c12;
   }
   .card__media .art__label { display: none; }
-  /* 썸네일이 작아져 사진 위 배지·태그는 숨기고, 유형 배지는 제목 옆(.card__flag)으로 옮깁니다. */
+  /* 모바일 썸네일 위에는 사진을 가리는 배지·태그를 올리지 않습니다 (유형 배지는 PC 다열 카드에서만). */
   .card__media > .type-badge,
   .card__media .art__tags { display: none; }
   .card--skel .card__media .skel-art { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
