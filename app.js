@@ -836,8 +836,8 @@
       '<div class="card__head">' +
       '<h3 class="card__name">' + esc(p.name) + "</h3>" +
       "</div>" +
-      /* 손님 상품 카드에서 상태·유형 배지는 쓰지 않습니다 (2026-12-21 사장님 지시).
-         품절은 사진 위 SOLD OUT 도장으로 표시합니다. */
+      /* 손님 상품 카드의 상태(판매중/품절)·유형 배지는 2026-12-21 사장님 지시로 모두 땠습니다.
+         품절은 사진 위 SOLD OUT 도장으로 표시합니다 (PC 사진 위 유형 배지만 기존 유지). */
       '<p class="card__set">' + esc(p.series || "") + (p.setCode ? " · " + esc(p.setCode) : "") + "</p>" +
       '<p class="card__spec">' +
       (langOf(p) ? '<span class="card__spec-lang">' + esc(langOf(p)) + " · </span>" : "") +
