@@ -543,19 +543,6 @@
 }
 .prow__title { font-size: 0.86rem; font-weight: 750; min-width: 0; overflow-wrap: anywhere; }
 .prow__sub { font-size: 0.68rem; color: var(--text-faint); }
-.prow__state {
-  flex: 0 0 auto;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 800;
-  border: 1px solid var(--line-strong);
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-.prow__state[data-status="available"] { color: #6ff0bb; border-color: rgba(61, 220, 151, 0.4); background: rgba(61, 220, 151, 0.1); }
-.prow__state[data-status="low"] { color: #ffc76b; border-color: rgba(255, 176, 32, 0.4); background: rgba(255, 176, 32, 0.1); }
-.prow__state[data-status="soldout"] { color: #c2c8d4; border-color: var(--line-strong); background: rgba(255, 255, 255, 0.05); }
 /* 폰(600px 이하) — 1행: [썸네일] … [▲][▼][수정][숨김] 우상단, 2행: 상품명·설명·배지가 전체 너비로.
    가운데 칸이 좁아져 글씨가 한 글자씩 세로로 깨지던 문제를 막습니다. (601px 이상은 기존 3열 그대로) */
 @media (max-width: 600px) {
@@ -571,6 +558,19 @@
   .prow__thumb { grid-area: thumb; }
   .prow__topbtns { grid-area: btns; }
   .prow__meta { grid-area: meta; }
+}
+/* 배지 줄 — [이번 회차 결제] 알약과 [적립 N%] 를 한 줄에 나란히 */
+.prow__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.prow__badges .prow__round,
+.prow__badges .prow__earn {
+  align-self: center;
+  margin-top: 0;
 }
 .prow__earn {
   align-self: flex-start;
@@ -605,19 +605,6 @@
 .prow__round em { font-style: normal; font-weight: 700; color: var(--text-faint); }
 .prow__round b { font-size: 0.8rem; font-weight: 900; color: var(--gold-soft); letter-spacing: -0.01em; }
 .prow__round span { font-weight: 700; color: var(--text-dim); }
-/* 숨김(비공개) 상품 배지 — 사장님이 한눈에 구분 */
-.prow__hide {
-  align-self: flex-start;
-  margin-top: 3px;
-  font-size: 0.66rem;
-  font-weight: 800;
-  color: #ffc76b;
-  border: 1px solid rgba(255, 176, 32, 0.45);
-  background: rgba(255, 176, 32, 0.12);
-  border-radius: 999px;
-  padding: 1px 7px;
-  white-space: nowrap;
-}
 .prow[data-hidden="true"] .prow__title { color: var(--text-dim); }
 .prow[data-hidden="true"] .prow__thumb { opacity: 0.55; }
 .prow__edit { padding: 4px 12px 13px; border-top: 1px solid var(--line); }
