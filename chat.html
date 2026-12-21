@@ -3,145 +3,61 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#090b10" />
 <meta name="robots" content="noindex, nofollow" />
 <title>올포원 라이브 채팅</title>
 <link rel="icon" href="favicon.ico" />
 <style>
+  /* 채팅 글자만 표시 — 배경 완전 투명(PRISM/OBS 브라우저 소스 · 화면 오버레이용) */
   :root{
-    --bg:#090b10;
-    --bar:#101520;
-    --bar2:#0c1018;
-    --line:rgba(255,255,255,.09);
-    --txt:#f4f7fb;
-    --dim:#aab3c2;
-    --dim2:#7f8a9c;
-    --gold:#ffd166;
-    --green:#5ef28f;
-    --orange:#ffa657;
-    --pink:#ff9ac6;
+    --txt:#ffffff;
+    --shadow:
+      1px 0 0 rgba(0,0,0,.9),
+      -1px 0 0 rgba(0,0,0,.9),
+      0 1px 0 rgba(0,0,0,.9),
+      0 -1px 0 rgba(0,0,0,.9);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);}
-  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  html,body{
+    margin:0;padding:0;border:0;
+    background:transparent !important;
+    background-color:transparent !important;
+    color:var(--txt);
+  }
+  html{
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;
+    scrollbar-width:none;
+  }
+  html::-webkit-scrollbar{display:none;width:0;height:0;}
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;
     min-height:100vh;min-height:100dvh;
-    padding-bottom:calc(76px + env(safe-area-inset-bottom));
+    padding:calc(env(safe-area-inset-top) + 5px) 8px calc(env(safe-area-inset-bottom) + 6px);
+    text-shadow:var(--shadow);
   }
 
-  /* ── 상단 바 ───────────────────────────────────────────── */
-  header{
-    position:sticky;top:0;z-index:20;
-    background:linear-gradient(180deg,var(--bar) 0%,var(--bar2) 100%);
-    border-bottom:1px solid var(--line);
-    box-shadow:0 6px 18px rgba(0,0,0,.45);
-    padding-top:env(safe-area-inset-top);
-  }
-  .bar-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px 0;}
-  .bar-row:last-child{padding-bottom:7px;}
-  .brand{display:flex;align-items:center;gap:7px;min-width:0;margin-right:auto;}
-  .brand b{font-size:16px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;}
-  .brand .live{
-    flex:none;font-size:10.5px;font-weight:900;letter-spacing:.04em;color:#fff;
-    background:#e5484d;border-radius:5px;padding:2px 5px 2.5px;line-height:1;
-  }
+  main{background:transparent;padding:0;margin:0;}
 
-  .btns{display:flex;align-items:center;gap:5px;flex:none;}
-  .seg{display:flex;background:rgba(255,255,255,.07);border-radius:10px;padding:2px;gap:2px;}
-  .seg button{
-    appearance:none;border:0;background:transparent;color:var(--dim);
-    font:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.02em;
-    padding:6px 9px;border-radius:8px;line-height:1;cursor:pointer;
-  }
-  .seg button.on{background:#2a3447;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);}
-  .tog{
-    appearance:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);
-    color:var(--dim);font:inherit;font-size:12px;font-weight:800;letter-spacing:-.02em;
-    padding:6px 9px;border-radius:9px;line-height:1;cursor:pointer;white-space:nowrap;
-  }
-  .tog.on{color:#0c1a10;background:var(--green);border-color:transparent;}
-
-  .subwrap{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:12px;color:var(--dim);padding:5px 12px 7px;}
-  .conn{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;}
-  .dot{width:9px;height:9px;border-radius:50%;background:#6b7382;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.05);}
-  .dot.ok{background:var(--green);box-shadow:0 0 8px rgba(94,242,143,.7);}
-  .dot.real{background:#4fc3ff;box-shadow:0 0 8px rgba(79,195,255,.8);}
-  .dot.warn{background:var(--orange);box-shadow:0 0 8px rgba(255,166,87,.7);}
-  #connText{font-weight:700;color:var(--txt);}
-  #recvText{color:var(--dim2);font-variant-numeric:tabular-nums;}
-  #gaugeText{margin-left:auto;font-size:11.5px;font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;}
-  #gaugeText:empty{display:none;}
-
-  /* ── 채팅 목록 ─────────────────────────────────────────── */
-  main{padding:4px 0 8px;}
   .msg{
-    padding:9px 14px 11px;
-    border-bottom:1px solid rgba(255,255,255,.065);
+    margin:0 0 3px;
+    padding:0;border:0;background:transparent;
+    font-size:17px;line-height:1.28;letter-spacing:-.01em;
+    overflow-wrap:anywhere;word-break:break-word;
   }
-  .msg .meta{display:flex;align-items:baseline;gap:8px;margin-bottom:1px;}
+  .msg:last-child{margin-bottom:0;}
   .msg .who{
-    font-size:var(--who,16.5px);font-weight:900;letter-spacing:-.02em;
-    line-height:1.2;overflow-wrap:anywhere;
-  }
-  .msg .at{
-    margin-left:auto;flex:none;font-size:var(--at,13px);color:var(--dim2);
-    font-variant-numeric:tabular-nums;letter-spacing:0;
+    font-size:16px;font-weight:900;letter-spacing:-.02em;
+    margin-right:5px;
+    overflow-wrap:anywhere;
   }
   .msg .body{
-    font-size:var(--fs,22px);font-weight:600;line-height:1.34;letter-spacing:-.015em;
-    color:var(--txt);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+    font-size:17px;font-weight:700;
+    color:var(--txt);
+    white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
   }
-  .msg.fresh{animation:fresh .35s ease-out;}
-  @keyframes fresh{from{background:rgba(255,209,102,.16);}to{background:transparent;}}
-
-  body[data-size="sm"]{--fs:17px;--who:14px;--at:12px;}
-  body[data-size="md"]{--fs:22px;--who:16.5px;--at:13px;}
-  body[data-size="lg"]{--fs:29px;--who:20px;--at:15px;}
-
-  #empty{
-    display:none;text-align:center;color:var(--dim);padding:56px 24px;
-    font-size:15px;font-weight:700;line-height:1.7;
-  }
-  #empty.show{display:block;}
-  #empty small{display:block;color:var(--dim2);font-weight:600;font-size:13px;margin-top:4px;}
-
-  /* ── 맨 아래로 / 새 메시지 버튼 ─────────────────────────── */
-  #jump{
-    appearance:none;position:fixed;left:50%;transform:translateX(-50%);
-    bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;
-    border:1px solid rgba(255,255,255,.22);border-radius:999px;
-    background:#1c2536;color:#fff;font:inherit;font-size:14px;font-weight:900;letter-spacing:-.02em;
-    padding:11px 18px;box-shadow:0 8px 24px rgba(0,0,0,.55);cursor:pointer;
-    display:none;white-space:nowrap;
-  }
-  #jump.show{display:block;}
-  #jump b{color:var(--gold);}
 </style>
 </head>
-<body data-size="md">
-<header>
-  <div class="bar-row">
-    <div class="brand"><span class="live">LIVE</span><b>올포원 라이브 채팅</b></div>
-    <div class="btns" role="group" aria-label="글자 크기">
-      <div class="seg" id="sizeSeg">
-        <button type="button" data-size="sm" aria-label="글자 작게">작게</button>
-        <button type="button" data-size="md" aria-label="글자 보통" class="on">보통</button>
-        <button type="button" data-size="lg" aria-label="글자 크게">크게</button>
-      </div>
-    </div>
-  </div>
-  <div class="subwrap">
-    <span class="conn"><span class="dot" id="dot"></span><span id="connText">연결 중…</span></span>
-    <span id="recvText"></span>
-    <span id="gaugeText"></span>
-    <button type="button" class="tog on" id="scrollBtn" aria-pressed="true">⬇ 자동 스크롤 켜짐</button>
-  </div>
-</header>
-
+<body>
 <main id="list"></main>
-<div id="empty">아직 표시할 채팅이 없어요<small>방송 채팅이 올라오면 여기에 바로 표시됩니다</small></div>
-<button type="button" id="jump">⬇ 맨 아래로</button>
 
 <script>
 (function () {
@@ -152,7 +68,6 @@
   var SB_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
   var MAX_ROWS = 200;        // 화면에 유지할 최근 채팅 수
   var POLL_MS = 2000;        // 2초 간격 폴링(백업)
-  var GAUGE_MS = 10000;      // 게이지 요약 갱신
 
   var PALETTE = [
     "#ffd166", "#7ee787", "#79c0ff", "#ff9ac6", "#c297ff",
@@ -161,42 +76,12 @@
   ];
 
   var elList = document.getElementById("list");
-  var elEmpty = document.getElementById("empty");
-  var elDot = document.getElementById("dot");
-  var elConn = document.getElementById("connText");
-  var elRecv = document.getElementById("recvText");
-  var elGauge = document.getElementById("gaugeText");
-  var elScrollBtn = document.getElementById("scrollBtn");
-  var elJump = document.getElementById("jump");
-  var elSizeSeg = document.getElementById("sizeSeg");
 
   var messages = [];        // {id, yt_message_id, author, author_key, message, yt_at, created_at}
   var seen = {};            // yt_message_id → true (중복 방지)
   var lastId = 0;
   var autoScroll = true;
-  var manualOff = false;
-  var newCount = 0;
-  var realtimeOn = false;
-  var lastRecvAt = null;    // Date
-  var failCount = 0;
-  var pollTimer = null;
-  var gaugeTimer = null;
   var tickN = 0;
-
-  function $(id) { return document.getElementById(id); }
-  function two(n) { return (n < 10 ? "0" : "") + n; }
-
-  /* 시간은 항상 한국 시간(KST) HH:MM */
-  function hhmm(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    var k = new Date(d.getTime() + 9 * 3600 * 1000);
-    return two(k.getUTCHours()) + ":" + two(k.getUTCMinutes());
-  }
-  function hhmmss(d) {
-    var k = new Date(d.getTime() + 9 * 3600 * 1000);
-    return two(k.getUTCHours()) + ":" + two(k.getUTCMinutes()) + ":" + two(k.getUTCSeconds());
-  }
 
   function colorFor(name) {
     var s = String(name || "");
@@ -225,47 +110,32 @@
   function nearBottom() {
     return (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 96);
   }
-  function scrollToBottom(smooth) {
+  function scrollToBottom() {
     try {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "auto" });
     } catch (e) {
       window.scrollTo(0, document.documentElement.scrollHeight);
     }
   }
 
-  function makeRow(m, fresh) {
+  /* 작성자 이름 + 본문 글자만 (시각·박스·구분선 없음) */
+  function makeRow(m) {
     var row = document.createElement("div");
-    row.className = "msg" + (fresh ? " fresh" : "");
+    row.className = "msg";
     row.setAttribute("data-id", String(m.id));
-
-    var meta = document.createElement("div");
-    meta.className = "meta";
 
     var who = document.createElement("span");
     who.className = "who";
     who.style.color = colorFor(m.author);
     who.textContent = m.author || "시청자";
 
-    var at = document.createElement("span");
-    at.className = "at";
-    at.textContent = hhmm(m.yt_at || m.created_at);
-
-    meta.appendChild(who);
-    meta.appendChild(at);
-
-    var body = document.createElement("div");
+    var body = document.createElement("span");
     body.className = "body";
     body.textContent = m.message || "";
 
-    row.appendChild(meta);
+    row.appendChild(who);
     row.appendChild(body);
     return row;
-  }
-
-  function refreshEmpty() {
-    var has = messages.length > 0;
-    elEmpty.classList.toggle("show", !has);
-    elList.style.display = has ? "" : "none";
   }
 
   function trimOld() {
@@ -277,7 +147,7 @@
   }
 
   /* 새 메시지 추가 — id(DB bigserial) 오름차순 유지 */
-  function addMessage(m, opts) {
+  function addMessage(m) {
     if (!m || m.id == null) return false;
     var key = String(m.yt_message_id || m.id);
     if (seen[key]) return false;
@@ -296,118 +166,35 @@
       created_at: m.created_at || new Date().toISOString()
     };
 
-    var wasNearBottom = nearBottom();
-    /* 이미 지난(오래된) 메시지를 뒤늦게 받은 경우: DOM 맨 뒤가 아니라 순서 자리에 끼운다 */
     var atEnd = !messages.length || rec.id > messages[messages.length - 1].id;
     if (atEnd) {
       messages.push(rec);
-      elList.appendChild(makeRow(rec, !!opts.fresh));
+      elList.appendChild(makeRow(rec));
     } else {
       var idx = messages.length;
       while (idx > 0 && messages[idx - 1].id > rec.id) idx--;
       messages.splice(idx, 0, rec);
       var nextRec = messages[idx + 1];
       var nextNode = nextRec ? elList.querySelector('[data-id="' + String(nextRec.id) + '"]') : null;
-      elList.insertBefore(makeRow(rec, !!opts.fresh), nextNode);
+      elList.insertBefore(makeRow(rec), nextNode);
     }
     trimOld();
-    refreshEmpty();
 
-    if (autoScroll) {
-      scrollToBottom(false);
-    } else if (opts.count !== false) {
-      newCount++;
-      updateJump();
-    }
-    if (opts.markRecv !== false) markRecv();
+    if (autoScroll) scrollToBottom();
     return true;
   }
 
-  /* ── 상태 표시 ──────────────────────────────────────────────────── */
-  function setDot(cls, text) {
-    elDot.className = "dot " + cls;
-    elConn.textContent = text;
-  }
-  function markRecv() {
-    lastRecvAt = new Date();
-    elRecv.textContent = "최근 수신 " + hhmmss(lastRecvAt);
-  }
-  function paintConn() {
-    if (failCount >= 3 && !realtimeOn) {
-      setDot("warn", "연결 재시도 중…");
-      return;
-    }
-    if (realtimeOn) setDot("real", "실시간 연결 중");
-    else if (lastRecvAt) setDot("ok", "자동 갱신 중");
-    else setDot("", "연결 중…");
-  }
-
-  function updateJump() {
-    if (autoScroll) { elJump.classList.remove("show"); return; }
-    if (newCount > 0) {
-      elJump.innerHTML = "";
-      elJump.appendChild(document.createTextNode("⬇ 새 메시지 "));
-      var b = document.createElement("b");
-      b.textContent = String(newCount);
-      elJump.appendChild(b);
-      elJump.appendChild(document.createTextNode("개"));
-      elJump.classList.add("show");
-    } else if (!nearBottom()) {
-      elJump.textContent = "⬇ 맨 아래로";
-      elJump.classList.add("show");
-    } else {
-      elJump.classList.remove("show");
-    }
-  }
-
-  function setAutoScroll(on) {
-    autoScroll = !!on;
-    elScrollBtn.classList.toggle("on", autoScroll);
-    elScrollBtn.setAttribute("aria-pressed", autoScroll ? "true" : "false");
-    elScrollBtn.textContent = autoScroll ? "⬇ 자동 스크롤 켜짐" : "⬇ 자동 스크롤 꺼짐";
-    if (autoScroll) {
-      newCount = 0;
-      scrollToBottom(false);
-      elJump.classList.remove("show");
-    } else {
-      updateJump();
-    }
-  }
-
-  /* ── 글자 크기 (작게/보통/크게) ──────────────────────────────────── */
-  function setSize(size) {
-    if (size !== "sm" && size !== "md" && size !== "lg") size = "md";
-    document.body.setAttribute("data-size", size);
-    var btns = elSizeSeg.querySelectorAll("button");
-    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("on", btns[i].getAttribute("data-size") === size);
-    try { localStorage.setItem("apoChatSize", size); } catch (e) { /* 무시 */ }
-    if (autoScroll) scrollToBottom(false);
-  }
-  elSizeSeg.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("button[data-size]") : null;
-    if (b) setSize(b.getAttribute("data-size"));
-  });
-  try {
-    var savedSize = localStorage.getItem("apoChatSize");
-    if (savedSize) setSize(savedSize);
-  } catch (e) { /* 무시 */ }
-
-  /* ── 자동 스크롤 토글 / 스크롤 감지 ──────────────────────────────── */
-  elScrollBtn.addEventListener("click", function () { setAutoScroll(!autoScroll); manualOff = !autoScroll; });
-  elJump.addEventListener("click", function () { manualOff = false; setAutoScroll(true); });
-
+  /* ── 스크롤 감지: 위로 올리면 자동 스크롤 중지, 맨 아래로 내리면 재개 ── */
   var scrollTicking = false;
   window.addEventListener("scroll", function () {
     if (scrollTicking) return;
     scrollTicking = true;
     requestAnimationFrame(function () {
       scrollTicking = false;
-      if (autoScroll) {
-        /* 사용자가 위로 올려 읽으면 자동 스크롤을 잠시 꺼 준다(방해하지 않게) */
-        if (!nearBottom() && messages.length) setAutoScroll(false);
-      } else {
-        if (nearBottom() && !manualOff) setAutoScroll(true);
-        else updateJump();
+      if (nearBottom()) {
+        autoScroll = true;
+      } else if (messages.length) {
+        autoScroll = false;
       }
     });
   }, { passive: true });
@@ -420,12 +207,8 @@
       .then(function (rows) {
         rows = Array.isArray(rows) ? rows : [];
         rows.sort(function (a, b) { return (Number(a.id) || 0) - (Number(b.id) || 0); });
-        for (var i = 0; i < rows.length; i++) addMessage(rows[i], { fresh: false, count: false, markRecv: false });
-        markRecv();
-        failCount = 0;
-        paintConn();
-        if (autoScroll) scrollToBottom(false);
-        refreshEmpty();
+        for (var i = 0; i < rows.length; i++) addMessage(rows[i]);
+        if (autoScroll) scrollToBottom();
       });
   }
 
@@ -434,10 +217,7 @@
     return rest("live_chat_messages?" + SELECT + "&id=gt." + lastId + "&order=id.asc&limit=" + MAX_ROWS)
       .then(function (rows) {
         rows = Array.isArray(rows) ? rows : [];
-        for (var i = 0; i < rows.length; i++) addMessage(rows[i], { fresh: true });
-        markRecv();
-        failCount = 0;
-        paintConn();
+        for (var i = 0; i < rows.length; i++) addMessage(rows[i]);
       });
   }
 
@@ -454,31 +234,10 @@
     if (document.hidden) return;
     tickN++;
     fetchNew()
-      .catch(function () {
-        failCount++;
-        paintConn();
-      })
+      .catch(function () { /* 다음 폴링에서 재시도 */ })
       .then(function () {
         if (tickN === 1 || tickN % 2 === 0) kickPoller(); /* 4초마다 */
       });
-  }
-
-  /* ── 게이지 요약 (아주 작게) ─────────────────────────────────────── */
-  function fetchGauge() {
-    if (document.hidden) return;
-    rest("rpc/get_live_chat_summary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}"
-    }).then(function (d) {
-      var g = d && d.gauge;
-      if (!g) { elGauge.textContent = ""; return; }
-      var goal = Math.max(1, Number(g.goal) || 0);
-      var score = Math.max(0, Math.min(goal, Number(g.score) || 0));
-      var pct = Number(g.percent);
-      if (!isFinite(pct)) pct = Math.round(score * 100 / goal);
-      elGauge.textContent = "🎁 게이지 " + score + "/" + goal + " · " + pct + "%";
-    }).catch(function () { /* 게이지 실패는 조용히 무시 */ });
   }
 
   /* ── Supabase Realtime 구독 (INSERT 즉시 표시 · 실패해도 폴링이 받친다) ── */
@@ -509,12 +268,9 @@
         });
         client.channel("live_chat_messages_" + Date.now())
           .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_chat_messages" }, function (payload) {
-            if (payload && payload.new) addMessage(payload.new, { fresh: true });
+            if (payload && payload.new) addMessage(payload.new);
           })
-          .subscribe(function (status) {
-            realtimeOn = (status === "SUBSCRIBED");
-            paintConn();
-          });
+          .subscribe(function () { /* 상태 표시 없음 */ });
       } catch (e) { /* Realtime 불가 → 2초 폴링만 */ }
     };
     s.onerror = function () { /* CDN 차단 → 2초 폴링만 */ };
@@ -522,17 +278,12 @@
   }
 
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) { tick(); fetchGauge(); }
+    if (!document.hidden) tick();
   });
 
   /* 시작 */
-  setAutoScroll(true);
-  refreshEmpty();
-  paintConn();
-  fetchInitial().catch(function () { failCount++; paintConn(); });
-  pollTimer = setInterval(tick, POLL_MS);
-  fetchGauge();
-  gaugeTimer = setInterval(fetchGauge, GAUGE_MS);
+  fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ });
+  setInterval(tick, POLL_MS);
   kickPoller();
   startRealtime();
 })();
