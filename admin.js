@@ -7672,10 +7672,13 @@
     if (host) { host.hidden = true; host.innerHTML = ""; }
     seGrantHint("");
     renderSeGrantPicked();
-    var amt = $("seGrantAmount");
-    if (amt && !String(amt.value || "").trim()) {
-      try { amt.focus(); } catch (e) { /* 무시 */ }
-    }
+    /* 검색 결과에서 회원을 눌렀을 때 금액 입력칸으로 포커스를 옮기지 않습니다 —
+       화면이 튀고 모바일 키보드가 저절로 올라오는 문제. 검색창에 포커스가 남아 있으면
+       그것만 내려 키보드를 닫습니다. */
+    try {
+      var src = $("seGrantSearch");
+      if (src && document.activeElement === src) src.blur();
+    } catch (e) { /* 무시 */ }
   }
 
   function seGrantClearPick() {
