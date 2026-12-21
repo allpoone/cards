@@ -803,7 +803,13 @@
     var res = row.querySelector("[data-top-hit-results]");
     if (res) { res.hidden = true; res.innerHTML = ""; res._list = null; }
     var src = row.querySelector("[data-top-hit-search]");
-    if (src) { src.value = ""; try { if (document.activeElement === src) src.blur(); } catch (e) {} }
+    if (src) {
+      if (src._timer) { clearTimeout(src._timer); src._timer = 0; }
+      src._seq = (src._seq || 0) + 1;
+      src._activeQ = ""; src._inflightQ = ""; src._doneQ = ""; src._doneAt = 0;
+      src.value = "";
+      try { if (document.activeElement === src) src.blur(); } catch (e) {}
+    }
   }
 
   function topHitPick(btn) {
@@ -816,22 +822,58 @@
     topHitSetPick(row, String(m.nickname || m.username || m.name || "").trim());
   }
 
-  function onTopHitSearchInput(input, composing) {
+  var TOP_HIT_SEARCH_DEBOUNCE = 150;
+
+  /* 상위 힛 3 — 당첨자 회원 실시간 검색
+     · 안드로이드 한글 조합 중(밑줄 상태, e.isComposing)에도 멈추지 않고 검색합니다.
+       입력칸(input.value)은 읽기만 하므로 조합 중에도 IME 가 깨지지 않습니다.
+     · 이미 받아 둔 회원 목록(manageFilterPool)에 있으면 기다리지 않고 즉시 걸러 먼저 보여 주고,
+       150ms 멈추면 서버(admin_list_member_points) 결과로 최신화합니다.
+     · 같은 검색어로 방금 검색을 예약·진행·완료했으면 다시 묻지 않습니다
+       (조합 중 input 뒤 곧바로 오는 compositionend 의 중복 호출 방지). */
+  function onTopHitSearchInput(input) {
     var row = input ? input.closest("[data-top-hit]") : null;
     var res = row ? row.querySelector("[data-top-hit-results]") : null;
     if (!res) return;
-    if (composing) return;
     var q = String(input.value || "").trim();
     if (input._timer) { clearTimeout(input._timer); input._timer = 0; }
+    if (!q) {
+      input._seq = (input._seq || 0) + 1;
+      input._activeQ = ""; input._inflightQ = ""; input._doneQ = ""; input._doneAt = 0;
+      res.hidden = true; res.innerHTML = ""; res._list = null;
+      return;
+    }
+    if (q === input._activeQ) {
+      if (input._timer) return;                         /* 이미 같은 q 로 예약됨 */
+      if (input._inflightQ === q) return;               /* 이미 같은 q 로 서버 검색 중 */
+      if (input._doneQ === q && Date.now() - (input._doneAt || 0) < 2000) return; /* 방금 완료 */
+    }
     var seq = (input._seq = (input._seq || 0) + 1);
-    if (!q) { res.hidden = true; res.innerHTML = ""; res._list = null; return; }
+    input._activeQ = q; input._inflightQ = ""; input._doneQ = ""; input._doneAt = 0;
+
+    /* 1) 이미 받아 둔 회원 목록이 있으면 즉시 로컬 필터 — 체감 0ms */
+    var pool = manageFilterPool();
+    if (pool.length) {
+      var local = filterManageList(pool, q).slice(0, 8);
+      if (local.length) {
+        res._list = local;
+        res.innerHTML = local.map(function (m, i) { return topHitResultRow(m, i); }).join("");
+        res.hidden = false;
+      }
+    }
+
+    /* 2) 150ms 멈추면 서버 검색 결과로 최신화 (로컬에 없어도 여기서 결과가 뜹니다) */
     input._timer = setTimeout(function () {
       input._timer = 0;
       var s = window.APOStore;
       if (!s || typeof s.listMemberPoints !== "function" || s.isDemo()) return;
+      input._inflightQ = q;
       s.listMemberPoints(q).then(function (list) {
         if (input._seq !== seq) return;
         if (String(input.value || "").trim() !== q) return;
+        input._inflightQ = "";
+        input._doneQ = q;
+        input._doneAt = Date.now();
         list = Array.isArray(list) ? list.slice(0, 8) : [];
         res._list = list;
         if (!list.length) {
@@ -841,8 +883,11 @@
         }
         res.innerHTML = list.map(function (m, i) { return topHitResultRow(m, i); }).join("");
         res.hidden = false;
-      }).catch(function () { /* 일시 오류 — 다음 입력에서 다시 검색 */ });
-    }, 100);
+      }).catch(function () {
+        if (input._seq === seq) input._inflightQ = "";
+        /* 일시 오류 — 이미 걸러 둔 로컬 결과를 그대로 둡니다. */
+      });
+    }, TOP_HIT_SEARCH_DEBOUNCE);
   }
 
   /* 오리파 시작 번호 입력칸 — 재고 바로 아래에 붙습니다. (새 상품 기본값 1) */
@@ -9143,15 +9188,18 @@
     });
 
 
-    /* 상위 힛 3 — 당첨자 회원 실시간 검색 */
+    /* 상위 힛 3 — 당첨자 회원 실시간 검색
+       한글 조합 중(e.isComposing)에도 input 이벤트마다 바로 검색합니다.
+       compositionend 는 조합이 끝난 최종 글자를 한 번 더 확인하는 용도이고,
+       같은 검색어로 이미 예약·진행·완료됐으면 onTopHitSearchInput 안에서 중복 요청을 거릅니다. */
     $("stockList").addEventListener("input", function (e) {
       if (e.target && e.target.closest && e.target.closest("[data-top-hit-search]")) {
-        onTopHitSearchInput(e.target, e.isComposing);
+        onTopHitSearchInput(e.target);
       }
     });
     $("stockList").addEventListener("compositionend", function (e) {
       if (e.target && e.target.closest && e.target.closest("[data-top-hit-search]")) {
-        onTopHitSearchInput(e.target, false);
+        onTopHitSearchInput(e.target);
       }
     });
 
