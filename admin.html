@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612212032" />
-<link rel="stylesheet" href="admin.css?v=202612212032" />
+<link rel="stylesheet" href="styles.css?v=202612212042" />
+<link rel="stylesheet" href="admin.css?v=202612212042" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -125,7 +125,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <button class="admin-stat admin-stat--money admin-stat--btn" type="button" id="statRevenueCard" aria-haspopup="dialog" aria-controls="revModal">
           <span class="admin-stat__label">확정 매출 합계</span>
           <strong id="statRevenue">₩0</strong>
-          <span class="admin-stat__amt">입금완료 + 개봉완료 + 발송준비중 + 발송완료</span>
+          <span class="admin-stat__amt">입금완료 + 개봉완료 + 배송준비중 + 배송완료</span>
           <span class="admin-stat__hint">눌러서 기간별 보기 ›</span>
         </button>
       </section>
@@ -134,7 +134,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">주문 관리</h2>
-            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(1구 주문은 당첨으로 표시하면 꽝 적립금이 지급되지 않고, <b>2구 이상</b>은 일부 당첨 시 남은 꽝 구수만 적립금으로 지급합니다). 2구 이상 주문은 [발송준비중]에서 <b>🏆 당첨 표시 + 꽝 적립금</b>을 한 번에 처리할 수 있습니다. 미입금 취소는 재고를 자동 복구합니다.</p>
+            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [배송준비중]·[적립금 지급]을 누르고, 택배 배송 시 [배송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(1구 주문은 당첨으로 표시하면 꽝 적립금이 지급되지 않고, <b>2구 이상</b>은 일부 당첨 시 남은 꽝 구수만 적립금으로 지급합니다). 2구 이상 주문은 [배송준비중]에서 <b>🏆 당첨 표시 + 꽝 적립금</b>을 한 번에 처리할 수 있습니다. 미입금 취소는 재고를 자동 복구합니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
         </header>
@@ -144,15 +144,15 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <button class="chip" type="button" data-status="all" aria-pressed="true">전체<span class="chip__n" id="cntAll">0</span></button>
             <button class="chip" type="button" data-status="pending_payment" aria-pressed="false">입금대기<span class="chip__n" id="cntPending">0</span></button>
             <button class="chip" type="button" data-status="paid" aria-pressed="false">입금완료<span class="chip__n" id="cntPaid">0</span></button>
-            <button class="chip" type="button" data-status="preparing" aria-pressed="false">발송준비중<span class="chip__n" id="cntPreparing">0</span></button>
-            <button class="chip" type="button" data-status="shipped" aria-pressed="false">발송완료<span class="chip__n" id="cntShipped">0</span></button>
+            <button class="chip" type="button" data-status="preparing" aria-pressed="false">배송준비중<span class="chip__n" id="cntPreparing">0</span></button>
+            <button class="chip" type="button" data-status="shipped" aria-pressed="false">배송완료<span class="chip__n" id="cntShipped">0</span></button>
             <button class="chip" type="button" data-status="opened" aria-pressed="false">개봉완료<span class="chip__n" id="cntOpened">0</span></button>
             <button class="chip" type="button" data-status="cancelled" aria-pressed="false">취소<span class="chip__n" id="cntCancelled">0</span></button>
             <button class="chip" type="button" data-status="hidden" aria-pressed="false">숨긴 주문<span class="chip__n" id="cntHidden">0</span></button>
           </div>
         </div>
 
-        <!-- 개봉완료 · 발송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
+        <!-- 개봉완료 · 배송완료 · 숨긴 주문에서만 보이는 기간 검색 -->
         <div class="adate" id="dateFilter" hidden>
           <div class="adate__row">
             <span class="adate__label">기간</span>
@@ -317,7 +317,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <b class="rate-grades__title">배송비 설정</b>
           <p class="rate-grades__desc">
             <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(박스·팩 등)이 섞이면 아래 기준으로 계산합니다.
-            일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미발송 주문</b>이 있으면 합배송으로 무료입니다.
+            일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미배송 주문</b>이 있으면 합배송으로 무료입니다.
             나중에 그 합계가 무료배송 기준을 넘으면 앞서 낸 배송비를 회원 <b>적립금</b>으로 자동 돌려줍니다.
           </p>
           <div class="ship-set__grid">
@@ -389,7 +389,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
         <div class="rate-grades" id="cardGradeBox" hidden>
           <b class="rate-grades__title">카드결제 등급별 기본 적립률(%) · 자동등업 기준</b>
-          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다. <b>자동등업 기준</b>은 회원의 누적 결제(입금완료·발송완료) 금액이 그 금액 이상이 되면 자동으로 그 등급까지 올려 줍니다. 0원이면 그 등급은 자동등업에 쓰지 않고, 등급은 내려가지 않습니다.</p>
+          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다. <b>자동등업 기준</b>은 회원의 누적 결제(입금완료·배송완료) 금액이 그 금액 이상이 되면 자동으로 그 등급까지 올려 줍니다. 0원이면 그 등급은 자동등업에 쓰지 않고, 등급은 내려가지 않습니다.</p>
           <div class="rate-grades__list">
             <div class="rate-grade">
               <span class="grade-badge" data-grade="bronze"><i aria-hidden="true">◆</i>브론즈</span>
@@ -812,19 +812,19 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     </div>
 
     <p class="admin-foot">
-      주문 상태: <b>입금대기</b> → <b>입금완료</b> → (오리파) <b>개봉완료</b>·<b>발송준비중</b> → <b>발송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
+      주문 상태: <b>입금대기</b> → <b>입금완료</b> → (오리파) <b>개봉완료</b>·<b>배송준비중</b> → <b>배송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
     </p>
   </div>
 </main>
 
-<!-- ── 발송완료: 택배사 · 송장번호 입력 ─────────────────── -->
+<!-- ── 배송완료: 택배사 · 송장번호 입력 ─────────────────── -->
 <div class="modal" id="shipModal" hidden role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
   <div class="modal__backdrop" data-close-ship aria-hidden="true"></div>
   <div class="modal__dialog shipmodal">
     <button class="modal__close" type="button" data-close-ship aria-label="닫기">×</button>
     <div class="modal__body shipmodal__body">
-      <h2 class="shipmodal__title" id="shipModalTitle">발송완료 처리</h2>
-      <p class="shipmodal__desc" id="shipModalDesc">택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. 보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [발송완료]를 눌러도 됩니다.</p>
+      <h2 class="shipmodal__title" id="shipModalTitle">배송완료 처리</h2>
+      <p class="shipmodal__desc" id="shipModalDesc">택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. 보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [배송완료]를 눌러도 됩니다.</p>
       <form class="shipmodal__form" id="shipForm" novalidate>
         <label class="pf"><span>택배사</span>
           <select id="shipCompanyInput" aria-label="택배사">
@@ -850,14 +850,14 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </label>
         <div class="shipmodal__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-close-ship>취소</button>
-          <button class="btn btn--gold btn--sm" type="submit" id="shipSubmitBtn">발송완료</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="shipSubmitBtn">배송완료</button>
         </div>
       </form>
     </div>
   </div>
 </div>
 
-<!-- ── 발송준비중: 이번 주문에서 나온 힛 개수 선택 ───────────── -->
+<!-- ── 배송준비중: 이번 주문에서 나온 힛 개수 선택 ───────────── -->
 <div class="modal" id="hitModal" hidden role="dialog" aria-modal="true" aria-labelledby="hitModalTitle">
   <div class="modal__backdrop" data-close-hit aria-hidden="true"></div>
   <div class="modal__dialog shipmodal">
@@ -876,12 +876,12 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <label class="pf" id="hitCustomWrap" hidden><span>힛 개수</span>
           <input type="number" id="hitCustomInput" min="0" max="200" inputmode="numeric" autocomplete="off" placeholder="숫자 (0~200)" />
         </label>
-        <label class="pf hitnote"><span>🏷️ 당첨 상품 / 발송 메모 <em>(선택)</em></span>
+        <label class="pf hitnote"><span>🏷️ 당첨 상품 / 배송 메모 <em>(선택)</em></span>
           <input type="text" id="hitNoteInput" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="예) 뮤츠 SAR, 리자몽 V 등" />
         </label>
         <p class="hitnote__hint">적어 두면 주문 카드에 남아 택배 포장할 때 바로 보입니다. 비워 두어도 됩니다.</p>
         <p class="hitpreview" id="hitPreview"></p>
-        <!-- 오리파 2구 이상: 🏆 당첨 표시 + 꽝 적립금 지급 + 발송준비중을 한 번에 처리 -->
+        <!-- 오리파 2구 이상: 🏆 당첨 표시 + 꽝 적립금 지급 + 배송준비중을 한 번에 처리 -->
         <div class="hitcombo" id="hitCombo" hidden>
           <label class="hitcombo__chk" for="hitComboMissChk">
             <input type="checkbox" id="hitComboMissChk" checked />
@@ -893,25 +893,25 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <span class="hitcombo__unit" id="hitComboUnit">구 × 1,000P</span>
             <span class="hitcombo__preview" id="hitComboPreview">= 1,000P</span>
           </div>
-          <p class="hitcombo__hint" id="hitComboHint">확인 한 번으로 <b>꽝 적립금 지급 → 🏆 당첨 표시 → 발송준비중</b>까지 처리합니다. 모두 당첨이면 체크를 풀어 주세요. (힛 0개면 당첨 표시 없이 꽝으로 처리됩니다.)</p>
+          <p class="hitcombo__hint" id="hitComboHint">확인 한 번으로 <b>꽝 적립금 지급 → 🏆 당첨 표시 → 배송준비중</b>까지 처리합니다. 모두 당첨이면 체크를 풀어 주세요. (힛 0개면 당첨 표시 없이 꽝으로 처리됩니다.)</p>
         </div>
         <p class="hitcombo__note" id="hitComboNote" hidden></p>
         <div class="shipmodal__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-close-hit>취소</button>
-          <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">발송준비중으로</button>
+          <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">배송준비중으로</button>
         </div>
       </form>
     </div>
   </div>
 </div>
 
-<!-- ── 당첨 상품 / 발송 메모 수정 (주문 카드에서) ───────────── -->
+<!-- ── 당첨 상품 / 배송 메모 수정 (주문 카드에서) ───────────── -->
 <div class="modal" id="prizeNoteModal" hidden role="dialog" aria-modal="true" aria-labelledby="prizeNoteTitle">
   <div class="modal__backdrop" data-close-prize aria-hidden="true"></div>
   <div class="modal__dialog shipmodal">
     <button class="modal__close" type="button" data-close-prize aria-label="닫기">×</button>
     <div class="modal__body shipmodal__body">
-      <h2 class="shipmodal__title" id="prizeNoteTitle">🏷️ 당첨 상품 / 발송 메모</h2>
+      <h2 class="shipmodal__title" id="prizeNoteTitle">🏷️ 당첨 상품 / 배송 메모</h2>
       <p class="shipmodal__desc" id="prizeNoteDesc"></p>
       <form class="shipmodal__form" id="prizeNoteForm" novalidate>
         <label class="pf"><span>당첨 상품 / 메모 <em>(선택)</em></span>
@@ -1065,7 +1065,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <div class="modal__body revmodal__body">
       <p class="revmodal__eyebrow">확정 매출</p>
       <h2 class="revmodal__title" id="revTitle">기간별 매출 보기</h2>
-      <p class="revmodal__desc">입금완료 · 배송준비중 · 개봉완료 · 발송완료 주문만 셉니다. 취소·입금대기는 빠지고, 날짜는 <b>한국 시간 주문일</b> 기준입니다.</p>
+      <p class="revmodal__desc">입금완료 · 배송준비중 · 개봉완료 · 배송완료 주문만 셉니다. 취소·입금대기는 빠지고, 날짜는 <b>한국 시간 주문일</b> 기준입니다.</p>
 
       <div class="revmodal__quick" id="revQuick" role="group" aria-label="기간 빠른 선택">
         <button class="chip chip--sm" type="button" data-rev-range="all" aria-pressed="true">전체</button>
@@ -1108,8 +1108,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612212032"></script>
-<script src="store.js?v=202612212032"></script>
-<script src="admin.js?v=202612212032"></script>
+<script src="cards.js?v=202612212042"></script>
+<script src="store.js?v=202612212042"></script>
+<script src="admin.js?v=202612212042"></script>
 </body>
 </html>

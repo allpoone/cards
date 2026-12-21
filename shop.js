@@ -15,10 +15,10 @@
 
   var STATUS = {
     pending_payment: { label: "입금대기", cls: "pending", desc: "입금을 기다리고 있습니다." },
-    paid: { label: "입금완료", cls: "paid", desc: "입금이 확인되었습니다. 발송 준비 중입니다." },
+    paid: { label: "입금완료", cls: "paid", desc: "입금이 확인되었습니다. 배송 준비 중입니다." },
     opened: { label: "개봉완료", cls: "opened", desc: "오리파 상자 개봉과 꽝 보상 처리가 끝났습니다." },
-    preparing: { label: "발송준비중", cls: "preparing", desc: "상자를 열었고, 보낼 카드를 포장하고 있습니다." },
-    shipped: { label: "발송완료", cls: "shipped", desc: "상품이 발송되었습니다." },
+    preparing: { label: "배송준비중", cls: "preparing", desc: "상자를 열었고, 보낼 카드를 포장하고 있습니다." },
+    shipped: { label: "배송완료", cls: "shipped", desc: "상품이 배송되었습니다." },
     cancelled: { label: "취소됨", cls: "cancelled", desc: "주문이 취소되었습니다." },
   };
 
@@ -435,11 +435,11 @@
       (quote && quote.ready && quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1
         ? '<p class="cart-ship-note">' + won(Math.max(0, quote.threshold - quote.shipBase)) + " 더 담으면 무료배송이에요 · 합배송 합계가 " + won(quote.threshold) + "을 넘으면 낸 배송비는 적립금으로 돌려드려요.</p>"
         : quote && quote.ready && quote.bundle
-          ? '<p class="cart-ship-note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
+          ? '<p class="cart-ship-note">아직 배송 전인 주문과 함께 보내드려 배송비가 무료예요.</p>'
           : "") +
       '<p class="cart-note">' + (store() && store().cardPayEnabled && store().cardPayEnabled()
-        ? "계좌이체 또는 카드결제 · 입금·결제 확인 후 순차 발송됩니다.<br />계좌이체 주문은 <b>10분 내</b> 미입금 시 자동 취소됩니다."
-        : "계좌이체 주문 · 입금 확인 후 순차 발송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.") + "</p>" +
+        ? "계좌이체 또는 카드결제 · 입금·결제 확인 후 순차 배송됩니다.<br />계좌이체 주문은 <b>10분 내</b> 미입금 시 자동 취소됩니다."
+        : "계좌이체 주문 · 입금 확인 후 순차 배송됩니다.<br />주문 후 <b>10분 내</b> 미입금 시 자동 취소됩니다.") + "</p>" +
       '<button class="btn btn--gold btn--block" type="button" data-go-checkout>주문하기</button>';
   }
 
@@ -814,7 +814,7 @@
         '<div class="co-summary__row co-summary__row--ship"><span>배송비</span>' + shipCellMarkup(quote, fee) + "</div>"
       );
       if (quote.bundle) {
-        rows.push('<p class="co-summary__note">아직 발송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
+        rows.push('<p class="co-summary__note">아직 배송 전인 주문과 함께 보내드려 배송비가 무료입니다.</p>');
       } else if (quote.reason === "charged" && quote.threshold >= 1 && quote.shipBase >= 1) {
         rows.push('<p class="co-summary__note">' + won(Math.max(0, quote.threshold - quote.shipBase)) +
           " 더 담으면 무료배송이에요.</p>");
@@ -968,14 +968,14 @@
       "<b>개봉하거나 포장·실링을 훼손한 뒤에는 환불이 제한</b>됩니다. " +
       "[주문하기]를 누르면 주문자 정보와 배송지 입력으로 넘어갑니다.",
     2:
-      "[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 발송이 시작됩니다.",
+      "[결제하기]를 누르면 입금대기 상태로 접수되며, <b>10분 안에 입금하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 입금 확인 후 배송이 시작됩니다.",
   };
 
   /* 2단계 안내문 — 카드결제는 결제창 이동과 2분 자동취소를 알려 줍니다. */
   function coAgreeNote(step) {
     if (step !== 2) return CO_AGREE_NOTE[1];
     if (payMethodNow() === "card") {
-      return "[결제하기]를 누르면 카드결제창으로 이동합니다. 카드 주문은 <b>2분 안에 결제하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 결제가 확인되면 발송이 시작됩니다.";
+      return "[결제하기]를 누르면 카드결제창으로 이동합니다. 카드 주문은 <b>2분 안에 결제하지 않으면 자동으로 취소</b>됩니다(재고는 다시 판매됩니다). 결제가 확인되면 배송이 시작됩니다.";
     }
     return CO_AGREE_NOTE[2];
   }
@@ -1835,8 +1835,8 @@
       (paid ? "적립금 전액 결제가 완료되었습니다" : "주문이 접수되었습니다") + "</h2>" +
       '<p class="done__sub">' +
       (paid
-        ? "입금하실 금액이 없습니다. 결제가 완료되어 발송 준비를 시작합니다."
-        : "아래 계좌로 입금해 주시면 확인 후 발송됩니다.") + "</p>" +
+        ? "입금하실 금액이 없습니다. 결제가 완료되어 배송 준비를 시작합니다."
+        : "아래 계좌로 입금해 주시면 확인 후 배송됩니다.") + "</p>" +
 
       '<div class="done__meta">' +
       '<div class="done__meta-row">' +
@@ -2061,7 +2061,7 @@
       "</h2>" +
       '<p class="done__sub">' +
       (paid
-        ? "결제가 정상적으로 처리되었습니다. 발송 준비를 시작합니다."
+        ? "결제가 정상적으로 처리되었습니다. 배송 준비를 시작합니다."
         : cancelled
           ? "주문이 취소되었습니다. 다시 주문하시려면 상품 목록에서 진행해 주세요."
           : "카드사 승인 결과를 확인하고 있습니다. 보통 몇 초면 끝나고, 늦어지면 아래 [다시 확인]을 눌러 주세요.") +
@@ -2202,7 +2202,7 @@
     }
   }
 
-  /* 발송완료 주문의 택배사 · 송장번호 · 복사 · 배송 조회
+  /* 배송완료 주문의 택배사 · 송장번호 · 복사 · 배송 조회
      기본은 접어 두고, 주문 카드의 [배송중 · 눌러서 송장번호 보기] 줄을 누르면 펼쳐집니다. */
   function trackingMarkup(o) {
     if (!o || o.status !== "shipped") return "";
@@ -3673,12 +3673,12 @@
       });
   }
 
-  /* 배송 관련 주문 — 발송준비중 · 발송완료 */
+  /* 배송 관련 주문 — 배송준비중 · 배송완료 */
   function isShippingOrder(o) {
     return !!o && (o.status === "preparing" || o.status === "shipped");
   }
 
-  /* 주문내역 필터 칩 — 전체 · 배송목록(발송준비중 · 발송완료) + 건수 */
+  /* 주문내역 필터 칩 — 전체 · 배송목록(배송준비중 · 배송완료) + 건수 */
   function renderMypageOrderFilters() {
     var box = $("mypageOrderFilters");
     if (!box) return;
@@ -3709,7 +3709,7 @@
         "<p>" + (all.length ? "배송 관련 주문이 없습니다." : "아직 주문 내역이 없습니다.") + "</p>" +
         '<p class="lookup__empty-desc">' +
         (all.length
-          ? "발송준비중·발송완료 주문이 생기면 이곳에 표시됩니다."
+          ? "배송준비중·배송완료 주문이 생기면 이곳에 표시됩니다."
           : "이 계정으로 주문하면 이곳에 바로 표시됩니다. 다른 이름·연락처로 주문했다면 비회원 주문 조회를 이용해 주세요.") +
         "</p>" +
         (all.length ? "" : '<button class="btn btn--ghost btn--sm" type="button" data-close-mypage>상품 보러 가기</button>') +
