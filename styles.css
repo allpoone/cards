@@ -522,6 +522,8 @@ button.badge[aria-pressed="true"]::after {
   grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 42vw, 230px), 1fr));
   gap: clamp(12px, 2.2vw, 20px);
   padding-top: 6px;
+  /* 사진 비율이 카드마다 달라도(오리파 가로형 · 박스 세로형) 카드가 세로로 늘어나 빈칸이 생기지 않게 */
+  align-items: start;
 }
 
 /* ── 로딩 뼈대(skeleton) ─────────────────────────────────
@@ -623,6 +625,20 @@ button.badge[aria-pressed="true"]::after {
   height: 100%;
   object-fit: contain;
   background: #080a12;
+}
+/* 사진이 있는 상품 카드(.art--photo): 사진 원래 비율 그대로 —
+   위아래 검은 여백(레터박스)이나 잘림 없이 카드 너비를 꽉 채웁니다. */
+.card .art--photo {
+  aspect-ratio: auto;
+  height: auto;
+}
+.card .art--photo .art__img {
+  position: static;
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: transparent;
 }
 .art__noise {
   position: absolute;
@@ -923,9 +939,80 @@ button.badge[aria-pressed="true"]::after {
 }
 .card__actions .btn[disabled]:hover { transform: none; border-color: var(--line-strong); }
 
-@media (max-width: 420px) {
-  .card__actions { grid-template-columns: 1fr; }
-  .card__actions .btn { padding: 10px 4px; }
+/* ── 모바일 1열 상품 리스트 카드 ───────────────────────────
+   좁은 화면(≤640px)에서는 관리자 [상품 관리]의 가로형 상품 행(.prow)처럼
+   왼쪽 썸네일 + 오른쪽 정보 + 아래 버튼 2개의 1열 리스트로 보여 줍니다. */
+@media (max-width: 640px) {
+  .card-grid { grid-template-columns: 1fr; gap: 10px; }
+
+  .card {
+    display: grid;
+    grid-template-columns: 144px minmax(0, 1fr);
+    grid-template-areas:
+      "media head"
+      "media spec"
+      "media price"
+      "actions actions";
+    column-gap: 6px;
+    row-gap: 2px;
+    padding: 10px;
+    align-items: start;
+  }
+  .card__media {
+    grid-area: media;
+    width: 144px;
+    height: 108px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: #0a0c12;
+    overflow: hidden;
+  }
+  .card__media .art { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; }
+  .card__media .art--photo .art__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #0a0c12;
+  }
+  .card__media .art__label { display: none; }
+  /* 썸네일이 작아져 사진 위 배지·태그는 숨기고, 유형 배지는 제목 옆(.card__flag)으로 옮깁니다. */
+  .card__media > .type-badge,
+  .card__media .art__tags { display: none; }
+  .card--skel .card__media .skel-art { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+
+  .card__body { display: contents; }
+  .card__head,
+  .card--skel .card__name { grid-area: head; }
+  .card__head { min-width: 0; }
+  .card__name { font-size: 0.98rem; line-height: 1.3; min-height: 0; min-width: 0; }
+
+  .card__set,
+  .card__prize,
+  .card--skel .earn-badge { display: none; }
+  .card__spec,
+  .card--skel .card__spec {
+    grid-area: spec;
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  /* 모바일 리스트 카드 설명 줄에서는 판본 표시(일판·영판·한판)를 뺍니다. (상세 모달에는 그대로) */
+  .card__spec-lang { display: none; }
+  .card__price-row,
+  .card--skel .card__price-row { grid-area: price; justify-content: flex-end; margin-top: 1px; }
+  .card__unit { font-size: 0.82rem; }
+  .card__price { font-size: 1.2rem; font-weight: 850; }
+  .card__actions,
+  .card--skel .card__actions { grid-area: actions; margin-top: 9px; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .card__actions .btn { padding: 8px 4px; font-size: 0.8rem; }
+
+  /* 품절 도장은 작은 썸네일 안에 들어가게 축소 */
+  .card__sold b { padding: 2px 4px; font-size: 0.46rem; letter-spacing: 0.04em; border-width: 1px; border-radius: 4px; }
 }
 
 /* ── 빈 상태 ────────────────────────────────────────────── */
