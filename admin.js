@@ -2543,12 +2543,6 @@
   }
 
   /* ── 상품 관리 ────────────────────────────────────────── */
-  function stockState(p) {
-    if (p.stock <= 0) return { label: "품절", cls: "soldout" };
-    if (p.status === "low") return { label: "마감임박", cls: "low" };
-    return { label: "판매중", cls: "available" };
-  }
-
   function thumbMarkup(p) {
     if (p.image) {
       return '<img src="' + esc(p.image) + '" alt="" loading="lazy" />';
@@ -2574,28 +2568,23 @@
     return '<span class="prow__earn" title="입금 확인 시 적립">적립 ' + esc(t) + "%</span>";
   }
 
-  function hiddenBadgeMarkup(p) {
-    if (!p || p.hidden !== true) return "";
-    return '<span class="prow__hide" title="손님 화면에서 숨김">숨김</span>';
-  }
-
   function productRow(p, isFirst, isLast) {
-    var st = stockState(p);
     var fid = "photo-" + p.id;
     return (
       '<article class="prow" data-id="' + esc(p.id) + '"' + (p.hidden === true ? ' data-hidden="true"' : "") + ">" +
       '<div class="prow__top">' +
       '<div class="prow__thumb" data-id="' + esc(p.id) + '">' + thumbMarkup(p) + "</div>" +
       '<div class="prow__meta" role="button" tabindex="0" aria-label="' + esc(p.name) + ' 손님 화면 미리보기">' +
-      /* 제목 줄 — 상품명 바로 옆에 [판매중] 배지 */
+      /* 제목 줄 — 상품명만 (상태 배지는 제거, 품절은 대표 사진의 솔드아웃 표시로 구분) */
       '<div class="prow__titleline">' +
       '<b class="prow__title" data-title>' + esc(p.name) + "</b>" +
-      '<span class="prow__state" data-status="' + st.cls + '">' + st.label + "</span>" +
       "</div>" +
       '<span class="prow__sub" data-sub>' + esc(rowMeta(p)) + "</span>" +
+      /* 배지 줄 — [이번 회차 결제] 알약 바로 오른쪽에 [적립 N%] 나란히 */
+      '<div class="prow__badges">' +
       roundPillMarkup(p) +
       earnBadgeMarkup(p) +
-      hiddenBadgeMarkup(p) +
+      "</div>" +
       "</div>" +
       '<div class="prow__topbtns">' +
       /* 상품 순서 — 폰에서도 누르기 편한 큰 ▲ / ▼ 버튼 (누르면 바로 저장) */
@@ -3571,12 +3560,6 @@
     if (p) {
       var sub = row.querySelector("[data-sub]");
       if (sub) sub.textContent = rowMeta(p);
-      var stateEl = row.querySelector(".prow__state");
-      if (stateEl) {
-        var stt = stockState(p);
-        stateEl.setAttribute("data-status", stt.cls);
-        stateEl.textContent = stt.label;
-      }
       var stockInput = row.querySelector('[data-field="stock"]');
       if (!keepInputs && stockInput && document.activeElement !== stockInput) stockInput.value = p.stock;
     }
