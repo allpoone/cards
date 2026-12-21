@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222035009";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222082155";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -152,7 +152,7 @@
     background:#0a0c12;border:1.3px solid rgba(245,196,81,.42);
     box-shadow:0 6px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
   }
-  .shot img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;}
+  .shot img{width:100%;height:100%;object-fit:contain;object-position:center;display:block;}
   .shot img[hidden]{display:none;}
   .shot-ph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:rgba(235,240,250,.4);}
   .shot.empty .shot-ph{display:flex;}
