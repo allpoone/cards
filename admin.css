@@ -3773,3 +3773,52 @@
 /* 채팅 이벤트 — 정시/게이지 룰렛 종류 배지 (2026-12-22) */
 .ce-tag--kind { color: #bfe9ff; background: rgba(110,231,249,.10); border-color: rgba(110,231,249,.35); white-space: nowrap; }
 .ce-tag--kind.is-gauge { color: #ffe6a8; background: rgba(245,196,81,.14); border-color: rgba(245,196,81,.45); }
+
+/* 🏆 상위 힛 3 — 상품관리 오리파 편집 (2026-12-22) */
+.top-hit-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.top-hit {
+  display: flex; align-items: flex-start; gap: 9px; min-width: 0;
+  padding: 10px 11px; border-radius: 11px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, 0.22);
+}
+.top-hit.is-won { border-color: rgba(61, 220, 176, 0.5); background: rgba(16, 185, 129, 0.08); }
+.top-hit__rk {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.86rem; font-weight: 900; color: #2a1206;
+  background: linear-gradient(180deg, #ffe6b8, #f5c451);
+}
+.top-hit__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.top-hit__name { min-width: 0; }
+.top-hit__name input { width: 100%; }
+.top-hit__who { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.top-hit__search input {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); color: inherit;
+  font: inherit; font-size: 0.8rem;
+}
+.top-hit__picked { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
+.top-hit__pickstate {
+  font-size: 0.76rem; font-weight: 800; color: #ffd98c; text-align: center;
+  padding: 4px 9px; border-radius: 10px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+  border: 1px dashed rgba(245, 196, 81, 0.7); background: rgba(245, 196, 81, 0.1);
+}
+.top-hit__picked [data-top-hit-clear] { align-self: flex-end; }
+.top-hit.is-won .top-hit__pickstate {
+  color: #b7ffe6; border: 1px solid rgba(61, 220, 176, 0.6); background: rgba(34, 197, 94, 0.16);
+}
+.top-hit__results {
+  display: grid; gap: 5px; max-height: 230px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.32);
+}
+.top-hit__results[hidden] { display: none; }
+.top-hit__result {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  width: 100%; min-width: 0; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25);
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.top-hit__result:hover { border-color: rgba(227, 192, 122, 0.72); background: rgba(227, 192, 122, 0.1); }
+.top-hit__result b { font-size: 0.8rem; font-weight: 800; }
+.top-hit__result span { font-size: 0.68rem; color: var(--text-faint, #9aa4b2); overflow-wrap: anywhere; }
+.top-hit__nores { margin: 0; padding: 6px 4px; font-size: 0.72rem; color: #ffb4b4; }
