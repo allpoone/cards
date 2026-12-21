@@ -7137,6 +7137,11 @@
     if ($("seKindBrokenPt")) $("seKindBrokenPt").textContent = sePtComma(vals.broken) + "P";
     if ($("seKindPlainPt")) $("seKindPlainPt").textContent = sePtComma(vals.plain) + "P";
     if ($("seKindCrownPt")) $("seKindCrownPt").textContent = sePtComma(vals.crown) + "P";
+    /* 🎁 적립금 바로 지급 — 3종 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
+    if ($("seGrantChipBroken")) $("seGrantChipBroken").textContent = sePtComma(vals.broken) + "P";
+    if ($("seGrantChipPlain")) $("seGrantChipPlain").textContent = sePtComma(vals.plain) + "P";
+    if ($("seGrantChipCrown")) $("seGrantChipCrown").textContent = sePtComma(vals.crown) + "P";
+    seGrantMarkChips();
   }
 
   function renderScreenEvent() {
@@ -7320,6 +7325,347 @@
       catch (e) { seHint("복사가 막혔습니다 — 주소를 직접 복사해 주세요: " + SE_OVERLAY_URL); }
       document.body.removeChild(ta);
     }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     🎁 적립금 바로 지급 ([이벤트] 탭)
+     · 회원 검색은 [회원 관리] 탭과 같은 목록(manageAllMembers · manageMembers)을
+       실시간으로 거르고, 입력이 잠깐 멈추면 서버(admin_list_member_points)에 한 번 더 묻습니다.
+     · 실제 지급은 [회원 관리]의 적립금 조정과 같은 s.adjustPoints(user_id, amount, memo).
+     ═══════════════════════════════════════════════════════════════ */
+  var SE_GRANT_MEMO_DEF = "창파나이트 출몰 이벤트";
+  var SE_GRANT_RECENT_KEY = "apo.admin.seGrant.recent";
+  var SE_GRANT_LIMIT = 8;
+  var seGrantUser = null;
+  var seGrantFound = [];
+  var seGrantRemote = { q: null, list: [] };
+  var seGrantBusy = false;
+  var seGrantSearchSeq = 0;
+  var seGrantSearchTimer = 0;
+  var seGrantComposing = false;
+  var seGrantRecent = [];
+
+  function seGrantHint(text, cls) {
+    var el = $("seGrantHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+    el.className = "se-grant__hint" + (cls ? " " + cls : "");
+  }
+
+  function seGrantSearchValue() {
+    var el = $("seGrantSearch");
+    return el ? String(el.value || "").trim() : "";
+  }
+
+  function seGrantChipVal(kind) {
+    if (kind === "broken") return sePtNum("sePBroken", SE_POINT_DEF.broken);
+    if (kind === "plain") return sePtNum("sePPlain", SE_POINT_DEF.plain);
+    return sePtNum("sePCrown", SE_POINT_DEF.crown);
+  }
+
+  /* 입력한 금액이 3종 금액 칩과 같으면 그 칩을 골드로 강조 */
+  function seGrantMarkChips() {
+    var amtEl = $("seGrantAmount");
+    if (!amtEl) return;
+    var amount = commaValue(amtEl.value);
+    var chips = document.querySelectorAll("[data-se-grant-chip]");
+    for (var i = 0; i < chips.length; i++) {
+      var on = amount > 0 && amount === seGrantChipVal(chips[i].getAttribute("data-se-grant-chip"));
+      chips[i].classList.toggle("is-on", on);
+      chips[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  /* 검색 결과 회원 한 줄 */
+  function seGrantResultRow(m) {
+    var sub = [
+      m.nickname ? "닉네임 " + m.nickname : "",
+      m.username ? "아이디 " + m.username : "",
+      m.phone ? phoneText(m.phone) : "",
+    ].filter(Boolean).join(" · ");
+    return (
+      '<button class="se-grant__result" type="button" role="option" data-se-grant-pick="' + esc(m.user_id) + '">' +
+      '<span class="se-grant__result-who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
+      (sub ? "<span>" + esc(sub) + "</span>" : "") + "</span>" +
+      '<span class="se-grant__result-bal"><span>보유</span><b>' + pts(m.balance) + "</b></span>" +
+      "</button>"
+    );
+  }
+
+  /* 로컬 목록(회원 관리와 공유) + 방금 받은 서버 검색 결과를 합칩니다 */
+  function seGrantFiltered(q) {
+    var local = filterManageList(manageFilterPool(), q);
+    var seen = {};
+    var out = [];
+    var add = function (arr) {
+      (arr || []).forEach(function (m) {
+        if (!m || !m.user_id || seen[m.user_id]) return;
+        if (q && !manageMemberMatches(m, q)) return;
+        seen[m.user_id] = 1;
+        out.push(m);
+      });
+    };
+    if (q && seGrantRemote.q === q) add(seGrantRemote.list);
+    add(local);
+    return out;
+  }
+
+  function seGrantPaintResultList(q) {
+    var host = $("seGrantResults");
+    if (!host) return;
+    var list = seGrantFound;
+    if (!list.length) {
+      host.hidden = true;
+      host.innerHTML = "";
+      seGrantHint("‘" + q + "’ 와 맞는 회원이 없습니다.", "is-bad");
+      return;
+    }
+    var shown = list.slice(0, SE_GRANT_LIMIT);
+    host.hidden = false;
+    host.innerHTML = shown.map(seGrantResultRow).join("");
+    seGrantHint(list.length > shown.length
+      ? "검색 결과 " + list.length + "명 중 " + shown.length + "명만 보여 줍니다 — 검색어를 더 좁혀 보세요."
+      : "회원을 눌러 선택해 주세요.");
+  }
+
+  function paintSeGrantResults() {
+    var q = seGrantSearchValue();
+    var clearBtn = $("seGrantSearchClear");
+    if (clearBtn) clearBtn.hidden = !q;
+    if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
+    if (!q) {
+      seGrantFound = [];
+      var host = $("seGrantResults");
+      if (host) { host.hidden = true; host.innerHTML = ""; }
+      seGrantHint("");
+      return;
+    }
+    seGrantFound = seGrantFiltered(q);
+    seGrantPaintResultList(q);
+  }
+
+  /* 입력이 150ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 한 번 더 묻습니다 */
+  function seGrantRemoteSearch(q) {
+    var s = window.APOStore;
+    var seq = ++seGrantSearchSeq;
+    if (!s || !s.listMemberPoints || s.isDemo()) return;
+    s.listMemberPoints(q).then(function (list) {
+      if (seq !== seGrantSearchSeq) return;
+      if (seGrantSearchValue() !== q) return;
+      seGrantRemote = { q: q, list: list || [] };
+      seGrantFound = seGrantFiltered(q);
+      seGrantPaintResultList(q);
+    }).catch(function () {
+      /* 실시간 검색의 일시 오류 — 이미 걸러 둔 목록을 그대로 둡니다. */
+    });
+  }
+
+  function onSeGrantSearchInput(e) {
+    var q = seGrantSearchValue();
+    paintSeGrantResults();
+    /* 한글 조합 중에는 즉시 필터만 — 조합이 끝나면 compositionend 가 다시 불러 서버 검색을 겁니다. */
+    if (seGrantComposing || (e && e.isComposing)) return;
+    if (!q) { seGrantSearchSeq++; return; }
+    seGrantSearchTimer = setTimeout(function () {
+      seGrantSearchTimer = 0;
+      if (seGrantSearchValue() !== q) return;
+      seGrantRemoteSearch(q);
+    }, 150);
+  }
+
+  /* 회원 관리 목록에 최신 값이 있으면 그걸로 바꿔 선택한 회원의 보유 적립금을 맞춥니다 */
+  function seGrantFresh(m) {
+    if (!m || !m.user_id) return m;
+    var pool = manageFilterPool();
+    for (var i = 0; i < pool.length; i++) {
+      if (pool[i] && pool[i].user_id === m.user_id) return pool[i];
+    }
+    return m;
+  }
+
+  function renderSeGrantPicked() {
+    var m = seGrantFresh(seGrantUser);
+    seGrantUser = m;
+    var picked = $("seGrantPicked"), noPick = $("seGrantNoPick"), form = $("seGrantForm");
+    if (!m) {
+      if (picked) picked.hidden = true;
+      if (form) form.hidden = true;
+      if (noPick) noPick.hidden = false;
+      return;
+    }
+    var sub = [
+      m.nickname ? "닉네임 " + m.nickname : "",
+      m.username ? "아이디 " + m.username : "",
+      m.phone ? phoneText(m.phone) : "",
+    ].filter(Boolean).join(" · ");
+    if ($("seGrantPickedName")) $("seGrantPickedName").textContent = m.name || m.username || "회원";
+    if ($("seGrantPickedSub")) $("seGrantPickedSub").textContent = sub || ("회원 ID " + m.user_id);
+    if ($("seGrantPickedBal")) $("seGrantPickedBal").textContent = pts(m.balance);
+    if (picked) picked.hidden = false;
+    if (noPick) noPick.hidden = true;
+    if (form) form.hidden = false;
+    seGrantMarkChips();
+  }
+
+  function seGrantSelect(userId) {
+    var m = null;
+    for (var i = 0; i < seGrantFound.length; i++) {
+      if (seGrantFound[i] && seGrantFound[i].user_id === userId) { m = seGrantFound[i]; break; }
+    }
+    if (!m) return;
+    seGrantUser = seGrantFresh(m);
+    var host = $("seGrantResults");
+    if (host) { host.hidden = true; host.innerHTML = ""; }
+    seGrantHint("");
+    renderSeGrantPicked();
+    var amt = $("seGrantAmount");
+    if (amt && !String(amt.value || "").trim()) {
+      try { amt.focus(); } catch (e) { /* 무시 */ }
+    }
+  }
+
+  function seGrantClearPick() {
+    seGrantUser = null;
+    var amt = $("seGrantAmount");
+    if (amt) amt.value = "";
+    renderSeGrantPicked();
+    seGrantMarkChips();
+    var q = seGrantSearchValue();
+    if (q) {
+      seGrantFound = seGrantFiltered(q);
+      seGrantPaintResultList(q);
+    }
+  }
+
+  function seGrantPickChip(kind) {
+    if (!seGrantUser) {
+      toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
+      return;
+    }
+    var v = seGrantChipVal(kind);
+    var amt = $("seGrantAmount");
+    if (!amt) return;
+    if (v <= 0) {
+      toast("이 종류의 지급 포인트가 0P 로 설정되어 있습니다 — 금액을 직접 입력해 주세요.", "warn");
+      return;
+    }
+    amt.value = sePtComma(v);
+    seGrantMarkChips();
+  }
+
+  function seGrantApply() {
+    var s = window.APOStore;
+    if (!s || !s.adjustPoints || seGrantBusy) return;
+    if (!seGrantUser) {
+      toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
+      var src = $("seGrantSearch");
+      if (src) src.focus();
+      return;
+    }
+    var amountEl = $("seGrantAmount");
+    var memoEl = $("seGrantMemo");
+    var amount = Math.trunc(commaValue(amountEl ? amountEl.value : ""));
+    if (!amount || amount <= 0) {
+      toast("지급할 적립금을 1P 이상 입력해 주세요.", "warn");
+      if (amountEl) amountEl.focus();
+      return;
+    }
+    var user = seGrantUser;
+    var name = user.name || user.username || "회원";
+    var memo = memoEl ? String(memoEl.value || "").trim() : "";
+    if (!window.confirm("[" + name + "] 님에게 " + pts(amount) + "를 지급할까요?" + (memo ? "\n메모: " + memo : ""))) return;
+
+    var btn = $("seGrantApply");
+    seGrantBusy = true;
+    setBusy(btn, true, "지급 중…");
+    s.adjustPoints(user.user_id, amount, memo)
+      .then(function (res) {
+        seGrantBusy = false;
+        setBusy(btn, false);
+        var bal = (res && res.balance != null) ? Number(res.balance) : ((Number(user.balance) || 0) + amount);
+        user.balance = bal;
+        if (seGrantUser && seGrantUser.user_id === user.user_id && $("seGrantPickedBal")) {
+          $("seGrantPickedBal").textContent = pts(bal);
+        }
+        /* 회원 관리 캐시·목록의 잔액도 맞춰 둡니다. */
+        var patchBal = function (arr) {
+          for (var i = 0; i < (arr || []).length; i++) {
+            if (arr[i] && arr[i].user_id === user.user_id) arr[i].balance = bal;
+          }
+        };
+        patchBal(manageMembers);
+        patchBal(manageAllMembers);
+        patchBal(seGrantRemote.list);
+        patchBal(seGrantFound);
+        writeManageCache();
+        var row = document.querySelector('#manageList .memprow[data-user="' + user.user_id + '"] [data-balance]');
+        if (row) row.textContent = pts(bal);
+        if (amountEl) amountEl.value = "";
+        seGrantMarkChips();
+        seGrantPushRecent({
+          at: new Date().toISOString(),
+          user_id: user.user_id,
+          name: name,
+          username: user.username || "",
+          amount: amount,
+          memo: memo,
+          balance: bal,
+        });
+        toast(name + " 님 " + pts(amount) + " 지급 완료 · 보유 " + pts(bal), "ok");
+      })
+      .catch(function (err) {
+        seGrantBusy = false;
+        setBusy(btn, false);
+        toast((err && err.message) || "적립금을 지급하지 못했습니다.", "warn");
+      });
+  }
+
+  function seGrantTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    return p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+  }
+
+  function renderSeGrantRecent() {
+    var box = $("seGrantRecent"), list = $("seGrantRecentList");
+    if (!box || !list) return;
+    if (!seGrantRecent.length) { box.hidden = true; list.innerHTML = ""; return; }
+    box.hidden = false;
+    list.innerHTML = seGrantRecent.map(function (r) {
+      return (
+        '<li class="se-grant__recent-row">' +
+        '<span class="se-grant__recent-who"><b>' + esc(r.name || "회원") + "</b>" +
+        (r.username ? " <em>" + esc(r.username) + "</em>" : "") + "</span>" +
+        '<span class="se-grant__recent-amt">' + pts(r.amount) + "</span>" +
+        '<span class="se-grant__recent-meta">' + esc(seGrantTime(r.at)) +
+        (r.memo ? " · " + esc(r.memo) : "") + " · 보유 " + pts(r.balance) + "</span>" +
+        "</li>"
+      );
+    }).join("");
+  }
+
+  function seGrantSaveRecent() {
+    try {
+      window.sessionStorage.setItem(SE_GRANT_RECENT_KEY, JSON.stringify(seGrantRecent.slice(0, 10)));
+    } catch (e) { /* 저장 공간이 없으면 이번 화면에서만 보관 */ }
+  }
+
+  function seGrantPushRecent(row) {
+    seGrantRecent.unshift(row);
+    if (seGrantRecent.length > 10) seGrantRecent = seGrantRecent.slice(0, 10);
+    seGrantSaveRecent();
+    renderSeGrantRecent();
+  }
+
+  function seGrantLoadRecent() {
+    try {
+      var raw = window.sessionStorage.getItem(SE_GRANT_RECENT_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      seGrantRecent = Array.isArray(arr) ? arr.slice(0, 10) : [];
+    } catch (e) { seGrantRecent = []; }
+    renderSeGrantRecent();
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -7673,6 +8019,55 @@
         elx.value = String(n);
       });
     });
+
+    /* ── 🎁 적립금 바로 지급 ([이벤트] 탭) ── */
+    if ($("seGrantSearch")) {
+      $("seGrantSearch").addEventListener("input", onSeGrantSearchInput);
+      $("seGrantSearch").addEventListener("search", onSeGrantSearchInput);
+      $("seGrantSearch").addEventListener("compositionstart", function () { seGrantComposing = true; });
+      $("seGrantSearch").addEventListener("compositionend", function () {
+        seGrantComposing = false;
+        onSeGrantSearchInput();
+      });
+    }
+    if ($("seGrantSearchClear")) {
+      $("seGrantSearchClear").addEventListener("click", function () {
+        var el = $("seGrantSearch");
+        if (el) el.value = "";
+        seGrantRemote = { q: null, list: [] };
+        seGrantSearchSeq++;
+        paintSeGrantResults();
+        if (el) { try { el.focus(); } catch (e) { /* 무시 */ } }
+      });
+    }
+    if ($("seGrantResults")) {
+      $("seGrantResults").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-se-grant-pick]");
+        if (b) seGrantSelect(b.getAttribute("data-se-grant-pick"));
+      });
+    }
+    if ($("seGrantClearPick")) $("seGrantClearPick").addEventListener("click", seGrantClearPick);
+    var seGrantChips = document.querySelectorAll("[data-se-grant-chip]");
+    for (var sgci = 0; sgci < seGrantChips.length; sgci++) {
+      (function (btn) {
+        btn.addEventListener("click", function () { seGrantPickChip(btn.getAttribute("data-se-grant-chip")); });
+      })(seGrantChips[sgci]);
+    }
+    if ($("seGrantAmount")) {
+      $("seGrantAmount").addEventListener("input", seGrantMarkChips);
+      $("seGrantAmount").addEventListener("blur", seGrantMarkChips);
+      $("seGrantAmount").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); seGrantApply(); }
+      });
+    }
+    if ($("seGrantMemo")) {
+      $("seGrantMemo").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); seGrantApply(); }
+      });
+    }
+    if ($("seGrantApply")) $("seGrantApply").addEventListener("click", seGrantApply);
+    seGrantLoadRecent();
+    seGrantMarkChips();
 
     /* ── 📌 상단 배너 두께 조절 ── */
     if ($("tbRange")) {
