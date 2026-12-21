@@ -566,14 +566,8 @@
     return s.calcEarnPoints(p.price, earnRateOf(p));
   }
 
-  function earnBadgeMarkup(p) {
-    if (!pointsReady() || p.earnPoints === false) return "";
-    var rate = earnRateOf(p);
-    if (rate <= 0) return "";
-    var pnt = earnPointsOf(p);
-    return '<span class="earn-badge" title="입금 확인 시 적립">🎁 ' +
-      (pnt > 0 ? (pnt.toLocaleString("ko-KR") + "P 적립") : (rate + "% 적립")) + "</span>";
-  }
+  /* 상품 목록 카드에는 적립 배지를 표시하지 않습니다 (2026-12-21 지시).
+     적립 계산·안내는 상세 모달과 주문서/결제창에서 그대로 보여 줍니다. */
 
   function kakaoUrl() {
     return (SITE_CONFIG.openKakaoUrl || "").trim();
@@ -628,8 +622,9 @@
     return n > 0 ? "잔여 " + n + w : "잔여 0" + w;
   }
 
+  /* 카드 설명 줄 — 판본(일판/영판)은 따로 감싸 보관하고, 모바일 리스트 카드에서는 숨깁니다. */
   function specText(p) {
-    var parts = [langOf(p)];
+    var parts = [];
     if (p.type === "oripa") {
       parts.push("1구 " + won(p.price));
       parts.push(stockText(p));
@@ -742,7 +737,7 @@
       ? '<img class="art__img" src="' + esc(cardPhotoSrc(p.image)) + '" alt="' + esc(p.name) + ' 사진" loading="lazy" decoding="async" />'
       : "";
     return (
-      '<div class="art" style="' + style + '">' +
+      '<div class="art' + (p.image ? " art--photo" : "") + '" style="' + style + '">' +
       img +
       '<span class="art__noise"></span>' +
       '<span class="art__holo"></span>' +
@@ -835,21 +830,26 @@
       '<div class="card__media">' +
       artMarkup(p) +
       '<span class="type-badge" data-type="' + esc(p.type) + '">' + esc(typeOf(p).label) + "</span>" +
-      '<span class="status-badge" data-status="' + esc(statusKey) + '">' + esc(st.label) + "</span>" +
       (sold ? '<div class="card__sold" aria-hidden="true"><b>SOLD OUT</b></div>' : "") +
       "</div>" +
       '<div class="card__body">' +
+      '<div class="card__head">' +
       '<h3 class="card__name">' + esc(p.name) + "</h3>" +
+      "</div>" +
+      /* 손님 상품 카드에서 상태·유형 배지는 쓰지 않습니다 (2026-12-21 사장님 지시).
+         품절은 사진 위 SOLD OUT 도장으로 표시합니다. */
       '<p class="card__set">' + esc(p.series || "") + (p.setCode ? " · " + esc(p.setCode) : "") + "</p>" +
-      '<p class="card__spec">' + esc(specText(p)) + "</p>" +
+      '<p class="card__spec">' +
+      (langOf(p) ? '<span class="card__spec-lang">' + esc(langOf(p)) + " · </span>" : "") +
+      esc(specText(p)) + "</p>" +
       (p.type === "oripa" && mp
         ? '<p class="card__prize">🏆 <b>' + esc(mp.label) + "</b> " + esc(mp.name) + "</p>"
         : "") +
+      /* 가격은 단위를 앞에: 1구 ₩30,000 · 1박스 ₩… · 1팩 ₩… */
       '<div class="card__price-row">' +
+      '<span class="card__unit">1' + esc(unitWord(p)) + "</span>" +
       '<span class="card__price">' + won(p.price) + "</span>" +
-      '<span class="card__unit">/ ' + esc(unitWord(p)) + "</span>" +
       "</div>" +
-      earnBadgeMarkup(p) +
       '<div class="card__actions">' + actions + "</div>" +
       "</div>" +
       "</article>"
