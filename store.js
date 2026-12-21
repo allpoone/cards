@@ -5044,7 +5044,7 @@
 
   /* ── 채팅 이벤트 높이 (overlay-event.html) ───────────────────
      설정은 DB 한 줄(topbar_config.event_height)에 있고, 오버레이가 공개 키로 그 줄을 5초마다 읽는다.
-     기본 430px · 240~800px. */
+     기본 533px (1080×533 게이지 시안) · 240~800px. */
   function eventOverlayHeight() {
     if (mode !== "db") {
       var e = new Error("채팅 이벤트 높이는 DB 연동 후에 쓸 수 있습니다.");
@@ -5060,7 +5060,7 @@
   function saveEventOverlayHeight(h) {
     if (mode !== "db") return Promise.reject(demoAuthError());
     var n = Math.round(Number(h));
-    if (!isFinite(n)) n = 430;
+    if (!isFinite(n)) n = 533;
     n = Math.min(800, Math.max(240, n));
     return rpc("admin_save_event_height", { p_height: n }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
@@ -5096,6 +5096,38 @@
     return rpc("admin_chat_event_set_prize", {
       p_points: Math.round(Number(points) || 5000)
     }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  /* ── 채팅 게이지 보너스 룰렛 설정 (2026-12-22) ─────────────────
+     목표 채팅 수 · 보너스 당첨 포인트 · 2배 키워드 · 배수 · 미션 멘트.
+     게이지가 목표에 도달하면 시간과 무관하게 보너스 룰렛이 1회 즉시 돌고 0으로 리셋된다. */
+  function setChatEventGauge(cfg) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    var c = cfg || {};
+    function num(v, def, lo, hi) {
+      var n = Math.round(Number(v));
+      if (!isFinite(n)) n = def;
+      return Math.min(hi, Math.max(lo, n));
+    }
+    return rpc("admin_chat_event_set_gauge", {
+      p_goal: num(c.goal, 50, 1, 10000),
+      p_points: num(c.points, 3000, 100, 100000),
+      p_keyword: String(c.keyword == null ? "" : c.keyword).trim().slice(0, 30),
+      p_multiplier: num(c.multiplier, 2, 1, 10),
+      p_mission_text: String(c.mission_text == null ? "" : c.mission_text).trim().slice(0, 80)
+    }).catch(function (err) {
+      if (rpcMissing(err)) throw upgradeNeeded();
+      throw err;
+    });
+  }
+
+  /* 게이지 수동 리셋 — 룰렛 발동 없이 점수·이번 판 참여 기록을 0으로 (다음 판 번호로) */
+  function resetChatEventGauge() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_chat_event_gauge_reset", {}).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;
     });
@@ -5408,6 +5440,9 @@
     setChatEventDuration: setChatEventDuration,
     setChatEventPrize: setChatEventPrize,
     setChatEventMinParticipants: setChatEventMinParticipants,
+    /* v21 (2026-12-22) — 채팅 게이지 보너스 룰렛 설정 · 수동 리셋 */
+    setChatEventGauge: setChatEventGauge,
+    resetChatEventGauge: resetChatEventGauge,
     drawChatEventWinner: drawChatEventWinner,
     linkChatEventMember: linkChatEventMember,
     grantChatEventWinner: grantChatEventWinner,
