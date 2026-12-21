@@ -622,17 +622,11 @@
     return n > 0 ? "잔여 " + n + w : "잔여 0" + w;
   }
 
-  /* 카드 설명 줄 — 판본(일판/영판)은 따로 감싸 보관하고, 모바일 리스트 카드에서는 숨깁니다. */
+  /* 카드 설명 줄 — 판본(일판/영판)은 따로 감싸 보관하고, 모바일 리스트 카드에서는 숨깁니다.
+     · 오리파: 아래 큰 가격(1구 ₩…)과 겹치므로 앞 가격은 빼고 '총 N구 · M구 남음'만 보여 줍니다.
+     · 박스·팩: '슈링크 O/X' 문구는 빼고 '잔여 N박스'만 보여 줍니다. (포장 상태는 상세 모달에 그대로) */
   function specText(p) {
-    var parts = [];
-    if (p.type === "oripa") {
-      parts.push("1구 " + won(p.price));
-      parts.push(stockText(p));
-    } else {
-      if (p.shrink) parts.push(SHRINK[p.shrink] || "");
-      parts.push(stockText(p));
-    }
-    return parts.filter(Boolean).join(" · ");
+    return stockText(p);
   }
 
   function mainPrize(p) {
