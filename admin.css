@@ -1858,6 +1858,69 @@
 .hitpick__btn--custom { grid-column: 2 / 4; }
 .hitpreview { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.5; color: var(--text-faint); }
 .hitpreview b { color: var(--gold-soft); }
+
+/* ── 발송준비중 모달: 오리파 2구 이상 한 번에 처리 (당첨 표시 + 꽝 적립금) ── */
+.hitcombo {
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(212, 175, 55, 0.1);
+}
+.hitcombo[hidden], .hitcombo__row[hidden], .hitcombo__note[hidden] { display: none; }
+.hitcombo__chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--gold-soft);
+  cursor: pointer;
+}
+.hitcombo__chk input {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: #e3c07a;
+}
+.hitcombo__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.hitcombo__lab { font-weight: 800; color: var(--text); }
+.hitcombo__row input {
+  width: 58px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.hitcombo__preview { font-weight: 800; color: #8ff7cc; font-variant-numeric: tabular-nums; }
+.hitcombo__hint { margin: 8px 0 0; font-size: 0.66rem; line-height: 1.5; color: var(--text-faint); }
+.hitcombo__hint b { color: var(--gold-soft); }
+.hitcombo__note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px dashed var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
 .aorder__hit { margin: 6px 0 0; font-size: 0.79rem; font-weight: 800; color: var(--gold-soft); }
 .aorder__hit b { font-weight: 900; }
 .aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
@@ -2046,6 +2109,16 @@
   text-align: right;
 }
 .aorder__miss-label { font-weight: 800; color: var(--text); }
+.aorder__miss-win {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 192, 122, 0.45);
+  background: rgba(227, 192, 122, 0.14);
+  color: var(--gold-soft);
+  font-size: 0.62rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
 .aorder__miss--done {
   border-style: solid;
   border-color: rgba(143, 247, 204, 0.35);
