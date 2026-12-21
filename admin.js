@@ -701,6 +701,145 @@
     pctEl.textContent = bonusPctText(commaValue(perIn.value), bonusPriceOf(scope));
   }
 
+  /* ── 🏆 상위 힛 3 (방송 현황판 표시 · 상품관리에서 직접 입력) ─────────
+     · 순위 1~3: 카드/상품 이름 직접 입력 + 당첨자 회원 실시간 검색(아이디·이름·닉네임·번호)
+     · 선택한 회원의 사이트 아이디(username)를 저장 → 오버레이에 '✓ 아이디님 당첨' 표시
+     · 선택하지 않거나 [미출현 초기화] → '미출현 · 도전 가능' */
+  function topHitRowMarkup(item, rank) {
+    var it = item || {};
+    var name = String(it.name || "");
+    var username = String(it.username || "");
+    var won = !!username;
+    return (
+      '<div class="top-hit' + (won ? " is-won" : "") + '" data-top-hit data-rank="' + rank + '" data-top-hit-username="' + esc(username) + '">' +
+      '<span class="top-hit__rk" aria-hidden="true">' + rank + '</span>' +
+      '<div class="top-hit__body">' +
+      '<label class="pf top-hit__name"><span>' + rank + '순위 카드/상품 이름</span>' +
+      '<input type="text" maxlength="60" data-field="top_hit_name" value="' + esc(name) + '" placeholder="예: 리자몽 ex SAR · PSA10" /></label>' +
+      '<div class="top-hit__who">' +
+      '<div class="top-hit__search">' +
+      '<input type="search" data-top-hit-search placeholder="회원 검색 (아이디·이름·번호)" aria-label="' + rank + '순위 당첨자 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />' +
+      '</div>' +
+      '<div class="top-hit__picked">' +
+      '<span class="top-hit__pickstate" data-top-hit-state>' + (won ? "✓ " + esc(username) + "님 당첨" : "미출현 · 도전 가능") + '</span>' +
+      '<button class="btn btn--ghost btn--xs" type="button" data-top-hit-clear>미출현 초기화</button>' +
+      '</div>' +
+      '<div class="top-hit__results" data-top-hit-results role="listbox" aria-label="검색된 회원" hidden></div>' +
+      '</div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function topHitResultRow(m, idx) {
+    var sub = [
+      m.nickname ? "닉네임 " + m.nickname : "",
+      m.username ? "아이디 " + m.username : "",
+      m.phone ? phoneText(m.phone) : "",
+    ].filter(Boolean).join(" · ");
+    return (
+      '<button class="top-hit__result" type="button" role="option" data-top-hit-pick="' + idx + '">' +
+      '<b>' + esc(m.name || m.username || "회원") + '</b>' +
+      (sub ? '<span>' + esc(sub) + '</span>' : '') +
+      '</button>'
+    );
+  }
+
+  function topHitsMarkup(p, isExisting) {
+    if (!isExisting) {
+      return (
+        '<div class="oripa-miss" data-top-hits-box data-top-hits-new="1">' +
+        '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판)</em></p>' +
+        '<p class="pf__note">상품을 먼저 저장한 뒤, 상품 카드의 [수정]에서 상위 힛 3을 입력할 수 있습니다.</p>' +
+        '</div>'
+      );
+    }
+    var list = Array.isArray(p.topHits) ? p.topHits : [];
+    var rows = "";
+    for (var i = 0; i < 3; i++) rows += topHitRowMarkup(list[i] || null, i + 1);
+    return (
+      '<div class="oripa-miss" data-top-hits-box>' +
+      '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판 표시 · 당첨자는 사이트 아이디로 표시)</em></p>' +
+      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 상품 [저장]을 누르면 함께 저장됩니다.</p>' +
+      '<div class="top-hit-list">' + rows + '</div>' +
+      '</div>'
+    );
+  }
+
+  function collectTopHits(box) {
+    var rows = box ? box.querySelectorAll("[data-top-hit]") : [];
+    var out = [];
+    for (var i = 0; i < rows.length && out.length < 3; i++) {
+      var r = rows[i];
+      var nameEl = r.querySelector('[data-field="top_hit_name"]');
+      out.push({
+        name: String(nameEl ? nameEl.value : "").trim(),
+        username: String(r.getAttribute("data-top-hit-username") || "").trim(),
+      });
+    }
+    while (out.length < 3) out.push({ name: "", username: "" });
+    return out;
+  }
+
+  function saveTopHitsProgram(row, id) {
+    var s = window.APOStore;
+    var box = row ? row.querySelector("[data-top-hits-box]") : null;
+    if (!s || typeof s.saveOripaTopHits !== "function" || !box || !id) return Promise.resolve(null);
+    if (box.getAttribute("data-top-hits-new") === "1") return Promise.resolve(null);
+    return s.saveOripaTopHits(id, collectTopHits(box));
+  }
+
+  function topHitSetPick(row, username) {
+    if (!row) return;
+    username = String(username || "").trim();
+    row.setAttribute("data-top-hit-username", username);
+    row.classList.toggle("is-won", !!username);
+    var st = row.querySelector("[data-top-hit-state]");
+    if (st) st.textContent = username ? ("✓ " + username + "님 당첨") : "미출현 · 도전 가능";
+    var res = row.querySelector("[data-top-hit-results]");
+    if (res) { res.hidden = true; res.innerHTML = ""; res._list = null; }
+    var src = row.querySelector("[data-top-hit-search]");
+    if (src) { src.value = ""; try { if (document.activeElement === src) src.blur(); } catch (e) {} }
+  }
+
+  function topHitPick(btn) {
+    var res = btn ? btn.closest("[data-top-hit-results]") : null;
+    var row = btn ? btn.closest("[data-top-hit]") : null;
+    var list = (res && res._list) || [];
+    var m = list[Number(btn.getAttribute("data-top-hit-pick"))];
+    if (!row || !m) return;
+    topHitSetPick(row, m.username || "");
+  }
+
+  function onTopHitSearchInput(input, composing) {
+    var row = input ? input.closest("[data-top-hit]") : null;
+    var res = row ? row.querySelector("[data-top-hit-results]") : null;
+    if (!res) return;
+    if (composing) return;
+    var q = String(input.value || "").trim();
+    if (input._timer) { clearTimeout(input._timer); input._timer = 0; }
+    var seq = (input._seq = (input._seq || 0) + 1);
+    if (!q) { res.hidden = true; res.innerHTML = ""; res._list = null; return; }
+    input._timer = setTimeout(function () {
+      input._timer = 0;
+      var s = window.APOStore;
+      if (!s || typeof s.listMemberPoints !== "function" || s.isDemo()) return;
+      s.listMemberPoints(q).then(function (list) {
+        if (input._seq !== seq) return;
+        if (String(input.value || "").trim() !== q) return;
+        list = Array.isArray(list) ? list.slice(0, 8) : [];
+        res._list = list;
+        if (!list.length) {
+          res.innerHTML = '<p class="top-hit__nores">‘' + esc(q) + '’ 와 맞는 회원이 없습니다.</p>';
+          res.hidden = false;
+          return;
+        }
+        res.innerHTML = list.map(function (m, i) { return topHitResultRow(m, i); }).join("");
+        res.hidden = false;
+      }).catch(function () { /* 일시 오류 — 다음 입력에서 다시 검색 */ });
+    }, 160);
+  }
+
   /* 오리파 시작 번호 입력칸 — 재고 바로 아래에 붙습니다. (새 상품 기본값 1) */
   function startNoFieldMarkup(isNew, value, visible) {
     var n = Math.max(1, Math.floor(Number(value) || 1));
@@ -744,6 +883,7 @@
       missRewardMarkup(missOn, missAmt, missReady) +
       bonusProgramMarkup(p, isExisting) +
       hitRewardMarkup(p, isExisting) +
+      topHitsMarkup(p, isExisting) +
       roundSalesMarkup(isExisting) +
       '<div class="oripa-box__row">' +
       (isExisting
@@ -3656,14 +3796,18 @@
         return Promise.all([
           saveBonusProgram(row, id).catch(function (err) { return { _err: err }; }),
           saveHitRewardProgram(row, id).catch(function (err) { return { _err: err }; }),
+          saveTopHitsProgram(row, id).catch(function (err) { return { _err: err }; }),
         ]).then(function (resArr) {
           var b = resArr[0];
           var h = resArr[1];
-          var res = { p: p, bonus: null, hit: null };
+          var t = resArr[2];
+          var res = { p: p, bonus: null, hit: null, top: null };
           if (b && b._err) res.bonusError = b._err;
           else res.bonus = b;
           if (h && h._err) res.hitError = h._err;
           else res.hit = h;
+          if (t && t._err) res.topError = t._err;
+          else res.top = t;
           return res;
         });
       })
@@ -3671,6 +3815,7 @@
         var p = out.p;
         var bonus = out.bonus;
         var hit = out.hit;
+        var top = out.top;
         setBusy(btn, false);
         renderProducts();
         toast(
@@ -3690,8 +3835,13 @@
               : (hit ? (hit.enabled === true
                   ? "힛 적립금 " + hitItemsText(hit) + " 켜짐. "
                   : "힛 적립금 배너 꺼짐. ") : "")) +
+            (out.topError
+              ? "상위 힛 3은 저장하지 못했습니다: " + ((out.topError && out.topError.message) || "") + " "
+              : (top && Array.isArray(top.items)
+                  ? "상위 힛 3(" + top.items.filter(function (x) { return x && (x.name || x.username); }).length + "개). "
+                  : "")) +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
-          (out.bonusError || out.hitError) ? "warn" : "ok"
+          (out.bonusError || out.hitError || out.topError) ? "warn" : "ok"
         );
       })
       .catch(function (err) {
@@ -8845,6 +8995,14 @@
       var row = e.target.closest(".prow");
       if (!row) return;
 
+      if (e.target.closest("[data-top-hit-clear]")) {
+        topHitSetPick(e.target.closest("[data-top-hit]"), "");
+        return;
+      }
+      if (e.target.closest("[data-top-hit-pick]")) {
+        topHitPick(e.target.closest("[data-top-hit-pick]"));
+        return;
+      }
       if (e.target.closest("[data-hit-reward-add]")) {
         var hrBox = e.target.closest("[data-hit-reward-box]");
         var hrList = hrBox ? hrBox.querySelector("[data-hit-reward-list]") : null;
@@ -8967,6 +9125,18 @@
       handlePhoto(input);
     });
 
+
+    /* 상위 힛 3 — 당첨자 회원 실시간 검색 */
+    $("stockList").addEventListener("input", function (e) {
+      if (e.target && e.target.closest && e.target.closest("[data-top-hit-search]")) {
+        onTopHitSearchInput(e.target, e.isComposing);
+      }
+    });
+    $("stockList").addEventListener("compositionend", function (e) {
+      if (e.target && e.target.closest && e.target.closest("[data-top-hit-search]")) {
+        onTopHitSearchInput(e.target, false);
+      }
+    });
 
     /* 선착순 적립금·힛 적립금: 포인트·판매가·번째를 고치면 안내가 바로 바뀝니다. */
     $("stockList").addEventListener("input", function (e) {
