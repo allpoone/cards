@@ -1593,66 +1593,65 @@
       (qty ? " <em>오리파 " + qty + "구</em>" : "") + "</p>";
   }
 
-  /* ── 오리파 당첨 결과(당첨 · 꽝) ──────────────────────────
-     주문 카드에서 바로 고르고 바꿉니다. 상태·재고·적립금은 건드리지 않습니다.
-     [당첨]으로 표시하면 그 주문에는 꽝 적립금 지급 칸이 나오지 않습니다. */
-  var RESULT_LABEL = { win: "🏆 당첨", miss: "꽝" };
+  /* ── 오리파 당첨 표시 (🏆 당첨) ───────────────────────────
+     주문 카드에서 바로 표시하고 바꿉니다. 상태·재고·적립금은 건드리지 않습니다.
+     [당첨]으로 표시하면 그 주문에는 꽝 적립금 지급 칸이 나오지 않습니다.
+     예전 DB에 oripa_result = 'miss'(꽝)로 남은 주문은 결과 없음과 똑같이 다룹니다. */
+  var RESULT_LABEL = { win: "🏆 당첨" };
 
-  /* 카드 맨 위 배지 — 결과를 골랐을 때만 보입니다. */
+  /* 카드 맨 위 배지 — [🏆 당첨]으로 표시했을 때만 보입니다. */
   function resultBadge(o) {
-    var cur = o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : "");
-    if (!cur) return "";
-    return '<span class="aorder__result-badge" data-result="' + cur + '">' + RESULT_LABEL[cur] + "</span>";
+    if (o.oripa_result !== "win") return "";
+    return '<span class="aorder__result-badge" data-result="win">' + RESULT_LABEL.win + "</span>";
   }
 
-  /* 카드 안 선택 줄 — [꽝] · [🏆 당첨] */
+  /* 카드 안 선택 줄 — [🏆 당첨] */
   function resultPickMarkup(o) {
     if ((Number(o.oripa_qty) || 0) <= 0) return "";
     if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
-    var cur = o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : "");
+    var isWin = o.oripa_result === "win";
     var no = esc(o.order_no);
     return '<div class="aorder__result">' +
-      '<span class="aorder__result-title">당첨 결과</span>' +
-      '<span class="aorder__result-btns" role="group" aria-label="오리파 당첨 결과">' +
-      '<button class="aorder__rbtn" type="button" data-oripa-result="miss" data-no="' + no + '" aria-pressed="' + (cur === "miss") + '">꽝</button>' +
-      '<button class="aorder__rbtn" type="button" data-oripa-result="win" data-no="' + no + '" aria-pressed="' + (cur === "win") + '">🏆 당첨</button>' +
+      '<span class="aorder__result-title">당첨 표시</span>' +
+      '<span class="aorder__result-btns" role="group" aria-label="오리파 당첨 표시">' +
+      '<button class="aorder__rbtn" type="button" data-oripa-result="win" data-no="' + no + '" aria-pressed="' + isWin + '">🏆 당첨</button>' +
       "</span></div>";
   }
 
-  /* 사장님: 주문 카드에서 [꽝] · [🏆 당첨] 선택 — 결과만 저장합니다. */
+  /* 사장님: 주문 카드에서 [🏆 당첨] 표시 — 결과만 저장합니다.
+     이미 [🏆 당첨]인 주문에서 한 번 더 누르면 표시를 해제합니다. */
   function askSetResult(btn) {
     var s = window.APOStore;
     if (!s || !s.setOripaResult) {
-      toast("당첨 결과 표시를 사용할 수 없습니다. (DB 업그레이드 필요)", "warn");
+      toast("당첨 표시를 사용할 수 없습니다. (DB 업그레이드 필요)", "warn");
       return;
     }
     var no = btn.getAttribute("data-no");
-    var want = btn.getAttribute("data-oripa-result") === "win" ? "win" : "miss";
     var order = null;
     orders.forEach(function (o) { if (o.order_no === no) order = o; });
     if (!order) return;
-    var cur = order.oripa_result || "";
-    if (cur === want) return;
+    var isWin = order.oripa_result === "win";
+    var next = isWin ? "" : "win";
 
     /* 2구 이상 주문은 "일부 당첨 + 나머지 꽝"이 정상이라, 이미 꽝 적립금을 지급했어도
        [당첨]으로 표시할 때 확인창을 띄우지 않습니다(1구 주문일 때만 기존 확인창 유지). */
     var missQty = missInfoOf(order).qty;
-    if (want === "win" && order.miss_points_awarded && missQty < 2) {
+    if (next === "win" && order.miss_points_awarded && missQty < 2) {
       var ask = no + "\n\n이 주문은 이미 꽝 적립금 " + pts(Number(order.miss_points) || 0) + "을 지급했습니다.\n" +
         "[당첨]으로 표시해도 이미 지급한 적립금은 회수하지 않습니다.\n\n그래도 [당첨]으로 바꿀까요?";
       if (!window.confirm(ask)) return;
     }
 
     btn.disabled = true;
-    s.setOripaResult(no, want).then(function () {
-      var extra = (want === "win" && missQty >= 2 && !order.miss_points_awarded)
+    s.setOripaResult(no, next).then(function () {
+      var extra = (next === "win" && missQty >= 2 && !order.miss_points_awarded)
         ? " — 나머지 꽝 구수는 꽝 적립금 칸에서 지급해 주세요."
         : "";
-      toast(no + " · [" + (want === "win" ? "🏆 당첨" : "꽝") + "]으로 표시했습니다." + extra, "ok");
+      toast(no + (next === "win" ? " · [🏆 당첨]으로 표시했습니다." + extra : " · 🏆 당첨 표시를 해제했습니다."), "ok");
       return loadOrders();
     }).catch(function (err) {
       btn.disabled = false;
-      toast((err && err.message) || "당첨 결과를 저장하지 못했습니다.", "warn");
+      toast((err && err.message) || "당첨 표시를 저장하지 못했습니다.", "warn");
     });
   }
 
@@ -2651,15 +2650,12 @@
       }
     }
 
-    /* 당첨 결과 — 아직 안 골랐으면 힛 개수로 정하고(1개 이상 [당첨], 0개 [꽝]),
-       2구 이상 주문은 배송준비중으로 넘기면서 [당첨]으로 표시합니다(일부 당첨). */
+    /* 당첨 표시 — 아직 표시 안 된 주문은 힛 개수가 1개 이상일 때 [🏆 당첨]으로 표시합니다.
+       2구 이상 주문은 배송준비중으로 넘기면서 [🏆 당첨]으로 표시합니다(일부 당첨).
+       힛 0개일 때는 아무 결과도 표시하지 않습니다.
+       (예전 DB에 oripa_result = 'miss'로 남은 주문은 결과 없음으로 봅니다.) */
     var autoResult = "";
-    if (comboOn) {
-      if (!(n > 0) && target && !target.oripa_result) autoResult = "miss";
-    } else if (target) {
-      if (!target.oripa_result) autoResult = n > 0 ? "win" : "miss";
-      else if ((Number(target.oripa_qty) || 0) >= 2 && n > 0 && target.oripa_result !== "win") autoResult = "win";
-    }
+    if (!comboOn && target && target.oripa_result !== "win" && n > 0) autoResult = "win";
 
     hitBusy = true;
     var btn = $("hitSubmitBtn");
@@ -2694,7 +2690,7 @@
         } else {
           msg = no + " · 힛 " + n + "개로 [배송준비중] 처리했습니다." +
             (note ? " 🏷️ " + note : "") +
-            (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : "");
+            (autoResult ? " (🏆 당첨으로 표시 · 카드에서 변경 가능)" : "");
         }
         toast(msg, "ok");
         return loadOrders();
