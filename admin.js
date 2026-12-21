@@ -1492,7 +1492,10 @@
     var cur = order.oripa_result || "";
     if (cur === want) return;
 
-    if (want === "win" && order.miss_points_awarded) {
+    /* 2구 이상 주문은 "일부 당첨 + 나머지 꽝"이 정상이라, 이미 꽝 적립금을 지급했어도
+       [당첨]으로 표시할 때 확인창을 띄우지 않습니다(1구 주문일 때만 기존 확인창 유지). */
+    var missQty = missInfoOf(order).qty;
+    if (want === "win" && order.miss_points_awarded && missQty < 2) {
       var ask = no + "\n\n이 주문은 이미 꽝 적립금 " + pts(Number(order.miss_points) || 0) + "을 지급했습니다.\n" +
         "[당첨]으로 표시해도 이미 지급한 적립금은 회수하지 않습니다.\n\n그래도 [당첨]으로 바꿀까요?";
       if (!window.confirm(ask)) return;
@@ -1500,7 +1503,10 @@
 
     btn.disabled = true;
     s.setOripaResult(no, want).then(function () {
-      toast(no + " · [" + (want === "win" ? "당첨" : "꽝") + "]으로 표시했습니다.", "ok");
+      var extra = (want === "win" && missQty >= 2 && !order.miss_points_awarded)
+        ? " — 나머지 꽝 구수는 꽝 적립금 칸에서 지급해 주세요."
+        : "";
+      toast(no + " · [" + (want === "win" ? "🏆 당첨" : "꽝") + "]으로 표시했습니다." + extra, "ok");
       return loadOrders();
     }).catch(function (err) {
       btn.disabled = false;
@@ -1512,22 +1518,29 @@
     if (missKindOf(o) !== "points_1000") return "";
     /* 비회원 주문은 적립금을 쌓을 회원이 없어 지급 칸을 띄우지 않습니다(DB도 지급을 막습니다). */
     if (!o.user_id) return "";
-    /* [당첨]으로 표시한 주문은 꽝 적립금을 지급하지 않습니다. */
-    if (o.oripa_result === "win") return "";
     var info = missInfoOf(o);
     if (info.qty <= 0) return "";
+    /* [당첨]으로 표시한 주문 —
+       1구 주문은 꽝이 없으므로 지급 칸을 숨기고,
+       2구 이상 주문은 "일부 당첨 + 나머지 꽝"일 수 있어 [당첨]이어도 칸을 그대로 둡니다. */
+    var winMark = o.oripa_result === "win";
+    if (winMark && info.qty < 2) return "";
     if (["paid", "opened", "preparing", "shipped"].indexOf(o.status) < 0) return "";
     if (o.miss_points_awarded) {
       return '<div class="aorder__miss aorder__miss--done">' +
         "<b>꽝 적립금 지급완료</b> " + pts(Number(o.miss_points) || 0) +
         "<span>" + esc(o.miss_points_awarded_at ? stamp(o.miss_points_awarded_at) : "") + "</span></div>";
     }
+    /* 2구 이상 [당첨] 주문은 당첨이 1구 이상이므로 꽝은 최대 (전체 − 1)구, 기본값도 그 값. */
+    var maxSlots = winMark ? Math.max(1, info.qty - 1) : info.qty;
+    var defSlots = maxSlots;
     var unit = missUnitText(info);
+    var hint = winMark ? '<span class="aorder__miss-win">🏆 당첨 · 나머지 꽝</span>' : "";
     return '<div class="aorder__miss">' +
-      '<span class="aorder__miss-label">꽝 적립금</span>' +
-      '<input type="number" inputmode="numeric" min="0" max="' + info.qty + '" value="' + info.qty + '" data-miss-slots aria-label="꽝 구수" />' +
+      '<span class="aorder__miss-label">꽝 적립금</span>' + hint +
+      '<input type="number" inputmode="numeric" min="0" max="' + maxSlots + '" value="' + defSlots + '" data-miss-slots aria-label="꽝 구수" />' +
       '<span>구 × ' + unit + '</span>' +
-      '<span class="aorder__miss-preview" data-miss-preview> = ' + pts(info.totalMax) + "</span>" +
+      '<span class="aorder__miss-preview" data-miss-preview> = ' + pts(missPointsFor(o, defSlots)) + "</span>" +
       '<button class="btn btn--gold btn--xs" type="button" data-miss-award="' + esc(o.order_no) + '">적립금 지급</button>' +
       "</div>";
   }
@@ -1546,27 +1559,56 @@
     orders.forEach(function (o) { if (o.order_no === no) order = o; });
     var info = order ? missInfoOf(order) : { qty: 0 };
     var max = info.qty || 0;
-    var slots = input ? Number(String(input.value).replace(/[^0-9]/g, "")) || 0 : max;
-    if (slots < 0 || slots > max) {
-      toast("꽝 구수는 0~" + max + "구 사이로 넣어 주세요.", "warn");
+    var winMark = !!(order && order.oripa_result === "win");
+    /* [당첨]으로 표시된 2구 이상 주문은 당첨이 1구 이상이므로 꽝 구수는 최대 (전체 − 1)구. */
+    var limit = winMark && max >= 2 ? max - 1 : max;
+    var slots = input ? Number(String(input.value).replace(/[^0-9]/g, "")) || 0 : limit;
+    if (slots < 0 || slots > limit) {
+      toast("꽝 구수는 0~" + limit + "구 사이로 넣어 주세요." + (winMark && max >= 2 ? " (🏆 당첨 1구 이상 · 나머지 꽝)" : ""), "warn");
       return;
     }
     var amount = order ? missPointsFor(order, slots) : slots * 1000;
     var who = order ? (order.customer_name || "손님") : "손님";
     if (!/님$/.test(who)) who += "님";
+    var defSlots = winMark && max >= 2 ? max - 1 : max;
     var ask = no + "\n\n" + who + "에게 꽝 적립금 " + slots + "구 × " + missUnitText(info) + " = " + won(amount) + "을 지급할까요?\n\n" +
-      (slots === max ? "기본값(전체 " + max + "구)입니다." : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
+      (slots === defSlots
+        ? (winMark && max >= 2 ? "기본값(당첨 1구 이상 · 나머지 꽝 " + defSlots + "구)입니다." : "기본값(전체 " + max + "구)입니다.")
+        : "전체 " + max + "구 중 " + slots + "구만 지급합니다.") +
+      (winMark ? "\n🏆 당첨 표시는 그대로 두고 나머지 꽝 구수만 적립금으로 지급합니다." : "") +
       "\n지급하면 주문이 [개봉완료]로 바뀌어 라이브 오버레이 대기열에서 빠집니다. 지급한 주문에는 다시 지급할 수 없고, 취소하면 지급한 적립금은 회수됩니다.";
     if (!window.confirm(ask)) return;
 
     btn.disabled = true;
-    s.awardOripaMissPoints(no, slots).then(function (res) {
+    /* [당첨]이 이미 붙어 있으면 예전 DB 제약([당첨] 주문 꽝 적립금 지급 금지)을 피해
+       잠시 결과를 비우고 지급 → 다시 [당첨]으로 되돌립니다. */
+    awardMissKeepingWin(s, no, slots, order ? order.oripa_result : "", false).then(function (res) {
       toast(no + " · 꽝 적립금 " + pts(res.amount) + " 지급 완료 — [개봉완료]로 옮겼습니다" +
         (res.balance ? " (보유 " + pts(res.balance) + ")" : ""), "ok");
       return loadOrders();
     }).catch(function (err) {
       btn.disabled = false;
       toast((err && err.message) || "꽝 적립금을 지급하지 못했습니다.", "warn");
+    });
+  }
+
+  /* 꽝 적립금 지급 — 주문이 이미 [🏆 당첨]으로 표시돼 있으면
+     DB RPC(admin_award_oripa_miss_points)가 [당첨] 주문의 지급을 막으므로(1구 기준 보호 규칙),
+     잠시 결과를 비우고 지급한 뒤 [🏆 당첨]으로 되돌립니다.
+     2구 이상 주문의 "일부 당첨 + 나머지 꽝"을 위한 처리입니다.
+     wantWin=true 면 지급 뒤 [🏆 당첨]으로 표시합니다. */
+  function awardMissKeepingWin(s, no, slots, prevResult, wantWin) {
+    var wasWin = prevResult === "win";
+    var restoreWin = wasWin || !!wantWin;
+    var p = wasWin ? s.setOripaResult(no, "") : Promise.resolve(null);
+    return p.then(function () {
+      return s.awardOripaMissPoints(no, slots);
+    }).then(function (res) {
+      if (!restoreWin) return res;
+      return s.setOripaResult(no, "win").then(function () { return res; });
+    }).catch(function (err) {
+      if (!wasWin) throw err;
+      return s.setOripaResult(no, "win").catch(function () { return null; }).then(function () { throw err; });
     });
   }
 
@@ -2325,6 +2367,40 @@
     paintHitPreview();
   }
 
+  /* ── 오리파 2구 이상 "한 번에 처리" (꽝 적립금 + 🏆 당첨 + 발송준비중) ──
+     [발송준비중] 모달에서 꽝 적립금 지급 · 당첨 표시를 함께 처리할 주문인지 봅니다.
+     · 오리파 2구 이상 · 꽝 적립금(points_1000) · 회원 주문 · 아직 미지급 */
+  function comboEligibleOf(o) {
+    if (!o) return false;
+    if ((Number(o.oripa_qty) || 0) < 2) return false;
+    if (missKindOf(o) !== "points_1000") return false;
+    if (!o.user_id) return false;
+    if (o.miss_points_awarded) return false;
+    return missInfoOf(o).qty >= 2;
+  }
+
+  function hitComboSlotsValue() {
+    var inp = $("hitComboSlots");
+    if (!inp) return null;
+    var raw = String(inp.value == null ? "" : inp.value).replace(/[^0-9]/g, "");
+    if (!raw) return null;
+    return Math.floor(Number(raw));
+  }
+
+  function paintHitCombo() {
+    var chk = $("hitComboMissChk");
+    var row = $("hitComboMissRow");
+    var on = !!(chk && chk.checked);
+    if (row) row.hidden = !on;
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === hitNo) target = o; });
+    var pv = $("hitComboPreview");
+    if (!pv || !target) return;
+    if (!on) { pv.textContent = ""; return; }
+    var slots = hitComboSlotsValue();
+    pv.textContent = "= " + (slots == null ? "0P" : pts(missPointsFor(target, slots)));
+  }
+
   function openHitModal(orderNo) {
     var target = null;
     orders.forEach(function (o) { if (o.order_no === orderNo) target = o; });
@@ -2333,16 +2409,59 @@
     hitNo = orderNo;
     hitBusy = false;
     var qty = Number(target.oripa_qty) || 0;
+    var combo = comboEligibleOf(target);
     var desc = $("hitModalDesc");
     if (desc) {
       desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
         (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
-        "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다.";
+        "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다." +
+        (combo ? "<br />🏆 <b>한 번에 처리</b> — 꽝 적립금 지급 · 🏆 당첨 표시 · 발송준비중을 <b>확인 한 번</b>으로 끝냅니다." : "");
     }
     if ($("hitCustomInput")) $("hitCustomInput").value = "";
     /* 이미 적어 둔 당첨 상품 메모가 있으면 그대로 보여 줍니다(고쳐서 저장 가능). */
     if ($("hitNoteInput")) $("hitNoteInput").value = prizeNoteText(target);
+
+    /* 오리파 2구 이상 · 꽝 적립금(회원 · 미지급) → "🏆 당첨 표시 + 꽝 적립금 같이 지급" 칸 */
+    var box = $("hitCombo");
+    if (box) box.hidden = !combo;
+    if (combo) {
+      var info = missInfoOf(target);
+      var maxSlots = Math.max(1, info.qty - 1);
+      var chk = $("hitComboMissChk");
+      if (chk) chk.checked = true;
+      var slotsIn = $("hitComboSlots");
+      if (slotsIn) {
+        slotsIn.min = "1";
+        slotsIn.max = String(maxSlots);
+        slotsIn.value = String(maxSlots);
+      }
+      var unit = $("hitComboUnit");
+      if (unit) unit.textContent = "구 × " + missUnitText(info);
+    }
+    /* 2구 이상 오리파인데 한 번에 처리 대상이 아닐 때(이미 지급 완료 · 비회원 등) 안내 */
+    var note = $("hitComboNote");
+    if (note) {
+      var noteMsg = "";
+      if (qty >= 2 && !combo && target.oripa_result !== "win") {
+        if (target.miss_points_awarded) {
+          noteMsg = "꽝 적립금 " + pts(Number(target.miss_points) || 0) + " 지급완료 · 확인하면 🏆 당첨 표시까지 함께 처리합니다.";
+        } else if (!target.user_id) {
+          noteMsg = "비회원 주문 · 확인하면 🏆 당첨 표시까지 함께 처리합니다.";
+        } else if (missKindOf(target) !== "points_1000") {
+          noteMsg = "꽝 적립금 없는 주문 · 확인하면 🏆 당첨 표시까지 함께 처리합니다.";
+        }
+      }
+      note.textContent = noteMsg;
+      note.hidden = !noteMsg;
+    }
+    var sub = $("hitSubmitBtn");
+    if (sub) {
+      sub.textContent = combo ? "한 번에 처리" : "발송준비중으로";
+      delete sub.dataset.label;
+    }
+
     setHitPick("1");
+    if (combo) paintHitCombo();
     setBusy($("hitSubmitBtn"), false);
     var modal = $("hitModal");
     if (modal) modal.hidden = false;
@@ -2368,17 +2487,55 @@
 
     var no = hitNo;
     var note = $("hitNoteInput") ? String($("hitNoteInput").value || "").trim() : "";
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === no) target = o; });
+
+    /* 2구 이상 한 번에 처리: 체크된 꽝 구수(1 ~ 전체−1) 확인 */
+    var comboOn = false;
+    var comboSlots = 0;
+    if (comboEligibleOf(target)) {
+      var chk = $("hitComboMissChk");
+      if (chk && chk.checked) {
+        var cinfo = missInfoOf(target);
+        var maxSlots = Math.max(1, cinfo.qty - 1);
+        comboSlots = hitComboSlotsValue();
+        if (comboSlots == null || comboSlots < 1 || comboSlots > maxSlots) {
+          toast("꽝 구수는 1~" + maxSlots + "구 사이로 넣어 주세요. (모두 당첨이면 체크를 풀어 주세요)", "warn");
+          var si = $("hitComboSlots");
+          if (si) si.focus();
+          return;
+        }
+        comboOn = true;
+      }
+    }
+
+    /* 당첨 결과 — 아직 안 골랐으면 힛 개수로 정하고(1개 이상 [당첨], 0개 [꽝]),
+       2구 이상 주문은 발송준비중으로 넘기면서 [당첨]으로 표시합니다(일부 당첨). */
+    var autoResult = "";
+    if (comboOn) {
+      if (!(n > 0) && target && !target.oripa_result) autoResult = "miss";
+    } else if (target) {
+      if (!target.oripa_result) autoResult = n > 0 ? "win" : "miss";
+      else if ((Number(target.oripa_qty) || 0) >= 2 && n > 0 && target.oripa_result !== "win") autoResult = "win";
+    }
+
     hitBusy = true;
     var btn = $("hitSubmitBtn");
     setBusy(btn, true, "처리 중…");
 
-    /* 당첨 결과를 아직 고르지 않았다면 힛 개수로 정해 둡니다 —
-       힛이 1개 이상이면 [당첨], 0개면 [꽝]. 카드에서 언제든 바꿀 수 있습니다. */
-    var target = null;
-    orders.forEach(function (o) { if (o.order_no === no) target = o; });
-    var autoResult = (target && target.oripa_result) ? "" : (n > 0 ? "win" : "miss");
+    var awarded = null;
+    var steps = Promise.resolve();
+    /* 1) 꽝 적립금 지급 (필요하면 [당첨] 표시까지) → 2) [발송준비중] + 메모 저장 */
+    if (comboOn) {
+      var wantWin = n > 0;
+      steps = steps.then(function () {
+        return awardMissKeepingWin(s, no, comboSlots, target ? target.oripa_result : "", wantWin);
+      }).then(function (res) { awarded = res; });
+    }
 
-    s.setOrderStatus(no, "preparing", null, n, note).then(function () {
+    steps.then(function () {
+      return s.setOrderStatus(no, "preparing", null, n, note);
+    }).then(function () {
       hitBusy = false;
       setBusy(btn, false);
       closeHitModal();
@@ -2387,9 +2544,17 @@
         ? s.setOripaResult(no, autoResult).catch(function () { return null; })
         : Promise.resolve(null);
       return auto.then(function () {
-        toast(no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다." +
-          (note ? " 🏷️ " + note : "") +
-          (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : ""), "ok");
+        var msg;
+        if (comboOn) {
+          var amt = awarded && awarded.amount != null ? awarded.amount : missPointsFor(target, comboSlots);
+          msg = no + " · " + (n > 0 ? "🏆 당첨 + " : "") + "꽝 적립금 " + pts(amt) +
+            " + 힛 " + n + "개 [발송준비중] 한 번에 처리했습니다." + (note ? " 🏷️ " + note : "");
+        } else {
+          msg = no + " · 힛 " + n + "개로 [발송준비중] 처리했습니다." +
+            (note ? " 🏷️ " + note : "") +
+            (autoResult ? " (" + (autoResult === "win" ? "🏆 당첨" : "꽝") + "으로 표시 · 카드에서 변경 가능)" : "");
+        }
+        toast(msg, "ok");
         return loadOrders();
       });
     }).catch(function (err) {
@@ -2400,6 +2565,8 @@
         ? "힛 개수를 저장하려면 SQL 패치(supabase-patch-oripa-hit-count.sql)가 필요합니다."
         : ((err && err.message) || "발송준비중으로 바꾸지 못했습니다.");
       toast(msg, "warn");
+      /* 한 번에 처리 중 적립금 지급까지 끝난 뒤 실패했을 수 있어 목록을 맞춥니다. */
+      loadOrders();
     });
   }
 
@@ -8346,6 +8513,9 @@
       }
     });
     if ($("hitCustomInput")) $("hitCustomInput").addEventListener("input", paintHitPreview);
+    /* 오리파 2구 이상 한 번에 처리: 체크 · 꽝 구수 변경 → 예상 지급 포인트 미리보기 */
+    if ($("hitComboMissChk")) $("hitComboMissChk").addEventListener("change", paintHitCombo);
+    if ($("hitComboSlots")) $("hitComboSlots").addEventListener("input", paintHitCombo);
     /* 당첨 상품 칸에서 Enter 는 줄바꿈·전송이 아니라 키보드만 닫습니다(실수 제출 방지). */
     if ($("hitNoteInput")) $("hitNoteInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); this.blur(); }

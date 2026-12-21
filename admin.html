@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612211907" />
-<link rel="stylesheet" href="admin.css?v=202612211907" />
+<link rel="stylesheet" href="styles.css?v=202612212013" />
+<link rel="stylesheet" href="admin.css?v=202612212013" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -134,7 +134,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">주문 관리</h2>
-            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(당첨으로 표시하면 꽝 적립금은 지급되지 않습니다). 미입금 취소는 재고를 자동 복구합니다.</p>
+            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [발송준비중]·[적립금 지급]을 누르고, 택배 발송 시 [발송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>꽝 · 🏆 당첨</b>을 바로 고르고 바꿀 수 있습니다(1구 주문은 당첨으로 표시하면 꽝 적립금이 지급되지 않고, <b>2구 이상</b>은 일부 당첨 시 남은 꽝 구수만 적립금으로 지급합니다). 2구 이상 주문은 [발송준비중]에서 <b>🏆 당첨 표시 + 꽝 적립금</b>을 한 번에 처리할 수 있습니다. 미입금 취소는 재고를 자동 복구합니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
         </header>
@@ -881,6 +881,21 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </label>
         <p class="hitnote__hint">적어 두면 주문 카드에 남아 택배 포장할 때 바로 보입니다. 비워 두어도 됩니다.</p>
         <p class="hitpreview" id="hitPreview"></p>
+        <!-- 오리파 2구 이상: 🏆 당첨 표시 + 꽝 적립금 지급 + 발송준비중을 한 번에 처리 -->
+        <div class="hitcombo" id="hitCombo" hidden>
+          <label class="hitcombo__chk" for="hitComboMissChk">
+            <input type="checkbox" id="hitComboMissChk" checked />
+            <span>🏆 당첨 표시 + 꽝 적립금 같이 지급</span>
+          </label>
+          <div class="hitcombo__row" id="hitComboMissRow">
+            <label class="hitcombo__lab" for="hitComboSlots">꽝 구수</label>
+            <input type="number" id="hitComboSlots" inputmode="numeric" min="1" max="1" value="1" />
+            <span class="hitcombo__unit" id="hitComboUnit">구 × 1,000P</span>
+            <span class="hitcombo__preview" id="hitComboPreview">= 1,000P</span>
+          </div>
+          <p class="hitcombo__hint" id="hitComboHint">확인 한 번으로 <b>꽝 적립금 지급 → 🏆 당첨 표시 → 발송준비중</b>까지 처리합니다. 모두 당첨이면 체크를 풀어 주세요. (힛 0개면 당첨 표시 없이 꽝으로 처리됩니다.)</p>
+        </div>
+        <p class="hitcombo__note" id="hitComboNote" hidden></p>
         <div class="shipmodal__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-close-hit>취소</button>
           <button class="btn btn--gold btn--sm" type="submit" id="hitSubmitBtn">발송준비중으로</button>
@@ -1093,8 +1108,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612211907"></script>
-<script src="store.js?v=202612211907"></script>
-<script src="admin.js?v=202612211907"></script>
+<script src="cards.js?v=202612212013"></script>
+<script src="store.js?v=202612212013"></script>
+<script src="admin.js?v=202612212013"></script>
 </body>
 </html>
