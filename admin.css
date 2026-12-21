@@ -3660,3 +3660,116 @@
   .se-grant__row { grid-template-columns: 1fr; gap: 10px; }
   .se-grant__chip { flex: 1 1 100%; }
 }
+
+/* ══ [이벤트] 탭 — 🎯 채팅 게이지 보너스 룰렛 (2026-12-22) ══════════════════ */
+.cg-now {
+  margin: 0 0 14px; padding: 12px 13px 10px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255,255,255,.025);
+}
+.cg-now__bar {
+  position: relative; height: 16px; border-radius: 999px; overflow: hidden;
+  background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.2);
+}
+.cg-now__bar i {
+  display: block; height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg,#ffcf5a,#ff9a7a 45%,#ff5c9d);
+  transition: width .35s ease;
+}
+.cg-now__meta {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+  margin-top: 8px; font-size: 0.74rem; color: var(--muted, #9aa3b2);
+}
+.cg-now__meta b { color: #ffd977; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.cg-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+  margin: 12px 0 0;
+}
+.cg-grid .pf { min-width: 0; }
+.cg-mission { margin-top: 12px; display: block; }
+.cg-mission input { width: 100%; }
+
+.cg-preview {
+  margin-top: 14px; padding: 12px 14px;
+  border-radius: 14px; border: 1.4px solid rgba(245,196,81,.45);
+  background:
+    radial-gradient(80% 140% at 0% 50%, rgba(255,215,106,.14), transparent 60%),
+    linear-gradient(180deg, rgba(255,215,106,.08), rgba(255,92,157,.07) 55%, rgba(10,12,20,.5));
+  display: flex; flex-direction: column; gap: 10px;
+}
+.cg-preview__top {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  font-size: 0.84rem; font-weight: 800; color: #ffe6a8;
+}
+.cg-preview__top b {
+  margin-left: auto; color: #ffd76a; font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.cg-preview__top b i { font-style: normal; }
+.cg-preview__top em {
+  font-style: normal; font-size: 0.7rem; padding: 2px 9px 3px;
+  border-radius: 999px; color: #3a0a1f;
+  background: linear-gradient(180deg,#ffd9ea,#ff8fc8); font-weight: 900;
+}
+.cg-preview__bar {
+  position: relative; height: 28px; border-radius: 999px; overflow: hidden;
+  background: rgba(0,0,0,.55); border: 1.5px solid rgba(255,255,255,.22);
+}
+.cg-preview__bar i {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 10px; border-radius: 999px;
+  background: linear-gradient(90deg,#ffcf5a,#ff9a7a 45%,#ff5c9d);
+  box-shadow: 0 0 14px rgba(255,143,200,.4); transition: width .3s ease;
+  font-style: normal;
+}
+.cg-preview__bar i::before {
+  content: ""; position: absolute; inset: 0; border-radius: 999px;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.16) 0 9px, transparent 9px 18px);
+}
+.cg-preview__bar i span {
+  position: relative; font-size: 0.82rem; font-weight: 900; color: #2a1206;
+  font-variant-numeric: tabular-nums;
+}
+.cg-preview__bar.is-zero i {
+  min-width: 0; background: transparent; box-shadow: none;
+  justify-content: flex-start; padding-left: 10px; padding-right: 0;
+}
+.cg-preview__bar.is-zero i::before { display: none; }
+.cg-preview__bar.is-zero i span { color: #ffd76a; }
+.cg-preview__gift {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  font-size: 0.95rem;
+}
+.cg-preview__mission {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 34px; padding: 4px 10px; border-radius: 10px;
+  background: rgba(255,215,106,.10); border: 1.3px dashed rgba(255,215,106,.58);
+  font-size: 0.84rem; font-weight: 900; letter-spacing: -.02em; color: #fff;
+  text-align: center;
+}
+.cg-preview__mission .cg-preview__kw {
+  display: inline-flex; align-items: center; padding: 1px 8px 3px;
+  border-radius: 7px; color: #2a1206; font-weight: 900;
+  background: linear-gradient(180deg,#ffe6b8,#f5c451);
+}
+.cg-preview__mission .cg-preview__gold { color: #ffd76a; }
+.cg-preview__mission[hidden] { display: none; }
+
+.cg-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.cg-quick__lbl { font-size: 0.7rem; font-weight: 700; color: var(--text-dim, #c3cad6); margin-left: 2px; }
+.cg-quick__lbl:first-child { margin-left: 0; }
+.cg-quick__btn { padding: 6px 9px; min-width: 48px; font-variant-numeric: tabular-nums; }
+.cg-quick__btn.is-on {
+  color: #1a1405; background: linear-gradient(180deg,#ffe49a,#f5c451);
+  border-color: #f5c451;
+}
+@media (max-width: 520px) {
+  .cg-grid { grid-template-columns: 1fr; }
+  .cg-actions .btn { flex: 1 1 100%; }
+}
+
+/* 채팅 이벤트 — 정시/게이지 룰렛 종류 배지 (2026-12-22) */
+.ce-tag--kind { color: #bfe9ff; background: rgba(110,231,249,.10); border-color: rgba(110,231,249,.35); white-space: nowrap; }
+.ce-tag--kind.is-gauge { color: #ffe6a8; background: rgba(245,196,81,.14); border-color: rgba(245,196,81,.45); }

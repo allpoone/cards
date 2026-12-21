@@ -194,7 +194,7 @@
       renderSettings();
       loadManage();
     }
-    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); }
+    else if (key === "event") { loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); loadChatEventGauge(); }
     else if (key === "events") loadEvents();
   }
 
@@ -7976,7 +7976,7 @@
      · 설정은 DB 한 줄(topbar_config.event_height, 기본 430 · 240~800px).
      · 저장하면 오버레이가 5초마다 그 값을 읽어 방송 화면에 새로고침 없이 반영한다.
      ═══════════════════════════════════════════════════════════════ */
-  var EVH_DEF = 430, EVH_MIN = 240, EVH_MAX = 800;
+  var EVH_DEF = 533, EVH_MIN = 240, EVH_MAX = 800;   /* v21(12-22): 1080×533 게이지 시안 — 기본 533px */
   var evhCfg = null, evhBusy = false;
 
   function evhClamp(v) {
@@ -8101,6 +8101,262 @@
         evhBusy = false;
         $("evhSaveBtn").disabled = false;
       });
+  }
+
+  /* ═══════════════════════════════════════════════════════
+     🎯 채팅 게이지 보너스 룰렛 (overlay-event.html · 2026-12-22)
+     · DB chat_event_config.gauge_* · chat_event_gauge(현재 점수·판 번호)
+     · admin_chat_event_state() 의 gauge 로 현황을 읽고,
+       admin_chat_event_set_gauge 로 목표·포인트·키워드·배수·멘트를 저장한다.
+     · [게이지 수동 리셋] = admin_chat_event_gauge_reset (룰렛 발동 없이 0으로)
+     ═══════════════════════════════════════════════════════ */
+  var CG_GOAL_DEF = 50, CG_POINTS_DEF = 3000, CG_MULT_DEF = 2, CG_KW_DEF = "올포원 온!";
+  var cgState = { gauge: null, busy: false, loadedAt: 0 };
+
+  function cgNum(v, def, lo, hi) {
+    var n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n)) n = def;
+    return Math.min(hi, Math.max(lo, n));
+  }
+  function cgFmt(n) { return (Number(n) || 0).toLocaleString("ko-KR"); }
+  function cgHint(text) {
+    var el = $("cgHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+    if (!text) return;
+    clearTimeout(cgHint._t);
+    cgHint._t = setTimeout(function () { el.hidden = true; }, 5200);
+  }
+  function cgSetState(cls, text) {
+    var box = $("cgState"), t = $("cgStateText");
+    if (box) box.className = "se-state" + (cls ? " " + cls : "");
+    if (t) t.textContent = text;
+  }
+  function cgGoalValue() { return cgNum(($("cgGoal") || {}).value, CG_GOAL_DEF, 1, 10000); }
+  function cgPointsValue() { return cgNum(($("cgPoints") || {}).value, CG_POINTS_DEF, 100, 100000); }
+  function cgMultValue() { return cgNum(($("cgMult") || {}).value, CG_MULT_DEF, 1, 10); }
+  function cgKeywordValue() { return String(($("cgKeyword") || {}).value || "").trim().slice(0, 30); }
+  function cgMissionValue() { return String(($("cgMission") || {}).value || "").trim().slice(0, 80); }
+
+  /* 지금 판 게이지 막대 — 서버 값 */
+  function cgPaintNow(g) {
+    g = g || {};
+    var goal = cgNum(g.goal, CG_GOAL_DEF, 1, 10000);
+    var score = Math.max(0, Math.min(goal, Number(g.score) || 0));
+    var pct = Math.max(0, Math.min(100, Math.round(Number(g.percent != null ? g.percent : (score * 100 / goal)))));
+    if ($("cgNowFill")) $("cgNowFill").style.width = pct + "%";
+    if ($("cgNowScore")) $("cgNowScore").textContent = String(score);
+    if ($("cgNowGoal")) $("cgNowGoal").textContent = String(goal);
+    if ($("cgNowPct")) $("cgNowPct").textContent = pct + "%";
+    if ($("cgNowCycle")) $("cgNowCycle").textContent = String(Number(g.cycle_no) || 1);
+    if ($("cgNowPoints")) $("cgNowPoints").textContent = cgFmt(g.bonus_points != null ? g.bonus_points : CG_POINTS_DEF) + "P";
+  }
+
+  /* 미리보기 — 입력 중인 목표·포인트·키워드·배수·멘트를 바로 반영 */
+  function cgPaintPreview() {
+    var goal = cgGoalValue();
+    var kw = cgKeywordValue();
+    var mult = cgMultValue();
+    var tpl = cgMissionValue();
+    var cur = cgState.gauge || {};
+    var score = Math.max(0, Math.min(goal, Number(cur.score) || 0));
+    var pct = Math.round(score * 100 / goal);
+    if ($("cgPvScore")) $("cgPvScore").textContent = String(score);
+    if ($("cgPvGoal")) $("cgPvGoal").textContent = String(goal);
+    if ($("cgPvLeft")) $("cgPvLeft").textContent = Math.max(0, goal - score) + "개 남음!";
+    if ($("cgPvPct")) $("cgPvPct").textContent = pct + "%";
+    if ($("cgPvFill")) $("cgPvFill").style.width = pct + "%";
+    if ($("cgPvBar")) $("cgPvBar").classList.toggle("is-zero", pct <= 0);
+
+    var mission = $("cgPvMission"), inner = $("cgPvMissionInner");
+    if (!mission || !inner) return;
+    var text = tpl ? tpl.replace(/\{키워드\}/g, kw).replace(/\{배수\}/g, String(mult)) : (kw ? "지금 '" + kw + "' 치면 게이지 " + mult + "배!" : "");
+    text = String(text || "").trim();
+    if (!text) { mission.hidden = true; inner.textContent = ""; return; }
+    mission.hidden = false;
+    inner.textContent = "";
+    var token = "";
+    if (kw) {
+      if (text.indexOf("'" + kw + "'") >= 0) token = "'" + kw + "'";
+      else if (text.indexOf("「" + kw + "」") >= 0) token = "「" + kw + "」";
+      else if (text.indexOf(kw) >= 0) token = kw;
+    }
+    function addPlain(part) {
+      if (!part) return;
+      var re = /게이지\s*\d+\s*배!?/g, last = 0, m;
+      while ((m = re.exec(part)) !== null) {
+        if (m.index > last) inner.appendChild(document.createTextNode(part.slice(last, m.index)));
+        var b = document.createElement("b"); b.className = "cg-preview__gold"; b.textContent = m[0];
+        inner.appendChild(b);
+        last = m.index + m[0].length;
+        if (!m[0].length) re.lastIndex++;
+      }
+      if (last < part.length) inner.appendChild(document.createTextNode(part.slice(last)));
+    }
+    var at = token ? text.indexOf(token) : -1;
+    if (at >= 0) {
+      addPlain(text.slice(0, at));
+      var k = document.createElement("b"); k.className = "cg-preview__kw"; k.textContent = token;
+      inner.appendChild(k);
+      addPlain(text.slice(at + token.length));
+    } else addPlain(text);
+  }
+
+  function cgQuickMark() {
+    var g = cgGoalValue(), p = cgPointsValue();
+    var qs = document.querySelectorAll("[data-cg-goal]");
+    for (var i = 0; i < qs.length; i++) qs[i].classList.toggle("is-on", Number(qs[i].getAttribute("data-cg-goal")) === g);
+    qs = document.querySelectorAll("[data-cg-points]");
+    for (var j = 0; j < qs.length; j++) qs[j].classList.toggle("is-on", Number(qs[j].getAttribute("data-cg-points")) === p);
+  }
+
+  function cgFillInputs(g) {
+    g = g || {};
+    if ($("cgGoal") && document.activeElement !== $("cgGoal")) $("cgGoal").value = String(cgNum(g.goal, CG_GOAL_DEF, 1, 10000));
+    if ($("cgPoints") && document.activeElement !== $("cgPoints")) $("cgPoints").value = String(cgNum(g.bonus_points != null ? g.bonus_points : g.gauge_reward_points, CG_POINTS_DEF, 100, 100000));
+    if ($("cgKeyword") && document.activeElement !== $("cgKeyword")) $("cgKeyword").value = String(g.keyword == null ? CG_KW_DEF : g.keyword);
+    if ($("cgMult") && document.activeElement !== $("cgMult")) $("cgMult").value = String(cgNum(g.multiplier, CG_MULT_DEF, 1, 10));
+    if ($("cgMission") && document.activeElement !== $("cgMission")) $("cgMission").value = String(g.mission_text == null ? "" : g.mission_text);
+    cgQuickMark();
+    cgPaintPreview();
+  }
+
+  function cgStatusText(g) {
+    g = g || {};
+    return "게이지 " + (Number(g.score) || 0) + " / " + cgNum(g.goal, CG_GOAL_DEF, 1, 10000) +
+      " · " + (Number(g.cycle_no) || 1) + "번째 판" +
+      (g.last_fired_at ? " · 마지막 발동 " + seTimeText(g.last_fired_at) : "");
+  }
+
+  function cgRender(g) {
+    cgState.gauge = g && typeof g === "object" ? g : {};
+    cgPaintNow(cgState.gauge);
+    cgFillInputs(cgState.gauge);
+    cgSetState("is-on", cgStatusText(cgState.gauge));
+  }
+
+  function loadChatEventGauge() {
+    var st = store();
+    if (!st || !st.chatEventAdminState) {
+      cgSetState("is-err", "게이지 기능을 쓸 수 없습니다 — store.js 를 새로 배포해 주세요.");
+      return Promise.resolve(null);
+    }
+    if (!dbMode()) {
+      cgSetState("is-err", "DB 연동 후에 쓸 수 있습니다(지금은 테스트 모드).");
+      return Promise.resolve(null);
+    }
+    cgSetState("", "설정을 불러오는 중…");
+    return st.chatEventAdminState()
+      .then(function (data) {
+        var g = data && data.gauge ? data.gauge : null;
+        if (!g) { cgSetState("is-err", "게이지 설정을 불러오지 못했습니다 — DB 패치(supabase-patch-chat-event-gauge-20261222.sql)가 적용됐는지 확인해 주세요."); return null; }
+        cgState.loadedAt = Date.now();
+        cgRender(g);
+        return g;
+      })
+      .catch(function (err) {
+        cgSetState("is-err", "게이지 설정을 불러오지 못했습니다: " + ((err && err.message) || "오류"));
+        return null;
+      });
+  }
+
+  function saveChatEventGauge() {
+    var st = store();
+    if (!st || !st.setChatEventGauge) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    if (cgState.busy) return;
+    var goal = cgGoalValue(), pts = cgPointsValue(), mult = cgMultValue();
+    var kw = cgKeywordValue(), mission = cgMissionValue();
+    if ($("cgGoal")) $("cgGoal").value = String(goal);
+    if ($("cgPoints")) $("cgPoints").value = String(pts);
+    if ($("cgMult")) $("cgMult").value = String(mult);
+    if ($("cgKeyword")) $("cgKeyword").value = kw;
+    if ($("cgMission")) $("cgMission").value = mission;
+    var msg = "게이지 설정을 저장할까요?\n\n"
+      + "· 목표 채팅 수: " + cgFmt(goal) + " 채팅\n"
+      + "· 보너스 룰렛 당첨 포인트: " + cgFmt(pts) + "P\n"
+      + (kw ? "· 2배 키워드: '" + kw + "' — 키워드 채팅은 게이지 +" + mult + "배\n" : "· 2배 키워드: 없음 (키워드 미션 미표시)\n")
+      + "· 미션 멘트: " + (mission ? mission : "기본 문구 (⚡ 지금 '" + (kw || "키워드") + "' 치면 게이지 " + mult + "배!)") + "\n"
+      + "· 지금 게이지 점수는 그대로 두고, 다음 채팅부터 새 설정으로 셉니다.";
+    if (!window.confirm(msg)) return;
+    cgState.busy = true;
+    if ($("cgSaveBtn")) { $("cgSaveBtn").disabled = true; $("cgSaveBtn").textContent = "저장 중"; }
+    st.setChatEventGauge({ goal: goal, points: pts, keyword: kw, multiplier: mult, mission_text: mission })
+      .then(function () {
+        cgState.busy = false;
+        if ($("cgSaveBtn")) { $("cgSaveBtn").disabled = false; $("cgSaveBtn").textContent = "저장"; }
+        cgHint("저장했습니다 — 오버레이 게이지·미션에 3초 안에 반영됩니다.");
+        toast("게이지 설정 저장 · 목표 " + cgFmt(goal) + " · 보너스 " + cgFmt(pts) + "P", "ok");
+        return loadChatEventGauge();
+      })
+      .catch(function (err) {
+        cgState.busy = false;
+        if ($("cgSaveBtn")) { $("cgSaveBtn").disabled = false; $("cgSaveBtn").textContent = "저장"; }
+        cgHint("저장하지 못했습니다: " + ((err && err.message) || "알 수 없는 오류"));
+        toast("게이지 설정 저장 실패", "err");
+      });
+  }
+
+  function resetChatEventGauge() {
+    var st = store();
+    if (!st || !st.resetChatEventGauge) { toast("DB 연동 후에 쓸 수 있습니다.", "err"); return; }
+    if (cgState.busy) return;
+    var cur = cgState.gauge || {};
+    if (!window.confirm("지금 게이지를 0으로 수동 리셋할까요?\n\n· 지금 " + (Number(cur.score) || 0) + " / " + (Number(cur.goal) || CG_GOAL_DEF) + " 채팅\n· 룰렛은 돌리지 않고 게이지와 이번 판 참여 점수만 0으로 지웁니다.\n· 다음 채팅부터 새 판으로 셉니다.")) return;
+    cgState.busy = true;
+    if ($("cgResetBtn")) { $("cgResetBtn").disabled = true; $("cgResetBtn").textContent = "리셋 중"; }
+    st.resetChatEventGauge()
+      .then(function (res) {
+        cgState.busy = false;
+        if ($("cgResetBtn")) { $("cgResetBtn").disabled = false; $("cgResetBtn").textContent = "게이지 수동 리셋"; }
+        cgHint("게이지를 0으로 리셋했습니다 — " + (res && res.cycle_no ? res.cycle_no + "번째 판" : "새 판") + "부터 다시 셉니다.");
+        toast("게이지 수동 리셋 완료", "ok");
+        return loadChatEventGauge();
+      })
+      .catch(function (err) {
+        cgState.busy = false;
+        if ($("cgResetBtn")) { $("cgResetBtn").disabled = false; $("cgResetBtn").textContent = "게이지 수동 리셋"; }
+        cgHint("리셋하지 못했습니다: " + ((err && err.message) || "알 수 없는 오류"));
+        toast("게이지 리셋 실패", "err");
+      });
+  }
+
+  function wireChatEventGauge() {
+    if (!$("chatGaugePanel")) return;
+    document.addEventListener("click", function (e) {
+      var q = e.target.closest("[data-cg-goal]");
+      if (q) { if ($("cgGoal")) $("cgGoal").value = q.getAttribute("data-cg-goal"); cgQuickMark(); cgPaintPreview(); return; }
+      q = e.target.closest("[data-cg-points]");
+      if (q) { if ($("cgPoints")) $("cgPoints").value = q.getAttribute("data-cg-points"); cgQuickMark(); cgPaintPreview(); return; }
+      if (e.target.closest("#cgSaveBtn")) { saveChatEventGauge(); return; }
+      if (e.target.closest("#cgResetBtn")) { resetChatEventGauge(); return; }
+      if (e.target.closest("#cgReloadBtn")) { loadChatEventGauge(); return; }
+    });
+    ["cgGoal", "cgPoints", "cgKeyword", "cgMult", "cgMission"].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener("input", function () { cgQuickMark(); cgPaintPreview(); });
+      el.addEventListener("blur", function () {
+        if (id === "cgGoal") el.value = String(cgGoalValue());
+        if (id === "cgPoints") el.value = String(cgPointsValue());
+        if (id === "cgMult") el.value = String(cgMultValue());
+        cgQuickMark(); cgPaintPreview();
+      });
+    });
+    setInterval(function () {
+      if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden && !cgState.busy) {
+        var st = store();
+        if (st && st.chatEventAdminState) {
+          st.chatEventAdminState().then(function (data) {
+            var g = data && data.gauge;
+            if (!g || cgState.busy) return;
+            cgState.gauge = g;
+            cgPaintNow(g);
+            cgSetState("is-on", cgStatusText(g));
+          }).catch(function () {});
+        }
+      }
+    }, 10000);
   }
 
   /* ── 이벤트 ───────────────────────────────────────────── */
@@ -8274,6 +8530,9 @@
       var r = $("evhRange");
       if (r && evhCfg) evhPaintPreview(evhClamp(r.value));
     });
+
+    /* ── 🎯 채팅 게이지 보너스 룰렛 ── */
+    wireChatEventGauge();
 
     /* ── 로그아웃 / (테스트 모드) 잠금 ── */
     $("logoutBtn").addEventListener("click", doLogout);
@@ -9265,7 +9524,7 @@
           + " · 아직 응모 0명 — 시청자는 채팅만 치면 자동 응모됩니다(2글자 이상). 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
       }
       return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 응모 " + n + "명이지만 오늘 2회 당첨이라 추첨 가능 인원이 0명 — 지금 [🎲 추첨 돌리기]를 누르면 꽝으로 회차만 마감합니다.";
+        + " · 응모 " + n + "명이지만 오늘 정시 룰렛에 이미 당첨돼 추첨 가능 인원이 0명 — 지금 [🎲 추첨 돌리기]를 누르면 꽝으로 회차만 마감합니다. (게이지 보너스 룰렛은 따로 셉니다)";
     }
     if (last && last.status === "drawn") {
       var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
@@ -9312,7 +9571,8 @@
   /* ── 오늘 당첨자 목록 + 회원 연결 ───────────────────────── */
   function ceWinnersSignature(winners) {
     return winners.map(function (w) {
-      return ceKey(w) + "|" + (w.round_no || "") + "|" + (w.time || "") + "|" + (w.points_granted ? 1 : 0)
+      return ceKey(w) + "|" + (w.round_no || "") + "|" + (w.kind || w.round_kind || "time") + "|" + (w.time || "") + "|" + (w.points_granted ? 1 : 0)
+        + "|" + (w.wins_time != null ? w.wins_time : "") + "|" + (w.wins_gauge != null ? w.wins_gauge : "")
         + "|" + (w.member_user_id || "") + "|" + (w.member_name || "") + "|" + (w.member_nickname || "");
     }).join("~");
   }
@@ -9407,14 +9667,25 @@
     var nm = document.createElement("span");
     nm.className = "ce-name";
     nm.textContent = String(w.name || w.user_name || "당첨자");
+    /* v21 — 정시 룰렛 / 게이지 보너스 룰렛 구분 배지 */
+    var kind = String(w.kind || w.round_kind || "time");
+    var kindTag = document.createElement("span");
+    kindTag.className = "ce-tag ce-tag--kind" + (kind === "gauge" ? " is-gauge" : "");
+    kindTag.textContent = kind === "gauge" ? "🎁 게이지" : "⏱ 정시";
+    kindTag.title = kind === "gauge" ? "게이지 보너스 룰렛 당첨" : "정시(시간) 룰렛 당첨";
     /* 누적 당첨 — 오늘 N회 배지 바로 앞에 '총 M회'(전체 기간) */
     var tot = document.createElement("span");
     tot.className = "ce-tag ce-tag--total";
     tot.textContent = "총 " + (Number(w.total_wins) || 0) + "회";
     tot.title = "지금까지 이 유튜브 닉네임으로 누적 당첨한 횟수입니다.";
     var cnt = document.createElement("span");
-    cnt.className = "ce-tag" + (Number(w.wins) >= 2 ? " warn" : "");
-    cnt.textContent = "오늘 " + (Number(w.wins) || 1) + "회";
+    cnt.className = "ce-tag";
+    var wt = Number(w.wins_time != null ? w.wins_time : 0) || 0;
+    var wg = Number(w.wins_gauge) || 0;
+    cnt.textContent = (w.wins_time != null || w.wins_gauge != null)
+      ? ("오늘 정시 " + wt + " · 게이지 " + wg)
+      : ("오늘 " + (Number(w.wins) || 1) + "회");
+    cnt.title = "오늘 당첨 — 정시 룰렛 " + wt + "회 · 게이지 보너스 룰렛 " + wg + "회 (각각 1회까지)";
     var tm = document.createElement("span");
     tm.className = "ce-tm";
     /* 회차 번호를 붙여 같은 사람의 당첨 카드 2개를 구분한다. */
@@ -9424,6 +9695,7 @@
     pt.className = "ce-pt";
     pt.textContent = (Number(w.points || w.reward_points) || ceRoundPrize()).toLocaleString("ko-KR") + "P";
     head.appendChild(nm);
+    head.appendChild(kindTag);
     head.appendChild(tot);
     head.appendChild(cnt);
     head.appendChild(tm);
@@ -9689,7 +9961,7 @@
   /* ── 오늘 룰렛 내역 (당첨 + 꽝 전부, 최신 회차부터) ───────── */
   function ceHistorySignature(rounds) {
     return rounds.map(function (r) {
-      return (r.round_no != null ? r.round_no : "") + "|" + (r.is_miss ? 1 : 0) + "|"
+      return (r.round_no != null ? r.round_no : "") + "|" + (r.kind || r.round_kind || "time") + "|" + (r.is_miss ? 1 : 0) + "|"
         + (r.winner_youtube_name || r.winner_name || "") + "|" + (Number(r.entry_count) || 0) + "|"
         + (Number(r.prize_points) || 0) + "|"
         /* 지급 여부가 바뀌면( [지급] 직후 ) 내역도 다시 그린다 */
@@ -9766,6 +10038,13 @@
     no.className = "ce-round__no";
     no.textContent = "#" + (r.round_no != null ? r.round_no : "-") + "회차";
 
+    /* v21 — 정시 룰렛 / 게이지 보너스 룰렛 구분 배지 */
+    var kind = String(r.kind || r.round_kind || "time");
+    var kindEl = document.createElement("span");
+    kindEl.className = "ce-tag ce-tag--kind" + (kind === "gauge" ? " is-gauge" : "");
+    kindEl.textContent = kind === "gauge" ? "🎁 게이지" : "⏱ 정시";
+    kindEl.title = kind === "gauge" ? "게이지 보너스 룰렛 회차" : "정시(시간) 룰렛 회차";
+
     var tm = document.createElement("span");
     tm.className = "ce-tm";
     tm.textContent = String(r.time || "");
@@ -9782,6 +10061,7 @@
     else tail.textContent = cnt ? "응모 " + cnt + "명" : "응모 없음";
 
     li.appendChild(no);
+    li.appendChild(kindEl);
     li.appendChild(tm);
     li.appendChild(res);
 
@@ -9900,11 +10180,13 @@
         tkb.title = "이번 회차에 인정된 채팅 수(표) — 많을수록 당첨확률이 높습니다.";
         li.appendChild(tkb);
       }
-      var wins = Number(e.wins_today) || 0;
-      if (wins > 0) {
+      var winsT = Number(e.wins_time_today != null ? e.wins_time_today : e.wins_today) || 0;
+      var winsG = Number(e.wins_gauge_today) || 0;
+      if (winsT > 0 || winsG > 0) {
         var tag = document.createElement("span");
-        tag.className = "ce-tag" + (wins >= 2 ? " warn" : "");
-        tag.textContent = "오늘 " + wins + "회 당첨";
+        tag.className = "ce-tag" + (winsT >= 1 && winsG >= 1 ? " warn" : "");
+        tag.textContent = "오늘 정시 " + winsT + " · 게이지 " + winsG;
+        tag.title = "오늘 정시 룰렛 " + winsT + "회 · 게이지 보너스 룰렛 " + winsG + "회 당첨 (각 1회까지)";
         li.appendChild(tag);
       }
       list.appendChild(li);
@@ -9950,7 +10232,7 @@
       var n = Number(d.entry_count) || 0;
       if (cand < 1 && !chatEvent.busy && chatEvent.resultKind !== "err") {
         ceSetResult(n > 0
-          ? "응모 " + n + "명 — 오늘 2회 당첨이라 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다."
+          ? "응모 " + n + "명 — 오늘 정시 룰렛에 이미 당첨돼 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다. (게이지 보너스 룰렛은 따로 셉니다)"
           : "응모 0명 — 채팅을 치면 자동 응모됩니다(2글자 이상). [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수도 있습니다.", "");
         chatEvent.hint = true;
       } else if (chatEvent.hint) {
@@ -10033,7 +10315,7 @@
     var n = Number(d.entry_count) || 0;
     var cand = 0;
     var entries = Array.isArray(d.entries) ? d.entries : [];
-    entries.forEach(function (e) { if ((Number(e.wins_today) || 0) < 2) cand++; });
+    entries.forEach(function (e) { if ((Number(e.wins_time_today != null ? e.wins_time_today : e.wins_today) || 0) < 1) cand++; });
     if (!entries.length) cand = Math.max(0, Number(d.candidates) || 0);
     var mp = ceRoundMinPpl();
     var oddsLine;
@@ -10050,7 +10332,7 @@
     }
     /* 최소 인원 미만이면 서버가 보류한다 → 확인창 없이 바로 호출해 안내만 받는다 */
     if (!(cand >= 1 && cand < mp)) {
-      if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 2회 당첨자는 후보에서 빠집니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
+      if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 정시 룰렛에 이미 당첨된 사람은 후보에서 빠집니다 — 게이지 보너스 룰렛은 따로 셉니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
     }
     ceBusy(true);
     s.drawChatEventWinner()
