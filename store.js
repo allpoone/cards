@@ -4605,6 +4605,8 @@
             username: m.username || "",
             name: m.name || "",
             nickname: m.nickname == null ? "" : String(m.nickname),
+            /* 가입 방식 — kakao 등 소셜 가입은 username 에 카카오 계정(이메일/식별자)이 들어 온다 */
+            provider: m.provider == null ? "" : String(m.provider),
             phone: m.phone || "",
             balance: Number(m.balance) || 0,
             joined_at: m.joined_at,
