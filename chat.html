@@ -70,14 +70,8 @@
   /* ── Supabase 공개 설정 (cards.js 와 동일한 공개 URL · publishable 키) ── */
   var SB_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SB_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
-  /* 초저지연(2026-12-22 v27): 수집기 Edge Function 을 브라우저에서 직접 호출(?public=1, 비밀 키 없음).
-     서버(DB 잠금 claim)가 0.5초 최소 간격·동시 실행 방지를 걸고, 응답의 live_messages 를 즉시 화면에 붙인다. */
-  var EDGE_POLL_URL = SB_URL + "/functions/v1/chat-event-poll?public=1";
   var MAX_ROWS = 200;        // 화면에 유지할 최근 채팅 수
-  var BACKUP_POLL_MS = 1000; // 1초 간격 REST 폴링(백업 · 다른 호출이 채갔을 때도 1초 내 동기화)
-  var POLL_GAP_MS = 300;     // 이전 chat-event-poll 응답이 끝나면 300ms 뒤 즉시 다음 호출
-  var POLL_ERR_MS = 1500;    // 오류 시에만 1.5초 백오프
-  var POLL_TIMEOUT_MS = 12000;
+  var BACKUP_POLL_MS = 2000; // 2초 간격 REST 폴링(백업 · Realtime 실패 시)
 
   var PALETTE = [
     "#ffd166", "#7ee787", "#79c0ff", "#ff9ac6", "#c297ff",
@@ -88,9 +82,9 @@
   var elList = document.getElementById("list");
 
   var messages = [];        // {id, yt_message_id, author, author_key, message, yt_at, created_at}
-  var seen = new Set();     // yt_message_id Set — live_messages·Realtime·REST 폴링 사이 중복을 완벽히 차단
+  var seen = new Set();     // yt_message_id Set — Realtime·REST 폴링 사이 중복을 완벽히 차단
   var lastId = 0;           // DB bigserial 최대 id (REST 증분 조회 id=gt.lastId 기준 · 정수만)
-  var tempSeq = 0;          // DB id 가 아직 없는 live_messages 임시 정렬 id용
+  var tempSeq = 0;          // DB id 가 아직 없는 메시지의 임시 정렬 id용
   var autoScroll = true;
 
   function colorFor(name) {
@@ -157,9 +151,8 @@
   }
 
   /* 새 메시지 추가 — id(DB bigserial) 오름차순 유지
-     · live_messages 로 먼저 온 메시지: seen(yt_message_id Set)에 등록되므로
-       나중에 Realtime/백업 폴링으로 같은 메시지가 와도 중복 표시되지 않는다.
-     · live_messages 에 DB id 가 아직 없으면(저장 실패 등) lastId 뒤 소수 임시 id 로 정렬한다. */
+     · seen(yt_message_id Set)에 등록되므로 Realtime/백업 폴링/초기 로드에서 같은 메시지가 와도 중복 표시되지 않는다.
+     · DB id 가 아직 없으면(저장 실패 등) lastId 뒤 소수 임시 id 로 정렬한다. */
   function addMessage(m) {
     if (!m) return false;
     var hasRealId = m.id !== null && m.id !== undefined && m.id !== "" && isFinite(Number(m.id));
@@ -208,7 +201,7 @@
 
   /* ── 하단 고정 오버레이 — 스크롤 튐으로 이전 채팅이 올라오는 현상 방지 ── */
 
-  /* ── 초기 로드 + 3초 백업 폴링 ─────────────────────────────── */
+  /* ── 초기 로드 + 2초 백업 폴링 ─────────────────────────────── */
   var SELECT = "select=id,yt_message_id,author,author_key,message,yt_at,created_at";
 
   function fetchInitial() {
@@ -237,59 +230,6 @@
     fetchNew()
       .catch(function () { /* 다음 폴링에서 재시도 */ })
       .then(function () { fetchBusy = false; });
-  }
-
-  /* ── chat-event-poll 연속 호출 (초저지연) ──────────────────────────
-     이전 응답이 끝나면 300ms 뒤 즉시 다음 호출 (in-flight 가드 · 오류 시에만 1.5초 백오프).
-     응답의 live_messages 를 받자마자 DB/Realtime 을 기다리지 않고 바로 DOM 에 붙인다. */
-  var pollBusy = false;
-  var pollTimer = null;
-
-  function schedulePoll(ms) {
-    if (pollTimer) clearTimeout(pollTimer);
-    pollTimer = setTimeout(pollOnce, ms);
-  }
-
-  function edgePoll(signal) {
-    var init = { method: "POST", cache: "no-store" };
-    if (signal) init.signal = signal;
-    return fetch(EDGE_POLL_URL, init).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
-  }
-
-  function pollOnce() {
-    pollTimer = null;
-    if (pollBusy) return;
-    if (document.hidden) { schedulePoll(1000); return; }
-    pollBusy = true;
-    var failed = false;
-    var nextMs = POLL_GAP_MS;
-    var ctrl = null, abortT = null;
-    try {
-      if (window.AbortController) {
-        ctrl = new AbortController();
-        abortT = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, POLL_TIMEOUT_MS);
-      }
-    } catch (e) { ctrl = null; }
-    edgePoll(ctrl ? ctrl.signal : null)
-      .then(function (res) {
-        /* live_messages 즉시 렌더 — yt_message_id Set 으로 중복 차단 */
-        if (res && res.live_messages && res.live_messages.length) {
-          for (var i = 0; i < res.live_messages.length; i++) addMessage(res.live_messages[i]);
-        }
-        if (res && res.skipped) {
-          var n = Number(res.next_in_ms) || 0;
-          if (n > 0) nextMs = Math.max(POLL_GAP_MS, Math.min(1000, n + 20));
-        }
-      })
-      .catch(function () { failed = true; })
-      .then(function () {
-        if (abortT) clearTimeout(abortT);
-        pollBusy = false;
-        schedulePoll(failed ? POLL_ERR_MS : nextMs);
-      });
   }
 
   /* ── Supabase Realtime 구독 (INSERT 즉시 표시 · 실패해도 폴링이 받친다) ── */
@@ -330,14 +270,11 @@
   }
 
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) {
-      tick();
-      if (!pollBusy) { if (pollTimer) clearTimeout(pollTimer); pollOnce(); }
-    }
+    if (!document.hidden) tick();
   });
 
   /* 시작 */
-  fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ }).then(function () { pollOnce(); });
+  fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ });
   setInterval(tick, BACKUP_POLL_MS);
   startRealtime();
 })();
