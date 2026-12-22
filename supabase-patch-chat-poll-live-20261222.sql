@@ -95,6 +95,13 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_ready');
   end if;
 
+  /* chat.html 이 Edge Function(?public=1)을 직접 연속 호출 중이면(최근 3초 내 claim) pg_net 으로 또 깨우지 않는다 */
+  if not coalesce(p_force, false)
+     and v_live.last_claim_at is not null
+     and now() - v_live.last_claim_at < interval '3 seconds' then
+    return jsonb_build_object('ok', true, 'skipped', true, 'direct', true, 'next_in_ms', 300);
+  end if;
+
   /* 0.5초 안에 또 부르면 그냥 넘어간다(여러 오버레이·관리자 창이 동시에 불러도 유튜브 호출은 한 번) */
   if not coalesce(p_force, false)
      and v_live.last_poll_at is not null
