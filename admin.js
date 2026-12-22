@@ -9899,6 +9899,9 @@
 
     var head = document.createElement("div");
     head.className = "ce-win__head";
+    /* B안 — 맨 윗줄 왼쪽: 닉네임 + 배지 묶음(좁은 화면에서는 배지만 다음 줄로 줄바꿈) */
+    var idBox = document.createElement("div");
+    idBox.className = "ce-win__id";
     var nm = document.createElement("span");
     nm.className = "ce-name";
     nm.textContent = String(w.name || w.user_name || "당첨자");
@@ -9929,12 +9932,11 @@
     var pt = document.createElement("span");
     pt.className = "ce-pt";
     pt.textContent = (Number(w.points || w.reward_points) || ceRoundPrize()).toLocaleString("ko-KR") + "P";
-    head.appendChild(nm);
-    head.appendChild(kindTag);
-    head.appendChild(tot);
-    head.appendChild(cnt);
-    head.appendChild(tm);
-    head.appendChild(pt);
+    idBox.appendChild(nm);
+    idBox.appendChild(kindTag);
+    idBox.appendChild(tot);
+    idBox.appendChild(cnt);
+    head.appendChild(idBox);
 
     /* 이 당첨 기록 삭제 — 당일 당첨 횟수에서 빠져 다시 응모할 수 있다. */
     var del = document.createElement("button");
@@ -9971,6 +9973,13 @@
     });
     head.appendChild(del);
     li.appendChild(head);
+
+    /* B안 — 중간 줄: #회차 · 시간(좌) / 당첨 포인트(우). [삭제](위)와 [지급](아래) 사이 완충 */
+    var meta = document.createElement("div");
+    meta.className = "ce-win__meta";
+    meta.appendChild(tm);
+    meta.appendChild(pt);
+    li.appendChild(meta);
 
     /* 상태 배지 + [지급] 버튼 — 적립금은 사장님이 눌러야만 들어간다. */
     var statusRow = document.createElement("div");
