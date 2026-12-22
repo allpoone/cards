@@ -19,6 +19,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{
     margin:0;padding:0;border:0;
+    height:100%;overflow:hidden;
     background:transparent !important;
     background-color:transparent !important;
     color:var(--txt);
@@ -30,12 +31,15 @@
   html::-webkit-scrollbar{display:none;width:0;height:0;}
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;
-    min-height:100vh;min-height:100dvh;
-    padding:calc(env(safe-area-inset-top) + 5px) 8px calc(env(safe-area-inset-bottom) + 6px);
+    position:relative;
     text-shadow:var(--shadow);
   }
 
-  main{background:transparent;padding:0;margin:0;}
+  main{
+    position:fixed;left:0;right:0;bottom:0;
+    background:transparent;margin:0;
+    padding:calc(env(safe-area-inset-top) + 5px) 8px calc(env(safe-area-inset-bottom) + 6px);
+  }
 
   .msg{
     margin:0 0 3px;
@@ -70,7 +74,7 @@
      서버(DB 잠금 claim)가 0.5초 최소 간격·동시 실행 방지를 걸고, 응답의 live_messages 를 즉시 화면에 붙인다. */
   var EDGE_POLL_URL = SB_URL + "/functions/v1/chat-event-poll?public=1";
   var MAX_ROWS = 200;        // 화면에 유지할 최근 채팅 수
-  var BACKUP_POLL_MS = 3000; // 3초 간격 REST 폴링(백업 · Realtime 실패 시)
+  var BACKUP_POLL_MS = 1000; // 1초 간격 REST 폴링(백업 · 다른 호출이 채갔을 때도 1초 내 동기화)
   var POLL_GAP_MS = 300;     // 이전 chat-event-poll 응답이 끝나면 300ms 뒤 즉시 다음 호출
   var POLL_ERR_MS = 1500;    // 오류 시에만 1.5초 백오프
   var POLL_TIMEOUT_MS = 12000;
@@ -202,20 +206,7 @@
     return true;
   }
 
-  /* ── 스크롤 감지: 위로 올리면 자동 스크롤 중지, 맨 아래로 내리면 재개 ── */
-  var scrollTicking = false;
-  window.addEventListener("scroll", function () {
-    if (scrollTicking) return;
-    scrollTicking = true;
-    requestAnimationFrame(function () {
-      scrollTicking = false;
-      if (nearBottom()) {
-        autoScroll = true;
-      } else if (messages.length) {
-        autoScroll = false;
-      }
-    });
-  }, { passive: true });
+  /* ── 하단 고정 오버레이 — 스크롤 튐으로 이전 채팅이 올라오는 현상 방지 ── */
 
   /* ── 초기 로드 + 3초 백업 폴링 ─────────────────────────────── */
   var SELECT = "select=id,yt_message_id,author,author_key,message,yt_at,created_at";
