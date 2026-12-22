@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222214616";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261223062220";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -123,7 +123,9 @@
        · 기본 높이 EV_DEF = 274 · 관리자 event_height 5초 폴링(?h=)·min-fit 스케일링 유지
      v22 (2026-12-22) — 채팅 수집기 호출을 rpc/chat_event_poll(4초) → chat-event-poll Edge Function
        (?public=1) 초저지연 직접 호출 루프(응답 후 300ms · 오류 시 1.5초 백오프 · in-flight 가드 · 12초 abort)로 교체.
-       디자인·레이아웃·상태 갱신(get_chat_event_state 등)은 변경 없음. */
+       디자인·레이아웃·상태 갱신(get_chat_event_state 등)은 변경 없음.
+     v23 (2026-12-23) — 오버레이의 chat-event-poll?public=1 직접 호출 제거(텔레그램 알림은 서버 pg_cron 2초로 분리).
+       이벤트 상태는 기존 refresh() 3초 폴링(get_chat_event_state)만으로 갱신. 레이아웃·기능 변경 없음. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -2151,70 +2153,6 @@
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
   }
 
-  /* v22 (2026-12-22) — chat.html(300ms)과 잠금 경합을 피하기 위해 보조 주기(2.5초)로 호출 */
-  var EDGE_POLL_URL = SUPABASE_URL + "/functions/v1/chat-event-poll?public=1";
-  var CHAT_POLL_GAP_MS = 2500;
-  var CHAT_POLL_ERR_MS = 1500;
-  var CHAT_POLL_TIMEOUT_MS = 12000;
-  var chatPollBusy = false;
-  var chatPollTimer = null;
-  var chatPollStarted = false;
-
-  function scheduleChatPoll(ms) {
-    if (chatPollTimer) clearTimeout(chatPollTimer);
-    chatPollTimer = setTimeout(chatPollOnce, ms);
-  }
-
-  function edgeChatPoll(signal) {
-    var init = { method: "POST", cache: "no-store" };
-    if (signal) init.signal = signal;
-    return fetch(EDGE_POLL_URL, init).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
-  }
-
-  function chatPollOnce() {
-    chatPollTimer = null;
-    if (chatPollBusy) return;
-    if (document.hidden) { scheduleChatPoll(1000); return; }
-    chatPollBusy = true;
-    var failed = false;
-    var nextMs = CHAT_POLL_GAP_MS;
-    var ctrl = null, abortT = null;
-    try {
-      if (window.AbortController) {
-        ctrl = new AbortController();
-        abortT = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, CHAT_POLL_TIMEOUT_MS);
-      }
-    } catch (e) { ctrl = null; }
-    edgeChatPoll(ctrl ? ctrl.signal : null)
-      .then(function (res) {
-        if (res && res.skipped) {
-          var n = Number(res.next_in_ms) || 0;
-          if (n > 0) nextMs = Math.min(1000, Math.max(CHAT_POLL_GAP_MS, n));
-        }
-      })
-      .catch(function () { failed = true; })
-      .then(function () {
-        if (abortT) clearTimeout(abortT);
-        chatPollBusy = false;
-        scheduleChatPoll(failed ? CHAT_POLL_ERR_MS : nextMs);
-      });
-  }
-
-  function startChatPoll() {
-    if (chatPollStarted) return;
-    chatPollStarted = true;
-    chatPollOnce();
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && !chatPollBusy) {
-        if (chatPollTimer) clearTimeout(chatPollTimer);
-        chatPollOnce();
-      }
-    });
-  }
-
   function two(n) { return (n < 10 ? "0" : "") + n; }
 
   function renderEvent(data) {
@@ -3110,7 +3048,6 @@
   } else {
     refresh();
     state.timer = setInterval(refresh, POLL_MS);
-    startChatPoll();
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
     document.addEventListener("visibilitychange", function () {
