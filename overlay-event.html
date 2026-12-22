@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222030928";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222093808";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -120,7 +120,10 @@
        · 오른쪽: '채팅치면 자동응모'(밝은 핑크 #ff9ac6) + 1/2 페이지 알약 + ⏳ 남은 시간 →
          참여자 6칸(빈 칸은 1~6 점선 빈 슬롯) → KST 24시간 시계(오른쪽 칸 가로 100%)
        · #evPrize 금액 = 형광 에메랄드 #5ef28f · 응모자 1번 핑크 강조(.roll-row.top) 제거(골드 통일)
-       · 기본 높이 EV_DEF = 274 · 관리자 event_height 5초 폴링(?h=)·min-fit 스케일링 유지 */
+       · 기본 높이 EV_DEF = 274 · 관리자 event_height 5초 폴링(?h=)·min-fit 스케일링 유지
+     v22 (2026-12-22) — 채팅 수집기 호출을 rpc/chat_event_poll(4초) → chat-event-poll Edge Function
+       (?public=1) 초저지연 직접 호출 루프(응답 후 300ms · 오류 시 1.5초 백오프 · in-flight 가드 · 12초 abort)로 교체.
+       디자인·레이아웃·상태 갱신(get_chat_event_state 등)은 변경 없음. */
   :root{
     --gold:#f5c451;
     --gold-2:#ffe1a1;
@@ -1609,7 +1612,6 @@
     offset: 0,
     endsAt: 0,
     secondsLeft: 0,
-    pollOff: false,
     gauge: null
   };
 
@@ -2149,13 +2151,71 @@
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
   }
 
-  /* v20 — 유튜브 일반 채팅 수집기를 깨운다(채팅 횟수 = 표).
-     실제 유튜브 호출은 서버(chat_event_poll → chat-event-poll 함수)가 4초에 한 번만 하고,
-     이 화면은 '폴링이 돌고 있다'는 신호만 보낸다. 패치 전·오류면 조용히 넘어간다. */
-  function fetchChatPoll() {
-    if (ev.pollOff) return null;
-    return api("/rest/v1/rpc/chat_event_poll", {}).catch(function () {
-      ev.pollOff = true;   /* SQL 패치 전이거나 폴러가 없으면 다시 부르지 않는다(콘솔 404 방지) */
+  /* v22 (2026-12-22) — 초저지연 직접 호출 (chat.html v27 과 동일)
+     rpc/chat_event_poll 대신 chat-event-poll Edge Function(?public=1)을 브라우저에서 직접 연속 호출한다.
+     이전 응답이 끝나면 300ms 뒤 즉시 다음 호출(in-flight 가드 · 12초 abort 타임아웃),
+     오류 시에만 1.5초 백오프, skipped 응답의 next_in_ms 존중(300~1000ms).
+     서버(DB 잠금 claim)가 0.5초 최소 간격·동시 실행을 막으므로 chat.html과 같이 돌아도 중복 알림은 없다. */
+  var EDGE_POLL_URL = SUPABASE_URL + "/functions/v1/chat-event-poll?public=1";
+  var CHAT_POLL_GAP_MS = 300;
+  var CHAT_POLL_ERR_MS = 1500;
+  var CHAT_POLL_TIMEOUT_MS = 12000;
+  var chatPollBusy = false;
+  var chatPollTimer = null;
+  var chatPollStarted = false;
+
+  function scheduleChatPoll(ms) {
+    if (chatPollTimer) clearTimeout(chatPollTimer);
+    chatPollTimer = setTimeout(chatPollOnce, ms);
+  }
+
+  function edgeChatPoll(signal) {
+    var init = { method: "POST", cache: "no-store" };
+    if (signal) init.signal = signal;
+    return fetch(EDGE_POLL_URL, init).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function chatPollOnce() {
+    chatPollTimer = null;
+    if (chatPollBusy) return;
+    if (document.hidden) { scheduleChatPoll(1000); return; }
+    chatPollBusy = true;
+    var failed = false;
+    var nextMs = CHAT_POLL_GAP_MS;
+    var ctrl = null, abortT = null;
+    try {
+      if (window.AbortController) {
+        ctrl = new AbortController();
+        abortT = setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, CHAT_POLL_TIMEOUT_MS);
+      }
+    } catch (e) { ctrl = null; }
+    edgeChatPoll(ctrl ? ctrl.signal : null)
+      .then(function (res) {
+        if (res && res.skipped) {
+          var n = Number(res.next_in_ms) || 0;
+          if (n > 0) nextMs = Math.min(1000, Math.max(CHAT_POLL_GAP_MS, n));
+        }
+      })
+      .catch(function () { failed = true; })
+      .then(function () {
+        if (abortT) clearTimeout(abortT);
+        chatPollBusy = false;
+        scheduleChatPoll(failed ? CHAT_POLL_ERR_MS : nextMs);
+      });
+  }
+
+  function startChatPoll() {
+    if (chatPollStarted) return;
+    chatPollStarted = true;
+    chatPollOnce();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && !chatPollBusy) {
+        if (chatPollTimer) clearTimeout(chatPollTimer);
+        chatPollOnce();
+      }
     });
   }
 
@@ -2891,7 +2951,6 @@
     }).then(function () {
       fetchQueue();
       fetchEvent();
-      fetchChatPoll();
       state.busy = false;
     }).catch(function () {
       state.busy = false;
@@ -3055,6 +3114,7 @@
   } else {
     refresh();
     state.timer = setInterval(refresh, POLL_MS);
+    startChatPoll();
     setInterval(tickClock, 1000);
     setInterval(rollEvent, EVENT_ROLL_MS);
     document.addEventListener("visibilitychange", function () {
