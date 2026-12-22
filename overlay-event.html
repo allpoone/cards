@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222093808";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222214616";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -2151,13 +2151,9 @@
       .catch(function () { /* 실패 시 직전 상태 유지 */ });
   }
 
-  /* v22 (2026-12-22) — 초저지연 직접 호출 (chat.html v27 과 동일)
-     rpc/chat_event_poll 대신 chat-event-poll Edge Function(?public=1)을 브라우저에서 직접 연속 호출한다.
-     이전 응답이 끝나면 300ms 뒤 즉시 다음 호출(in-flight 가드 · 12초 abort 타임아웃),
-     오류 시에만 1.5초 백오프, skipped 응답의 next_in_ms 존중(300~1000ms).
-     서버(DB 잠금 claim)가 0.5초 최소 간격·동시 실행을 막으므로 chat.html과 같이 돌아도 중복 알림은 없다. */
+  /* v22 (2026-12-22) — chat.html(300ms)과 잠금 경합을 피하기 위해 보조 주기(2.5초)로 호출 */
   var EDGE_POLL_URL = SUPABASE_URL + "/functions/v1/chat-event-poll?public=1";
-  var CHAT_POLL_GAP_MS = 300;
+  var CHAT_POLL_GAP_MS = 2500;
   var CHAT_POLL_ERR_MS = 1500;
   var CHAT_POLL_TIMEOUT_MS = 12000;
   var chatPollBusy = false;
