@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222140611";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222153313";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -263,7 +263,7 @@
   }
   .queue .cur-box .dot{width:11px;height:11px;border-radius:50%;background:#ff5c9d;box-shadow:0 0 10px rgba(255,92,157,.9);flex:none;}
   .queue .cur-box .k{font-size:18px;font-weight:900;color:#ffc2dd;flex:none;}
-  .queue .cur-box .who{font-size:25px;font-weight:900;color:#fff;flex:0 1 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;}
+  .queue .cur-box .who{font-size:25px;font-weight:900;color:#fff;flex:0 0 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;}
   .queue .cur-box .qty{font-size:25px;font-weight:900;color:#ffd76a;flex:none;}
   .queue .cur-box .nums{margin-left:auto;flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
     font-size:22px;font-weight:900;color:var(--cyan);letter-spacing:-.01em;}
@@ -284,13 +284,13 @@
     color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);
   }
   .q-row.pending .st{color:#d5dae3;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);}
-  .q-row .nm{flex:1 1 0;font-size:21px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .q-row .nm{flex:0 0 auto;font-size:21px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:34%;}
+  .q-row .qt{flex:none;font-size:21px;font-weight:900;color:#ffd76a;}
   .q-row .q-nums{
-    margin-left:auto;flex:0 1 auto;min-width:0;max-width:52%;overflow:hidden;white-space:nowrap;
+    margin-left:auto;flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
     font-size:20px;font-weight:900;color:var(--cyan);letter-spacing:-.01em;font-variant-numeric:tabular-nums;
   }
   .q-row .q-nums[hidden]{display:none !important;}
-  .q-row .qt{margin-left:auto;flex:none;font-size:21px;font-weight:900;color:#ffd76a;}
   .q-empty{
     flex:none;margin-top:4px;height:36px;display:flex;align-items:center;justify-content:center;
     border-radius:10px;background:rgba(255,255,255,.03);border:1.1px dashed rgba(255,255,255,.12);
@@ -386,8 +386,8 @@
       <div class="q-row" id="qRow" hidden>
         <span class="st" id="qRowSt">개봉대기</span>
         <span class="nm" id="qRowNm"></span>
-        <span class="nums q-nums" id="qRowNums" data-mq-max="20" data-mq-min="15" hidden></span>
         <span class="qt" id="qRowQt"></span>
+        <span class="nums q-nums" id="qRowNums" hidden></span>
       </div>
       <div class="q-empty" id="qEmpty" hidden>대기 주문 없음</div>
     </section>
@@ -902,25 +902,10 @@
     if (mqRaf) return;
     mqRaf = requestAnimationFrame(function () {
       mqRaf = 0;
+      /* 번호 글씨 크기는 항상 고정 — 칸을 넘치면 줄이지 않고 마퀴로 흐른다 */
       var list = document.querySelectorAll(".nums");
-      for (var i = 0; i < list.length; i++) fitNumFont(list[i]);
       for (var i = 0; i < list.length; i++) fitMarquee(list[i]);
     });
-  }
-
-  function fitNumFont(node) {
-    var s = node.firstChild;
-    if (!s || s.nodeType !== 1) return;
-    if (!node.isConnected || !node.clientWidth) return;
-    var fs = parseFloat(node.getAttribute("data-mq-max")) || 22;
-    var mn = parseFloat(node.getAttribute("data-mq-min")) || 14;
-    node.style.fontSize = fs + "px";
-    for (var g = 0; g < 24; g++) {
-      var sw = Math.ceil(s.getBoundingClientRect().width / (curScale || 1));
-      if (sw <= node.clientWidth + 1 || fs <= mn) break;
-      fs -= 0.5;
-      node.style.fontSize = fs + "px";
-    }
   }
 
   function fitMarquee(node) {
@@ -938,7 +923,7 @@
     s.style.transform = "";
     if (sw <= cw + 1) return;
     var d = sw - cw + 4;
-    var dur = Math.min(4.0, Math.max(1.8, d / (BASE_W * 0.05)));
+    var dur = Math.min(8.0, Math.max(1.8, d / (BASE_W * 0.05)));
     s.style.setProperty("--mq-x", (-d).toFixed(1) + "px");
     s.style.setProperty("--mq-dur", dur.toFixed(2) + "s");
     void s.offsetWidth;
