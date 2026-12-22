@@ -16,20 +16,27 @@ PRISM을 유튜브 연동이 아닌 **Custom RTMP**로 송출할 때 PRISM 화�
 - 채팅이 0건이면 완전히 빈 투명 화면(안내 문구 없음).
 - 게이지 요약(`get_live_chat_summary`)은 쓰지 않는다.
 
-## 데이터 흐름
+## 데이터 흐름 (2026-12-22 v27 초저지연 개편)
 ```
 유튜브 라이브 채팅
-   │  4~8초마다 chat-event-poll Edge Function (v25)
+   │  chat.html 이 Edge Function `chat-event-poll?public=1` 을 직접 호출
+   │  (이전 응답 끝나면 300ms 뒤 즉시 다음 호출 · 오류 시에만 1.5초 백오프)
+   │  서버는 DB chat_event_claim_poll 로 0.5초 최소 간격 + 동시 실행 방지(lease)를 건다
    ▼
-public.live_chat_messages  (yt_message_id unique · 최근 500건만 유지)
-   │  anon 키로 REST 조회(2초 폴링) + Supabase Realtime INSERT 구독
+chat-event-poll Edge Function (v27)
+   ├─ HTTP JSON 응답의 live_messages([{id, yt_message_id, author, author_key, message, yt_at}]) 로 즉시 반환
+   └─ public.live_chat_messages 에도 저장 (yt_message_id unique · 최근 500건만 유지)
    ▼
-chat.html (고정 주소)
+chat.html : 응답 live_messages 를 즉시 DOM 에 추가 (DB/Realtime 안 기다림)
+            + Supabase Realtime INSERT 구독 + 백업 REST 폴링(3초) — yt_message_id Set 으로 중복 차단
 ```
-- `chat-event-poll` v25: 시청자 채팅(주인 @allpoone·소유자 배지·봇·`!` 명령어·빈 본문 제외)을 `live_chat_messages`에 저장.
+- `chat-event-poll` v27: 시청자·방송 주인(@allpoone) 채팅을 `live_chat_messages`에 저장하고, 이번에 새로 저장된 행을 응답 `live_messages` 로 돌려준다.
   기존 채팅 이벤트 집계(`chat_event_chat` RPC → 정시 룰렛 표·게이지 점수)와 텔레그램 알림은 그대로며, 저장 실패는 삼켜서 영향 없음.
-- `chat.html`은 열려 있는 동안 4초마다 `chat_event_poll` 공개 RPC를 불러 수집기(4초 제한은 DB가 건다)를 깨운다.
-- DB 패치: `supabase-patch-live-chat-20261222.sql` (테이블·RLS select 정책·500건 트림 트리거·Realtime publication 등록·요약 RPC).
+  텔레그램 새 채팅 알림(`sendMessage`)은 새 채팅을 받자마자 집계 RPC 를 기다리지 않고 병렬로 즉시 발송한다.
+- `chat.html` 은 비밀 키 없이 `chat-event-poll?public=1` 만 호출한다(CORS 허용 · debug/force 등 확인 경로는 비밀 키 전용).
+  오버레이(`overlay-event.html`)와 크론은 `public.chat_event_poll` RPC(0.5초 쿨다운)로 pg_net 을 통해 같은 수집기를 깨운다.
+- DB 패치: `supabase-patch-live-chat-20261222.sql` (테이블·RLS select 정책·500건 트림 트리거·Realtime publication 등록·요약 RPC),
+  `supabase-patch-chat-poll-live-20261222.sql` (0.5초 쿨다운 · `chat_event_claim_poll`/`chat_event_release_poll` 잠금 · `lease_until`/`last_claim_at` 컬럼).
 
 ## 보안
 - `live_chat_messages`는 anon/authenticated **SELECT만** 허용(RLS SELECT 정책 true). INSERT/UPDATE/DELETE 권한 없음.
@@ -39,4 +46,4 @@ chat.html (고정 주소)
 ## 트러블슈팅
 - 화면이 비어 보이면: 방송에 시청자 채팅이 아직 없거나, 오래 전 방송의 과거 채팅(원문 미저장)일 수 있다.
   `select last_poll_at,last_ok_at,last_error,last_count from public.chat_event_live;` 로 수집기 상태, `select count(*) from public.live_chat_messages;` 로 저장 건수 확인.
-- 실시간 표시가 안 되면 2초 폴링이 백업하므로 최대 2초 지연으로 뜬다. (화면에 연결 상태 표시는 없다.)
+- 실시간 표시가 안 되면 3초 백업 폴링이 잡으므로 최대 3초 지연으로 뜬다. (화면에 연결 상태 표시는 없다.)
