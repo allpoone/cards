@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612221553" />
-<link rel="stylesheet" href="admin.css?v=202612221553" />
+<link rel="stylesheet" href="styles.css?v=202612221933" />
+<link rel="stylesheet" href="admin.css?v=202612221933" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -440,7 +440,18 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="broken" aria-pressed="false">🥬 부서진 대파 <b id="seGrantChipBroken">1,000P</b></button>
             <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="plain" aria-pressed="false">🦆 그냥 <b id="seGrantChipPlain">3,000P</b></button>
             <button class="btn btn--ghost btn--sm se-grant__chip" type="button" data-se-grant-chip="crown" aria-pressed="false">👑 뚫린 왕관 <b id="seGrantChipCrown">10,000P</b></button>
+            <button class="btn btn--ghost btn--sm se-grant__chip se-grant__chip--sub" type="button" data-se-grant-chip="sub" aria-pressed="false">🔔 구독 인증 <b id="seGrantChipSub">3,000P</b><span class="se-grant__chip-done" id="seGrantSubDone" hidden>지급완료</span></button>
           </div>
+          <div class="se-grant__subcfg" id="seGrantSubCfg">
+            <label class="se-grant__subcfg-lbl" for="seGrantSubDefault">🔔 구독 인증 기본 포인트</label>
+            <span class="se-grant__subcfg-box">
+              <input type="number" id="seGrantSubDefault" min="1" max="1000000" step="1" inputmode="numeric" value="3000" aria-label="구독 인증 기본 포인트" />
+              <em>P</em>
+            </span>
+            <button class="btn btn--ghost btn--sm se-grant__subcfg-save" type="button" id="seGrantSubDefaultSave">저장</button>
+            <span class="se-grant__subcfg-hint" id="seGrantSubDefaultHint" role="status" aria-live="polite"></span>
+          </div>
+          <p class="se-grant__subnote" id="seGrantSubNote" hidden></p>
           <div class="se-grant__row">
             <label class="pf pf--pt se-grant__amount"><span>지급 금액 <em>P</em></span>
               <input type="text" inputmode="numeric" autocomplete="off" data-comma id="seGrantAmount" maxlength="11" placeholder="예: 1,000" aria-label="지급 금액(P)" />
@@ -457,6 +468,11 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="se-grant__recent" id="seGrantRecent" hidden>
           <b class="se-grant__recent-title">최근 바로 지급 내역</b>
           <ul class="se-grant__recent-list" id="seGrantRecentList"></ul>
+        </div>
+
+        <div class="se-grant__recent se-grant__subhist" id="seGrantSubHist" hidden>
+          <b class="se-grant__recent-title">🔔 구독 인증 지급 완료 <span id="seGrantSubHistCount"></span></b>
+          <ul class="se-grant__recent-list se-grant__subhist-list" id="seGrantSubHistList"></ul>
         </div>
       </section>
 
@@ -1193,8 +1209,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612221553"></script>
-<script src="store.js?v=202612221553"></script>
-<script src="admin.js?v=202612221553"></script>
+<script src="cards.js?v=202612221933"></script>
+<script src="store.js?v=202612221933"></script>
+<script src="admin.js?v=202612221933"></script>
 </body>
 </html>

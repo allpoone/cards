@@ -196,6 +196,7 @@
     else if (key === "event" || key === "chat") {
       /* 예전 '채팅 이벤트' 탭(#chat)은 [이벤트] 탭 하나로 합쳐졌습니다 — 옛 호출이 와도 이벤트 탭 전체를 읽습니다. */
       loadScreenEvent(); loadTopbarHeight(); loadEventOverlayHeight(); loadChatEventGauge(); loadChatEvent();
+      seSubLoadDefault(); seSubLoadGrants();
     }
     else if (key === "events") loadEvents();
   }
@@ -7726,29 +7727,47 @@
   function seGrantChipVal(kind) {
     if (kind === "broken") return sePtNum("sePBroken", SE_POINT_DEF.broken);
     if (kind === "plain") return sePtNum("sePPlain", SE_POINT_DEF.plain);
+    if (kind === "sub") return seSubDefault;
     return sePtNum("sePCrown", SE_POINT_DEF.crown);
   }
 
-  /* 입력한 금액이 3종 금액 칩과 같으면 그 칩을 골드로 강조 */
+  /* 입력한 금액이 금액 칩과 같으면 그 칩을 골드로 강조
+     · 🔔 구독 인증은 이미 받은 회원이면 금액이 같아도 켜지지 않는다
+     · 기본 포인트가 다른 칩과 같은 값(예: 3,000P)일 때는 메모로 구분한다
+       — 메모가 '유튜브 구독 인증'이면 🔔 칩만, 아니면 금액이 같은 다른 칩만 켜진다. */
   function seGrantMarkChips() {
     var amtEl = $("seGrantAmount");
     if (!amtEl) return;
     var amount = commaValue(amtEl.value);
+    var memoEl = $("seGrantMemo");
+    var isSubMemo = !!(memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO);
+    var subGranted = !!(seGrantUser && seSubIsGranted(seGrantUser.user_id));
+    var subVal = seSubDefault;
     var chips = document.querySelectorAll("[data-se-grant-chip]");
     for (var i = 0; i < chips.length; i++) {
-      var on = amount > 0 && amount === seGrantChipVal(chips[i].getAttribute("data-se-grant-chip"));
+      var kind = chips[i].getAttribute("data-se-grant-chip");
+      var val = seGrantChipVal(kind);
+      var on = amount > 0 && amount === val;
+      if (kind === "sub") {
+        if (subGranted || !isSubMemo) on = false;
+      } else if (isSubMemo && val === subVal) {
+        on = false;
+      }
       chips[i].classList.toggle("is-on", on);
       chips[i].setAttribute("aria-pressed", on ? "true" : "false");
     }
+    seGrantSyncSubState();
   }
 
   /* 검색 결과 회원 한 줄 */
   function seGrantResultRow(m) {
-    var sub = [
+    var parts = [
       m.nickname ? "닉네임 " + m.nickname : "",
       m.username ? "아이디 " + memberIdLabel(m) : "",
       m.phone ? phoneText(m.phone) : "",
-    ].filter(Boolean).join(" · ");
+    ];
+    if (seSubIsGranted(m.user_id)) parts.push("🔔 구독 인증 완료");
+    var sub = parts.filter(Boolean).join(" · ");
     return (
       '<button class="se-grant__result" type="button" role="option" data-se-grant-pick="' + esc(m.user_id) + '">' +
       '<span class="se-grant__result-who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
@@ -7895,8 +7914,11 @@
 
   function seGrantClearPick() {
     seGrantUser = null;
+    seGrantMode = "";
     var amt = $("seGrantAmount");
     if (amt) amt.value = "";
+    var memoEl = $("seGrantMemo");
+    if (memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO) memoEl.value = SE_GRANT_MEMO_DEF;
     renderSeGrantPicked();
     seGrantMarkChips();
     var q = seGrantSearchValue();
@@ -7911,9 +7933,32 @@
       toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
       return;
     }
-    var v = seGrantChipVal(kind);
     var amt = $("seGrantAmount");
     if (!amt) return;
+    /* 🔔 구독 인증 — 계정당 1회. 이미 받은 회원은 선택 불가 */
+    if (kind === "sub") {
+      if (seSubIsGranted(seGrantUser.user_id)) {
+        toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+        seGrantMarkChips();
+        return;
+      }
+      if (!(seSubDefault >= 1)) {
+        toast("구독 인증 기본 포인트를 1P 이상으로 먼저 저장해 주세요.", "warn");
+        return;
+      }
+      seGrantMode = "sub";
+      var memoSub = $("seGrantMemo");
+      amt.value = sePtComma(seSubDefault);
+      if (memoSub) memoSub.value = SE_SUB_MEMO;
+      seGrantMarkChips();
+      return;
+    }
+    if (seGrantMode === "sub") {
+      seGrantMode = "";
+      var memoOut = $("seGrantMemo");
+      if (memoOut && String(memoOut.value || "").trim() === SE_SUB_MEMO) memoOut.value = SE_GRANT_MEMO_DEF;
+    }
+    var v = seGrantChipVal(kind);
     if (v <= 0) {
       toast("이 종류의 지급 포인트가 0P 로 설정되어 있습니다 — 금액을 직접 입력해 주세요.", "warn");
       return;
@@ -7942,12 +7987,25 @@
     var user = seGrantUser;
     var name = user.name || user.username || "회원";
     var memo = memoEl ? String(memoEl.value || "").trim() : "";
-    if (!window.confirm("[" + name + "] 님에게 " + pts(amount) + "를 지급할까요?" + (memo ? "\n메모: " + memo : ""))) return;
+    var isSub = memo === SE_SUB_MEMO;
+    /* 🔔 구독 인증은 계정당 1회 — 프론트에서 먼저 막고, DB 도 한 번 더 막는다 */
+    if (isSub && seSubIsGranted(user.user_id)) {
+      toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+      seGrantMarkChips();
+      return;
+    }
+    var ask = isSub
+      ? "[" + name + "] 님에게 " + pts(amount) + "를 '유튜브 구독 인증'으로 지급할까요?\n계정당 1회만 지급됩니다."
+      : "[" + name + "] 님에게 " + pts(amount) + "를 지급할까요?" + (memo ? "\n메모: " + memo : "");
+    if (!window.confirm(ask)) return;
 
     var btn = $("seGrantApply");
     seGrantBusy = true;
     setBusy(btn, true, "지급 중…");
-    s.adjustPoints(user.user_id, amount, memo)
+    var task = isSub
+      ? s.grantSubscriptionPoints(user.user_id, amount)
+      : s.adjustPoints(user.user_id, amount, memo);
+    task
       .then(function (res) {
         seGrantBusy = false;
         setBusy(btn, false);
@@ -7970,6 +8028,16 @@
         var row = document.querySelector('#manageList .memprow[data-user="' + user.user_id + '"] [data-balance]');
         if (row) row.textContent = pts(bal);
         if (amountEl) amountEl.value = "";
+        if (isSub) {
+          seSubNoteGranted({
+            user_id: user.user_id,
+            name: name,
+            username: user.username || "",
+            nickname: user.nickname || "",
+            amount: amount,
+            created_at: (res && res.granted_at) || new Date().toISOString(),
+          });
+        }
         seGrantMarkChips();
         seGrantPushRecent({
           at: new Date().toISOString(),
@@ -7980,11 +8048,18 @@
           memo: memo,
           balance: bal,
         });
-        toast(name + " 님 " + pts(amount) + " 지급 완료 · 보유 " + pts(bal), "ok");
+        toast(name + " 님 " + pts(amount) + (isSub ? " 🔔 구독 인증 지급 완료" : " 지급 완료") + " · 보유 " + pts(bal), "ok");
+        if (isSub) seSubLoadGrants();
       })
       .catch(function (err) {
         seGrantBusy = false;
         setBusy(btn, false);
+        if (isSub && seSubErrDuplicate(err)) {
+          toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+          seSubLoadGrants();
+          seGrantMarkChips();
+          return;
+        }
         toast((err && err.message) || "적립금을 지급하지 못했습니다.", "warn");
       });
   }
@@ -8034,6 +8109,212 @@
       seGrantRecent = Array.isArray(arr) ? arr.slice(0, 10) : [];
     } catch (e) { seGrantRecent = []; }
     renderSeGrantRecent();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     🔔 구독 인증 포인트 지급 (계정당 1회) — [이벤트] 탭 🎁 적립금 바로 지급 안
+     · 메모 '유튜브 구독 인증'으로 구분합니다.
+     · 이미 받은 회원은 DB(admin_list_subscription_grants)에서 읽어 어느 기기에서
+       지급했든 [지급완료]로 표시하고 중복 지급을 막습니다.
+     · 실제 지급은 admin_grant_subscription_points RPC — DB 부분 UNIQUE 인덱스가
+       같은 계정의 두 번째 지급을 원천 차단(에러 23505)합니다.
+     · 기본 포인트는 DB 한 줄(sub_grant_config, 기본 3000)에 저장해 기기를 바꿔도 유지.
+       DB 설정을 못 읽으면 이 기기의 localStorage 값(기본 3000)을 씁니다.
+     ═══════════════════════════════════════════════════════════════ */
+  var SE_SUB_MEMO = "유튜브 구독 인증";
+  var SE_SUB_DEFAULT = 3000;
+  var SE_SUB_DEFAULT_MAX = 1000000;
+  var SE_SUB_DEFAULT_KEY = "apo.admin.seGrant.subDefault";
+  var seSubGranted = {};
+  var seSubList = [];
+  var seSubDefault = SE_SUB_DEFAULT;
+  var seSubDefaultBusy = false;
+  var seSubListLoading = false;
+  var seGrantMode = "";
+
+  function seSubIsGranted(userId) {
+    return !!(userId && seSubGranted[userId]);
+  }
+
+  function seSubNote(text, cls) {
+    var el = $("seGrantSubDefaultHint");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "se-grant__subcfg-hint" + (cls ? " " + cls : "");
+  }
+
+  function seSubPaintDefault() {
+    var n = Math.max(1, Math.min(SE_SUB_DEFAULT_MAX, Math.trunc(Number(seSubDefault) || SE_SUB_DEFAULT)));
+    seSubDefault = n;
+    if ($("seGrantChipSub")) $("seGrantChipSub").textContent = sePtComma(n) + "P";
+    var inp = $("seGrantSubDefault");
+    if (inp && document.activeElement !== inp) inp.value = String(n);
+  }
+
+  function seSubLoadDefault() {
+    /* 이 기기에 저장된 값부터 바로 보여 주고, DB 설정을 읽으면 그 값으로 맞춥니다. */
+    try {
+      var raw = window.localStorage.getItem(SE_SUB_DEFAULT_KEY);
+      var local = raw == null ? NaN : parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+      if (isFinite(local) && local >= 1 && local <= SE_SUB_DEFAULT_MAX) seSubDefault = local;
+    } catch (e) { /* 저장 공간이 없으면 기본값 */ }
+    seSubPaintDefault();
+    var s = window.APOStore;
+    if (!s || !s.subscriptionGrantPoints || s.isDemo()) return;
+    s.subscriptionGrantPoints().then(function (res) {
+      var n = res && res.points ? Math.trunc(Number(res.points)) : 0;
+      if (!(n >= 1)) return;
+      seSubDefault = Math.min(SE_SUB_DEFAULT_MAX, n);
+      try { window.localStorage.setItem(SE_SUB_DEFAULT_KEY, String(seSubDefault)); } catch (e) { /* 무시 */ }
+      seSubPaintDefault();
+      seGrantMarkChips();
+    }).catch(function () { /* DB 설정을 못 읽으면 이 기기 값 유지 */ });
+  }
+
+  function seSubSaveDefault() {
+    if (seSubDefaultBusy) return;
+    var inp = $("seGrantSubDefault");
+    var n = parseInt(String((inp && inp.value) || "").replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n) || n < 1 || n > SE_SUB_DEFAULT_MAX) {
+      seSubNote("1 ~ 1,000,000 사이의 정수로 입력해 주세요.", "is-bad");
+      if (inp) inp.focus();
+      return;
+    }
+    seSubDefault = n;
+    try { window.localStorage.setItem(SE_SUB_DEFAULT_KEY, String(n)); } catch (e) { /* 무시 */ }
+    seSubPaintDefault();
+    var s = window.APOStore;
+    if (!s || !s.saveSubscriptionGrantPoints || s.isDemo()) {
+      seSubNote("이 기기에 저장했습니다 · " + sePtComma(n) + "P", "is-ok");
+      seGrantMarkChips();
+      return;
+    }
+    var btn = $("seGrantSubDefaultSave");
+    seSubDefaultBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
+    s.saveSubscriptionGrantPoints(n).then(function (res) {
+      seSubDefaultBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "저장"; }
+      if (res && res.points >= 1) {
+        seSubDefault = Math.min(SE_SUB_DEFAULT_MAX, Math.trunc(Number(res.points)));
+        seSubPaintDefault();
+      }
+      seSubNote("저장했습니다 · 모든 기기에 적용 (" + sePtComma(seSubDefault) + "P)", "is-ok");
+      seGrantMarkChips();
+    }).catch(function (err) {
+      seSubDefaultBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "저장"; }
+      seSubNote(((err && err.message) || "저장하지 못했습니다.") + " · 이 기기에는 저장됨", "is-bad");
+    });
+  }
+
+  function seSubErrDuplicate(err) {
+    var code = String((err && err.code) || "");
+    var msg = String((err && err.message) || "");
+    return code === "23505" || /이미 유튜브 구독 인증|구독 인증.*받은/.test(msg);
+  }
+
+  function seSubDateTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+  }
+
+  function seSubPaintHistory() {
+    var box = $("seGrantSubHist"), list = $("seGrantSubHistList"), cnt = $("seGrantSubHistCount");
+    if (!box || !list) return;
+    if (!seSubList.length) {
+      box.hidden = true;
+      list.innerHTML = "";
+      if (cnt) cnt.textContent = "";
+      return;
+    }
+    box.hidden = false;
+    if (cnt) cnt.textContent = "(" + seSubList.length + "명)";
+    list.innerHTML = seSubList.map(function (r) {
+      var who = r.name || r.nickname || r.username || "회원";
+      var sub = [];
+      if (r.nickname && r.nickname !== who) sub.push("닉네임 " + r.nickname);
+      if (r.username) sub.push("아이디 " + r.username);
+      return (
+        '<li class="se-grant__recent-row">' +
+        '<span class="se-grant__recent-who"><b>' + esc(who) + "</b>" +
+        (sub.length ? " <em>" + esc(sub.join(" · ")) + "</em>" : "") + "</span>" +
+        '<span class="se-grant__recent-amt">' + pts(r.amount) + "</span>" +
+        '<span class="se-grant__recent-meta">' + esc(seSubDateTime(r.created_at)) + " · 유튜브 구독 인증</span>" +
+        "</li>"
+      );
+    }).join("");
+  }
+
+  function seSubLoadGrants() {
+    var s = window.APOStore;
+    if (!s || !s.listSubscriptionGrants || s.isDemo()) return;
+    if (seSubListLoading) return;
+    seSubListLoading = true;
+    s.listSubscriptionGrants().then(function (list) {
+      seSubListLoading = false;
+      var map = {};
+      seSubList = (list || []).filter(function (g) { return g && g.user_id; });
+      for (var i = 0; i < seSubList.length; i++) {
+        var g = seSubList[i];
+        if (!map[g.user_id]) map[g.user_id] = { amount: Number(g.amount) || 0, created_at: g.created_at };
+      }
+      seSubGranted = map;
+      seSubPaintHistory();
+      seGrantMarkChips();
+      /* 검색 결과가 지금 보이고 있을 때만 다시 그립니다 — 회원을 선택해 결과가 닫힌 뒤에는
+         결과창을 다시 열지 않습니다. */
+      var q = seGrantSearchValue();
+      var host = $("seGrantResults");
+      if (q && host && !host.hidden) {
+        seGrantFound = seGrantFiltered(q);
+        seGrantPaintResultList(q);
+      }
+    }).catch(function () {
+      seSubListLoading = false;
+      /* 목록을 못 읽어도 기존 화면은 그대로 둡니다. */
+    });
+  }
+
+  /* 지급 성공 직후 화면에 바로 반영 */
+  function seSubNoteGranted(row) {
+    if (!row || !row.user_id) return;
+    seSubGranted[row.user_id] = { amount: Number(row.amount) || 0, created_at: row.created_at || new Date().toISOString() };
+    for (var i = 0; i < seSubList.length; i++) {
+      if (seSubList[i] && seSubList[i].user_id === row.user_id) { seSubList.splice(i, 1); break; }
+    }
+    seSubList.unshift(row);
+    if (seSubList.length > 200) seSubList = seSubList.slice(0, 200);
+    seSubPaintHistory();
+  }
+
+  /* 선택한 회원 기준으로 🔔 구독 인증 칩 상태(지급완료 배지·안내)를 맞춥니다. */
+  function seGrantSyncSubState() {
+    var chip = document.querySelector('[data-se-grant-chip="sub"]');
+    var done = $("seGrantSubDone");
+    var note = $("seGrantSubNote");
+    var granted = !!(seGrantUser && seSubIsGranted(seGrantUser.user_id));
+    if (chip) {
+      chip.classList.toggle("is-done", granted);
+      chip.setAttribute("aria-disabled", granted ? "true" : "false");
+      if (granted) {
+        chip.classList.remove("is-on");
+        chip.setAttribute("aria-pressed", "false");
+      }
+    }
+    if (done) done.hidden = !granted;
+    if (note) {
+      note.hidden = !granted;
+      note.textContent = granted ? "🔔 이 회원은 이미 구독 인증 적립금을 받았습니다 · 계정당 1회" : "";
+    }
+    /* 이미 받은 회원으로 바뀌었는데 구독 인증 모드가 켜져 있었으면 풀어 둡니다. */
+    if (granted && seGrantMode === "sub") {
+      seGrantMode = "";
+      var memoEl = $("seGrantMemo");
+      if (memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO) memoEl.value = SE_GRANT_MEMO_DEF;
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -8688,8 +8969,18 @@
       $("seGrantMemo").addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); seGrantApply(); }
       });
+      $("seGrantMemo").addEventListener("input", function () {
+        if (String($("seGrantMemo").value || "").trim() !== SE_SUB_MEMO) seGrantMode = "";
+        seGrantMarkChips();
+      });
     }
     if ($("seGrantApply")) $("seGrantApply").addEventListener("click", seGrantApply);
+    if ($("seGrantSubDefaultSave")) $("seGrantSubDefaultSave").addEventListener("click", seSubSaveDefault);
+    if ($("seGrantSubDefault")) {
+      $("seGrantSubDefault").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); seSubSaveDefault(); }
+      });
+    }
     seGrantLoadRecent();
     seGrantMarkChips();
 
@@ -10752,6 +11043,10 @@
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden) loadChatEvent();
     }, 15000);
+    /* 🔔 구독 인증 지급 완료 목록 — 다른 기기에서 지급한 내역도 따라 오도록 가볍게 새로 읽습니다. */
+    setInterval(function () {
+      if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden && !seGrantBusy && !seGrantSearchValue()) seSubLoadGrants();
+    }, 30000);
     /* [상품 관리]를 열어 둔 동안에는 이번 회차 결제금액을 30초마다 새로 읽습니다(방송 중 주문이 들어오면 숫자가 따라 오름). */
     setInterval(function () {
       if (loggedIn() && dbMode() && adminTab === "manage" && !document.hidden) loadRoundStats(null, true);

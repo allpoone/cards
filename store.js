@@ -4645,6 +4645,95 @@
       });
   }
 
+  /* 사장님: 🔔 구독 인증 적립금 지급 (계정당 1회 · memo '유튜브 구독 인증')
+     DB 쪽 부분 UNIQUE 인덱스(point_transactions_sub_grant_once)와 RPC 가
+     같은 계정의 두 번째 지급을 막습니다(중복이면 에러 코드 23505). */
+  function grantSubscriptionPoints(userId, points) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_grant_subscription_points", {
+      p_user_id: userId,
+      p_points: Math.trunc(Number(points) || 0),
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          user_id: (raw && raw.user_id) || userId,
+          amount: Number(raw && raw.amount) || 0,
+          balance: Number(raw && raw.balance) || 0,
+          granted_at: (raw && raw.granted_at) || null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 🔔 구독 인증 지급 완료 회원 목록 (최근 순) */
+  function listSubscriptionGrants() {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_list_subscription_grants", { p_pin: null })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data ? [data] : []);
+        return list.map(function (g) {
+          return {
+            user_id: g.user_id,
+            name: g.name || "",
+            username: g.username || "",
+            nickname: g.nickname == null ? "" : String(g.nickname),
+            phone: g.phone || "",
+            amount: Number(g.amount) || 0,
+            created_at: g.created_at || null,
+          };
+        });
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  /* 사장님: 🔔 구독 인증 기본 포인트 (DB 설정 한 줄 sub_grant_config · 기본 3000) */
+  function subscriptionGrantPoints() {
+    if (mode !== "db") {
+      var e = new Error("구독 인증 포인트 설정은 DB 연동 후에 쓸 수 있습니다.");
+      e.code = "DEMO";
+      return Promise.reject(e);
+    }
+    return rpc("admin_get_subscription_grant_points", { p_pin: null })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          points: Number(raw && raw.points) || 3000,
+          updated_at: (raw && raw.updated_at) || null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
+  function saveSubscriptionGrantPoints(points) {
+    if (mode !== "db") return Promise.reject(demoAuthError());
+    return rpc("admin_save_subscription_grant_points", {
+      p_points: Math.trunc(Number(points) || 0),
+      p_pin: null,
+    })
+      .then(function (data) {
+        var raw = Array.isArray(data) ? data[0] : data;
+        return {
+          points: Number(raw && raw.points) || 0,
+          updated_at: (raw && raw.updated_at) || null,
+        };
+      })
+      .catch(function (err) {
+        if (rpcMissing(err)) throw upgradeNeeded();
+        throw err;
+      });
+  }
+
   /* 사장님: 오리파 꽝 보상 적립금 지급 (주문당 한 번 · 상품별 구당 금액)
      DB 모드=서버 RPC, 테스트 모드=이 브라우저의 주문에 같은 규칙으로 계산해 저장 */
   function awardOripaMissPoints(orderNo, slots) {
@@ -5465,6 +5554,10 @@
     setCardPointRate: setCardPointRate,
     listMemberPoints: listMemberPoints,
     adjustPoints: adjustPoints,
+    grantSubscriptionPoints: grantSubscriptionPoints,
+    listSubscriptionGrants: listSubscriptionGrants,
+    subscriptionGrantPoints: subscriptionGrantPoints,
+    saveSubscriptionGrantPoints: saveSubscriptionGrantPoints,
     getMemberPointHistory: getMemberPointHistory,
     listMemberOrders: listMemberOrders,
     listBlockedPhones: listBlockedPhones,
