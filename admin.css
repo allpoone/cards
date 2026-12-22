@@ -2585,11 +2585,35 @@
   align-items: stretch;
   gap: 6px;
 }
+/* B안 — 맨 윗줄은 2열: 왼쪽 닉네임·배지 묶음(flex-wrap) / 오른쪽 [삭제](줄바꿈 없이 위 고정) */
 .ce-win__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
+.ce-win__id {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ce-win__id .ce-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+/* B안 — 중간 줄: #회차 · 시간(좌) / 2,000P(우) — [삭제]와 [지급] 사이를 벌린다 */
+.ce-win__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+}
+.ce-win__meta .ce-tm { min-width: 0; }
+.ce-win__meta .ce-pt { margin-left: auto; }
 .ce-grant {
   align-self: flex-start;
   padding: 2px 8px;
@@ -2713,21 +2737,20 @@
 }
 .delmodal__line--warn { color: #ffb3ab; font-weight: 700; }
 
-/* 당첨자 줄이 좁은 화면에서 잘리지 않게 줄바꿈 + 삭제 버튼 */
-.ce-win__head { flex-wrap: wrap; }
-.ce-win__head .ce-name { min-width: 96px; }
-.ce-win__head .ce-pt { margin-left: auto; }
+/* [삭제] — 맨 윗줄 오른쪽 위 고정 (2,000P 줄·[지급] 바로 위로 내려오지 않게) */
 .ce-del {
   flex: none;
-  margin-left: 4px;
-  padding: 1px 7px;
+  align-self: flex-start;
+  margin-left: auto;
+  padding: 3px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 90, 78, 0.45);
   background: rgba(255, 90, 78, 0.12);
   color: #ffb3ab;
   font: inherit;
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
 .ce-del:hover { background: rgba(255, 90, 78, 0.24); }
