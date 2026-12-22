@@ -34,7 +34,9 @@ chat.html : 응답 live_messages 를 즉시 DOM 에 추가 (DB/Realtime 안 기�
   기존 채팅 이벤트 집계(`chat_event_chat` RPC → 정시 룰렛 표·게이지 점수)와 텔레그램 알림은 그대로며, 저장 실패는 삼켜서 영향 없음.
   텔레그램 새 채팅 알림(`sendMessage`)은 새 채팅을 받자마자 집계 RPC 를 기다리지 않고 병렬로 즉시 발송한다.
 - `chat.html` 은 비밀 키 없이 `chat-event-poll?public=1` 만 호출한다(CORS 허용 · debug/force 등 확인 경로는 비밀 키 전용).
-  오버레이(`overlay-event.html`)와 크론은 `public.chat_event_poll` RPC(0.5초 쿨다운)로 pg_net 을 통해 같은 수집기를 깨운다.
+  방송 오버레이 `overlay-event.html`(v22, 2026-12-22)도 같은 `chat-event-poll?public=1` 를 브라우저에서 직접 연속 호출한다
+  (응답 후 300ms · 오류 시 1.5초 백오프 · in-flight 가드 · 12초 abort · skipped `next_in_ms` 300~1000ms 존중).
+  기존 `rpc/chat_event_poll` 호출은 제거됐으며, 크론만 `public.chat_event_poll` RPC로 pg_net 을 통해 같은 수집기를 깨운다.
 - DB 패치: `supabase-patch-live-chat-20261222.sql` (테이블·RLS select 정책·500건 트림 트리거·Realtime publication 등록·요약 RPC),
   `supabase-patch-chat-poll-live-20261222.sql` (0.5초 쿨다운 · `chat_event_claim_poll`/`chat_event_release_poll` 잠금 · `lease_until`/`last_claim_at` 컬럼).
 

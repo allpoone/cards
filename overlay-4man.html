@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261222082155";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261222140611";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -284,7 +284,12 @@
     color:#9bfbb4;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.5);
   }
   .q-row.pending .st{color:#d5dae3;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);}
-  .q-row .nm{font-size:21px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .q-row .nm{flex:1 1 0;font-size:21px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .q-row .q-nums{
+    margin-left:auto;flex:0 1 auto;min-width:0;max-width:52%;overflow:hidden;white-space:nowrap;
+    font-size:20px;font-weight:900;color:var(--cyan);letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  }
+  .q-row .q-nums[hidden]{display:none !important;}
   .q-row .qt{margin-left:auto;flex:none;font-size:21px;font-weight:900;color:#ffd76a;}
   .q-empty{
     flex:none;margin-top:4px;height:36px;display:flex;align-items:center;justify-content:center;
@@ -381,6 +386,7 @@
       <div class="q-row" id="qRow" hidden>
         <span class="st" id="qRowSt">개봉대기</span>
         <span class="nm" id="qRowNm"></span>
+        <span class="nums q-nums" id="qRowNums" data-mq-max="20" data-mq-min="15" hidden></span>
         <span class="qt" id="qRowQt"></span>
       </div>
       <div class="q-empty" id="qEmpty" hidden>대기 주문 없음</div>
@@ -487,6 +493,7 @@
     qRow: document.getElementById("qRow"),
     qRowSt: document.getElementById("qRowSt"),
     qRowNm: document.getElementById("qRowNm"),
+    qRowNums: document.getElementById("qRowNums"),
     qRowQt: document.getElementById("qRowQt"),
     qEmpty: document.getElementById("qEmpty")
   };
@@ -837,6 +844,8 @@
     if (!item) {
       el.qRow.hidden = true;
       el.qEmpty.hidden = false;
+      el.qRowNums.hidden = true;
+      setNumbers(el.qRowNums, "");
       return;
     }
     var it = item.it || {};
@@ -845,6 +854,9 @@
     el.qRow.classList.toggle("pending", item.kind === "pending");
     setText(el.qRowSt, item.badge);
     setText(el.qRowNm, String(it.name || "고객"));
+    var seatText = curSeatText(it);
+    el.qRowNums.hidden = !seatText;
+    setNumbers(el.qRowNums, seatText);
     setText(el.qRowQt, (Number(it.qty) || 1) + "구");
   }
 
@@ -900,7 +912,8 @@
     var s = node.firstChild;
     if (!s || s.nodeType !== 1) return;
     if (!node.isConnected || !node.clientWidth) return;
-    var fs = 22, mn = 14;
+    var fs = parseFloat(node.getAttribute("data-mq-max")) || 22;
+    var mn = parseFloat(node.getAttribute("data-mq-min")) || 14;
     node.style.fontSize = fs + "px";
     for (var g = 0; g < 24; g++) {
       var sw = Math.ceil(s.getBoundingClientRect().width / (curScale || 1));
