@@ -4284,9 +4284,19 @@
           transactions: ((raw && raw.transactions) || []).map(normalizePointTx),
           chat_event_points: Number(raw && raw.chat_event_points) || 0,
           chat_event_expires_on: raw && raw.chat_event_expires_on ? String(raw.chat_event_expires_on) : "",
-          /* 2026-12-15: 채팅이벤트 적립금은 주문 1건당 최대 3,000P까지만 사용할 수 있습니다.
-             한도는 DB(private.chat_event_order_cap)가 정하고 my_points 가 그대로 내려줍니다.
-             패치 전 DB에서도 동작하도록 보유액을 기본값으로 둡니다. */
+          /* 2026-12-22: 이벤트 적립금(구독 인증 · 창파나이트 · 채팅 이벤트 · 채팅 게이지)은
+             주문 1건당 합쳐서 최대 5,000P까지만 사용할 수 있습니다.
+             창파나이트·채팅·게이지는 다음날 00:00 소멸, 구독 인증은 소멸 없음.
+             한도·사용 가능액은 DB(private.event_point_order_cap · my_points)가 정해 그대로 내려줍니다.
+             패치 전 DB에서도 동작하도록 옛 chat_event_* 값으로 대신합니다. */
+          event_points: Number(raw && (raw.event_points != null ? raw.event_points : raw.chat_event_points)) || 0,
+          event_expiring_points: Number(raw && raw.event_expiring_points) || 0,
+          event_expiring_on: raw && raw.event_expiring_on ? String(raw.event_expiring_on) : "",
+          event_nonexpiring_points: Number(raw && raw.event_nonexpiring_points) || 0,
+          event_order_cap: Number(raw && (raw.event_order_cap != null ? raw.event_order_cap : raw.chat_event_order_cap)) || 0,
+          event_usable: raw && raw.event_usable != null
+            ? Number(raw.event_usable) || 0
+            : Number(raw && (raw.event_points != null ? raw.event_points : raw.chat_event_points)) || 0,
           chat_event_order_cap: Number(raw && raw.chat_event_order_cap) || 0,
           chat_event_usable: raw && raw.chat_event_usable != null
             ? Number(raw.chat_event_usable) || 0
