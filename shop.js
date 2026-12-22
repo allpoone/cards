@@ -578,19 +578,20 @@
   }
 
   /* 입력칸 바로 아래 '이번 주문 사용 가능' 강조 박스 (사장님 확정 2안, 2026-12-15)
-     채팅이벤트 적립금은 주문 1건당 한도(chat_event_order_cap)까지만 쓸 수 있어 그 한도도 함께 적어 둡니다.
-     단, 한도 문구는 채팅이벤트 적립금을 실제로 보유한 회원(chat_event_points > 0)에게만 보여 줍니다 —
+     이벤트 적립금(구독 인증 · 창파나이트 · 채팅 이벤트 · 채팅 게이지)은 주문 1건당 합쳐서 최대 5,000P까지
+     쓸 수 있어(event_order_cap·event_points) 그 한도도 함께 적어 둡니다.
+     단, 한도 문구는 이벤트 적립금을 실제로 보유한 회원에게만 보여 줍니다 —
      일반 적립금만 있는 회원에게는 해당 없는 안내라 넣지 않습니다. (2026-12-15 사장님 지시) */
   function usableBoxMarkup(st, payLimit) {
     if (!st || st.balance == null) return "";
     var usable = st.maxUsable == null ? st.balance : st.maxUsable;
     if (payLimit != null) usable = Math.min(usable, Math.max(0, Number(payLimit) || 0));
-    var cap = Number(st.chatEventCap) || 0;
-    var hasChatEvent = Number(st.chatEventPoints) > 0;
+    var cap = Number(st.eventCap) || 0;
+    var hasEvent = Number(st.eventPoints) > 0;
     return (
       '<p class="co-points__max" id="coPointsMax">' +
       '이번 주문 사용 가능 <b id="coPointMax">' + pts(usable) + "</b> " +
-      (cap > 0 && hasChatEvent ? "<em>(채팅이벤트 주문 1회 " + pts(cap) + " 한도)</em>" : "") +
+      (cap > 0 && hasEvent ? "<em>(이벤트 적립금 주문당 최대 " + pts(cap) + ")</em>" : "") +
       "</p>"
     );
   }
@@ -918,10 +919,17 @@
       excluded: excluded,
       rate: rates.length === 1 ? rates[0] : (rates.length ? null : 0),
       balance: cached ? Number(cached.balance) || 0 : null,
-      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(채팅이벤트 적립금, 한도) — DB(my_points)가 계산해 내려줍니다. */
+      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(이벤트 적립금, 한도) — DB(my_points)가 계산해 내려줍니다. */
       maxUsable: cached
         ? (cached.max_usable_points != null ? Number(cached.max_usable_points) || 0 : Number(cached.balance) || 0)
         : null,
+      eventPoints: cached ? Number(cached.event_points) || 0 : 0,
+      eventExpiringPoints: cached ? Number(cached.event_expiring_points) || 0 : 0,
+      eventNonexpiringPoints: cached ? Number(cached.event_nonexpiring_points) || 0 : 0,
+      eventUsable: cached
+        ? (cached.event_usable != null ? Number(cached.event_usable) || 0 : Number(cached.event_points) || 0)
+        : 0,
+      eventCap: cached ? Number(cached.event_order_cap) || 0 : 0,
       chatEventPoints: cached ? Number(cached.chat_event_points) || 0 : 0,
       chatEventUsable: cached
         ? (cached.chat_event_usable != null ? Number(cached.chat_event_usable) || 0 : Number(cached.chat_event_points) || 0)
@@ -1051,7 +1059,7 @@
     var hint = $("coPointsHint");
     var disc = couponDiscount(st.total);
     var payLimit = Math.max(0, st.total - disc) + (Number(st.fee) || 0);
-    /* 채팅이벤트 적립금은 주문 1건당 한도까지만 → 보유액이 아니라 '사용 가능액'으로 자릅니다. */
+    /* 이벤트 적립금은 주문 1건당 한도까지만 → 보유액이 아니라 '사용 가능액'으로 자릅니다. */
     var usable = st.maxUsable == null ? (st.balance == null ? 0 : st.balance) : st.maxUsable;
     var maxUse = Math.min(usable, payLimit);
     var use = input ? Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0) : 0;
@@ -1059,8 +1067,8 @@
     if (use > maxUse) {
       use = maxUse;
       if (st.maxUsable != null && st.maxUsable < (st.balance || 0) && st.maxUsable <= payLimit) {
-        /* 채팅이벤트 적립금 한도에 걸린 경우 */
-        checkoutClampHint = "채팅이벤트 적립금은 1회 주문당 최대 " + pts(st.chatEventCap)
+        /* 이벤트 적립금 한도(주문당 5,000P)에 걸린 경우 */
+        checkoutClampHint = "이벤트 적립금은 주문 1건당 최대 " + pts(st.eventCap)
           + "까지만 사용할 수 있어요. 이번 주문에는 " + pts(maxUse) + "까지 사용할 수 있습니다.";
       } else if (st.balance != null && st.balance < payLimit) {
         checkoutClampHint = "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다.";
@@ -3722,16 +3730,24 @@
       list.map(orderCard).join("");
   }
 
-  /* 채팅 이벤트 적립금 안내 — 오늘 자정에 소멸하는 금액과 우선 차감을 알려 줍니다. */
-  function chatEventHintText(data) {
-    var n = Number(data && data.chat_event_points) || 0;
-    if (n <= 0) return "";
-    return "채팅 이벤트 적립금 " + pts(n) + "는 오늘 24:00에 소멸됩니다. 적립금을 쓰면 이 적립금부터 먼저 차감됩니다.";
+  /* 이벤트 적립금 안내 — 오늘 24:00에 소멸하는 금액·구독 인증(무기한)·주문당 한도와 우선 차감 순서를 알려 줍니다. */
+  function eventHintText(data) {
+    if (!data) return "";
+    var total = Number(data.event_points) || 0;
+    if (total <= 0) return "";
+    var exp = Number(data.event_expiring_points) || 0;
+    var forever = Number(data.event_nonexpiring_points) || 0;
+    var cap = Number(data.event_order_cap) || 0;
+    var parts = [];
+    if (exp > 0) parts.push("창파나이트·채팅 이벤트·채팅 게이지 적립금 " + pts(exp) + "는 오늘 24:00(다음날 00:00)에 소멸됩니다.");
+    if (forever > 0) parts.push("구독 인증 적립금 " + pts(forever) + "는 소멸되지 않습니다.");
+    if (cap > 0) parts.push("이벤트 적립금은 주문 1건당 최대 " + pts(cap) + "까지 사용할 수 있고, 소멸 예정 → 구독 인증 → 일반 적립금 순서로 차감됩니다.");
+    return parts.join(" ");
   }
 
   function fillEventHint(el, data) {
     if (!el) return;
-    var text = chatEventHintText(data);
+    var text = eventHintText(data);
     el.textContent = text;
     el.hidden = !text;
   }
