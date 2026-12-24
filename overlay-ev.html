@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261224100213";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261224100514";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -592,24 +592,32 @@
     }
   }
 
-  /* ── 상품(이름·가격·사진) ───────────── */
+  /* ── 상품(이름·가격·사진) ─────────────
+     이 오버레이는 자기 상품(PRODUCT_ID)에만 묶인다.
+     상품이 숨김(비공개·판매 종료) 상태여도 자기 상품이면 그대로 불러와 현재 현황을 보여 준다.
+     (숨김을 거르고 찾으면 같은 이름의 다른 오리파 상품이 대신 잡혀 버린다.)
+     정말 그 상품이 없을 때만 보이는 오리파 상품 중 이름 힌트로 대신 찾는다. */
   function loadProduct() {
-    return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
-      "&select=id,name,type,price,stock,total_slots,image_url&order=sort_order.asc")
-      .then(function (rows) {
-        rows = Array.isArray(rows) ? rows : [];
-        var hit = null, i, j;
-        for (i = 0; i < rows.length; i++) {
-          if (rows[i].id === PRODUCT_ID) { hit = rows[i]; break; }
-        }
-        if (!hit) {
-          for (i = 0; i < rows.length && !hit; i++) {
-            var nm = String(rows[i].name || "");
-            for (j = 0; j < NAME_HINTS.length; j++) {
-              if (nm.indexOf(NAME_HINTS[j]) > -1) { hit = rows[i]; break; }
+    return api("/rest/v1/products?id=eq." + encodeURIComponent(PRODUCT_ID) +
+      "&select=id,name,type,price,stock,total_slots,image_url")
+      .then(function (one) {
+        var hit = (Array.isArray(one) && one[0]) || null;
+        if (hit) return hit;
+        return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
+          "&select=id,name,type,price,stock,total_slots,image_url&order=sort_order.asc")
+          .then(function (rows) {
+            rows = Array.isArray(rows) ? rows : [];
+            var i, j;
+            for (i = 0; i < rows.length; i++) {
+              var nm = String(rows[i].name || "");
+              for (j = 0; j < NAME_HINTS.length; j++) {
+                if (nm.indexOf(NAME_HINTS[j]) > -1) return rows[i];
+              }
             }
-          }
-        }
+            return null;
+          });
+      })
+      .then(function (hit) {
         if (!hit) return;
         state.id = hit.id || state.id;
         if (hit.name) state.name = String(hit.name);
