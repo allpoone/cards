@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261224095929";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261224100213";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -579,6 +579,19 @@
     }
   }
 
+  /* 상품명이 길면 1구 가격 배지와 겹치지 않게 글씨를 줄여 한 줄에 다 보이게 한다
+     (2.5만원 100구 이브이 오리파!! 는 28px 이면 잘려서 추가 · 최대 28px → 최소 18px) */
+  function fitProd() {
+    if (!el.kick) return;
+    var fs = 28;
+    el.kick.style.fontSize = fs + "px";
+    var guard = 0;
+    while (el.kick.scrollWidth > el.kick.clientWidth + 1 && fs > 18 && guard++ < 40) {
+      fs -= 0.5;
+      el.kick.style.fontSize = fs + "px";
+    }
+  }
+
   /* ── 상품(이름·가격·사진) ───────────── */
   function loadProduct() {
     return api("/rest/v1/products?type=eq.oripa&is_hidden=eq.false" +
@@ -646,6 +659,7 @@
 
   function paintHead() {
     setText(el.kick, state.name);
+    fitProd();
 
     var priceTxt = formatPriceShort(state.price);
     if (setText(el.priceShort, priceTxt) && el.priceBox) {
@@ -933,6 +947,7 @@
   }
 
   function scheduleFit() {
+    fitProd();
     paintBonus();
     paintHitBadge();
     scheduleMarquee();
