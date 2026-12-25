@@ -341,6 +341,9 @@
     var s = store();
     if (!s) return;
 
+    /* 주문서가 열려 있는 채로 장바구니 수량이 바뀌면 이벤트 적립금 한도(총 수량 × 5,000P)를 바로 다시 계산 */
+    if (typeof repaintCheckout === "function" && $("checkoutModal") && !$("checkoutModal").hidden) repaintCheckout();
+
     var lines = s.cart();
     var count = s.cartCount();
     var total = s.cartTotal();
@@ -578,20 +581,33 @@
   }
 
   /* 입력칸 바로 아래 '이번 주문 사용 가능' 강조 박스 (사장님 확정 2안, 2026-12-15)
-     이벤트 적립금(구독 인증 · 창파나이트 · 채팅 이벤트 · 채팅 게이지)은 주문 1건당 합쳐서 최대 5,000P까지
-     쓸 수 있어(event_order_cap·event_points) 그 한도도 함께 적어 둡니다.
+     이벤트 적립금(구독 인증 · 창파나이트 · 채팅 이벤트 · 채팅 게이지)은 2026-12-26부터
+     '총 구매 수량 1개(1구)당 최대 5,000P' (한도 = 5,000P × 총 수량 — 2개면 10,000P)를
+     쓸 수 있어(event_unit_cap·event_points) 그 한도도 함께 적어 둡니다.
      단, 한도 문구는 이벤트 적립금을 실제로 보유한 회원에게만 보여 줍니다 —
      일반 적립금만 있는 회원에게는 해당 없는 안내라 넣지 않습니다. (2026-12-15 사장님 지시) */
+  /* 이벤트 적립금 한도 안내 문구 — 1개당 한도 × 총 수량 (수량이 바뀌면 바로 다시 계산) */
+  function eventCapNote(st) {
+    if (!st) return "";
+    var cap = Number(st.eventCap) || 0;
+    var unitCap = Number(st.eventUnitCap) || 0;
+    var qty = Number(st.qty) || 1;
+    var hasEvent = Number(st.eventPoints) > 0;
+    if (!(cap > 0 && hasEvent)) return "";
+    return qty > 1
+      ? "이벤트 적립금 1개당 최대 " + pts(unitCap) + " · 총 " + qty + "개 최대 " + pts(cap)
+      : "이벤트 적립금 1개당 최대 " + pts(unitCap);
+  }
+
   function usableBoxMarkup(st, payLimit) {
     if (!st || st.balance == null) return "";
     var usable = st.maxUsable == null ? st.balance : st.maxUsable;
     if (payLimit != null) usable = Math.min(usable, Math.max(0, Number(payLimit) || 0));
-    var cap = Number(st.eventCap) || 0;
-    var hasEvent = Number(st.eventPoints) > 0;
+    var capTxt = eventCapNote(st);
     return (
       '<p class="co-points__max" id="coPointsMax">' +
       '이번 주문 사용 가능 <b id="coPointMax">' + pts(usable) + "</b> " +
-      (cap > 0 && hasEvent ? "<em>(이벤트 적립금 주문당 최대 " + pts(cap) + ")</em>" : "") +
+      (capTxt ? "<em>(" + capTxt + ")</em>" : "") +
       "</p>"
     );
   }
@@ -910,8 +926,25 @@
     });
     var excluded = lines.filter(function (l) { return l.product && l.product.earnPoints === false; }).length;
     var cached = s.cachedPoints ? s.cachedPoints() : null;
+    /* 2026-12-26: 이벤트 적립금 한도 = 1개(1구)당 5,000P × 총 구매 수량(주문 내 모든 상품 qty 합).
+       수량이 바뀌면(장바구니 수량 변경 → repaintCheckout) 이 자리에서 바로 다시 계산합니다. */
+    var qty = lines.reduce(function (n, l) { return n + Math.max(0, Number(l && l.qty) || 0); }, 0);
+    if (!(qty > 0)) qty = 1;
+    var eventUnitCap = cached ? Number(cached.event_unit_cap != null ? cached.event_unit_cap : cached.event_order_cap) || 0 : 0;
+    var eventCap = eventUnitCap > 0 ? eventUnitCap * qty : 0;
+    var eventPoints = cached ? Number(cached.event_points) || 0 : 0;
+    var balance = cached ? Number(cached.balance) || 0 : 0;
+    var regular = Math.max(0, balance - eventPoints);
+    var eventUsable = eventCap > 0 ? Math.min(eventPoints, eventCap) : eventPoints;
+    var maxUsable = null;
+    if (cached) {
+      maxUsable = eventCap > 0
+        ? regular + eventUsable
+        : (cached.max_usable_points != null ? Number(cached.max_usable_points) || 0 : balance);
+    }
     return {
       lines: lines,
+      qty: qty,
       total: total,
       quote: quote,
       fee: fee,
@@ -919,17 +952,14 @@
       excluded: excluded,
       rate: rates.length === 1 ? rates[0] : (rates.length ? null : 0),
       balance: cached ? Number(cached.balance) || 0 : null,
-      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(이벤트 적립금, 한도) — DB(my_points)가 계산해 내려줍니다. */
-      maxUsable: cached
-        ? (cached.max_usable_points != null ? Number(cached.max_usable_points) || 0 : Number(cached.balance) || 0)
-        : null,
-      eventPoints: cached ? Number(cached.event_points) || 0 : 0,
+      /* 이번 주문에 쓸 수 있는 최대 = 일반 적립금 + min(이벤트 적립금, 1개당 한도 × 총 수량) */
+      maxUsable: maxUsable,
+      eventPoints: eventPoints,
       eventExpiringPoints: cached ? Number(cached.event_expiring_points) || 0 : 0,
       eventNonexpiringPoints: cached ? Number(cached.event_nonexpiring_points) || 0 : 0,
-      eventUsable: cached
-        ? (cached.event_usable != null ? Number(cached.event_usable) || 0 : Number(cached.event_points) || 0)
-        : 0,
-      eventCap: cached ? Number(cached.event_order_cap) || 0 : 0,
+      eventUsable: cached ? eventUsable : 0,
+      eventUnitCap: eventUnitCap,
+      eventCap: eventCap,
       chatEventPoints: cached ? Number(cached.chat_event_points) || 0 : 0,
       chatEventUsable: cached
         ? (cached.chat_event_usable != null ? Number(cached.chat_event_usable) || 0 : Number(cached.chat_event_points) || 0)
@@ -1059,7 +1089,7 @@
     var hint = $("coPointsHint");
     var disc = couponDiscount(st.total);
     var payLimit = Math.max(0, st.total - disc) + (Number(st.fee) || 0);
-    /* 이벤트 적립금은 주문 1건당 한도까지만 → 보유액이 아니라 '사용 가능액'으로 자릅니다. */
+    /* 이벤트 적립금은 한도(1개당 5,000P × 총 수량)까지만 → 보유액이 아니라 '사용 가능액'으로 자릅니다. */
     var usable = st.maxUsable == null ? (st.balance == null ? 0 : st.balance) : st.maxUsable;
     var maxUse = Math.min(usable, payLimit);
     var use = input ? Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0) : 0;
@@ -1067,9 +1097,10 @@
     if (use > maxUse) {
       use = maxUse;
       if (st.maxUsable != null && st.maxUsable < (st.balance || 0) && st.maxUsable <= payLimit) {
-        /* 이벤트 적립금 한도(주문당 5,000P)에 걸린 경우 */
-        checkoutClampHint = "이벤트 적립금은 주문 1건당 최대 " + pts(st.eventCap)
-          + "까지만 사용할 수 있어요. 이번 주문에는 " + pts(maxUse) + "까지 사용할 수 있습니다.";
+        /* 이벤트 적립금 한도(1개당 5,000P × 총 수량)에 걸린 경우 */
+        checkoutClampHint = "이벤트 적립금은 상품 1개당 최대 " + pts(st.eventUnitCap)
+          + "(총 " + st.qty + "개 → 최대 " + pts(st.eventCap) + ")까지 사용할 수 있어요. 이번 주문에는 "
+          + pts(maxUse) + "까지 사용할 수 있습니다.";
       } else if (st.balance != null && st.balance < payLimit) {
         checkoutClampHint = "보유 적립금(" + pts(st.balance) + ")까지만 사용할 수 있습니다.";
       } else {
@@ -1095,6 +1126,15 @@
     var boxNum = $("coPointMax");
     if (boxNum) {
       boxNum.textContent = pts(maxUse);
+      /* 수량이 바뀌면 한도 문구도 즉시 다시 (1개당 5,000P · 총 2개 최대 10,000P) */
+      var boxEm = document.querySelector("#coPointsMax em");
+      var capTxt = eventCapNote(st);
+      if (capTxt) {
+        if (boxEm) boxEm.textContent = "(" + capTxt + ")";
+        else boxNum.insertAdjacentHTML("afterend", " <em>(" + capTxt + ")</em>");
+      } else if (boxEm) {
+        boxEm.parentNode.removeChild(boxEm);
+      }
     } else if (!$("coPointsMax")) {
       var pointsRow = document.querySelector("#coPoints .co-points__row");
       if (pointsRow) pointsRow.insertAdjacentHTML("afterend", usableBoxMarkup(st, payLimit));
@@ -3730,18 +3770,18 @@
       list.map(orderCard).join("");
   }
 
-  /* 이벤트 적립금 안내 — 오늘 24:00에 소멸하는 금액·구독 인증(무기한)·주문당 한도와 우선 차감 순서를 알려 줍니다. */
+  /* 이벤트 적립금 안내 — 오늘 24:00에 소멸하는 금액·구독 인증(무기한)·1개당 한도(총 수량 × 5,000P)와 우선 차감 순서를 알려 줍니다. */
   function eventHintText(data) {
     if (!data) return "";
     var total = Number(data.event_points) || 0;
     if (total <= 0) return "";
     var exp = Number(data.event_expiring_points) || 0;
     var forever = Number(data.event_nonexpiring_points) || 0;
-    var cap = Number(data.event_order_cap) || 0;
+    var unitCap = Number(data.event_unit_cap != null ? data.event_unit_cap : data.event_order_cap) || 0;
     var parts = [];
     if (exp > 0) parts.push("창파나이트·채팅 이벤트·채팅 게이지 적립금 " + pts(exp) + "는 오늘 24:00(다음날 00:00)에 소멸됩니다.");
     if (forever > 0) parts.push("구독 인증 적립금 " + pts(forever) + "는 소멸되지 않습니다.");
-    if (cap > 0) parts.push("이벤트 적립금은 주문 1건당 최대 " + pts(cap) + "까지 사용할 수 있고, 소멸 예정 → 구독 인증 → 일반 적립금 순서로 차감됩니다.");
+    if (unitCap > 0) parts.push("이벤트 적립금은 상품 1개(1구)당 최대 " + pts(unitCap) + "(총 수량 × " + pts(unitCap) + " — 2개면 " + pts(unitCap * 2) + ")까지 사용할 수 있고, 소멸 예정 → 구독 인증 → 일반 적립금 순서로 차감됩니다.");
     return parts.join(" ");
   }
 
