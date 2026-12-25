@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex, nofollow" />
+<!-- ══ 배포 버전 자동 감지 · 자동 새로고침 (2026-12-15) ═══════════════════
+     PRISM 주소에 ?v= 를 다시 넣지 않아도, 이 파일이 새로 배포되면 저절로 최신이 된다.
+     · deploy.sh 가 아래 BUILD_VER 줄과 overlay-version.json 을 같은 값으로 갱신한다.
+     · 20초마다 overlay-version.json 을 (캐시 무시) 확인해, 이 파일의 배포 버전이
+       지금 페이지보다 새로우면 ?v=새버전 을 붙여 딱 한 번 새로고침한다.
+       (top · bg · preview · debug 같은 다른 파라미터는 그대로 유지)
+     · 같은 버전으로 두 번 연속 새로고침하지 않도록 sessionStorage 로 막는다(무한 루프 방지).
+     · GitHub Pages 캐시가 max-age=600 이라, 그냥 reload 하면 옛 HTML 이 다시 온다.
+       그래서 ?v= 를 새 값으로 바꾼 주소로 location.replace 해서 문서까지 새로 받는다.
+     ══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  "use strict";
+  var BUILD_VER = "20261225205531";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var VERSION_URL = "overlay-version.json";
+  var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
+  var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
+  var KEY = "apo.ov.reload";
+  var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
+
+  /* 이 페이지 파일의 배포 버전을 overlay-version.json 에서 꺼낸다 */
+  function pick(j) {
+    if (!j) return "";
+    if (j.files && typeof j.files === "object") {
+      var k = Object.keys(j.files), i;
+      for (i = 0; i < k.length; i++) {
+        if (String(k[i]).toLowerCase() === FILE) return String(j.files[k[i]]);
+      }
+      return "";                          /* 배포 목록에 없는 페이지면 건드리지 않는다 */
+    }
+    return j.version ? String(j.version) : "";
+  }
+
+  function withVer(ver) {
+    var h = location.href;
+    try {
+      var u = new URL(h);
+      u.searchParams.set("v", ver);
+      return u.pathname + u.search + u.hash;
+    } catch (e) {
+      var re = /([?&])v=[^&#]*/;
+      if (re.test(h)) return h.replace(re, "$1v=" + encodeURIComponent(ver));
+      return h + (h.indexOf("?") < 0 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+    }
+  }
+
+  function reloadTo(ver) {
+    var now = Date.now();
+    try {
+      var g = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      /* 방금 같은 버전으로 새로고침했는데도 옛 HTML 이 왔다면 더는 반복하지 않는다 */
+      if (g && g.ver === ver && now - g.at < GUARD_MS) return;
+      sessionStorage.setItem(KEY, JSON.stringify({ ver: ver, at: now }));
+    } catch (e) {}
+    location.replace(withVer(ver));
+  }
+
+  function check() {
+    fetch(VERSION_URL + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var ver = pick(j);
+        if (ver && ver > BUILD_VER) reloadTo(ver);   /* 새 버전일 때만 — 옛 값으로 되돌리지 않음 */
+      })
+      .catch(function () { /* 파일이 없거나 네트워크 오류면 조용히 넘어간다 */ });
+  }
+
+  check();
+  setInterval(check, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") check();
+  });
+})();
+</script>
+<title>ALL PO ONE — 라이브 오버레이 · 구독 5,000P 안내</title>
+<!-- ══ 🔔 구독 5,000P 전용 단독 오버레이 (2026-12-25) ══════════════════════════
+     work/cards-live/overlay-topbar.html 과 같은 구조·스타일을 그대로 쓰는 별도 파일.
+     기존 상단 배너(overlay-topbar.html)는 건드리지 않고, 유튜브 구독 인증 안내만 따로 띄운다.
+       · 문구: 🔔 유튜브 구독 인증 시 5,000P 지급!
+       · .topbar / #topText / Pretendard 폰트 / fitTopbar 자동 폭 맞춤 /
+         1080px 고정 캔버스 + 비율 유지(min) 스케일링 — sc = Math.min(vw/1080, vh/BASE_H).
+         위쪽에 붙여 그리고 아래 남는 영역은 투명으로 비운다.
+       · 배경·테두리·그림자 박스 없는 '글자만' — 진한 다중 text-shadow 로 가독성 확보.
+         좌우 padding 최소화(stage 4px · topbar 2px)로 1080px 가로 폭을 거의 끝까지 써서 글자를 최대로 키운다.
+       · 기본 두께 94px. 주소에 ?h=150 (px, 40~400) 이 있으면 그 값으로 바꿔 테스트한다.
+       · Supabase sub_grant_config(id=1).points 를 anon key 로 읽어 값이 있으면 그 포인트를
+         반영하고, 읽지 못하거나 값이 없으면 기본 5,000P 를 표시한다(30초마다 재확인).
+       · 실제 PRISM에서는 배경 투명. ?preview=1 또는 ?bg=1 이면 어두운 방송 배경이 깔린다(확인용).
+       · 위쪽 여백은 ?top= (값 1 = 19.2px) 로 준다.
+     채팅 이벤트·상단 배너·오리파 현황판은 각자 파일이 따로 그린다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root{
+    --line:rgba(245,196,81,.55);
+    --text:#f7f8fb;
+    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    width:100%;height:100%;
+    background:transparent;
+    overflow:hidden;
+    font-family:var(--font);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    letter-spacing:-0.02em;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+
+  /* 확인용 방송 배경 — ?preview=1 / ?bg=1 일 때만. 실제 오버레이에서는 완전 투명 */
+  body.preview{
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgba(60,90,140,.35), transparent 60%),
+      radial-gradient(90% 50% at 50% 100%, rgba(120,80,30,.28), transparent 65%),
+      linear-gradient(180deg,#1b1f28 0%,#11141b 45%,#0b0d12 100%);
+  }
+  body.preview::after{
+    content:"";position:fixed;inset:0;pointer-events:none;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px) 0 0/12.5% 100%,
+      radial-gradient(70% 40% at 50% 55%, rgba(255,255,255,.06), transparent 70%);
+    opacity:.5;
+  }
+
+  /* 상단에만 쌓이는 오버레이 — 1080px 고정 캔버스를 JS(fitStage)가 통째로 늘였다 줄인다 */
+  .stage{
+    position:absolute;left:0;top:0;
+    width:1080px;                 /* 기준 캔버스 폭(px) */
+    display:flex;flex-direction:column;gap:8.64px;
+    padding:0 4px 0;              /* 좌우 여백 최소화로 글자를 더 크게 */
+    transform-origin:top left;
+  }
+
+  /* ── 🔔 구독 인증 5,000P 한 줄 — 배경·테두리 없이 '글자만' ── */
+  .topbar{
+    flex:none;
+    display:flex;align-items:center;justify-content:center;
+    height:94.08px;padding:0 2px;
+    background:transparent;
+    border:0;border-radius:0;box-shadow:none;
+    position:relative;overflow:visible;
+  }
+  /* 박스·광택(sheen) 제거 — 밝은 배경(카드팩·테이블) 위에서도 또렷하게 보이도록 진한 다중 외곽 그림자만 */
+  .topbar b{
+    flex:0 0 auto;display:block;
+    /* JS가 폭에 맞춰 자동으로 키운다. (JS 불가 시 대비 책임값) */
+    font-size:35.42px;font-weight:900;letter-spacing:-0.05em;color:#fff8e6;
+    white-space:nowrap;
+    text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.95),0 1px 0 rgba(0,0,0,.9),0 -1px 2px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.7);
+  }
+  .topbar b em{font-style:normal;color:#ffdf7a;}
+
+  /* 디버그(확인용) — ?debug=1 일 때만 */
+  #dbg{
+    position:fixed;left:6px;bottom:6px;z-index:9;display:none;
+    font:700 11px/1.3 ui-monospace,monospace;color:#7ff0c0;
+    background:rgba(0,0,0,.6);padding:3px 6px;border-radius:5px;
+  }
+  body.debug #dbg{display:block;}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<!-- 🔔 구독 인증 5,000P 안내 단독 오버레이. PRISM 미리보기는 ?preview=1 또는 ?bg=1 -->
+  <div class="stage" id="stage">
+    <div class="topbar" id="topbar">
+      <b id="topText">🔔 유튜브 구독 인증 시 <em>5,000P</em> 지급!</b>
+    </div>
+  </div>
+
+<div id="dbg"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(location.search);
+  if (params.get("preview") === "1" || params.get("preview") === "true" ||
+      params.get("bg") === "1" || params.get("bg") === "true") {
+    document.body.classList.add("preview");
+  }
+  if (params.get("debug") === "1") document.body.classList.add("debug");
+  /* 방송 화면에서 위치를 내려야 하면 ?top=1 처럼 여백을 바로 조절 (값 1 = 19.2px) */
+  (function () {
+    var stage = document.getElementById("stage");
+    var t = parseFloat(params.get("top"));
+    var bpad = parseFloat(params.get("bottom"));
+    if (stage && isFinite(t)) stage.style.paddingTop = (t * 19.2) + "px";
+    if (stage && isFinite(bpad)) stage.style.paddingBottom = (bpad * 19.2) + "px";
+  })();
+
+  var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
+  var DEF_POINTS = 5000, MIN_POINTS = 1, MAX_POINTS = 1000000;
+  var POINT_POLL_MS = 30000;       /* 구독 인증 기본 포인트 30초마다 재확인 */
+  var DEF_H = 94;
+
+  /* ══ 기준 캔버스 + 비율 유지(min) 스케일링 ══════════════════════════════
+       1080px 폭 고정 캔버스에 1:1 로 굳힌 뒤, 콘텐츠 자연 높이(BASE_H)를 재서
+         sc = Math.min(vw / 1080, vh / BASE_H) → transform: scale(sc)
+       · 가로·세로를 따로 늘리는 scale(sx, sy) 를 쓰면 PRISM 박스가 큰 네모일 때
+         박스 전체에 꽉 차버려 두께 조절이 화면에 안 보인다.
+       · 위쪽 왼쪽에 붙여 그리고, 아래 남는 영역은 투명으로 비워 둔다. */
+  var BASE_W = 1080;              /* 캔버스 폭(px) */
+  var BASE_H = 94.08;             /* 캔버스 자연 높이(px) — fitStage 가 매번 실측한다 */
+  var VH = 19.2;                  /* 예전 1080×1920 캔버스의 1vh(px) */
+  var stageEl = document.getElementById("stage");
+  var barEl = document.getElementById("topbar");
+  var curScale = 1;
+  var curH = DEF_H;
+  var curPoints = DEF_POINTS;
+
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function fitStage() {
+    if (!stageEl) return;
+    var vw = Math.max(10, window.innerWidth || BASE_W);
+    var vh = Math.max(10, window.innerHeight || BASE_H);
+    var h = stageEl.offsetHeight || 0;    /* transform 무관 = 자연 높이 (두께 + ?top 여백) */
+    if (h > 40) BASE_H = h;
+    var sc = Math.min(vw / BASE_W, vh / BASE_H);
+    if (!isFinite(sc) || sc <= 0) sc = 1;
+    curScale = sc;
+    stageEl.style.zoom = "";
+    stageEl.style.left = "0px";
+    stageEl.style.top = "0px";
+    stageEl.style.transform = "scale(" + sc.toFixed(5) + ")";
+    var dbg = document.getElementById("dbg");
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sc.toFixed(3) +
+      " · " + Math.round(BASE_W * sc) + "×" + Math.round(BASE_H * sc) +
+      " · base " + BASE_H + " · h " + curH + " · points " + curPoints + " · min-fit";
+  }
+
+  /* scale 이 걸려 있으면 getBoundingClientRect 는 '화면 px' 로 돌아온다.
+     글자 폭을 잴 때는 가로 배율(curScale)로 나눠 레이아웃 px 로 맞춘다. */
+  function lw(node) { return node ? node.getBoundingClientRect().width / (curScale || 1) : 0; }
+
+  /* 문구도 폭에 맞춰 최대한 키운다 — 두께가 커지면 글자 상한도 같이 커진다 */
+  function fitTopbar() {
+    var vh = VH;
+    var text = document.getElementById("topText");
+    var bar = document.getElementById("topbar");
+    if (!vh || !text || !bar) return;
+    var cs = getComputedStyle(bar);
+    /* 좌우 끝 이모지·글자 그림자까지 잘리지 않도록 여유 6px 확보 */
+    var avail = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6;
+    var h = bar.offsetHeight || curH;
+    var max = Math.max(2.9 * vh, h * 0.45), min = 0.9 * vh;
+    var lo = min, hi = max, mid, i;
+    text.style.fontSize = hi + "px";
+    if (lw(text) <= avail) return;
+    for (i = 0; i < 12; i++) {
+      mid = (lo + hi) / 2;
+      text.style.fontSize = mid + "px";
+      if (lw(text) <= avail) lo = mid; else hi = mid;
+    }
+    text.style.fontSize = lo + "px";
+  }
+
+  function refit() { fitStage(); fitTopbar(); }
+
+  /* 두께 적용 — ?h= 값(40~400px) 또는 기본 94px */
+  function applyHeight(h) {
+    if (!barEl) return;
+    curH = Math.round(clampNum(Number(h) || DEF_H, 40, 400));
+    barEl.style.height = curH + "px";
+    refit();
+  }
+
+  /* ══ 구독 인증 포인트 — DB(sub_grant_config, id=1) 반영 ══════════════════
+     anon key 로 읽어 points 값이 있으면 그대로 표시하고,
+     읽지 못하거나(권한·네트워크 오류) 값이 없으면 기본 5,000P 를 그대로 둔다. */
+  function fmtPts(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  function paintText() {
+    var text = document.getElementById("topText");
+    if (!text) return;
+    text.innerHTML = "🔔 유튜브 구독 인증 시 <em>" + fmtPts(curPoints) + "P</em> 지급!";
+    fitTopbar();
+  }
+
+  function fetchPoints() {
+    var url = SUPABASE_URL + "/rest/v1/sub_grant_config?id=eq.1&select=points";
+    fetch(url, {
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
+      cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        var p = Math.trunc(Number(rows[0].points));
+        if (!isFinite(p) || p < MIN_POINTS || p > MAX_POINTS) return;
+        if (p !== curPoints) { curPoints = p; paintText(); }
+      })
+      .catch(function () { /* 실패하면 기본 5,000P 유지 */ });
+  }
+
+  var urlH = parseFloat(params.get("h"));
+  applyHeight(isFinite(urlH) ? urlH : DEF_H);
+  paintText();
+  refit();
+  window.addEventListener("resize", refit);
+  window.addEventListener("orientationchange", function () { setTimeout(refit, 120); });
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(function () { refit(); }, function () {});
+  }
+  setTimeout(refit, 400);
+  fetchPoints();
+  setInterval(fetchPoints, POINT_POLL_MS);
+
+  /* 확인·검증용 */
+  window.__subOverlay = {
+    points: function () { return curPoints; },
+    height: function () { return curH; },
+    scale: function () { return curScale; },
+    baseH: function () { return BASE_H; },
+    refresh: fetchPoints
+  };
+})();
+</script>
+</body>
+</html>
