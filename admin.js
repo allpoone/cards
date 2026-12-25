@@ -6506,9 +6506,13 @@
     var gradeReady = !!(s.gradeReady && s.gradeReady());
     var indiv = m.card_point_rate != null && isFinite(Number(m.card_point_rate));
     var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
+    /* 카드 정보줄 — 1줄: 닉네임 · 아이디(라벨 없이 값만), 2줄: 번호 · 가입일 등 나머지 정보.
+       좁은 화면에서도 뒷부분이 잘리지 않도록 두 줄로 나눠 자연스럽게 줄바꿈합니다. */
+    var ids = [
+      m.nickname ? m.nickname : "",
+      m.username ? memberIdLabel(m) : "",
+    ].filter(Boolean).join(" · ");
     var sub = [
-      m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + memberIdLabel(m) : "",
       d ? phoneText(d) : "번호 없음",
       m.joined_at ? stamp(m.joined_at) + " 가입" : "",
     ].filter(Boolean).join(" · ");
@@ -6521,7 +6525,8 @@
       esc(grade) + '" data-card-rate="' + esc(indiv ? String(m.card_point_rate) : "") + '">' +
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
-      '<span>' + esc(sub) + "</span></div>" +
+      (ids ? '<span class="memprow__ids">' + esc(ids) + "</span>" : "") +
+      '<span class="memprow__sub">' + esc(sub) + "</span></div>" +
       '<button class="memprow__spent" type="button" data-order-hist aria-expanded="false"' +
       ' title="누르면 이 회원의 주문내역을 봅니다">' +
       '<span>총 결제</span><b data-spent>' + won(m.total_spent) + "</b>" +
@@ -7709,6 +7714,10 @@
   var seGrantSearchSeq = 0;
   var seGrantSearchTimer = 0;
   var seGrantComposing = false;
+  /* 서버 검색을 예약한 검색어 / 지금 서버에 묻고 있는 검색어
+     — 응답 전에 ‘없습니다’를 먼저 띄우는 깜박임 방지 + 같은 검색어 중복 요청 방지 */
+  var seGrantPendingQ = "";
+  var seGrantInFlightQ = "";
   var seGrantRecent = [];
 
   function seGrantHint(text, cls) {
@@ -7790,7 +7799,9 @@
         out.push(m);
       });
     };
-    if (q && seGrantRemote.q === q) add(seGrantRemote.list);
+    /* 방금 받아 둔 서버 결과는 검색어가 더 길어져도(예: ‘데’ → ‘데이’) 같은 규칙으로
+       다시 걸러 쓸 수 있으므로 q 가 정확히 같지 않아도 포함합니다. */
+    if (q && seGrantRemote.list.length) add(seGrantRemote.list);
     add(local);
     return out;
   }
@@ -7802,6 +7813,11 @@
     if (!list.length) {
       host.hidden = true;
       host.innerHTML = "";
+      /* 서버 결과가 아직 오지 않았으면(예약·요청 중) ‘없습니다’를 먼저 띄우지 않습니다 */
+      if (seGrantPendingQ === q || seGrantInFlightQ === q) {
+        seGrantHint("‘" + q + "’ 로 회원을 찾는 중…");
+        return;
+      }
       seGrantHint("‘" + q + "’ 와 맞는 회원이 없습니다.", "is-bad");
       return;
     }
@@ -7817,7 +7833,6 @@
     var q = seGrantSearchValue();
     var clearBtn = $("seGrantSearchClear");
     if (clearBtn) clearBtn.hidden = !q;
-    if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
     if (!q) {
       seGrantFound = [];
       var host = $("seGrantResults");
@@ -7829,28 +7844,62 @@
     seGrantPaintResultList(q);
   }
 
-  /* 입력이 150ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 한 번 더 묻습니다 */
+  /* 입력이 150ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 한 번 더 묻습니다
+     · 안드로이드 한글 조합 중(밑줄 상태, e.isComposing)에도 멈추지 않고 검색합니다 —
+       입력칸 value 는 읽기만 하므로 조합이 깨지지 않습니다.
+     · 같은 검색어로 이미 요청 중이거나 그 검색어의 서버 결과를 받아 뒀으면 다시 묻지 않습니다
+       (조합 중 input 뒤 곧바로 따라오는 compositionend 의 중복 호출 방지). */
   function seGrantRemoteSearch(q) {
     var s = window.APOStore;
+    seGrantPendingQ = "";
+    if (!s || !s.listMemberPoints || s.isDemo()) {
+      seGrantInFlightQ = "";
+      if (seGrantSearchValue() === q) { seGrantFound = seGrantFiltered(q); seGrantPaintResultList(q); }
+      return;
+    }
     var seq = ++seGrantSearchSeq;
-    if (!s || !s.listMemberPoints || s.isDemo()) return;
+    seGrantInFlightQ = q;
     s.listMemberPoints(q).then(function (list) {
       if (seq !== seGrantSearchSeq) return;
       if (seGrantSearchValue() !== q) return;
+      seGrantInFlightQ = "";
       seGrantRemote = { q: q, list: list || [] };
       seGrantFound = seGrantFiltered(q);
       seGrantPaintResultList(q);
     }).catch(function () {
       /* 실시간 검색의 일시 오류 — 이미 걸러 둔 목록을 그대로 둡니다. */
+      if (seq !== seGrantSearchSeq) return;
+      if (seGrantInFlightQ === q) seGrantInFlightQ = "";
+      seGrantPendingQ = "";
+      if (seGrantSearchValue() !== q) return;
+      seGrantFound = seGrantFiltered(q);
+      seGrantPaintResultList(q);
     });
   }
 
   function onSeGrantSearchInput(e) {
     var q = seGrantSearchValue();
-    paintSeGrantResults();
-    /* 한글 조합 중에는 즉시 필터만 — 조합이 끝나면 compositionend 가 다시 불러 서버 검색을 겁니다. */
-    if (seGrantComposing || (e && e.isComposing)) return;
-    if (!q) { seGrantSearchSeq++; return; }
+    if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
+    if (!q) {
+      seGrantSearchSeq++;
+      seGrantPendingQ = "";
+      seGrantInFlightQ = "";
+      seGrantRemote = { q: null, list: [] };
+      paintSeGrantResults();
+      return;
+    }
+    /* 1) 이미 받아 둔 목록·이전 서버 결과(이 검색어에 맞는 것만)로 즉시 걸러 보여 줍니다 */
+    seGrantFound = seGrantFiltered(q);
+    var clearBtn = $("seGrantSearchClear");
+    if (clearBtn) clearBtn.hidden = false;
+    /* 2) 같은 검색어로 이미 서버 검색 중이거나 그 검색어의 결과를 받아 뒀으면 다시 묻지 않습니다 */
+    if (seGrantInFlightQ === q || seGrantRemote.q === q) {
+      seGrantPendingQ = "";
+      seGrantPaintResultList(q);
+      return;
+    }
+    seGrantPendingQ = q;
+    seGrantPaintResultList(q);   /* 결과가 없으면 ‘찾는 중…’ 안내 — ‘없습니다’ 깜박임 방지 */
     seGrantSearchTimer = setTimeout(function () {
       seGrantSearchTimer = 0;
       if (seGrantSearchValue() !== q) return;
@@ -8853,6 +8902,38 @@
   }
 
   /* ── 이벤트 ───────────────────────────────────────────── */
+  /* ── 이벤트 탭 맨 위 — 이벤트별 필터 (전체 · 적립금 · 게이지 · 채팅 · 창파 · 배너) ──
+     누른 칩에 해당하는 섹션만 남기고 나머지 섹션·구분 헤드(.admin-sec-head)는 hidden 으로 숨깁니다.
+     DOM 을 자우거나 다시 그리지 않기 때문에 폴링·저장·지급·타이머는 그대로 돌아갑니다. */
+  var EV_FILTER_MAP = {
+    all: null, /* 전체 — 모든 섹션과 구분 헤드 표시 */
+    grant: ["seGrant"],
+    gauge: ["chatGaugePanel"],
+    chat: ["chatEventPanel", "eventHeightPanel"],
+    sirf: ["screenEventPanel"],
+    banner: ["topbarPanel"],
+  };
+
+  function applyEventFilter(key) {
+    var pane = document.querySelector('[data-admin-pane="event"]');
+    if (!pane) return;
+    var k = Object.prototype.hasOwnProperty.call(EV_FILTER_MAP, key) ? key : "all";
+    var show = EV_FILTER_MAP[k];
+    var secs = pane.querySelectorAll("section.panel[id]");
+    for (var i = 0; i < secs.length; i++) {
+      secs[i].hidden = !!show && show.indexOf(secs[i].id) === -1;
+    }
+    var heads = pane.querySelectorAll(".admin-sec-head");
+    for (var j = 0; j < heads.length; j++) heads[j].hidden = !!show;
+    var chips = pane.querySelectorAll("[data-ev-filter]");
+    for (var c = 0; c < chips.length; c++) {
+      var on = chips[c].getAttribute("data-ev-filter") === k;
+      chips[c].setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) chips[c].classList.add("is-on");
+      else chips[c].classList.remove("is-on");
+    }
+  }
+
   function wire() {
     /* ── 탭 (주문 관리 · 상품 관리 · 회원 관리 · 이벤트 · 입금 로그) ── */
     document.addEventListener("click", function (e) {
@@ -8861,6 +8942,18 @@
       e.preventDefault();
       setAdminTab(tab.getAttribute("data-admin-tab"));
     });
+
+    /* ── 이벤트 탭 이벤트별 필터 (전체 · 적립금 · 게이지 · 채팅 · 창파 · 배너) ── */
+    var evFilterPane = document.querySelector('[data-admin-pane="event"]');
+    if (evFilterPane) {
+      evFilterPane.addEventListener("click", function (e) {
+        var chip = e.target.closest("[data-ev-filter]");
+        if (!chip) return;
+        e.preventDefault();
+        applyEventFilter(chip.getAttribute("data-ev-filter"));
+      });
+      applyEventFilter("all");
+    }
 
     /* 주소의 해시가 바뀌면(뒤로가기·주소 직접 입력) 그 탭으로 이동합니다. */
     window.addEventListener("hashchange", function () {
@@ -8939,7 +9032,10 @@
       $("seGrantSearchClear").addEventListener("click", function () {
         var el = $("seGrantSearch");
         if (el) el.value = "";
+        if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
         seGrantRemote = { q: null, list: [] };
+        seGrantPendingQ = "";
+        seGrantInFlightQ = "";
         seGrantSearchSeq++;
         paintSeGrantResults();
         if (el) { try { el.focus(); } catch (e) { /* 무시 */ } }

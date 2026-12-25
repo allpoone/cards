@@ -737,15 +737,21 @@
   overflow: hidden;
 }
 .memprow__top { display: flex; align-items: center; gap: 10px; padding: 11px 13px; flex-wrap: wrap; }
-.memprow__who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; gap: 1px; }
+.memprow__who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; gap: 2px; }
 .memprow__who b { font-size: 0.86rem; font-weight: 800; }
+/* 카드 정보줄 — 1줄: 닉네임 · 아이디 / 2줄: 번호 · 가입일 등.
+   모바일에서도 뒤가 잘리지 않도록 잘라내기(ellipsis·nowrap) 대신 자연스럽게 줄바꿈합니다. */
 .memprow__who span {
   font-size: 0.7rem;
+  line-height: 1.45;
   color: var(--text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+  word-break: keep-all;
 }
+.memprow__who .memprow__ids { color: var(--text-dim); font-weight: 700; }
 .memprow__bal { display: flex; align-items: baseline; gap: 5px; flex: none; }
 .memprow__bal span { font-size: 0.68rem; color: var(--text-faint); }
 .memprow__bal b { font-size: 0.94rem; font-weight: 850; color: #8ff7cc; font-variant-numeric: tabular-nums; }
@@ -1136,6 +1142,57 @@
   flex: 1 1 auto;
   height: 1px;
   background: linear-gradient(90deg, rgba(227, 192, 122, 0.38), rgba(227, 192, 122, 0.04));
+}
+
+/* 이벤트 탭 맨 위 — 이벤트별 필터 바 (전체 · 적립금 · 게이지 · 채팅 · 창파 · 배너)
+   누른 칩의 섹션만 보이고, 나머지 섹션과 구분 헤드(.admin-sec-head)는 hidden 으로 숨깁니다.
+   DOM 은 그대로 두므로 폴링·저장·타이머 등 기존 스크립트에 영향이 없습니다. */
+.ev-filter {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 14px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.ev-filter__chip {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  padding: 9px 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ev-filter__chip:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.ev-filter__chip[aria-pressed="true"] {
+  color: #241205;
+  background: linear-gradient(180deg, #ffd27a, #f2a541);
+  border-color: transparent;
+  box-shadow: 0 8px 18px -12px rgba(242, 165, 65, 0.95);
+}
+.ev-filter__chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* 필터로 숨긴 섹션·구분 헤드 (hidden 속성이 항상 이기도록) */
+.admin-pane .panel[hidden],
+.admin-pane .admin-sec-head[hidden] { display: none !important; }
+/* 아주 좁은 화면(340px급): 3칸 × 2줄로 키우기 */
+@media (max-width: 359px) {
+  .ev-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ev-filter__chip { padding: 9px 4px; font-size: 0.76rem; }
 }
 
 /* 매출 요약 카드 (주문 관리 탭 상단) */
