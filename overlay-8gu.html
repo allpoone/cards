@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261215232930";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261226031313";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -461,6 +461,23 @@
   body.debug #dbg{display:block;}
 
   @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
+
+  /* ── v25 (2026-12-26): 공중 카드 2장 부채꼴 — 왼쪽 메가리자몽X 앞 · 오른쪽 이상해꽃 뒤 ──
+     상세 설명 사진이 2장 이상이고 왕관 배경일 때만 .fan 이 붙는다(1장이면 기존 1장 배치). */
+  .float-card-wrap.fan{
+    left:0; top:0; width:100%; height:100%;
+    display:block; transform:none; pointer-events:none; z-index:2; filter:none;
+  }
+  .float-card-wrap.fan img{
+    position:absolute; width:auto; height:61%;
+    max-width:none; max-height:none;
+    border-radius:8px; border:2px solid rgba(255,224,140,.92);
+    box-shadow:0 0 14px rgba(255,200,80,.45);
+    filter:drop-shadow(0 10px 18px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(255,215,106,.55));
+    transform-origin:50% 50%;
+  }
+  .float-card-wrap.fan .fc-back{ left:82.10%; top:14.34%; transform:translate(-50%,-50%) rotate(7deg); z-index:1; }
+  .float-card-wrap.fan .fc-front{ left:57.20%; top:14.34%; transform:translate(-50%,-50%) rotate(-7deg); z-index:2; }
 </style>
 <!-- v24 (2026-12-15) 2단 반반:
      · 왼쪽 = 상품 카드(상품명+1구 가격 / 구분선 / N구 한정·1~N번 현황·합계 / 번호판)
@@ -525,7 +542,7 @@
       <div class="shot" id="shotBox">
         <div class="shot-stage" id="shotStage" hidden>
           <img class="bg-layer" id="bgLayer" alt="" />
-          <div class="float-card-wrap" id="floatWrap" hidden><img id="floatImg" alt="" /></div>
+          <div class="float-card-wrap" id="floatWrap" hidden><img class="fc-back" id="floatImgB" alt="" /><img class="fc-front" id="floatImgA" alt="" /></div>
           <img class="fg-crown" id="fgCrown" alt="" hidden />
         </div>
         <img class="shot-solo" id="shotSolo" alt="" hidden />
@@ -637,7 +654,8 @@
     shotStage: document.getElementById("shotStage"),
     bgLayer: document.getElementById("bgLayer"),
     floatWrap: document.getElementById("floatWrap"),
-    floatImg: document.getElementById("floatImg"),
+    floatImg: document.getElementById("floatImgA"),
+    floatImgB: document.getElementById("floatImgB"),
     fgCrown: document.getElementById("fgCrown"),
     shotSolo: document.getElementById("shotSolo")
   };
@@ -807,21 +825,29 @@
       node.hidden = true;
     }
   }
-  var PHOTO_FAILED = "";   /* 로드에 실패한 상세 사진 url — 그 사진만 공중 카드에서 뺀다(다른 사진이 오면 다시 시도) */
+  var PHOTO_FAILED = {};   /* 로드에 실패한 상세 사진 url → true — 그 사진만 공중 카드에서 뺀다(다른 사진이 오면 다시 시도) */
 
   function paintShot() {
     var bg = state.image || "";
     var photos = PHOTO_OVERRIDE ? [PHOTO_OVERRIDE] : state.photos;
-    var photo = photos.length ? photos[0] : "";
+    var alive = [], i;
+    for (i = 0; i < photos.length; i++) {
+      if (photos[i] && !PHOTO_FAILED[photos[i]]) alive.push(String(photos[i]));
+    }
+    var photo = alive.length ? alive[0] : "";
     var crown = crownMode(bg);
-    var photoOk = !!photo && photo !== PHOTO_FAILED;
+    var photoOk = !!photo;
+    /* 2장 이상이면 부채꼴 fan 배치 — [0]=뒤(오른쪽)·[1]=앞(왼쪽). 1장뿐이면 기존 1장 배치 그대로 */
+    var fan = crown && !!bg && alive.length >= 2;
     if (!el.shotBox) return;
 
     /* ② 왕관 배경 + 사진 → 3겹 합성 */
     if (crown && bg && photoOk) {
       setImg(el.bgLayer, bg);
       setImg(el.fgCrown, bg);
-      setImg(el.floatImg, photo);
+      el.floatWrap.classList.toggle("fan", fan);
+      setImg(el.floatImg, fan ? alive[1] : photo);     /* 앞(왼쪽) */
+      setImg(el.floatImgB, fan ? alive[0] : "");      /* 뒤(오른쪽) — 1장 배치일 때는 숨김 */
       el.shotStage.hidden = false;
       el.bgLayer.hidden = false;
       el.fgCrown.hidden = false;
@@ -835,7 +861,9 @@
 
     /* ③ 사진은 있으나 왕관 배경이 아님 → 상단 중앙 공중 카드 */
     if (photoOk) {
+      el.floatWrap.classList.remove("fan");
       setImg(el.floatImg, photo);
+      setImg(el.floatImgB, "");
       el.floatWrap.classList.add("plain");
       el.shotStage.hidden = false;
       el.floatWrap.hidden = false;
@@ -861,10 +889,14 @@
   if (el.shotSolo) el.shotSolo.addEventListener("load", function () {
     if (el.shotBox) el.shotBox.classList.remove("empty");
   });
-  if (el.floatImg) el.floatImg.addEventListener("error", function () {
-    PHOTO_FAILED = el.floatImg.getAttribute("data-src") || "";
+  function photoError(img) {
+    var u = (img && img.getAttribute("data-src")) || "";
+    if (!u || PHOTO_FAILED[u]) return;
+    PHOTO_FAILED[u] = true;   /* 실패한 사진만 빼고 나머지 사진으로 다시 그린다 */
     paintShot();
-  });
+  }
+  if (el.floatImg) el.floatImg.addEventListener("error", function () { photoError(el.floatImg); });
+  if (el.floatImgB) el.floatImgB.addEventListener("error", function () { photoError(el.floatImgB); });
 
   function fetchBoard() {
     return api("/rest/v1/rpc/get_oripa_board", { p_product_id: state.id })
@@ -1257,7 +1289,10 @@
     state.held = 1;
     state.sold = 3;
     state.image = "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1796715803336.jpg";
-    state.photos = ["https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1797344131944.jpg"];
+    state.photos = [
+      "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1798222186240.jpg",
+      "https://mibkujlbkjkvyuugepbp.supabase.co/storage/v1/object/public/product-images/products/db-7a297a82ad-1798222186241.jpg"
+    ];
     state.missOn = true;
     state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
     state.seats = [];
