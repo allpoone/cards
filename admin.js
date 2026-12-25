@@ -7508,11 +7508,11 @@
     if ($("seKindBrokenPt")) $("seKindBrokenPt").textContent = sePtComma(vals.broken) + "P";
     if ($("seKindPlainPt")) $("seKindPlainPt").textContent = sePtComma(vals.plain) + "P";
     if ($("seKindCrownPt")) $("seKindCrownPt").textContent = sePtComma(vals.crown) + "P";
-    /* 🎁 적립금 바로 지급 — 3종 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
-    if ($("seGrantChipBroken")) $("seGrantChipBroken").textContent = sePtComma(vals.broken) + "P";
-    if ($("seGrantChipPlain")) $("seGrantChipPlain").textContent = sePtComma(vals.plain) + "P";
-    if ($("seGrantChipCrown")) $("seGrantChipCrown").textContent = sePtComma(vals.crown) + "P";
-    seGrantMarkChips();
+    /* 🦆 창파나이트 적립금 지급 — 3종 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
+    if ($("sgSirfChipBroken")) $("sgSirfChipBroken").textContent = sePtComma(vals.broken) + "P";
+    if ($("sgSirfChipPlain")) $("sgSirfChipPlain").textContent = sePtComma(vals.plain) + "P";
+    if ($("sgSirfChipCrown")) $("sgSirfChipCrown").textContent = sePtComma(vals.crown) + "P";
+    if (sirfGrantCtl) sirfGrantCtl.markChips();
   }
 
   function renderScreenEvent() {
@@ -7699,419 +7699,19 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     🎁 적립금 바로 지급 ([이벤트] 탭)
-     · 회원 검색은 [회원 관리] 탭과 같은 목록(manageAllMembers · manageMembers)을
-       실시간으로 거르고, 입력이 잠깐 멈추면 서버(admin_list_member_points)에 한 번 더 묻습니다.
-     · 실제 지급은 [회원 관리]의 적립금 조정과 같은 s.adjustPoints(user_id, amount, memo).
+     적립금 바로 지급 공통 컨트롤러 — 같은 검색·선택 로직을 두 곳에서 씁니다.
+     · 🔔 구독 인증 적립금 지급 (#seGrant — 이벤트 탭 적립금 구역, 구독 인증 전용)
+       → 계정당 1회, DB RPC admin_grant_subscription_points
+     · 🦆 창파나이트 적립금 지급 (#sgSirf* — 창파 패널 상단)
+       → 3종 금액 칩 + 자유 금액/메모, s.adjustPoints(user_id, amount, memo)
+     · 회원 검색은 [회원 관리] 탭과 같은 목록(manageFilterPool())을 실시간으로 거르고,
+       입력이 잠깐 멈추면 서버(admin_list_member_points)에 한 번 더 묻습니다.
+       (한글 조합 '데이' 검색 버그 수정본 그대로 공유)
      ═══════════════════════════════════════════════════════════════ */
   var SE_GRANT_MEMO_DEF = "창파나이트 출몰 이벤트";
-  var SE_GRANT_RECENT_KEY = "apo.admin.seGrant.recent";
+  var SE_GRANT_RECENT_KEY = "apo.admin.sirfGrant.recent";
+  var SE_GRANT_RECENT_LEGACY_KEY = "apo.admin.seGrant.recent";
   var SE_GRANT_LIMIT = 8;
-  var seGrantUser = null;
-  var seGrantFound = [];
-  var seGrantRemote = { q: null, list: [] };
-  var seGrantBusy = false;
-  var seGrantSearchSeq = 0;
-  var seGrantSearchTimer = 0;
-  var seGrantComposing = false;
-  /* 서버 검색을 예약한 검색어 / 지금 서버에 묻고 있는 검색어
-     — 응답 전에 ‘없습니다’를 먼저 띄우는 깜박임 방지 + 같은 검색어 중복 요청 방지 */
-  var seGrantPendingQ = "";
-  var seGrantInFlightQ = "";
-  var seGrantRecent = [];
-
-  function seGrantHint(text, cls) {
-    var el = $("seGrantHint");
-    if (!el) return;
-    el.textContent = text || "";
-    el.hidden = !text;
-    el.className = "se-grant__hint" + (cls ? " " + cls : "");
-  }
-
-  function seGrantSearchValue() {
-    var el = $("seGrantSearch");
-    return el ? String(el.value || "").trim() : "";
-  }
-
-  function seGrantChipVal(kind) {
-    if (kind === "broken") return sePtNum("sePBroken", SE_POINT_DEF.broken);
-    if (kind === "plain") return sePtNum("sePPlain", SE_POINT_DEF.plain);
-    if (kind === "sub") return seSubDefault;
-    return sePtNum("sePCrown", SE_POINT_DEF.crown);
-  }
-
-  /* 입력한 금액이 금액 칩과 같으면 그 칩을 골드로 강조
-     · 🔔 구독 인증은 이미 받은 회원이면 금액이 같아도 켜지지 않는다
-     · 기본 포인트가 다른 칩과 같은 값(예: 3,000P)일 때는 메모로 구분한다
-       — 메모가 '유튜브 구독 인증'이면 🔔 칩만, 아니면 금액이 같은 다른 칩만 켜진다. */
-  function seGrantMarkChips() {
-    var amtEl = $("seGrantAmount");
-    if (!amtEl) return;
-    var amount = commaValue(amtEl.value);
-    var memoEl = $("seGrantMemo");
-    var isSubMemo = !!(memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO);
-    var subGranted = !!(seGrantUser && seSubIsGranted(seGrantUser.user_id));
-    var subVal = seSubDefault;
-    var chips = document.querySelectorAll("[data-se-grant-chip]");
-    for (var i = 0; i < chips.length; i++) {
-      var kind = chips[i].getAttribute("data-se-grant-chip");
-      var val = seGrantChipVal(kind);
-      var on = amount > 0 && amount === val;
-      if (kind === "sub") {
-        if (subGranted || !isSubMemo) on = false;
-      } else if (isSubMemo && val === subVal) {
-        on = false;
-      }
-      chips[i].classList.toggle("is-on", on);
-      chips[i].setAttribute("aria-pressed", on ? "true" : "false");
-    }
-    seGrantSyncSubState();
-  }
-
-  /* 검색 결과 회원 한 줄 */
-  function seGrantResultRow(m) {
-    var parts = [
-      m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + memberIdLabel(m) : "",
-      m.phone ? phoneText(m.phone) : "",
-    ];
-    if (seSubIsGranted(m.user_id)) parts.push("🔔 구독 인증 완료");
-    var sub = parts.filter(Boolean).join(" · ");
-    return (
-      '<button class="se-grant__result" type="button" role="option" data-se-grant-pick="' + esc(m.user_id) + '">' +
-      '<span class="se-grant__result-who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
-      (sub ? "<span>" + esc(sub) + "</span>" : "") + "</span>" +
-      '<span class="se-grant__result-bal"><span>보유</span><b>' + pts(m.balance) + "</b></span>" +
-      "</button>"
-    );
-  }
-
-  /* 로컬 목록(회원 관리와 공유) + 방금 받은 서버 검색 결과를 합칩니다 */
-  function seGrantFiltered(q) {
-    var local = filterManageList(manageFilterPool(), q);
-    var seen = {};
-    var out = [];
-    var add = function (arr) {
-      (arr || []).forEach(function (m) {
-        if (!m || !m.user_id || seen[m.user_id]) return;
-        if (q && !manageMemberMatches(m, q)) return;
-        seen[m.user_id] = 1;
-        out.push(m);
-      });
-    };
-    /* 방금 받아 둔 서버 결과는 검색어가 더 길어져도(예: ‘데’ → ‘데이’) 같은 규칙으로
-       다시 걸러 쓸 수 있으므로 q 가 정확히 같지 않아도 포함합니다. */
-    if (q && seGrantRemote.list.length) add(seGrantRemote.list);
-    add(local);
-    return out;
-  }
-
-  function seGrantPaintResultList(q) {
-    var host = $("seGrantResults");
-    if (!host) return;
-    var list = seGrantFound;
-    if (!list.length) {
-      host.hidden = true;
-      host.innerHTML = "";
-      /* 서버 결과가 아직 오지 않았으면(예약·요청 중) ‘없습니다’를 먼저 띄우지 않습니다 */
-      if (seGrantPendingQ === q || seGrantInFlightQ === q) {
-        seGrantHint("‘" + q + "’ 로 회원을 찾는 중…");
-        return;
-      }
-      seGrantHint("‘" + q + "’ 와 맞는 회원이 없습니다.", "is-bad");
-      return;
-    }
-    var shown = list.slice(0, SE_GRANT_LIMIT);
-    host.hidden = false;
-    host.innerHTML = shown.map(seGrantResultRow).join("");
-    seGrantHint(list.length > shown.length
-      ? "검색 결과 " + list.length + "명 중 " + shown.length + "명만 보여 줍니다 — 검색어를 더 좁혀 보세요."
-      : "회원을 눌러 선택해 주세요.");
-  }
-
-  function paintSeGrantResults() {
-    var q = seGrantSearchValue();
-    var clearBtn = $("seGrantSearchClear");
-    if (clearBtn) clearBtn.hidden = !q;
-    if (!q) {
-      seGrantFound = [];
-      var host = $("seGrantResults");
-      if (host) { host.hidden = true; host.innerHTML = ""; }
-      seGrantHint("");
-      return;
-    }
-    seGrantFound = seGrantFiltered(q);
-    seGrantPaintResultList(q);
-  }
-
-  /* 입력이 150ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 한 번 더 묻습니다
-     · 안드로이드 한글 조합 중(밑줄 상태, e.isComposing)에도 멈추지 않고 검색합니다 —
-       입력칸 value 는 읽기만 하므로 조합이 깨지지 않습니다.
-     · 같은 검색어로 이미 요청 중이거나 그 검색어의 서버 결과를 받아 뒀으면 다시 묻지 않습니다
-       (조합 중 input 뒤 곧바로 따라오는 compositionend 의 중복 호출 방지). */
-  function seGrantRemoteSearch(q) {
-    var s = window.APOStore;
-    seGrantPendingQ = "";
-    if (!s || !s.listMemberPoints || s.isDemo()) {
-      seGrantInFlightQ = "";
-      if (seGrantSearchValue() === q) { seGrantFound = seGrantFiltered(q); seGrantPaintResultList(q); }
-      return;
-    }
-    var seq = ++seGrantSearchSeq;
-    seGrantInFlightQ = q;
-    s.listMemberPoints(q).then(function (list) {
-      if (seq !== seGrantSearchSeq) return;
-      if (seGrantSearchValue() !== q) return;
-      seGrantInFlightQ = "";
-      seGrantRemote = { q: q, list: list || [] };
-      seGrantFound = seGrantFiltered(q);
-      seGrantPaintResultList(q);
-    }).catch(function () {
-      /* 실시간 검색의 일시 오류 — 이미 걸러 둔 목록을 그대로 둡니다. */
-      if (seq !== seGrantSearchSeq) return;
-      if (seGrantInFlightQ === q) seGrantInFlightQ = "";
-      seGrantPendingQ = "";
-      if (seGrantSearchValue() !== q) return;
-      seGrantFound = seGrantFiltered(q);
-      seGrantPaintResultList(q);
-    });
-  }
-
-  function onSeGrantSearchInput(e) {
-    var q = seGrantSearchValue();
-    if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
-    if (!q) {
-      seGrantSearchSeq++;
-      seGrantPendingQ = "";
-      seGrantInFlightQ = "";
-      seGrantRemote = { q: null, list: [] };
-      paintSeGrantResults();
-      return;
-    }
-    /* 1) 이미 받아 둔 목록·이전 서버 결과(이 검색어에 맞는 것만)로 즉시 걸러 보여 줍니다 */
-    seGrantFound = seGrantFiltered(q);
-    var clearBtn = $("seGrantSearchClear");
-    if (clearBtn) clearBtn.hidden = false;
-    /* 2) 같은 검색어로 이미 서버 검색 중이거나 그 검색어의 결과를 받아 뒀으면 다시 묻지 않습니다 */
-    if (seGrantInFlightQ === q || seGrantRemote.q === q) {
-      seGrantPendingQ = "";
-      seGrantPaintResultList(q);
-      return;
-    }
-    seGrantPendingQ = q;
-    seGrantPaintResultList(q);   /* 결과가 없으면 ‘찾는 중…’ 안내 — ‘없습니다’ 깜박임 방지 */
-    seGrantSearchTimer = setTimeout(function () {
-      seGrantSearchTimer = 0;
-      if (seGrantSearchValue() !== q) return;
-      seGrantRemoteSearch(q);
-    }, 150);
-  }
-
-  /* 회원 관리 목록에 최신 값이 있으면 그걸로 바꿔 선택한 회원의 보유 적립금을 맞춥니다 */
-  function seGrantFresh(m) {
-    if (!m || !m.user_id) return m;
-    var pool = manageFilterPool();
-    for (var i = 0; i < pool.length; i++) {
-      if (pool[i] && pool[i].user_id === m.user_id) return pool[i];
-    }
-    return m;
-  }
-
-  function renderSeGrantPicked() {
-    var m = seGrantFresh(seGrantUser);
-    seGrantUser = m;
-    var picked = $("seGrantPicked"), noPick = $("seGrantNoPick"), form = $("seGrantForm");
-    if (!m) {
-      if (picked) picked.hidden = true;
-      if (form) form.hidden = true;
-      if (noPick) noPick.hidden = false;
-      return;
-    }
-    var sub = [
-      m.nickname ? "닉네임 " + m.nickname : "",
-      m.username ? "아이디 " + memberIdLabel(m) : "",
-      m.phone ? phoneText(m.phone) : "",
-    ].filter(Boolean).join(" · ");
-    if ($("seGrantPickedName")) $("seGrantPickedName").textContent = m.name || m.username || "회원";
-    if ($("seGrantPickedSub")) $("seGrantPickedSub").textContent = sub || ("회원 ID " + m.user_id);
-    if ($("seGrantPickedBal")) $("seGrantPickedBal").textContent = pts(m.balance);
-    if (picked) picked.hidden = false;
-    if (noPick) noPick.hidden = true;
-    if (form) form.hidden = false;
-    seGrantMarkChips();
-  }
-
-  function seGrantSelect(userId) {
-    var m = null;
-    for (var i = 0; i < seGrantFound.length; i++) {
-      if (seGrantFound[i] && seGrantFound[i].user_id === userId) { m = seGrantFound[i]; break; }
-    }
-    if (!m) return;
-    seGrantUser = seGrantFresh(m);
-    var host = $("seGrantResults");
-    if (host) { host.hidden = true; host.innerHTML = ""; }
-    seGrantHint("");
-    renderSeGrantPicked();
-    /* 검색 결과에서 회원을 눌렀을 때 금액 입력칸으로 포커스를 옮기지 않습니다 —
-       화면이 튀고 모바일 키보드가 저절로 올라오는 문제. 검색창에 포커스가 남아 있으면
-       그것만 내려 키보드를 닫습니다. */
-    try {
-      var src = $("seGrantSearch");
-      if (src && document.activeElement === src) src.blur();
-    } catch (e) { /* 무시 */ }
-  }
-
-  function seGrantClearPick() {
-    seGrantUser = null;
-    seGrantMode = "";
-    var amt = $("seGrantAmount");
-    if (amt) amt.value = "";
-    var memoEl = $("seGrantMemo");
-    if (memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO) memoEl.value = SE_GRANT_MEMO_DEF;
-    renderSeGrantPicked();
-    seGrantMarkChips();
-    var q = seGrantSearchValue();
-    if (q) {
-      seGrantFound = seGrantFiltered(q);
-      seGrantPaintResultList(q);
-    }
-  }
-
-  function seGrantPickChip(kind) {
-    if (!seGrantUser) {
-      toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
-      return;
-    }
-    var amt = $("seGrantAmount");
-    if (!amt) return;
-    /* 🔔 구독 인증 — 계정당 1회. 이미 받은 회원은 선택 불가 */
-    if (kind === "sub") {
-      if (seSubIsGranted(seGrantUser.user_id)) {
-        toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
-        seGrantMarkChips();
-        return;
-      }
-      if (!(seSubDefault >= 1)) {
-        toast("구독 인증 기본 포인트를 1P 이상으로 먼저 저장해 주세요.", "warn");
-        return;
-      }
-      seGrantMode = "sub";
-      var memoSub = $("seGrantMemo");
-      amt.value = sePtComma(seSubDefault);
-      if (memoSub) memoSub.value = SE_SUB_MEMO;
-      seGrantMarkChips();
-      return;
-    }
-    if (seGrantMode === "sub") {
-      seGrantMode = "";
-      var memoOut = $("seGrantMemo");
-      if (memoOut && String(memoOut.value || "").trim() === SE_SUB_MEMO) memoOut.value = SE_GRANT_MEMO_DEF;
-    }
-    var v = seGrantChipVal(kind);
-    if (v <= 0) {
-      toast("이 종류의 지급 포인트가 0P 로 설정되어 있습니다 — 금액을 직접 입력해 주세요.", "warn");
-      return;
-    }
-    amt.value = sePtComma(v);
-    seGrantMarkChips();
-  }
-
-  function seGrantApply() {
-    var s = window.APOStore;
-    if (!s || !s.adjustPoints || seGrantBusy) return;
-    if (!seGrantUser) {
-      toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
-      var src = $("seGrantSearch");
-      if (src) src.focus();
-      return;
-    }
-    var amountEl = $("seGrantAmount");
-    var memoEl = $("seGrantMemo");
-    var amount = Math.trunc(commaValue(amountEl ? amountEl.value : ""));
-    if (!amount || amount <= 0) {
-      toast("지급할 적립금을 1P 이상 입력해 주세요.", "warn");
-      if (amountEl) amountEl.focus();
-      return;
-    }
-    var user = seGrantUser;
-    var name = user.name || user.username || "회원";
-    var memo = memoEl ? String(memoEl.value || "").trim() : "";
-    var isSub = memo === SE_SUB_MEMO;
-    /* 🔔 구독 인증은 계정당 1회 — 프론트에서 먼저 막고, DB 도 한 번 더 막는다 */
-    if (isSub && seSubIsGranted(user.user_id)) {
-      toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
-      seGrantMarkChips();
-      return;
-    }
-    var ask = isSub
-      ? "[" + name + "] 님에게 " + pts(amount) + "를 '유튜브 구독 인증'으로 지급할까요?\n계정당 1회만 지급됩니다."
-      : "[" + name + "] 님에게 " + pts(amount) + "를 지급할까요?" + (memo ? "\n메모: " + memo : "");
-    if (!window.confirm(ask)) return;
-
-    var btn = $("seGrantApply");
-    seGrantBusy = true;
-    setBusy(btn, true, "지급 중…");
-    var task = isSub
-      ? s.grantSubscriptionPoints(user.user_id, amount)
-      : s.adjustPoints(user.user_id, amount, memo);
-    task
-      .then(function (res) {
-        seGrantBusy = false;
-        setBusy(btn, false);
-        var bal = (res && res.balance != null) ? Number(res.balance) : ((Number(user.balance) || 0) + amount);
-        user.balance = bal;
-        if (seGrantUser && seGrantUser.user_id === user.user_id && $("seGrantPickedBal")) {
-          $("seGrantPickedBal").textContent = pts(bal);
-        }
-        /* 회원 관리 캐시·목록의 잔액도 맞춰 둡니다. */
-        var patchBal = function (arr) {
-          for (var i = 0; i < (arr || []).length; i++) {
-            if (arr[i] && arr[i].user_id === user.user_id) arr[i].balance = bal;
-          }
-        };
-        patchBal(manageMembers);
-        patchBal(manageAllMembers);
-        patchBal(seGrantRemote.list);
-        patchBal(seGrantFound);
-        writeManageCache();
-        var row = document.querySelector('#manageList .memprow[data-user="' + user.user_id + '"] [data-balance]');
-        if (row) row.textContent = pts(bal);
-        if (amountEl) amountEl.value = "";
-        if (isSub) {
-          seSubNoteGranted({
-            user_id: user.user_id,
-            name: name,
-            username: user.username || "",
-            nickname: user.nickname || "",
-            amount: amount,
-            created_at: (res && res.granted_at) || new Date().toISOString(),
-          });
-        }
-        seGrantMarkChips();
-        seGrantPushRecent({
-          at: new Date().toISOString(),
-          user_id: user.user_id,
-          name: name,
-          username: user.username || "",
-          amount: amount,
-          memo: memo,
-          balance: bal,
-        });
-        toast(name + " 님 " + pts(amount) + (isSub ? " 🔔 구독 인증 지급 완료" : " 지급 완료") + " · 보유 " + pts(bal), "ok");
-        if (isSub) seSubLoadGrants();
-      })
-      .catch(function (err) {
-        seGrantBusy = false;
-        setBusy(btn, false);
-        if (isSub && seSubErrDuplicate(err)) {
-          toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
-          seSubLoadGrants();
-          seGrantMarkChips();
-          return;
-        }
-        toast((err && err.message) || "적립금을 지급하지 못했습니다.", "warn");
-      });
-  }
 
   function seGrantTime(iso) {
     var d = new Date(iso);
@@ -8120,48 +7720,544 @@
     return p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
   }
 
-  function renderSeGrantRecent() {
-    var box = $("seGrantRecent"), list = $("seGrantRecentList");
-    if (!box || !list) return;
-    if (!seGrantRecent.length) { box.hidden = true; list.innerHTML = ""; return; }
-    box.hidden = false;
-    list.innerHTML = seGrantRecent.map(function (r) {
+  /* 잔액을 [회원 관리] 캐시·목록에도 맞춰 둡니다. */
+  function seGrantPatchBal(userId, bal) {
+    var patchBal = function (arr) {
+      for (var i = 0; i < (arr || []).length; i++) {
+        if (arr[i] && arr[i].user_id === userId) arr[i].balance = bal;
+      }
+    };
+    patchBal(manageMembers);
+    patchBal(manageAllMembers);
+    writeManageCache();
+    var row = document.querySelector('#manageList .memprow[data-user="' + userId + '"] [data-balance]');
+    if (row) row.textContent = pts(bal);
+  }
+
+  function makeGrantCtl(prefix, opts) {
+    opts = opts || {};
+    var ctl = {
+      prefix: prefix,
+      kind: opts.kind === "sub" ? "sub" : "sirf",
+      user: null,
+      found: [],
+      remote: { q: null, list: [] },
+      busy: false,
+      searchSeq: 0,
+      searchTimer: 0,
+      composing: false,
+      /* 서버 검색을 예약한 검색어 / 지금 서버에 묻고 있는 검색어
+         — 응답 전에 ‘없습니다’를 먼저 띄우는 깜박임 방지 + 같은 검색어 중복 요청 방지 */
+      pendingQ: "",
+      inFlightQ: "",
+      recent: []
+    };
+
+    ctl.el = function (suffix) { return $(prefix + suffix); };
+    ctl.searchValue = function () {
+      var el = ctl.el("Search");
+      return el ? String(el.value || "").trim() : "";
+    };
+    ctl.hint = function (text, cls) {
+      var el = ctl.el("Hint");
+      if (!el) return;
+      el.textContent = text || "";
+      el.hidden = !text;
+      el.className = "se-grant__hint" + (cls ? " " + cls : "");
+    };
+
+    /* 검색 결과 회원 한 줄 */
+    ctl.resultRow = function (m) {
+      var parts = [
+        m.nickname ? "닉네임 " + m.nickname : "",
+        m.username ? "아이디 " + memberIdLabel(m) : "",
+        m.phone ? phoneText(m.phone) : "",
+      ];
+      if (ctl.kind === "sub" && seSubIsGranted(m.user_id)) parts.push("🔔 구독 인증 완료");
+      var sub = parts.filter(Boolean).join(" · ");
       return (
-        '<li class="se-grant__recent-row">' +
-        '<span class="se-grant__recent-who"><b>' + esc(r.name || "회원") + "</b>" +
-        (r.username ? " <em>" + esc(r.username) + "</em>" : "") + "</span>" +
-        '<span class="se-grant__recent-amt">' + pts(r.amount) + "</span>" +
-        '<span class="se-grant__recent-meta">' + esc(seGrantTime(r.at)) +
-        (r.memo ? " · " + esc(r.memo) : "") + " · 보유 " + pts(r.balance) + "</span>" +
-        "</li>"
+        '<button class="se-grant__result" type="button" role="option" data-grant-pick="' + esc(m.user_id) + '">' +
+        '<span class="se-grant__result-who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
+        (sub ? "<span>" + esc(sub) + "</span>" : "") + "</span>" +
+        '<span class="se-grant__result-bal"><span>보유</span><b>' + pts(m.balance) + "</b></span>" +
+        "</button>"
       );
-    }).join("");
+    };
+
+    /* 로컬 목록(회원 관리와 공유) + 방금 받은 서버 검색 결과를 합칩니다 */
+    ctl.filtered = function (q) {
+      var local = filterManageList(manageFilterPool(), q);
+      var seen = {};
+      var out = [];
+      var add = function (arr) {
+        (arr || []).forEach(function (m) {
+          if (!m || !m.user_id || seen[m.user_id]) return;
+          if (q && !manageMemberMatches(m, q)) return;
+          seen[m.user_id] = 1;
+          out.push(m);
+        });
+      };
+      /* 방금 받아 둔 서버 결과는 검색어가 더 길어져도(예: ‘데’ → ‘데이’) 같은 규칙으로
+         다시 걸러 쓸 수 있으므로 q 가 정확히 같지 않아도 포함합니다. */
+      if (q && ctl.remote.list.length) add(ctl.remote.list);
+      add(local);
+      return out;
+    };
+
+    ctl.paintResultList = function (q) {
+      var host = ctl.el("Results");
+      if (!host) return;
+      var list = ctl.found;
+      if (!list.length) {
+        host.hidden = true;
+        host.innerHTML = "";
+        /* 서버 결과가 아직 오지 않았으면(예약·요청 중) ‘없습니다’를 먼저 띄우지 않습니다 */
+        if (ctl.pendingQ === q || ctl.inFlightQ === q) {
+          ctl.hint("‘" + q + "’ 로 회원을 찾는 중…");
+          return;
+        }
+        ctl.hint("‘" + q + "’ 와 맞는 회원이 없습니다.", "is-bad");
+        return;
+      }
+      var shown = list.slice(0, SE_GRANT_LIMIT);
+      host.hidden = false;
+      host.innerHTML = shown.map(ctl.resultRow).join("");
+      ctl.hint(list.length > shown.length
+        ? "검색 결과 " + list.length + "명 중 " + shown.length + "명만 보여 줍니다 — 검색어를 더 좁혀 보세요."
+        : "회원을 눌러 선택해 주세요.");
+    };
+
+    ctl.paintResults = function () {
+      var q = ctl.searchValue();
+      var clearBtn = ctl.el("SearchClear");
+      if (clearBtn) clearBtn.hidden = !q;
+      if (!q) {
+        ctl.found = [];
+        var host = ctl.el("Results");
+        if (host) { host.hidden = true; host.innerHTML = ""; }
+        ctl.hint("");
+        return;
+      }
+      ctl.found = ctl.filtered(q);
+      ctl.paintResultList(q);
+    };
+
+    /* 입력이 150ms 멈추면 서버(admin_list_member_points)에 같은 검색어로 한 번 더 묻습니다
+       · 안드로이드 한글 조합 중(밑줄 상태, e.isComposing)에도 멈추지 않고 검색합니다 —
+         입력칸 value 는 읽기만 하므로 조합이 깨지지 않습니다.
+       · 같은 검색어로 이미 요청 중이거나 그 검색어의 서버 결과를 받아 뒀으면 다시 묻지 않습니다
+         (조합 중 input 뒤 곧바로 따라오는 compositionend 의 중복 호출 방지). */
+    ctl.remoteSearch = function (q) {
+      var s = window.APOStore;
+      ctl.pendingQ = "";
+      if (!s || !s.listMemberPoints || s.isDemo()) {
+        ctl.inFlightQ = "";
+        if (ctl.searchValue() === q) { ctl.found = ctl.filtered(q); ctl.paintResultList(q); }
+        return;
+      }
+      var seq = ++ctl.searchSeq;
+      ctl.inFlightQ = q;
+      s.listMemberPoints(q).then(function (list) {
+        if (seq !== ctl.searchSeq) return;
+        if (ctl.searchValue() !== q) return;
+        ctl.inFlightQ = "";
+        ctl.remote = { q: q, list: list || [] };
+        ctl.found = ctl.filtered(q);
+        ctl.paintResultList(q);
+      }).catch(function () {
+        /* 실시간 검색의 일시 오류 — 이미 걸러 둔 목록을 그대로 둡니다. */
+        if (seq !== ctl.searchSeq) return;
+        if (ctl.inFlightQ === q) ctl.inFlightQ = "";
+        ctl.pendingQ = "";
+        if (ctl.searchValue() !== q) return;
+        ctl.found = ctl.filtered(q);
+        ctl.paintResultList(q);
+      });
+    };
+
+    ctl.onSearchInput = function () {
+      var q = ctl.searchValue();
+      if (ctl.searchTimer) { clearTimeout(ctl.searchTimer); ctl.searchTimer = 0; }
+      if (!q) {
+        ctl.searchSeq++;
+        ctl.pendingQ = "";
+        ctl.inFlightQ = "";
+        ctl.remote = { q: null, list: [] };
+        ctl.paintResults();
+        return;
+      }
+      /* 1) 이미 받아 둔 목록·이전 서버 결과(이 검색어에 맞는 것만)로 즉시 걸러 보여 줍니다 */
+      ctl.found = ctl.filtered(q);
+      var clearBtn = ctl.el("SearchClear");
+      if (clearBtn) clearBtn.hidden = false;
+      /* 2) 같은 검색어로 이미 서버 검색 중이거나 그 검색어의 결과를 받아 뒀으면 다시 묻지 않습니다 */
+      if (ctl.inFlightQ === q || ctl.remote.q === q) {
+        ctl.pendingQ = "";
+        ctl.paintResultList(q);
+        return;
+      }
+      ctl.pendingQ = q;
+      ctl.paintResultList(q);   /* 결과가 없으면 ‘찾는 중…’ 안내 — ‘없습니다’ 깜박임 방지 */
+      ctl.searchTimer = setTimeout(function () {
+        ctl.searchTimer = 0;
+        if (ctl.searchValue() !== q) return;
+        ctl.remoteSearch(q);
+      }, 150);
+    };
+
+    /* 회원 관리 목록에 최신 값이 있으면 그걸로 바꿔 선택한 회원의 보유 적립금을 맞춥니다 */
+    ctl.fresh = function (m) {
+      if (!m || !m.user_id) return m;
+      var pool = manageFilterPool();
+      for (var i = 0; i < pool.length; i++) {
+        if (pool[i] && pool[i].user_id === m.user_id) return pool[i];
+      }
+      return m;
+    };
+
+    ctl.renderPicked = function () {
+      var m = ctl.fresh(ctl.user);
+      ctl.user = m;
+      var picked = ctl.el("Picked"), noPick = ctl.el("NoPick"), form = ctl.el("Form");
+      if (!m) {
+        if (picked) picked.hidden = true;
+        if (form) form.hidden = true;
+        if (noPick) noPick.hidden = false;
+        return;
+      }
+      var sub = [
+        m.nickname ? "닉네임 " + m.nickname : "",
+        m.username ? "아이디 " + memberIdLabel(m) : "",
+        m.phone ? phoneText(m.phone) : "",
+      ].filter(Boolean).join(" · ");
+      if (ctl.el("PickedName")) ctl.el("PickedName").textContent = m.name || m.username || "회원";
+      if (ctl.el("PickedSub")) ctl.el("PickedSub").textContent = sub || ("회원 ID " + m.user_id);
+      if (ctl.el("PickedBal")) ctl.el("PickedBal").textContent = pts(m.balance);
+      if (picked) picked.hidden = false;
+      if (noPick) noPick.hidden = true;
+      if (form) form.hidden = false;
+      ctl.markChips();
+    };
+
+    ctl.select = function (userId) {
+      var m = null;
+      for (var i = 0; i < ctl.found.length; i++) {
+        if (ctl.found[i] && ctl.found[i].user_id === userId) { m = ctl.found[i]; break; }
+      }
+      if (!m) return;
+      ctl.user = ctl.fresh(m);
+      var host = ctl.el("Results");
+      if (host) { host.hidden = true; host.innerHTML = ""; }
+      ctl.hint("");
+      ctl.renderPicked();
+      /* 검색 결과에서 회원을 눌렀을 때 금액 입력칸으로 포커스를 옮기지 않습니다 —
+         화면이 튀고 모바일 키보드가 저절로 올라오는 문제. 검색창에 포커스가 남아 있으면
+         그것만 내려 키보드를 닫습니다. */
+      try {
+        var src = ctl.el("Search");
+        if (src && document.activeElement === src) src.blur();
+      } catch (e) { /* 무시 */ }
+    };
+
+    ctl.clearPick = function () {
+      ctl.user = null;
+      var amt = ctl.el("Amount");
+      if (amt) amt.value = "";
+      var memoEl = ctl.el("Memo");
+      if (memoEl) memoEl.value = SE_GRANT_MEMO_DEF;
+      ctl.renderPicked();
+      ctl.markChips();
+      var q = ctl.searchValue();
+      if (q) {
+        ctl.found = ctl.filtered(q);
+        ctl.paintResultList(q);
+      }
+    };
+
+    ctl.chipVal = function (kind) {
+      if (kind === "sub") return seSubDefault;
+      if (kind === "broken") return sePtNum("sePBroken", SE_POINT_DEF.broken);
+      if (kind === "plain") return sePtNum("sePPlain", SE_POINT_DEF.plain);
+      return sePtNum("sePCrown", SE_POINT_DEF.crown);
+    };
+
+    /* 입력한 금액이 금액 칩과 같으면 그 칩을 골드로 강조
+       · 🔔 구독 인증은 회원을 선택했고 아직 안 받은 회원이면 켜진다 (이미 받았으면 꺼짐) */
+    ctl.markChips = function () {
+      if (ctl.kind === "sub") {
+        var chip = document.querySelector('[data-se-grant-chip="sub"]');
+        var granted = !!(ctl.user && seSubIsGranted(ctl.user.user_id));
+        var on = !!ctl.user && !granted;
+        if (chip) {
+          chip.classList.toggle("is-on", on);
+          chip.setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        seGrantSyncSubState();
+        return;
+      }
+      var amtEl = ctl.el("Amount");
+      if (!amtEl) return;
+      var amount = commaValue(amtEl.value);
+      var chips = document.querySelectorAll("[data-sg-sirf-chip]");
+      for (var i = 0; i < chips.length; i++) {
+        var kind = chips[i].getAttribute("data-sg-sirf-chip");
+        var val = ctl.chipVal(kind);
+        var on = amount > 0 && amount === val;
+        chips[i].classList.toggle("is-on", on);
+        chips[i].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    };
+
+    ctl.pickChip = function (kind) {
+      if (!ctl.user) {
+        toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
+        return;
+      }
+      if (ctl.kind === "sub") {
+        /* 🔔 구독 인증 — 계정당 1회. 이미 받은 회원은 선택 불가 */
+        if (seSubIsGranted(ctl.user.user_id)) {
+          toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+        }
+        ctl.markChips();
+        return;
+      }
+      var amt = ctl.el("Amount");
+      if (!amt) return;
+      var v = ctl.chipVal(kind);
+      if (v <= 0) {
+        toast("이 종류의 지급 포인트가 0P 로 설정되어 있습니다 — 금액을 직접 입력해 주세요.", "warn");
+        return;
+      }
+      amt.value = sePtComma(v);
+      ctl.markChips();
+    };
+
+    /* 🦆 창파나이트 최근 지급 내역 — 이 기기의 localStorage 에만 보관(창파 건만) */
+    ctl.recentSave = function () {
+      try {
+        window.localStorage.setItem(SE_GRANT_RECENT_KEY, JSON.stringify(ctl.recent.slice(0, 10)));
+      } catch (e) { /* 저장 공간이 없으면 이번 화면에서만 보관 */ }
+    };
+
+    ctl.renderRecent = function () {
+      var box = ctl.el("Recent"), list = ctl.el("RecentList");
+      if (!box || !list) return;
+      if (!ctl.recent.length) { box.hidden = true; list.innerHTML = ""; return; }
+      box.hidden = false;
+      list.innerHTML = ctl.recent.map(function (r) {
+        return (
+          '<li class="se-grant__recent-row">' +
+          '<span class="se-grant__recent-who"><b>' + esc(r.name || "회원") + "</b>" +
+          (r.username ? " <em>" + esc(r.username) + "</em>" : "") + "</span>" +
+          '<span class="se-grant__recent-amt">' + pts(r.amount) + "</span>" +
+          '<span class="se-grant__recent-meta">' + esc(seGrantTime(r.at)) +
+          (r.memo ? " · " + esc(r.memo) : "") + " · 보유 " + pts(r.balance) + "</span>" +
+          "</li>"
+        );
+      }).join("");
+    };
+
+    ctl.pushRecent = function (row) {
+      ctl.recent.unshift(row);
+      if (ctl.recent.length > 10) ctl.recent = ctl.recent.slice(0, 10);
+      ctl.recentSave();
+      ctl.renderRecent();
+    };
+
+    ctl.loadRecent = function () {
+      if (ctl.kind !== "sirf") { ctl.recent = []; return; }
+      var isSirfRow = function (r) { return !!r && String(r.memo || "").trim() !== SE_SUB_MEMO; };
+      var arr = null;
+      try {
+        var raw = window.localStorage.getItem(SE_GRANT_RECENT_KEY);
+        if (raw) arr = JSON.parse(raw);
+      } catch (e) { arr = null; }
+      if (!Array.isArray(arr)) {
+        /* 예전 적립금 바로 지급 패널의 세션 기록 중 창파 건만 옮겨 옵니다 */
+        try {
+          var old = window.sessionStorage.getItem(SE_GRANT_RECENT_LEGACY_KEY);
+          var oldArr = old ? JSON.parse(old) : [];
+          if (Array.isArray(oldArr)) arr = oldArr.filter(isSirfRow);
+        } catch (e2) { arr = []; }
+      }
+      ctl.recent = Array.isArray(arr) ? arr.filter(isSirfRow).slice(0, 10) : [];
+      ctl.renderRecent();
+    };
+
+    ctl.apply = function () {
+      var s = window.APOStore;
+      if (!s || ctl.busy) return;
+      var user = ctl.user;
+      if (!user) {
+        toast("먼저 위 검색칸에서 회원을 찾아 선택해 주세요.", "warn");
+        var src = ctl.el("Search");
+        if (src) src.focus();
+        return;
+      }
+      var name = user.name || user.username || "회원";
+      var isSub = ctl.kind === "sub";
+      var amount, memo = "", task;
+      if (isSub) {
+        if (!s.grantSubscriptionPoints) return;
+        /* 🔔 구독 인증은 계정당 1회 — 프론트에서 먼저 막고, DB 도 한 번 더 막는다 */
+        if (seSubIsGranted(user.user_id)) {
+          toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+          ctl.markChips();
+          return;
+        }
+        amount = Math.trunc(Number(seSubDefault) || 0);
+        if (!(amount >= 1)) {
+          toast("구독 인증 기본 포인트를 1P 이상으로 먼저 저장해 주세요.", "warn");
+          return;
+        }
+        if (!window.confirm("[" + name + "] 님에게 " + pts(amount) + "를 '유튜브 구독 인증'으로 지급할까요?\n계정당 1회만 지급됩니다.")) return;
+      } else {
+        if (!s.adjustPoints) return;
+        var amountEl = ctl.el("Amount");
+        var memoEl = ctl.el("Memo");
+        amount = Math.trunc(commaValue(amountEl ? amountEl.value : ""));
+        if (!amount || amount <= 0) {
+          toast("지급할 적립금을 1P 이상 입력해 주세요.", "warn");
+          if (amountEl) amountEl.focus();
+          return;
+        }
+        memo = memoEl ? String(memoEl.value || "").trim() : "";
+        if (!window.confirm("[" + name + "] 님에게 " + pts(amount) + "를 지급할까요?" + (memo ? "\n메모: " + memo : ""))) return;
+      }
+
+      var btn = ctl.el("Apply");
+      ctl.busy = true;
+      setBusy(btn, true, "지급 중…");
+      task = isSub
+        ? s.grantSubscriptionPoints(user.user_id, amount)
+        : s.adjustPoints(user.user_id, amount, memo);
+      task
+        .then(function (res) {
+          ctl.busy = false;
+          setBusy(btn, false);
+          var bal = (res && res.balance != null) ? Number(res.balance) : ((Number(user.balance) || 0) + amount);
+          user.balance = bal;
+          if (ctl.user && ctl.user.user_id === user.user_id && ctl.el("PickedBal")) {
+            ctl.el("PickedBal").textContent = pts(bal);
+          }
+          /* 회원 관리 캐시·목록의 잔액도 맞춰 둡니다. */
+          seGrantPatchBal(user.user_id, bal);
+          var patchBal = function (arr) {
+            for (var i = 0; i < (arr || []).length; i++) {
+              if (arr[i] && arr[i].user_id === user.user_id) arr[i].balance = bal;
+            }
+          };
+          patchBal(ctl.remote.list);
+          patchBal(ctl.found);
+          var amtEl = ctl.el("Amount");
+          if (amtEl) amtEl.value = "";
+          if (isSub) {
+            seSubNoteGranted({
+              user_id: user.user_id,
+              name: name,
+              username: user.username || "",
+              nickname: user.nickname || "",
+              amount: amount,
+              created_at: (res && res.granted_at) || new Date().toISOString(),
+            });
+          } else {
+            ctl.pushRecent({
+              at: new Date().toISOString(),
+              user_id: user.user_id,
+              name: name,
+              username: user.username || "",
+              amount: amount,
+              memo: memo,
+              balance: bal,
+            });
+          }
+          ctl.markChips();
+          toast(name + " 님 " + pts(amount) + (isSub ? " 🔔 구독 인증 지급 완료" : " 🦆 창파나이트 적립금 지급 완료") + " · 보유 " + pts(bal), "ok");
+          if (isSub) seSubLoadGrants();
+        })
+        .catch(function (err) {
+          ctl.busy = false;
+          setBusy(btn, false);
+          if (isSub && seSubErrDuplicate(err)) {
+            toast("이미 유튜브 구독 인증 적립금을 받은 회원입니다. (계정당 1회)", "warn");
+            seSubLoadGrants();
+            ctl.markChips();
+            return;
+          }
+          toast((err && err.message) || "적립금을 지급하지 못했습니다.", "warn");
+        });
+    };
+
+    return ctl;
   }
 
-  function seGrantSaveRecent() {
-    try {
-      window.sessionStorage.setItem(SE_GRANT_RECENT_KEY, JSON.stringify(seGrantRecent.slice(0, 10)));
-    } catch (e) { /* 저장 공간이 없으면 이번 화면에서만 보관 */ }
-  }
+  var subGrantCtl = makeGrantCtl("seGrant", { kind: "sub" });
+  var sirfGrantCtl = makeGrantCtl("sgSirf", { kind: "sirf" });
 
-  function seGrantPushRecent(row) {
-    seGrantRecent.unshift(row);
-    if (seGrantRecent.length > 10) seGrantRecent = seGrantRecent.slice(0, 10);
-    seGrantSaveRecent();
-    renderSeGrantRecent();
-  }
-
-  function seGrantLoadRecent() {
-    try {
-      var raw = window.sessionStorage.getItem(SE_GRANT_RECENT_KEY);
-      var arr = raw ? JSON.parse(raw) : [];
-      seGrantRecent = Array.isArray(arr) ? arr.slice(0, 10) : [];
-    } catch (e) { seGrantRecent = []; }
-    renderSeGrantRecent();
+  /* 한 컨트롤러의 검색칸·결과·선택 해제·칩·입력칸·지급 버튼을 연결합니다 */
+  function wireGrantCtl(ctl, chipSel, chipAttr) {
+    var searchEl = ctl.el("Search");
+    if (searchEl) {
+      searchEl.addEventListener("input", function () { ctl.onSearchInput(); });
+      searchEl.addEventListener("search", function () { ctl.onSearchInput(); });
+      searchEl.addEventListener("compositionstart", function () { ctl.composing = true; });
+      searchEl.addEventListener("compositionend", function () {
+        ctl.composing = false;
+        ctl.onSearchInput();
+      });
+    }
+    var clearBtn = ctl.el("SearchClear");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () {
+        if (searchEl) searchEl.value = "";
+        if (ctl.searchTimer) { clearTimeout(ctl.searchTimer); ctl.searchTimer = 0; }
+        ctl.remote = { q: null, list: [] };
+        ctl.pendingQ = "";
+        ctl.inFlightQ = "";
+        ctl.searchSeq++;
+        ctl.paintResults();
+        if (searchEl) { try { searchEl.focus(); } catch (e) { /* 무시 */ } }
+      });
+    }
+    var resultsEl = ctl.el("Results");
+    if (resultsEl) {
+      resultsEl.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-grant-pick]");
+        if (b) ctl.select(b.getAttribute("data-grant-pick"));
+      });
+    }
+    var clearPickBtn = ctl.el("ClearPick");
+    if (clearPickBtn) clearPickBtn.addEventListener("click", function () { ctl.clearPick(); });
+    if (chipSel) {
+      var chips = document.querySelectorAll(chipSel);
+      for (var i = 0; i < chips.length; i++) {
+        (function (btn) {
+          btn.addEventListener("click", function () { ctl.pickChip(btn.getAttribute(chipAttr)); });
+        })(chips[i]);
+      }
+    }
+    var amountEl = ctl.el("Amount");
+    if (amountEl) {
+      amountEl.addEventListener("input", function () { ctl.markChips(); });
+      amountEl.addEventListener("blur", function () { ctl.markChips(); });
+      amountEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); ctl.apply(); }
+      });
+    }
+    var memoEl = ctl.el("Memo");
+    if (memoEl) {
+      memoEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); ctl.apply(); }
+      });
+    }
+    var applyBtn = ctl.el("Apply");
+    if (applyBtn) applyBtn.addEventListener("click", function () { ctl.apply(); });
+    ctl.loadRecent();
+    ctl.markChips();
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     🔔 구독 인증 포인트 지급 (계정당 1회) — [이벤트] 탭 🎁 적립금 바로 지급 안
+     🔔 구독 인증 포인트 지급 (계정당 1회) — [이벤트] 탭 🔔 구독 인증 적립금 지급
      · 메모 '유튜브 구독 인증'으로 구분합니다.
      · 이미 받은 회원은 DB(admin_list_subscription_grants)에서 읽어 어느 기기에서
        지급했든 [지급완료]로 표시하고 중복 지급을 막습니다.
@@ -8179,7 +8275,6 @@
   var seSubDefault = SE_SUB_DEFAULT;
   var seSubDefaultBusy = false;
   var seSubListLoading = false;
-  var seGrantMode = "";
 
   function seSubIsGranted(userId) {
     return !!(userId && seSubGranted[userId]);
@@ -8216,7 +8311,7 @@
       seSubDefault = Math.min(SE_SUB_DEFAULT_MAX, n);
       try { window.localStorage.setItem(SE_SUB_DEFAULT_KEY, String(seSubDefault)); } catch (e) { /* 무시 */ }
       seSubPaintDefault();
-      seGrantMarkChips();
+      subGrantCtl.markChips();
     }).catch(function () { /* DB 설정을 못 읽으면 이 기기 값 유지 */ });
   }
 
@@ -8235,7 +8330,7 @@
     var s = window.APOStore;
     if (!s || !s.saveSubscriptionGrantPoints || s.isDemo()) {
       seSubNote("이 기기에 저장했습니다 · " + sePtComma(n) + "P", "is-ok");
-      seGrantMarkChips();
+      subGrantCtl.markChips();
       return;
     }
     var btn = $("seGrantSubDefaultSave");
@@ -8249,7 +8344,7 @@
         seSubPaintDefault();
       }
       seSubNote("저장했습니다 · 모든 기기에 적용 (" + sePtComma(seSubDefault) + "P)", "is-ok");
-      seGrantMarkChips();
+      subGrantCtl.markChips();
     }).catch(function (err) {
       seSubDefaultBusy = false;
       if (btn) { btn.disabled = false; btn.textContent = "저장"; }
@@ -8312,14 +8407,14 @@
       }
       seSubGranted = map;
       seSubPaintHistory();
-      seGrantMarkChips();
+      subGrantCtl.markChips();
       /* 검색 결과가 지금 보이고 있을 때만 다시 그립니다 — 회원을 선택해 결과가 닫힌 뒤에는
          결과창을 다시 열지 않습니다. */
-      var q = seGrantSearchValue();
+      var q = subGrantCtl.searchValue();
       var host = $("seGrantResults");
       if (q && host && !host.hidden) {
-        seGrantFound = seGrantFiltered(q);
-        seGrantPaintResultList(q);
+        subGrantCtl.found = subGrantCtl.filtered(q);
+        subGrantCtl.paintResultList(q);
       }
     }).catch(function () {
       seSubListLoading = false;
@@ -8344,7 +8439,7 @@
     var chip = document.querySelector('[data-se-grant-chip="sub"]');
     var done = $("seGrantSubDone");
     var note = $("seGrantSubNote");
-    var granted = !!(seGrantUser && seSubIsGranted(seGrantUser.user_id));
+    var granted = !!(subGrantCtl && subGrantCtl.user && seSubIsGranted(subGrantCtl.user.user_id));
     if (chip) {
       chip.classList.toggle("is-done", granted);
       chip.setAttribute("aria-disabled", granted ? "true" : "false");
@@ -8358,11 +8453,10 @@
       note.hidden = !granted;
       note.textContent = granted ? "🔔 이 회원은 이미 구독 인증 적립금을 받았습니다 · 계정당 1회" : "";
     }
-    /* 이미 받은 회원으로 바뀌었는데 구독 인증 모드가 켜져 있었으면 풀어 둡니다. */
-    if (granted && seGrantMode === "sub") {
-      seGrantMode = "";
-      var memoEl = $("seGrantMemo");
-      if (memoEl && String(memoEl.value || "").trim() === SE_SUB_MEMO) memoEl.value = SE_GRANT_MEMO_DEF;
+    var applyBtn = $("seGrantApply");
+    if (applyBtn && !(subGrantCtl && subGrantCtl.busy)) {
+      applyBtn.disabled = granted;
+      applyBtn.textContent = granted ? "🔔 구독 인증 지급 완료" : "🔔 구독 인증 지급";
     }
   }
 
@@ -9018,67 +9112,15 @@
       });
     });
 
-    /* ── 🎁 적립금 바로 지급 ([이벤트] 탭) ── */
-    if ($("seGrantSearch")) {
-      $("seGrantSearch").addEventListener("input", onSeGrantSearchInput);
-      $("seGrantSearch").addEventListener("search", onSeGrantSearchInput);
-      $("seGrantSearch").addEventListener("compositionstart", function () { seGrantComposing = true; });
-      $("seGrantSearch").addEventListener("compositionend", function () {
-        seGrantComposing = false;
-        onSeGrantSearchInput();
-      });
-    }
-    if ($("seGrantSearchClear")) {
-      $("seGrantSearchClear").addEventListener("click", function () {
-        var el = $("seGrantSearch");
-        if (el) el.value = "";
-        if (seGrantSearchTimer) { clearTimeout(seGrantSearchTimer); seGrantSearchTimer = 0; }
-        seGrantRemote = { q: null, list: [] };
-        seGrantPendingQ = "";
-        seGrantInFlightQ = "";
-        seGrantSearchSeq++;
-        paintSeGrantResults();
-        if (el) { try { el.focus(); } catch (e) { /* 무시 */ } }
-      });
-    }
-    if ($("seGrantResults")) {
-      $("seGrantResults").addEventListener("click", function (e) {
-        var b = e.target.closest("[data-se-grant-pick]");
-        if (b) seGrantSelect(b.getAttribute("data-se-grant-pick"));
-      });
-    }
-    if ($("seGrantClearPick")) $("seGrantClearPick").addEventListener("click", seGrantClearPick);
-    var seGrantChips = document.querySelectorAll("[data-se-grant-chip]");
-    for (var sgci = 0; sgci < seGrantChips.length; sgci++) {
-      (function (btn) {
-        btn.addEventListener("click", function () { seGrantPickChip(btn.getAttribute("data-se-grant-chip")); });
-      })(seGrantChips[sgci]);
-    }
-    if ($("seGrantAmount")) {
-      $("seGrantAmount").addEventListener("input", seGrantMarkChips);
-      $("seGrantAmount").addEventListener("blur", seGrantMarkChips);
-      $("seGrantAmount").addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { e.preventDefault(); seGrantApply(); }
-      });
-    }
-    if ($("seGrantMemo")) {
-      $("seGrantMemo").addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { e.preventDefault(); seGrantApply(); }
-      });
-      $("seGrantMemo").addEventListener("input", function () {
-        if (String($("seGrantMemo").value || "").trim() !== SE_SUB_MEMO) seGrantMode = "";
-        seGrantMarkChips();
-      });
-    }
-    if ($("seGrantApply")) $("seGrantApply").addEventListener("click", seGrantApply);
+    /* ── 🔔 구독 인증 적립금 지급 (#seGrant) · 🦆 창파나이트 적립금 지급 (#sgSirf*) ── */
+    wireGrantCtl(subGrantCtl, '[data-se-grant-chip="sub"]', "data-se-grant-chip");
+    wireGrantCtl(sirfGrantCtl, "[data-sg-sirf-chip]", "data-sg-sirf-chip");
     if ($("seGrantSubDefaultSave")) $("seGrantSubDefaultSave").addEventListener("click", seSubSaveDefault);
     if ($("seGrantSubDefault")) {
       $("seGrantSubDefault").addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); seSubSaveDefault(); }
       });
     }
-    seGrantLoadRecent();
-    seGrantMarkChips();
 
     /* ── 📌 상단 배너 두께 조절 ── */
     if ($("tbRange")) {
@@ -11167,7 +11209,7 @@
     }, 15000);
     /* 🔔 구독 인증 지급 완료 목록 — 다른 기기에서 지급한 내역도 따라 오도록 가볍게 새로 읽습니다. */
     setInterval(function () {
-      if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden && !seGrantBusy && !seGrantSearchValue()) seSubLoadGrants();
+      if (loggedIn() && dbMode() && adminTab === "event" && !document.hidden && !subGrantCtl.busy && !subGrantCtl.searchValue()) seSubLoadGrants();
     }, 30000);
     /* [상품 관리]를 열어 둔 동안에는 이번 회차 결제금액을 30초마다 새로 읽습니다(방송 중 주문이 들어오면 숫자가 따라 오름). */
     setInterval(function () {
