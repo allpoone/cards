@@ -6506,16 +6506,16 @@
     var gradeReady = !!(s.gradeReady && s.gradeReady());
     var indiv = m.card_point_rate != null && isFinite(Number(m.card_point_rate));
     var fallbackRate = s.memberCardRate ? s.memberCardRate({ card_point_rate: null, member_grade: grade }) : 1;
-    /* 카드 정보줄 — 1줄: 닉네임 · 아이디(라벨 없이 값만), 2줄: 번호 · 가입일 등 나머지 정보.
-       좁은 화면에서도 뒷부분이 잘리지 않도록 두 줄로 나눠 자연스럽게 줄바꿈합니다. */
+    /* 카드 정보줄 — 1줄: 닉네임 · 아이디(라벨 없이 값만), 2줄: 번호, 3줄: 가입시간.
+       좁은 화면에서 '가입'만 다음 줄로 어색하게 떨어지지 않도록 번호와 가입시간을 각각 다른 줄로 나눕니다. */
     var ids = [
       m.nickname ? m.nickname : "",
       m.username ? memberIdLabel(m) : "",
     ].filter(Boolean).join(" · ");
-    var sub = [
+    var subLines = [
       d ? phoneText(d) : "번호 없음",
       m.joined_at ? stamp(m.joined_at) + " 가입" : "",
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean);
 
     return (
       '<article class="memprow" data-user="' + esc(m.user_id) + '" data-name="' +
@@ -6526,7 +6526,7 @@
       '<div class="memprow__top">' +
       '<div class="memprow__who"><b>' + esc(m.name || m.username || "회원") + "</b>" +
       (ids ? '<span class="memprow__ids">' + esc(ids) + "</span>" : "") +
-      '<span class="memprow__sub">' + esc(sub) + "</span></div>" +
+      subLines.map(function (line) { return '<span class="memprow__sub">' + esc(line) + "</span>"; }).join("") + "</div>" +
       '<button class="memprow__spent" type="button" data-order-hist aria-expanded="false"' +
       ' title="누르면 이 회원의 주문내역을 봅니다">' +
       '<span>총 결제</span><b data-spent>' + won(m.total_spent) + "</b>" +
@@ -8872,7 +8872,7 @@
       if (q) { if ($("cgPoints")) $("cgPoints").value = q.getAttribute("data-cg-points"); cgQuickMark(); cgPaintPreview(); return; }
       if (e.target.closest("#cgSaveBtn")) { saveChatEventGauge(); return; }
       if (e.target.closest("#cgResetBtn")) { resetChatEventGauge(); return; }
-      if (e.target.closest("#cgReloadBtn")) { loadChatEventGauge(); return; }
+      if (e.target.closest("#cgReloadBtn")) { loadChatEventGauge(); loadChatEvent(); return; }
     });
     ["cgGoal", "cgPoints", "cgKeyword", "cgMult", "cgMission"].forEach(function (id) {
       var el = $(id);
@@ -9784,7 +9784,7 @@
   function cePts(n) { return (Number(n) || 0).toLocaleString("ko-KR"); }
 
   /* 당첨자 ↔ 회원 연결 UI 상태 (키: 유튜브 user_key) */
-  var ceLink = { sig: "", histSig: "", q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {}, seq: {} };
+  var ceLink = { rev: 0, winSigs: {}, histSigs: {}, listKeys: {}, q: {}, res: {}, pick: {}, busy: {}, edit: {}, rows: {}, seq: {} };
   /* 회원 연결 검색 — 이미 받아 둔 회원 목록에서 바로 거르고,
      입력이 이만큼(ms) 멈추면 서버에 정확히 물어 봅니다. */
   var CE_LINK_SEARCH_DEBOUNCE = 120;
@@ -10199,14 +10199,27 @@
     }).join("~");
   }
 
-  function ceRenderWinners(winners) {
-    var wl = $("ceWinners");
+  /* 룰렛 종류(정시/게이지) 판별 — RPC 는 각 당첨 건·회차에 kind(= chat_event_rounds.round_kind)를 내려준다.
+     'gauge' 면 게이지 보너스 룰렛, 그 밖(값 없음 포함)은 정시(채팅) 룰렛. */
+  function ceIsGauge(x) {
+    return String((x && (x.kind || x.round_kind)) || "time") === "gauge";
+  }
+
+  /* 당첨자 목록 두 곳 — 정시(채팅)는 #ceWinners, 게이지는 #cgWinners 에 따로 그린다. */
+  var CE_WIN_TARGETS = {
+    time: { list: "ceWinners", empty: "ceWinnersEmpty" },
+    gauge: { list: "cgWinners", empty: "cgWinnersEmpty" }
+  };
+
+  function ceRenderWinners(which, winners) {
+    var tgt = CE_WIN_TARGETS[which] || CE_WIN_TARGETS.time;
+    var wl = $(tgt.list);
     if (!wl) return;
-    var empty = $("ceWinnersEmpty");
-    var sig = ceWinnersSignature(winners);
+    var empty = $(tgt.empty);
+    var sig = ceLink.rev + "#" + ceWinnersSignature(winners);
     if (empty) empty.hidden = winners.length > 0;
     /* 폴링으로 다시 그릴 때 검색 중인 입력을 지우지 않도록, 목록이 그대로면 건드리지 않는다. */
-    if (sig === ceLink.sig && wl.childElementCount === winners.length) return;
+    if (sig === ceLink.winSigs[which] && wl.childElementCount === winners.length) return;
     /* 회원 검색창에 커서가 있으면 다시 그린 뒤에도 같은 카드의 검색창으로 포커스를 돌려놓는다. */
     var act = document.activeElement;
     var focusKey = "";
@@ -10218,8 +10231,11 @@
         try { focusSel = [act.selectionStart, act.selectionEnd]; } catch (e) { focusSel = null; }
       }
     }
-    ceLink.sig = sig;
-    ceLink.rows = {};
+    ceLink.winSigs[which] = sig;
+    /* 이 목록에 있던 카드의 행 참조만 지운다 — 반대쪽 목록(정시 ↔ 게이지)의 행 참조는 그대로 둔다. */
+    var prevKeys = ceLink.listKeys[which] || [];
+    for (var pi = 0; pi < prevKeys.length; pi++) delete ceLink.rows[prevKeys[pi]];
+    ceLink.listKeys[which] = winners.map(ceKey);
     wl.textContent = "";
     winners.forEach(function (w) { wl.appendChild(ceWinnerRow(w)); });
     if (focusKey && ceLink.rows[focusKey] && ceLink.rows[focusKey].input) {
@@ -10265,7 +10281,7 @@
             + (res && res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : ""), "ok");
           toast(amount.toLocaleString("ko-KR") + "P 지급 완료", "ok");
         }
-        ceLink.sig = "";
+        ceLink.rev++;
         return loadChatEvent();
       })
       .catch(function (err) {
@@ -10347,7 +10363,7 @@
           var left = res && res.wins_today_left != null ? Number(res.wins_today_left) : 0;
           ceSetResult("🗑 " + (w.name || "당첨자") + " 당첨 기록을 삭제했습니다. 오늘 남은 당첨 " + left + "회 · 다시 응모할 수 있습니다.", "ok");
           toast("당첨 기록을 삭제했습니다.", "ok");
-          ceLink.sig = "";
+          ceLink.rev++;
           return loadChatEvent();
         })
         .catch(function (err) {
@@ -10483,7 +10499,7 @@
           ceLink.pick[key] = null;
           ceLink.edit[key] = false;
           ceLink.seq[key] = (ceLink.seq[key] || 0) + 1;
-          ceLink.sig = "";
+          ceLink.rev++;
           return loadChatEvent();
         })
         .catch(function (err) {
@@ -10507,7 +10523,7 @@
       edit.textContent = ceLink.edit[key] ? "닫기" : "회원 변경";
       edit.addEventListener("click", function () {
         ceLink.edit[key] = !ceLink.edit[key];
-        ceLink.sig = "";
+        ceLink.rev++;
         renderChatEvent();
       });
       li.appendChild(edit);
@@ -10613,7 +10629,7 @@
       return { cls: "ok", text: "✅ 지급완료", title: "이 회차 당첨 건의 채팅 이벤트 적립금을 지급했습니다." };
     }
     if (r.paid === false) {
-      return { cls: "wait", text: "⏳ 미지급", title: "아직 지급 전입니다. 위 [오늘 당첨자]에서 회원을 연결하고 [지급]을 누르세요." };
+      return { cls: "wait", text: "⏳ 미지급", title: "아직 지급 전입니다. 위 [오늘 정시 당첨자] / [오늘 게이지 당첨자]에서 회원을 연결하고 [지급]을 누르세요." };
     }
     return { cls: "none", text: "기록 없음", title: "당첨 기록이 삭제되어 지급 여부를 알 수 없습니다." };
   }
@@ -10727,20 +10743,27 @@
     return hasName || (Number(r.entry_count) || 0) > 0;
   }
 
-  function ceRenderHistory(rounds) {
-    var ul = $("ceHistory");
+  /* 룰렛 내역 두 곳 — 정시(채팅) 회차는 #ceHistory, 게이지 회차는 #cgHistory 에 따로 그린다. */
+  var CE_HIST_TARGETS = {
+    time: { list: "ceHistory", count: "ceHistoryCount", empty: "ceHistoryEmpty" },
+    gauge: { list: "cgHistory", count: "cgHistoryCount", empty: "cgHistoryEmpty" }
+  };
+
+  function ceRenderHistory(which, rounds) {
+    var tgt = CE_HIST_TARGETS[which] || CE_HIST_TARGETS.time;
+    var ul = $(tgt.list);
     if (!ul) return;
     var all = Array.isArray(rounds) ? rounds : [];
     /* 응모자 0명(응모 없음) 회차는 내역에서 숨긴다 — 당첨이든 꽝이든 응모자가 있었던 회차만 */
     var list = all.filter(ceHasEntries);
-    var cnt = $("ceHistoryCount");
+    var cnt = $(tgt.count);
     if (cnt) cnt.textContent = String(list.length);
-    var empty = $("ceHistoryEmpty");
+    var empty = $(tgt.empty);
     if (empty) empty.hidden = list.length > 0;
     /* 폴링마다 다시 그려 스크롤이 튀지 않도록, 내용이 그대로면 건드리지 않는다. */
-    var sig = ceHistorySignature(list);
-    if (sig === ceLink.histSig && ul.childElementCount === list.length) return;
-    ceLink.histSig = sig;
+    var sig = ceLink.rev + "#" + ceHistorySignature(list);
+    if (sig === ceLink.histSigs[which] && ul.childElementCount === list.length) return;
+    ceLink.histSigs[which] = sig;
     ul.textContent = "";
     list.forEach(function (r) { ul.appendChild(ceHistoryRow(r)); });
   }
@@ -10843,12 +10866,15 @@
       }
     }
 
+    /* 오늘 당첨자 — 게이지 보너스 룰렛 당첨은 게이지 패널(#cgWinners), 정시(채팅) 당첨은 채팅 이벤트 패널(#ceWinners)에 따로 */
     var winners = d && Array.isArray(d.winners_today) ? d.winners_today : [];
-    ceRenderWinners(winners);
+    ceRenderWinners("gauge", winners.filter(ceIsGauge));
+    ceRenderWinners("time", winners.filter(function (w) { return !ceIsGauge(w); }));
 
-    /* 오늘 룰렛 내역 — 당첨자만이 아니라 꽝까지 포함한 오늘 회차 전체 */
+    /* 오늘 룰렛 내역 — 당첨자만이 아니라 꽝까지 포함한 오늘 회차 전체 · 게이지 회차 / 정시 회차 따로 */
     var todayRounds = d && Array.isArray(d.today_rounds) ? d.today_rounds : [];
-    ceRenderHistory(todayRounds);
+    ceRenderHistory("gauge", todayRounds.filter(ceIsGauge));
+    ceRenderHistory("time", todayRounds.filter(function (r) { return !ceIsGauge(r); }));
 
     if (chatEvent.error) ceSetResult(chatEvent.error, "err");
     else if (chatEvent.result) ceSetResult(chatEvent.result, chatEvent.resultKind);
@@ -10995,7 +11021,7 @@
         var solo = Number(res && res.candidates) === 1;
         var payLine = (res && res.linked_member)
           ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
-          : " 오른쪽 [오늘 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
+          : " [오늘 정시 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
         ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)" + (solo ? " · 응모 1명이라 꽝 없이 바로 당첨" : "") + " — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
