@@ -715,7 +715,15 @@
     var won = !!username;
     return (
       '<div class="top-hit' + (won ? " is-won" : "") + '" data-top-hit data-rank="' + rank + '" data-top-hit-username="' + esc(username) + '">' +
+      '<div class="top-hit__head">' +
       '<span class="top-hit__rk" aria-hidden="true">' + rank + '</span>' +
+      /* 순위 순서 변경 — 1·2·3순위 자리는 그대로 두고 내용(카드명·당첨자)만 이웃 순위와 맞바꿉니다 */
+      '<span class="top-hit__move" role="group" aria-label="' + rank + '순위 순서 변경">' +
+      '<span class="top-hit__movelbl" aria-hidden="true">순서</span>' +
+      '<button class="top-hit__movebtn" type="button" data-top-hit-move="up" aria-label="' + rank + '순위 위로 이동" title="위로 이동"' + (rank <= 1 ? " disabled" : "") + '>▲</button>' +
+      '<button class="top-hit__movebtn" type="button" data-top-hit-move="down" aria-label="' + rank + '순위 아래로 이동" title="아래로 이동"' + (rank >= 3 ? " disabled" : "") + '>▼</button>' +
+      '</span>' +
+      '</div>' +
       '<div class="top-hit__body">' +
       '<label class="pf top-hit__name"><span>' + rank + '순위 카드/상품 이름</span>' +
       '<input type="text" maxlength="60" data-field="top_hit_name" value="' + esc(name) + '" placeholder="예: 리자몽 ex SAR · PSA10" /></label>' +
@@ -765,7 +773,7 @@
     return (
       '<div class="oripa-miss" data-top-hits-box>' +
       '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판 표시 · 당첨자는 닉네임으로 표시)</em></p>' +
-      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하면 회원의 <b>닉네임</b>으로 “✓ 닉네임님 당첨” 이 표시됩니다. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 상품 [저장]을 누르면 함께 저장됩니다.</p>' +
+      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하면 회원의 <b>닉네임</b>으로 “✓ 닉네임님 당첨” 이 표시됩니다. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 순서는 각 칸 위쪽 <b>▲▼</b> 버튼으로 바꿀 수 있고, 상품 [저장]을 누르면 바뀐 순서 그대로 함께 저장됩니다.</p>' +
       '<div class="top-hit-list">' + rows + '</div>' +
       '</div>'
     );
@@ -811,6 +819,82 @@
       src.value = "";
       try { if (document.activeElement === src) src.blur(); } catch (e) {}
     }
+  }
+
+  /* 상위 힛 3 — 순서 이동(▲/▼)
+     · 1·2·3순위 뱃지와 라벨은 순위 자리에 그대로 두고, 그 안의 내용
+       (카드/상품 이름, 당첨자 닉네임·상태 배지·data-top-hit-username, 검색칸)만 이웃 순위와 맞바꿉니다.
+     · 검색 드롭다운은 닫고 검색칸 타이머·상태를 초기화합니다.
+     · 바뀐 순서는 상품 [저장] 때 collectTopHits 가 DOM 순서대로 읽어 저장합니다. */
+  function closeTopHitSearch(row) {
+    if (!row) return;
+    var res = row.querySelector("[data-top-hit-results]");
+    if (res) { res.hidden = true; res.innerHTML = ""; res._list = null; }
+    var src = row.querySelector("[data-top-hit-search]");
+    if (src) {
+      if (src._timer) { clearTimeout(src._timer); src._timer = 0; }
+      src._seq = (src._seq || 0) + 1;
+      src._activeQ = ""; src._inflightQ = ""; src._doneQ = ""; src._doneAt = 0;
+      src.value = "";
+      try { if (document.activeElement === src) src.blur(); } catch (e) {}
+    }
+  }
+
+  function paintTopHitMoveButtons(box) {
+    if (!box) return;
+    var rows = box.querySelectorAll("[data-top-hit]");
+    for (var i = 0; i < rows.length; i++) {
+      var up = rows[i].querySelector('[data-top-hit-move="up"]');
+      var down = rows[i].querySelector('[data-top-hit-move="down"]');
+      if (up) up.disabled = (i === 0);
+      if (down) down.disabled = (i === rows.length - 1);
+    }
+  }
+
+  function topHitMove(btn) {
+    var row = btn ? btn.closest("[data-top-hit]") : null;
+    var list = row ? row.parentNode : null;
+    if (!row || !list) return;
+    var box = list.closest ? list.closest("[data-top-hits-box]") : null;
+    var rows = Array.prototype.slice.call(list.querySelectorAll("[data-top-hit]"));
+    var i = rows.indexOf(row);
+    if (i < 0) return;
+    var j = i + (btn.getAttribute("data-top-hit-move") === "up" ? -1 : 1);
+    if (j < 0 || j >= rows.length) return;
+    var a = rows[i], b = rows[j];
+    var aName = a.querySelector('[data-field="top_hit_name"]');
+    var bName = b.querySelector('[data-field="top_hit_name"]');
+    var aVal = aName ? aName.value : "";
+    var bVal = bName ? bName.value : "";
+    var aUser = String(a.getAttribute("data-top-hit-username") || "").trim();
+    var bUser = String(b.getAttribute("data-top-hit-username") || "").trim();
+    /* 내용 맞바꿈 — 이름 입력값 + 당첨자(닉네임·상태 배지) */
+    if (aName) aName.value = bVal;
+    if (bName) bName.value = aVal;
+    topHitSetPick(a, bUser);
+    topHitSetPick(b, aUser);
+    /* 뱃지·라벨·접근성 이름·data-rank 는 DOM 순위 자리에 맞춰 다시 확인 */
+    for (var k = 0; k < rows.length; k++) {
+      var n = k + 1;
+      rows[k].setAttribute("data-rank", String(n));
+      var rk = rows[k].querySelector(".top-hit__rk");
+      if (rk) rk.textContent = String(n);
+      var lbl = rows[k].querySelector(".top-hit__name > span");
+      if (lbl) lbl.textContent = n + "순위 카드/상품 이름";
+      var grp = rows[k].querySelector(".top-hit__move");
+      if (grp) grp.setAttribute("aria-label", n + "순위 순서 변경");
+      var src = rows[k].querySelector("[data-top-hit-search]");
+      if (src) src.setAttribute("aria-label", n + "순위 당첨자 회원 검색");
+      var upB = rows[k].querySelector('[data-top-hit-move="up"]');
+      var dnB = rows[k].querySelector('[data-top-hit-move="down"]');
+      if (upB) upB.setAttribute("aria-label", n + "순위 위로 이동");
+      if (dnB) dnB.setAttribute("aria-label", n + "순위 아래로 이동");
+    }
+    /* 옮기지 않은 칸에 열려 있던 검색 드롭다운도 닫아 둡니다. */
+    for (var m = 0; m < rows.length; m++) {
+      if (rows[m] !== a && rows[m] !== b) closeTopHitSearch(rows[m]);
+    }
+    paintTopHitMoveButtons(box || list);
   }
 
   function topHitPick(btn) {
@@ -9486,6 +9570,10 @@
       var row = e.target.closest(".prow");
       if (!row) return;
 
+      if (e.target.closest("[data-top-hit-move]")) {
+        topHitMove(e.target.closest("[data-top-hit-move]"));
+        return;
+      }
       if (e.target.closest("[data-top-hit-clear]")) {
         topHitSetPick(e.target.closest("[data-top-hit]"), "");
         return;
