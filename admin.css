@@ -752,6 +752,8 @@
   word-break: keep-all;
 }
 .memprow__who .memprow__ids { color: var(--text-dim); font-weight: 700; }
+/* 번호 · 가입시간 — 각각 다른 줄 (좁은 화면에서 '가입'만 떨어지는 것 방지) */
+.memprow__who .memprow__sub { display: block; }
 .memprow__bal { display: flex; align-items: baseline; gap: 5px; flex: none; }
 .memprow__bal span { font-size: 0.68rem; color: var(--text-faint); }
 .memprow__bal b { font-size: 0.94rem; font-weight: 850; color: #8ff7cc; font-variant-numeric: tabular-nums; }

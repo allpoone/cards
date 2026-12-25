@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612260211" />
-<link rel="stylesheet" href="admin.css?v=202612260211" />
+<link rel="stylesheet" href="styles.css?v=202612260224" />
+<link rel="stylesheet" href="admin.css?v=202612260224" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -505,6 +505,20 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="btn btn--ghost btn--sm" type="button" id="cgReloadBtn">새로고침</button>
         </header>
 
+        <!-- ① 게이지 룰렛 당첨자 — 🎁 게이지 당첨 건만 (정시 당첨 건은 아래 채팅 이벤트 패널에 따로 표시) -->
+        <div class="ce-paybox cg-paybox">
+          <h3 class="ce-h ce-h--pay">🎁 오늘 게이지 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <ul class="ce-list ce-list--winners" id="cgWinners"></ul>
+          <p class="ce-empty" id="cgWinnersEmpty">오늘 게이지 당첨자가 없습니다.</p>
+        </div>
+
+        <!-- ② 게이지 룰렛 내역 — 게이지 회차만 -->
+        <div class="ce-history cg-history">
+          <h3 class="ce-h">🎡 오늘 게이지 룰렛 내역 <span class="ce-h__n" id="cgHistoryCount">0</span>회</h3>
+          <ul class="ce-list ce-list--history" id="cgHistory"></ul>
+          <p class="ce-empty" id="cgHistoryEmpty">오늘 돌아간 게이지 회차가 없습니다.</p>
+        </div>
+
         <p class="se-state" id="cgState" role="status" aria-live="polite">
           <span class="se-state__dot" aria-hidden="true"></span>
           <span id="cgStateText">설정을 불러오는 중…</span>
@@ -585,18 +599,18 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="btn btn--ghost btn--sm" type="button" id="ceReloadBtn">새로고침</button>
         </header>
 
-        <!-- ① 맨 위 — 포인트 지급: 오늘 당첨자 (설명 없이 바로 [지급]) -->
+        <!-- ① 맨 위 — 포인트 지급: 오늘 정시 당첨자 (정시/채팅 당첨 건만 · 게이지 건은 위 게이지 패널에 따로) -->
         <div class="ce-paybox">
-          <h3 class="ce-h ce-h--pay">💰 오늘 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <h3 class="ce-h ce-h--pay">⏱ 오늘 정시 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
           <ul class="ce-list ce-list--winners" id="ceWinners"></ul>
-          <p class="ce-empty" id="ceWinnersEmpty">오늘 당첨자가 없습니다.</p>
+          <p class="ce-empty" id="ceWinnersEmpty">오늘 정시 당첨자가 없습니다.</p>
         </div>
 
-        <!-- ② 오늘 룰렛 내역 — 꽝까지 포함 + 회차별 ✅지급완료 / ⏳미지급 배지 -->
+        <!-- ② 오늘 정시 룰렛 내역 — 정시 회차만 · 꽝까지 포함 + 회차별 ✅지급완료 / ⏳미지급 배지 -->
         <div class="ce-history">
-          <h3 class="ce-h">🎡 오늘 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
+          <h3 class="ce-h">🎡 오늘 정시 룰렛 내역 <span class="ce-h__n" id="ceHistoryCount">0</span>회</h3>
           <ul class="ce-list ce-list--history" id="ceHistory"></ul>
-          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 회차가 없습니다.</p>
+          <p class="ce-empty" id="ceHistoryEmpty">오늘 돌아간 정시 회차가 없습니다.</p>
         </div>
 
         <!-- ③ 중간 — 회차 세팅 (현재 회차·타이머·시작/추첨·시간/금액/인원·응모자) -->
@@ -1221,8 +1235,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612260211"></script>
-<script src="store.js?v=202612260211"></script>
-<script src="admin.js?v=202612260211"></script>
+<script src="cards.js?v=202612260224"></script>
+<script src="store.js?v=202612260224"></script>
+<script src="admin.js?v=202612260224"></script>
 </body>
 </html>
