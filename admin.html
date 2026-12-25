@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612252105" />
-<link rel="stylesheet" href="admin.css?v=202612252105" />
+<link rel="stylesheet" href="styles.css?v=202612260210" />
+<link rel="stylesheet" href="admin.css?v=202612260210" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -412,6 +412,16 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
     <!-- ── 5. 이벤트 (적립금 지급 · 채팅 이벤트 · 창파나이트 출몰 · 상단 띠 배너) ─────────────────── -->
     <div class="admin-pane" data-admin-pane="event" hidden>
+
+      <!-- 이벤트별 필터 — 누른 이벤트 섹션만 표시 (전체는 전부) -->
+      <div class="ev-filter" id="evFilter" role="group" aria-label="이벤트별 필터">
+        <button class="ev-filter__chip is-on" type="button" data-ev-filter="all" aria-pressed="true">전체</button>
+        <button class="ev-filter__chip" type="button" data-ev-filter="grant" aria-pressed="false">적립금</button>
+        <button class="ev-filter__chip" type="button" data-ev-filter="gauge" aria-pressed="false">게이지</button>
+        <button class="ev-filter__chip" type="button" data-ev-filter="chat" aria-pressed="false">채팅</button>
+        <button class="ev-filter__chip" type="button" data-ev-filter="sirf" aria-pressed="false">창파</button>
+        <button class="ev-filter__chip" type="button" data-ev-filter="banner" aria-pressed="false">배너</button>
+      </div>
 
       <!-- 🎁 적립금 바로 지급 — 이벤트 탭 맨 위에서 회원을 검색해 바로 지급 -->
       <section class="panel se-grant" id="seGrant" aria-labelledby="seGrantTitle">
@@ -1211,8 +1221,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612252105"></script>
-<script src="store.js?v=202612252105"></script>
-<script src="admin.js?v=202612252105"></script>
+<script src="cards.js?v=202612260210"></script>
+<script src="store.js?v=202612260210"></script>
+<script src="admin.js?v=202612260210"></script>
 </body>
 </html>
