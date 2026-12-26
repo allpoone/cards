@@ -7521,7 +7521,7 @@
      창파나이트 출몰 이벤트 ([이벤트] 탭)
      · 설정은 DB 한 줄(screen_event_config)에 저장하고, 방송 오버레이가 그 줄을 읽는다.
      · [지금 바로 테스트 등장] 은 test_trigger_at 을 새 시각으로 찍는다 →
-       오버레이가 3초 안에 그 값을 보고 3종 중 하나를 무작위로 한 번 띄운다.
+       오버레이가 3초 안에 그 값을 보고 확률과 상관없이 👑 왕관 창파나이트를 한 번 띄운다.
      ═══════════════════════════════════════════════════════════════ */
   var SE_OVERLAY_URL = "https://allpoone.github.io/cards/overlay-sirfetchd.html";
   var seCfg = null;
@@ -7562,8 +7562,8 @@
     return 60;
   }
 
-  /* 종류별 지급 포인트 — DB 값이 없으면 기본값(부서진 대파 1000 / 그냥 3000 / 뚫린 왕관 10000) */
-  var SE_POINT_DEF = { broken: 1000, plain: 3000, crown: 10000 };
+  /* 왕관 포인트 — DB 값이 없으면 기본값 3000 */
+  var SE_POINT_DEF = { crown: 3000 };
 
   function sePtNum(id, def) {
     var n = parseInt(String(($(id) || {}).value || "").replace(/[^0-9]/g, ""), 10);
@@ -7575,27 +7575,17 @@
     return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
-  /* 안내 문구 설명·placeholder 와 하단 3종 카드의 포인트 표시를 입력칸 값에 맞춰 바로 바꾼다 */
+  /* 안내 문구 설명·placeholder 와 하단 왕관 카드의 포인트 표시를 입력칸 값에 맞춰 바로 바꾼다 */
   function seSyncPointLabels() {
-    var vals = {
-      broken: sePtNum("sePBroken", SE_POINT_DEF.broken),
-      plain: sePtNum("sePPlain", SE_POINT_DEF.plain),
-      crown: sePtNum("sePCrown", SE_POINT_DEF.crown)
-    };
-    Object.keys(vals).forEach(function (k) {
-      var t = sePtComma(vals[k]) + "P";
-      var nodes = document.querySelectorAll("[data-se-pt='" + k + "']");
-      for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t;
-    });
+    var crown = sePtNum("sePCrown", SE_POINT_DEF.crown);
+    var t = sePtComma(crown) + "P";
+    var nodes = document.querySelectorAll("[data-se-pt='crown']");
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t;
     var nt = $("seNotice");
-    if (nt) nt.placeholder = "비워 두면 종류별 자동 (" + vals.broken + "P / " + vals.plain + "P / " + vals.crown + "P)";
-    if ($("seKindBrokenPt")) $("seKindBrokenPt").textContent = sePtComma(vals.broken) + "P";
-    if ($("seKindPlainPt")) $("seKindPlainPt").textContent = sePtComma(vals.plain) + "P";
-    if ($("seKindCrownPt")) $("seKindCrownPt").textContent = sePtComma(vals.crown) + "P";
-    /* 🦆 창파나이트 적립금 지급 — 3종 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
-    if ($("sgSirfChipBroken")) $("sgSirfChipBroken").textContent = sePtComma(vals.broken) + "P";
-    if ($("sgSirfChipPlain")) $("sgSirfChipPlain").textContent = sePtComma(vals.plain) + "P";
-    if ($("sgSirfChipCrown")) $("sgSirfChipCrown").textContent = sePtComma(vals.crown) + "P";
+    if (nt) nt.placeholder = "비워 두면 자동 (" + crown + "P)";
+    if ($("seKindCrownPt")) $("seKindCrownPt").textContent = t;
+    /* 🦆 창파나이트 적립금 지급 — 왕관 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
+    if ($("sgSirfChipCrown")) $("sgSirfChipCrown").textContent = t;
     if (sirfGrantCtl) sirfGrantCtl.markChips();
   }
 
@@ -7613,23 +7603,20 @@
       var nt = String(c.notice_text).trim();
       $("seNotice").value = nt === SE_LEGACY_NOTICE ? "" : nt;
     }
-    if ($("seWBroken") && c.w_broken != null) $("seWBroken").value = String(c.w_broken);
-    if ($("seWPlain") && c.w_plain != null) $("seWPlain").value = String(c.w_plain);
-    if ($("seWCrown") && c.w_crown != null) $("seWCrown").value = String(c.w_crown);
-    if ($("sePBroken")) $("sePBroken").value = String(c.p_broken != null ? c.p_broken : SE_POINT_DEF.broken);
-    if ($("sePPlain")) $("sePPlain").value = String(c.p_plain != null ? c.p_plain : SE_POINT_DEF.plain);
+    if ($("seWCrown")) $("seWCrown").value = String(c.w_crown != null ? c.w_crown : 5);
     if ($("sePCrown")) $("sePCrown").value = String(c.p_crown != null ? c.p_crown : SE_POINT_DEF.crown);
     seOddsSum();
+    var wc = seCrownPct();
     if ($("seToggleDesc")) {
       $("seToggleDesc").textContent = c.enabled === true
-        ? "지금 켜져 있습니다 — " + iSec + "초마다 " + dur + "초 동안 방송 화면에 나타납니다."
-        : "켜 두면 설정한 간격마다 방송 화면에 나타납니다. 끄면 바로 사라집니다.";
+        ? "지금 켜져 있습니다 — " + iSec + "초마다 " + wc + "% 확률로 " + dur + "초 동안 방송 화면에 나타납니다."
+        : "켜 두면 설정한 간격마다 설정한 확률로 방송 화면에 나타납니다. 끄면 바로 사라집니다.";
     }
     if (c.enabled === true) {
-      seState("is-on", "켜짐 · " + iSec + "초마다 " + dur + "초" +
+      seState("is-on", "켜짐 · " + iSec + "초마다 " + wc + "% 확률로 " + dur + "초" +
               (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
     } else {
-      seState("is-off", "꺼짐 — 켜면 설정한 간격마다 나타납니다." +
+      seState("is-off", "꺼짐 — 켜면 설정한 간격마다 설정한 확률로 나타납니다." +
               (c.updated_at ? " (마지막 저장 " + seTimeText(c.updated_at) + ")" : ""));
     }
   }
@@ -7658,18 +7645,25 @@
       });
   }
 
+  /* 입력칸의 왕관 출몰 확률(%)을 0~100 으로 읽는다 */
+  function seCrownPct() {
+    var n = parseInt(String(($("seWCrown") || {}).value || "0").replace(/[^0-9]/g, ""), 10);
+    if (!isFinite(n)) n = 0;
+    return Math.min(100, Math.max(0, n));
+  }
+
   function seOddsSum() {
     var el = $("seOddsSum");
-    if (!el) return;
-    var a = parseInt(String(($("seWBroken") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
-    var b = parseInt(String(($("seWPlain") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
-    var c = parseInt(String(($("seWCrown") || {}).value || "0").replace(/[^0-9]/g, ""), 10) || 0;
-    var t = a + b + c;
-    el.textContent = "합계 " + t + "%" + (t === 100 ? " · 정상" : (t === 0 ? " · 최소 하나는 1% 이상이어야 합니다" : " · 100% 로 맞춰 주세요(비율대로 뽑힙니다)"));
-    el.className = "se-odds__sum" + (t === 100 ? "" : " is-bad");
-    /* 아래 '나타나는 창파나이트 3종' 카드의 확률 표시도 입력칸 값에 맞춰 바로 바꾼다 */
-    if ($("seKindBrokenPct")) $("seKindBrokenPct").textContent = a + "%";
-    if ($("seKindPlainPct")) $("seKindPlainPct").textContent = b + "%";
+    var c = seCrownPct();
+    if (el) {
+      el.textContent = c <= 0
+        ? "지금 0% — 자동 출몰하지 않습니다 (테스트 등장은 됩니다)"
+        : (c >= 100
+          ? "지금 100% — 매 간격마다 등장합니다"
+          : "지금 " + c + "% — 간격마다 " + c + "% 확률로 등장, 못 들면 그 주기는 나오지 않습니다");
+      el.className = "se-odds__sum";
+    }
+    /* 아래 '나타나는 창파나이트' 카드의 확률 표시도 입력칸 값에 맞춰 바로 바꾼다 */
     if ($("seKindCrownPct")) $("seKindCrownPct").textContent = c + "%";
     seSyncPointLabels();
   }
@@ -7690,26 +7684,19 @@
       if ($(id)) $(id).value = String(n);
       return n;
     }
-    var wb = pct("seWBroken", 65), wp = pct("seWPlain", 30), wc = pct("seWCrown", 5);
-    if (wb + wp + wc === 0) { wb = 65; wp = 30; wc = 5; }
+    var wc = pct("seWCrown", 5);
     function pt(id, def) {
       var n = sePtNum(id, def);
       if ($(id)) $(id).value = String(n);
       return n;
     }
-    var pb = pt("sePBroken", SE_POINT_DEF.broken);
-    var pp = pt("sePPlain", SE_POINT_DEF.plain);
     var pc = pt("sePCrown", SE_POINT_DEF.crown);
     return {
       enabled: $("seSwitch").getAttribute("aria-checked") === "true",
       interval_seconds: interval,
       duration_seconds: duration,
       notice_text: String($("seNotice").value || "").trim(),
-      w_broken: wb,
-      w_plain: wp,
       w_crown: wc,
-      p_broken: pb,
-      p_plain: pp,
       p_crown: pc
     };
   }
@@ -7745,7 +7732,7 @@
       .then(function (row) {
         if (row) seCfg = row;
         renderScreenEvent();
-        seHint("테스트 등장을 보냈습니다 — 방송 화면(PRISM)에 3초 안에 한 번 나타납니다. 3종 중 하나가 무작위로 나옵니다.");
+        seHint("테스트 등장을 보냈습니다 — 방송 화면(PRISM)에 3초 안에 한 번 나타납니다. 확률과 상관없이 👑 왕관 창파나이트가 나옵니다.");
         toast("방송 화면에 창파나이트를 띄웠습니다.", "ok");
       })
       .catch(function (err) {
@@ -7787,7 +7774,7 @@
      · 🔔 구독 인증 적립금 지급 (#seGrant — 이벤트 탭 적립금 구역, 구독 인증 전용)
        → 계정당 1회, DB RPC admin_grant_subscription_points
      · 🦆 창파나이트 적립금 지급 (#sgSirf* — 창파 패널 상단)
-       → 3종 금액 칩 + 자유 금액/메모, s.adjustPoints(user_id, amount, memo)
+       → 왕관 금액 칩 + 자유 금액/메모, s.adjustPoints(user_id, amount, memo)
      · 회원 검색은 [회원 관리] 탭과 같은 목록(manageFilterPool())을 실시간으로 거르고,
        입력이 잠깐 멈추면 서버(admin_list_member_points)에 한 번 더 묻습니다.
        (한글 조합 '데이' 검색 버그 수정본 그대로 공유)
@@ -8060,8 +8047,6 @@
 
     ctl.chipVal = function (kind) {
       if (kind === "sub") return seSubDefault;
-      if (kind === "broken") return sePtNum("sePBroken", SE_POINT_DEF.broken);
-      if (kind === "plain") return sePtNum("sePPlain", SE_POINT_DEF.plain);
       return sePtNum("sePCrown", SE_POINT_DEF.crown);
     };
 
@@ -9169,20 +9154,20 @@
     if ($("seTestBtn")) $("seTestBtn").addEventListener("click", triggerScreenEvent);
     if ($("seCopyBtn")) $("seCopyBtn").addEventListener("click", copyOverlayUrl);
     if ($("seReloadBtn")) $("seReloadBtn").addEventListener("click", function () { loadScreenEvent(); });
-    ["seWBroken", "seWPlain", "seWCrown"].forEach(function (id) {
-      var elx = $(id);
-      if (elx) elx.addEventListener("input", seOddsSum);
-    });
-    ["sePBroken", "sePPlain", "sePCrown"].forEach(function (id) {
-      var elx = $(id);
-      if (!elx) return;
-      elx.addEventListener("input", seOddsSum);
-      elx.addEventListener("blur", function () {
-        var def = id === "sePBroken" ? SE_POINT_DEF.broken : (id === "sePPlain" ? SE_POINT_DEF.plain : SE_POINT_DEF.crown);
-        elx.value = String(sePtNum(id, def));
+    if ($("seWCrown")) {
+      $("seWCrown").addEventListener("input", seOddsSum);
+      $("seWCrown").addEventListener("blur", function () {
+        $("seWCrown").value = String(seCrownPct());
         seOddsSum();
       });
-    });
+    }
+    if ($("sePCrown")) {
+      $("sePCrown").addEventListener("input", seOddsSum);
+      $("sePCrown").addEventListener("blur", function () {
+        $("sePCrown").value = String(sePtNum("sePCrown", SE_POINT_DEF.crown));
+        seOddsSum();
+      });
+    }
     /* 간격·유지 시간은 5~3600초 / 3~120초 밖으로 나가면 저장할 때 정리한다 */
     ["seInterval", "seDuration"].forEach(function (id) {
       var elx = $(id);

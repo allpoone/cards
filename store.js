@@ -5173,12 +5173,9 @@
       p_interval_seconds: Math.min(3600, Math.max(5, Math.round(Number(c.interval_seconds != null ? c.interval_seconds : (Number(c.interval_minutes) || 1) * 60)) || 60)),
       p_duration_seconds: Math.round(Number(c.duration_seconds) || 10),
       p_notice_text: String(c.notice_text == null ? "" : c.notice_text),
-      p_w_broken: pct(c.w_broken, 65),
-      p_w_plain: pct(c.w_plain, 30),
+      /* 2026-12-27 — 왕관 단독 출몰: 왕관 확률(0~100%)·왕관 포인트만 보낸다 */
       p_w_crown: pct(c.w_crown, 5),
-      p_broken: pts(c.p_broken, 1000),
-      p_plain: pts(c.p_plain, 3000),
-      p_crown: pts(c.p_crown, 10000)
+      p_crown: pts(c.p_crown, 3000)
     }).catch(function (err) {
       if (rpcMissing(err)) throw upgradeNeeded();
       throw err;

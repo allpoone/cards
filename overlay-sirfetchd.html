@@ -17,7 +17,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261221005541";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227023036";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;
   var GUARD_MS = 30000;
@@ -76,7 +76,9 @@
      창파나이트 출몰 이벤트 (2026-12-17 · 실제 프레임 모션판)
      · PRISM 세로 9:16 화면 전체에 얹는 '투명' 오버레이 (?bg=1 이면 미리보기 배경)
      · 관리자 [이벤트] 탭에서 N초마다 M초 동안, 화면 안 안전 영역의 랜덤 위치에 나타난다.
-     · 그림은 tools 로 미리 뽑아 둔 투명 WebP 애니메이션 3종 루프를 쓴다.
+     · 2026-12-27부터 👑 왕관 쓴 창파나이트 하나만 출몰한다.
+       간격마다 왕관 출몰 확률(w_crown 0~100%)을 굴려 들면 나타나고, 못 들면 그 주기는 안 나온다.
+     · 그림은 tools 로 미리 뽑아 둔 투명 WebP 애니메이션 루프(act/walk/rwalk)를 쓴다.
          - act  : 서기 → 대파 들기 → 찌르기·방어 (76프레임)
          - walk : 왼쪽 보기 걷기 (19프레임) — 왼쪽으로 갈 때
          - rwalk: 오른쪽 보기 걷기 (28프레임) — 오른쪽으로 갈 때
@@ -235,8 +237,8 @@
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
   var POLL_MS = 3000;
-  /* 예전 공통 안내 문구 — 지금은 종류별 VARIANTS[v].notice 를 쓴다.
-     DB notice_text 가 없거나 이 예전 기본값이면 종류별 문구, 다른 값을 넣었을 때만 그 문구로 대체 */
+  /* 예전 공통 안내 문구 — 지금은 왕관 포인트 문구를 쓴다.
+     DB notice_text 가 없거나 이 예전 기본값이면 왕관 포인트 문구, 다른 값을 넣었을 때만 그 문구로 대체 */
   var DEFAULT_NOTICE = "캡쳐 후 문의톡 보내면 포인트 지급!";
   var MIN_INTERVAL = 5, MAX_INTERVAL = 3600, MIN_DURATION = 3;
 
@@ -255,35 +257,30 @@
     walk:  { w: 345, h: 665, piv: [122.3, 653.5], body: 306, head: [44, 312],  ext: [110, 215] },
     rwalk: { w: 595, h: 959, piv: [245.4, 945.0], body: 499, head: [36, 491],  ext: [199, 344] }
   };
-  var ORDER = ["plain", "broken", "crown"];
+  /* 왕관 쓴 창파나이트 하나만 출몰한다 (2026-12-27 — 왕관 단독 개편) */
   var VARIANTS = {
-    plain:  { key: "plain",  badge: "🦆 창파나이트 출현!",             notice: "캡쳐후 문의톡 보내면 3000P 지급",  w: 65, dir: "assets/sirf/plain/" },
-    broken: { key: "broken", badge: "🥬 대파 부서진 창파나이트 출현!", notice: "캡쳐후 문의톡 보내면 1000P 지급",  w: 30, dir: "assets/sirf/broken/" },
-    crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     notice: "캡쳐후 문의톡 보내면 10000P 지급", w: 5,  dir: "assets/sirf/crown/" }
+    crown:  { key: "crown",  badge: "👑 왕관 쓴 창파나이트 출현!",     notice: "캡쳐후 문의톡 보내면 3000P 지급", dir: "assets/sirf/crown/" }
   };
 
-  /* 종류별 지급 포인트 — 관리자 [이벤트] 탭에서 설정한 값(부서진 대파·그냥·뚫린 왕관) */
-  function variantPoints(key) {
-    var def = key === "broken" ? 1000 : (key === "plain" ? 3000 : 10000);
-    var n = toInt(cfg["p_" + key], def);
+  /* 지급 포인트 — 관리자 [이벤트] 탭에서 설정한 왕관 포인트(p_crown) */
+  function crownPoints() {
+    var n = toInt(cfg.p_crown, 3000);
     return clamp(n, 0, 100000000);
   }
 
-  /* 말풍선 아랫줄 — 종류별 차등 포인트 문구가 기본. 관리자가 '안내 문구'에
-     다른 문구를 직접 넣은 경우에만 그 문구를 3종 공통으로 쓴다. */
+  /* 말풍선 아랫줄 — 왕관 포인트 문구가 기본. 관리자가 '안내 문구'에
+     다른 문구를 직접 넣은 경우에만 그 문구를 쓴다. */
   function noticeFor(v) {
     var custom = String(cfg.notice_text == null ? "" : cfg.notice_text).trim();
     if (custom && custom !== DEFAULT_NOTICE) return custom;
-    var key = v && v.key;
-    if (!key) return DEFAULT_NOTICE;
-    return "캡쳐후 문의톡 보내면 " + variantPoints(key) + "P 지급";
+    if (!(v && v.key)) return DEFAULT_NOTICE;
+    return "캡쳐후 문의톡 보내면 " + crownPoints() + "P 지급";
   }
 
   var cfg = {
     enabled: false, interval_seconds: 60, interval_minutes: 1, duration_seconds: 12,
     notice_text: DEFAULT_NOTICE, test_trigger_at: null,
-    w_broken: 65, w_plain: 30, w_crown: 5,
-    p_broken: 1000, p_plain: 3000, p_crown: 10000
+    w_crown: 5, p_crown: 3000
   };
 
   var el = {
@@ -316,22 +313,21 @@
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function smooth(u) { return u * u * (3 - 2 * u); }
 
-  /* ── 3종 확률 — 관리자에서 65/30/5 로 저장, 합이 100 이 아니어도 비율로 뽑는다 ── */
-  function weights() {
-    var w = {
-      broken: Math.max(0, Number(cfg.w_broken)), 
-      plain: Math.max(0, Number(cfg.w_plain)),
-      crown: Math.max(0, Number(cfg.w_crown))
-    };
-    if (!(w.broken + w.plain + w.crown > 0)) { w.broken = 65; w.plain = 30; w.crown = 5; }
-    return w;
+  /* ── 왕관 출몰 확률 — 관리자에서 w_crown(0~100%)을 저장한다.
+     간격마다 한 번씩 굴려(Math.random()*100 < w_crown), 들면 출몰·못 들면 그 주기는 안 나온다.
+     0% 면 자동 출몰 없음, 100% 면 매 간격마다 출몰. ── */
+  function crownChancePct() {
+    return clamp(toInt(cfg.w_crown, 5), 0, 100);
+  }
+  function rollCrown() {
+    var p = crownChancePct();
+    if (p <= 0) return false;
+    if (p >= 100) return true;
+    return Math.random() * 100 < p;
   }
   function pickVariant() {
     if (FORCE && VARIANTS[FORCE]) return VARIANTS[FORCE];
-    if (LOOP) { var k = ORDER[demoTick % ORDER.length]; demoTick++; return VARIANTS[k]; }
-    var w = weights(), total = w.broken + w.plain + w.crown, r = Math.random() * total;
-    if ((r -= w.broken) < 0) return VARIANTS.broken;
-    if ((r -= w.plain) < 0) return VARIANTS.plain;
+    if (LOOP) { demoTick++; return VARIANTS.crown; }
     return VARIANTS.crown;
   }
 
@@ -418,6 +414,9 @@
   function show(force) {
     if (shown) return;
     if (!cfg.enabled && !force) return;
+    /* 자동 출몰(force 아님)은 이번 주기에 왕관 확률을 굴려 못 들면 아무것도 띄우지 않는다.
+       [테스트 등장]·데모(force=true)는 확률과 상관없이 즉시 왕관을 띄운다. */
+    if (!force && !rollCrown()) return;
     var v = pickVariant();
     lastVariant = v.key;
     var secs = Math.max(MIN_DURATION, toInt(cfg.duration_seconds, 12));
@@ -608,12 +607,8 @@
     if (row.interval_minutes != null) cfg.interval_minutes = toInt(row.interval_minutes, 1);
     cfg.duration_seconds = Math.max(MIN_DURATION, toInt(row.duration_seconds, 12));
     cfg.notice_text = String(row.notice_text == null ? "" : row.notice_text).trim() || DEFAULT_NOTICE;
-    if (row.w_broken != null) cfg.w_broken = toInt(row.w_broken, 65);
-    if (row.w_plain != null) cfg.w_plain = toInt(row.w_plain, 30);
-    if (row.w_crown != null) cfg.w_crown = toInt(row.w_crown, 5);
-    if (row.p_broken != null) cfg.p_broken = clamp(toInt(row.p_broken, 1000), 0, 100000000);
-    if (row.p_plain != null) cfg.p_plain = clamp(toInt(row.p_plain, 3000), 0, 100000000);
-    if (row.p_crown != null) cfg.p_crown = clamp(toInt(row.p_crown, 10000), 0, 100000000);
+    if (row.w_crown != null) cfg.w_crown = clamp(toInt(row.w_crown, 5), 0, 100);
+    if (row.p_crown != null) cfg.p_crown = clamp(toInt(row.p_crown, 3000), 0, 100000000);
 
     if (cfg.enabled && !wasOn) anchorAt = Date.now();
     /* 꺼져 있어도 '테스트 등장'은 유지 시간만큼은 살려 둔다 */
@@ -628,7 +623,7 @@
 
   function fetchConfig() {
     var url = SUPABASE_URL + "/rest/v1/screen_event_config?id=eq.1" +
-              "&select=enabled,interval_seconds,interval_minutes,duration_seconds,notice_text,test_trigger_at,w_broken,w_plain,w_crown,p_broken,p_plain,p_crown";
+              "&select=enabled,interval_seconds,interval_minutes,duration_seconds,notice_text,test_trigger_at,w_crown,p_crown";
     fetch(url, {
       headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, Accept: "application/json" },
       cache: "no-store"
@@ -678,6 +673,8 @@
     show: function (k) { if (k) FORCE = k; show(true); },
     hide: hide,
     cfg: cfg,
+    chance: crownChancePct,
+    roll: rollCrown,
     isShown: function () { return shown; },
     variant: function () { return lastVariant; },
     loop: function () { return cur.loop; },
