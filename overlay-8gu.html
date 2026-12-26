@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261226031313";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227024917";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -343,28 +343,32 @@
     height:94px;flex:none;min-width:0;}
   .rhead.no-stamp{gap:0;}
 
-  /* 빨간 원형 도장 — 번짐(그림자·번지는 글씨) 없이 또렷하게 */
+  /* 빨간 원형 도장 — 번짐(그림자·번지는 글씨) 없이 또렷하게
+     v26 (2026-12-27): 지름 108 → 160px 로 키우고, 금액 글씨(fitStamp)는 테두리를 넘지 않고
+     안쪽 링 원 안에 여유 있게 들어오게 맞춘다. 위 칸(rhead) 위쪽에 붙여, 남는 아래·오른쪽
+     공간(사진 칸 왼쪽 위 빈 곳)을 쓴다. */
   .stamp{
-    position:relative;flex:none;width:108px;height:108px;border-radius:50%;
+    position:relative;flex:none;align-self:flex-start;margin-top:-1px;z-index:2;
+    width:160px;height:160px;border-radius:50%;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:1px;transform:rotate(-6deg);
-    border:3.5px solid #ff5c6c;
+    border:5px solid #ff5c6c;
     background:#3d0a11;
     box-shadow:none;text-shadow:none;
     color:#ffb9c0;line-height:1;
   }
   .stamp[hidden]{display:none;}
   .stamp::after{
-    content:"";position:absolute;inset:5px;border-radius:50%;
-    border:1.5px solid rgba(255,92,108,.55);pointer-events:none;
+    content:"";position:absolute;inset:6px;border-radius:50%;
+    border:2px solid rgba(255,92,108,.55);pointer-events:none;
   }
-  .stamp .s1{font-size:14px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
+  .stamp .s1{font-size:19px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
   /* 둘째 줄 = 금액+P 한 덩어리 — 자릿수가 늘면 JS(fitStamp)가 폰트를 줄여 원 안에 맞춘다 */
   .stamp .s2{
-    font-size:35px;font-weight:900;letter-spacing:-.05em;margin:2px 0 2px;
+    font-size:37px;font-weight:900;letter-spacing:-.05em;margin:2px 0 2px;
     color:#ff6272;white-space:nowrap;font-variant-numeric:tabular-nums;
   }
-  .stamp .s3{font-size:12.5px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
+  .stamp .s3{font-size:16.5px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
 
   .mint{
     flex:0 0 auto;min-width:0;height:64px;margin-left:auto;
@@ -419,12 +423,14 @@
     image-rendering:auto;
   }
   .shot-stage .bg-layer{z-index:1;}
-  /* 공중 카드 — 배경 위·앞쪽 왕관 뒤. 금빛 테두리 + 글로우로 떠 보이게 */
+  /* 공중 카드 — 배경 위·앞쪽 왕관 뒤. 금빛 테두리 + 글로우로 떠 보이게
+     v26 (2026-12-27): 상세 사진이 1장뿐일 때도 부채꼴(fan) 카드와 같은 높이(61%)로 키워
+     왕관 카드 한가운데(가로 69.6%) 바로 뒤 공중에 크게 띄운다. */
   .float-card-wrap{
     position:absolute;
     left:69.6%;top:-16%;
     transform:translateX(-50%);
-    width:26%;height:56%;
+    width:31%;height:61%;
     display:flex;align-items:flex-start;justify-content:center;
     pointer-events:none;
     z-index:2;
@@ -785,18 +791,40 @@
     fitStamp();
   }
 
-  /* 금액 글씨 — 확정 시안처럼 '5,000P' 는 35px 그대로 원 테두리에 살짝 걸치는 크기로 두고,
-     자릿수가 더 늘어 원 밖으로 크게 삐져나갈 때만(테두리 폭의 1.16배 초과) 줄인다. */
+  /* 금액 글씨 — 원(안쪽 링) 안에 글자 네 귀퉁이까지 들어오게 맞춘다.
+     · 기본 크기는 CSS(.stamp .s2 font-size) 그대로 두고, 자릿수가 늘어 원을 넘칠 때만 줄인다.
+     · 반지름 R 인 원 안에서 높이 h 인 한 줄 글씨가 들어가는 폭은 2√(R² − (h/2)²).
+       글자 폭·높이는 글자 크기에 비례(k = 폭/fs, kh = 높이/fs)하므로
+       k·fs = 2√(R² − (kh·fs/2)²) → fs = 2R / √(k² + kh²). */
   function fitStamp() {
     var b = el.stampAmt;
     if (!b || !el.stamp || el.stamp.hidden) return;
     b.style.fontSize = "";
     var base = parseFloat(getComputedStyle(b).fontSize) || 0;
     if (!base) return;
-    var room = (el.stamp.clientWidth || 108) * 1.16;   /* 시안과 같은 '살짝 넘치는' 허용 폭 */
-    if (room <= 4) return;
-    var w = measureWidth(b, b.textContent || "", base);
-    if (w > room) b.style.fontSize = Math.max(11, base * room / w).toFixed(1) + "px";
+    var st = el.stamp;
+    var after = getComputedStyle(st, "::after");
+    var inset = parseFloat(after.left) || 0;
+    var ringW = parseFloat(after.borderTopWidth) || 0;
+    var R = ((st.clientWidth || 108) - inset * 2 - ringW * 2) / 2 - 2;   /* 안쪽 링 안쪽 반지름 − 여백 2px */
+    if (R <= 4) return;
+    /* 회전(-6deg)을 잠시 빼고 글자의 실제 한 줄 폭·높이를 잰다 */
+    var rot = st.style.transform;
+    st.style.transform = "none";
+    var r0 = b.getBoundingClientRect();
+    var w0 = r0.width, h0 = r0.height || base;
+    if (!w0) { st.style.transform = rot; return; }
+    var k = w0 / base, kh = h0 / base;
+    var fs = Math.max(11, Math.min(base, (2 * R) / Math.sqrt(k * k + kh * kh)));
+    b.style.fontSize = fs.toFixed(1) + "px";
+    for (var i = 0; i < 3; i++) {                 /* 반올림 오차 보정 — 링 안에 확실히 들어올 때까지 */
+      var r1 = b.getBoundingClientRect();
+      var chord = 2 * Math.sqrt(Math.max(1, R * R - (r1.height * r1.height) / 4));
+      if (r1.width <= chord) break;
+      fs = Math.max(11, fs * chord / r1.width * 0.99);
+      b.style.fontSize = fs.toFixed(1) + "px";
+    }
+    st.style.transform = rot;
   }
 
   /* ══ 오른쪽 상품 사진 ════════════════════════════════════════════
