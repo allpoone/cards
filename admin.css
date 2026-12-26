@@ -3359,6 +3359,8 @@
   border: 1px solid var(--line); border-radius: 14px;
   background: rgba(255,255,255,.03);
 }
+/* 2026-12-27 — 왕관 하나만 남아서 한 장짜리 카드가 가로로 늘어나지 않게 */
+.se-kinds__list li:only-child { flex: 0 1 240px; }
 .se-kinds__list img {
   display: block; width: auto; height: 96px; max-width: 100%;
   object-fit: contain;
@@ -3381,11 +3383,13 @@
   .se-kinds__list img { height: 78px; }
 }
 
-/* ══ 이벤트 탭 — 3종 등장 확률 ══════════════════════════════════════ */
+/* ══ 이벤트 탭 — 👑 왕관 출몰 확률 ══════════════════════════════════ */
 .se-odds { margin-top: 18px; }
 .se-odds__title { font-size: 0.86rem; color: var(--text, #e9edf5); }
 .se-odds__title span { font-weight: 500; color: var(--muted, #9aa3b2); font-size: 0.92em; }
 .se-odds__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; margin-top: 10px; }
+/* 2026-12-27 — 왕관 단독 설정: 카드 한 장만 쓸 때 */
+.se-odds__grid--one { grid-template-columns: minmax(0, 360px); }
 .se-odds__grid .pf { min-width: 0; }
 .se-odds__item {
   min-width: 0; display: flex; flex-direction: column; gap: 6px;

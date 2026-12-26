@@ -1,4 +1,14 @@
 -- ═══════════════════════════════════════════════════════════════════════
+-- 창파나이트 출몰 이벤트 (2026-12-27 · v5 — 👑 왕관 단독 출몰 + 확률 설정)
+--
+--  jun님 요청(2026-12-26): "창파나이트 나오는거있지 그거 왕관말고 두개는 없애고"
+--                          "왕관만 몇퍼센트확률나오게할지 설정하기해줘"
+--                          "응 그래서 시간마다 확률못들면 안나오고 확률 되면 나오게"
+--   → 부서진 대파·그냥 2종을 없애고 왕관 하나만 출몰.
+--     간격마다 w_crown(0~100%) 을 굴려 들면 출몰·못 들면 안 나온다(0% = 자동 출몰 없음).
+--     w_broken · w_plain · p_broken · p_plain 은 항상 0 으로 저장(컬럼은 호환용으로 유지).
+--     라이브 적용본: supabase-patch-screen-event-crown-only-20261227.sql
+--
 -- 창파나이트 출몰 이벤트 (2026-12-21 · v4 — 종류별 지급 포인트)
 --
 --  jun님 요청(2026-12-21): "이거 각 칸 옆에 포인트 몇으로할지 설정할수있게해줘
@@ -93,8 +103,7 @@ begin
                     and conname  = 'screen_event_config_weights') then
     alter table public.screen_event_config
       add constraint screen_event_config_weights
-      check (w_broken between 0 and 100 and w_plain between 0 and 100 and w_crown between 0 and 100
-             and (w_broken + w_plain + w_crown) > 0);
+      check (w_broken between 0 and 100 and w_plain between 0 and 100 and w_crown between 0 and 100);
   end if;
   if not exists (select 1 from pg_constraint
                   where conrelid = 'public.screen_event_config'::regclass
@@ -115,6 +124,11 @@ end $$;
 
 insert into public.screen_event_config (id) values (1)
 on conflict (id) do nothing;
+
+-- v5 — 왕관 단독: 왕관 외 2종 확률·포인트는 0 으로 정리(다른 값·updated_at 유지)
+update public.screen_event_config
+   set w_broken = 0, w_plain = 0, p_broken = 0, p_plain = 0
+ where id = 1;
 
 -- 2) 오버레이용 공개 읽기 ----------------------------------------------
 alter table public.screen_event_config enable row level security;
@@ -175,14 +189,14 @@ create or replace function public.admin_save_screen_event_config(
   p_enabled          boolean,
   p_duration_seconds integer,
   p_notice_text      text,
-  p_w_broken         integer default 65,
-  p_w_plain          integer default 30,
+  p_w_broken         integer default 0,
+  p_w_plain          integer default 0,
   p_w_crown          integer default 5,
   p_interval_seconds integer default null,
   p_interval_minutes integer default null,
-  p_broken           integer default 1000,
-  p_plain            integer default 3000,
-  p_crown            integer default 10000
+  p_broken           integer default 0,
+  p_plain            integer default 0,
+  p_crown            integer default 3000
 )
 returns jsonb
 language plpgsql
@@ -190,21 +204,13 @@ security definer
 set search_path = public, private, pg_temp
 as $$
 declare
-  v  public.screen_event_config;
-  wb int := least(greatest(coalesce(p_w_broken, 65), 0), 100);
-  wp int := least(greatest(coalesce(p_w_plain, 30), 0), 100);
-  wc int := least(greatest(coalesce(p_w_crown, 5), 0), 100);
-  ptb int := least(greatest(coalesce(p_broken, 1000), 0), 100000000);
-  ptp int := least(greatest(coalesce(p_plain, 3000), 0), 100000000);
-  ptc int := least(greatest(coalesce(p_crown, 10000), 0), 100000000);
+  v     public.screen_event_config;
+  wc    int := least(greatest(coalesce(p_w_crown, 5), 0), 100);
+  ptc   int := least(greatest(coalesce(p_crown, 3000), 0), 100000000);
   v_sec int := least(greatest(coalesce(p_interval_seconds, p_interval_minutes * 60, 60), 5), 3600);
   v_min int := least(greatest(ceil(v_sec / 60.0)::int, 1), 180);
 begin
   perform private.assert_admin(null);
-
-  if wb + wp + wc = 0 then
-    wb := 65; wp := 30; wc := 5;
-  end if;
 
   insert into public.screen_event_config
     (id, enabled, interval_seconds, interval_minutes, duration_seconds, notice_text, w_broken, w_plain, w_crown, p_broken, p_plain, p_crown, updated_at)
@@ -214,8 +220,8 @@ begin
     v_sec, v_min,
     least(greatest(coalesce(p_duration_seconds, 10), 3), 120),
     coalesce(nullif(btrim(coalesce(p_notice_text, '')), ''), '캡쳐 후 문의톡 보내면 포인트 지급!'),
-    wb, wp, wc,
-    ptb, ptp, ptc,
+    0, 0, wc,
+    0, 0, ptc,
     now()
   )
   on conflict (id) do update
@@ -224,11 +230,11 @@ begin
          interval_minutes = excluded.interval_minutes,
          duration_seconds = excluded.duration_seconds,
          notice_text      = excluded.notice_text,
-         w_broken         = excluded.w_broken,
-         w_plain          = excluded.w_plain,
+         w_broken         = 0,
+         w_plain          = 0,
          w_crown          = excluded.w_crown,
-         p_broken         = excluded.p_broken,
-         p_plain          = excluded.p_plain,
+         p_broken         = 0,
+         p_plain          = 0,
          p_crown          = excluded.p_crown,
          updated_at       = now()
   returning * into v;
