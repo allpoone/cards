@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227023036";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227023339";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -1245,7 +1245,7 @@
         <div class="ev-how" id="evHowSide">
           <div class="how-row"><span class="num">1</span><span class="how-tx">채팅 치면 <b>자동응모</b></span></div>
           <div class="how-row"><span class="num">2</span><span class="how-tx"><b id="evHowMin">30분</b> 마다 <b>1명 추첨</b></span></div>
-          <div class="how-row" id="howRow3"><span class="num">3</span><span class="how-tx" id="evHowPrize">당첨 후 채팅으로 말씀 시 <b class="jp" id="evPrize">3,000P</b> 지급</span></div>
+          <div class="how-row" id="howRow3"><span class="num">3</span><span class="how-tx" id="evHowPrize">당첨 후 문의톡 시 <b class="jp" id="evPrize">3,000P</b> 지급</span></div>
         </div>
       </div>
 
@@ -1329,7 +1329,7 @@
           <span class="bd-wait" id="wcWait">🎲 두구두구…</span>
           <span class="bd-win" id="wcWin"></span>
         </div>
-        <div class="wc-note" id="wcNote">💬 당첨되신 분은 채팅으로 말씀해 주세요!</div>
+        <div class="wc-note" id="wcNote">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
       </div>
 
       <div class="wheel-side" id="wheelSide">
@@ -1342,7 +1342,7 @@
           <div class="ws-name" id="wsName">@winner</div>
           <div class="ws-prize" id="wsPrize">3,000P</div>
           <div class="ws-foot">
-            <div class="ws-note">💬 당첨되신 분은 채팅으로 말씀해 주세요!</div>
+            <div class="ws-note">📸 본인 프로필 캡쳐 후 문의톡으로 사이트 닉네임 보내주세요</div>
             <div class="ws-tag">🎉 당첨을 축하합니다!</div>
           </div>
         </div>
