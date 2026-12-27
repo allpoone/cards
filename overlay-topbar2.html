@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261225210525";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227121402";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -85,8 +85,8 @@
 <title>ALL PO ONE — 라이브 오버레이 · 상단 배너 (2줄)</title>
 <!-- ══ 상단 띠 배너 2줄 오버레이 (2026-12-25) ══════════════════════════════
      work/cards-live/overlay-topbar.html(1줄)은 그대로 두고, 2줄 배치 버전을 따로 만든 파일.
-       · 1줄: 📌 주문은 채널 프로필 링크
-       · 2줄: 🎁 가입 5,000P · 🔔 구독 인증 5,000P 지급!
+       · 1줄: 📌 문의·주문은 채널 프로필 링크
+       · 2줄: 🎁 회원가입 5,000P · 🔔 구독 인증 5,000P 지급!
        · .topbar / #topText1·#topText2 / Pretendard 폰트 / fitTopbar 자동 폭 맞춤 /
          1080px 고정 캔버스 + 비율 유지(min) 스케일링 — sc = Math.min(vw/1080, vh/BASE_H).
          위쪽에 붙여 그리고 아래 남는 영역은 투명으로 비운다.
@@ -190,8 +190,8 @@
 <!-- 상단 띠 배너 2줄 단독 오버레이. PRISM 미리보기는 ?preview=1 또는 ?bg=1 -->
   <div class="stage" id="stage">
     <div class="topbar" id="topbar">
-      <div class="tb-line"><b id="topText1">📌 주문은 채널 프로필 링크</b></div>
-      <div class="tb-line"><b id="topText2">🎁 가입 <em>5,000P</em> · 🔔 구독 인증 <em>5,000P</em> 지급!</b></div>
+      <div class="tb-line"><b id="topText1">📌 문의·주문은 채널 프로필 링크</b></div>
+      <div class="tb-line"><b id="topText2">🎁 회원가입 <em>5,000P</em> · 🔔 구독 인증 <em>5,000P</em> 지급!</b></div>
     </div>
   </div>
 
