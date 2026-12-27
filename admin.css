@@ -1930,39 +1930,53 @@
 .shipmodal__actions { display: flex; gap: 8px; margin-top: 6px; }
 .shipmodal__actions .btn { flex: 1; text-align: center; }
 
-/* ── 배송준비중: 이번 주문의 힛 개수 선택 (2026-12-03) ─────────── */
-.hitpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
-.hitpick__btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 50px;
-  padding: 8px 6px;
+/* ── 배송준비중: 이번 주문에서 나온 힛 번호 선택 (2026-12-28) ──── */
+.hitmeta { margin: -2px 0 0; font-size: 0.72rem; line-height: 1.45; color: var(--text-faint); }
+.hitmeta b { color: var(--gold-soft); }
+.hitseats { display: grid; gap: 7px; }
+.hitseats[hidden] { display: none; }
+.hitseats__group { display: grid; gap: 5px; }
+.hitseats__name { font-size: 0.68rem; font-weight: 700; color: var(--text-faint); }
+.hitseats__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.hitseat {
+  position: relative;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 6px 4px;
   border-radius: 10px;
   border: 1px solid var(--line-strong);
   background: rgba(0, 0, 0, 0.4);
   color: var(--text);
   font: inherit;
   font-size: 0.92rem;
-  font-weight: 850;
-  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.hitpick__btn em { font-style: normal; font-size: 0.63rem; font-weight: 600; color: var(--text-faint); }
-.hitpick__btn:hover { border-color: var(--gold-soft); }
-.hitpick__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.hitpick__btn.is-on {
+.hitseat:hover { border-color: var(--gold-soft); }
+.hitseat:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.hitseat__crown { display: none; }
+.hitseat.is-on {
   border-color: var(--gold);
-  background: rgba(212, 175, 55, 0.16);
-  color: var(--gold-soft);
-  box-shadow: inset 0 0 0 1px var(--gold);
+  background: linear-gradient(180deg, #f0d9a9, #e3c07a);
+  color: #241a06;
+  font-weight: 900;
+  box-shadow: 0 0 0 1px rgba(240, 217, 169, 0.6), 0 8px 16px -10px rgba(227, 192, 122, 0.95);
 }
-.hitpick__btn.is-on em { color: var(--gold-soft); }
-.hitpick__btn--custom { grid-column: 2 / 4; }
+.hitseat.is-on .hitseat__crown {
+  display: block;
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 0.62rem;
+  line-height: 1.2;
+}
 .hitpreview { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.5; color: var(--text-faint); }
 .hitpreview b { color: var(--gold-soft); }
+.hitpreview__nums { margin-left: 4px; color: var(--gold-soft); font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* ── 배송준비중 모달: 오리파 2구 이상 한 번에 처리 (당첨 표시 + 꽝 적립금) ── */
 .hitcombo {
@@ -2014,6 +2028,7 @@
   text-align: right;
 }
 .hitcombo__preview { font-weight: 800; color: #8ff7cc; font-variant-numeric: tabular-nums; }
+.hitcombo__row input[readonly] { background: rgba(0, 0, 0, 0.18); border-style: dashed; color: var(--gold-soft); }
 .hitcombo__hint { margin: 8px 0 0; font-size: 0.66rem; line-height: 1.5; color: var(--text-faint); }
 .hitcombo__hint b { color: var(--gold-soft); }
 .hitcombo__note {
@@ -2028,6 +2043,7 @@
 }
 .aorder__hit { margin: 6px 0 0; font-size: 0.79rem; font-weight: 800; color: var(--gold-soft); }
 .aorder__hit b { font-weight: 900; }
+.aorder__hitseats { font-style: normal; margin-left: 6px; font-size: 0.73rem; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
 .aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
 
 /* ── 당첨 상품 / 배송 메모 (2026-12-10) — 모달 입력칸 · 주문 카드 배지 ── */
@@ -4225,8 +4241,8 @@
 .lock__input { padding: 10px 12px; }
 .shipmodal__body { padding: 12px 14px 14px; }
 .shipmodal__form { gap: 8px; }
-.hitpick { gap: 6px; margin-bottom: 8px; }
-.hitpick__btn { min-height: 42px; padding: 6px 5px; }
+.hitseats__grid { gap: 5px; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+.hitseat { min-height: 42px; padding: 5px 4px; }
 .revmodal__desc { margin-bottom: 8px; }
 .revmodal__li { padding: 7px 10px; }
 

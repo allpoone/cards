@@ -1118,6 +1118,7 @@
       '<li><span class="seat__dot seat__dot--picked"></span>내가 선택</li>' +
       '<li><span class="seat__dot seat__dot--off"></span>판매완료</li>' +
       '<li><span class="seat__dot seat__dot--off seat__dot--lock"></span>입금대기</li>' +
+      '<li><span class="seat__dot seat__dot--hit"></span>👑 힛</li>' +
       "</ul>" +
       '<div class="seat__sum" data-seat-sum hidden></div>' +
       "</section>"
@@ -1126,11 +1127,11 @@
 
   /* ── 번호 선택 상태 ───────────────────────────────────── */
   var SEAT_PAGE_SIZE = 50;   /* 한 페이지에 보여줄 번호 개수 */
-  var seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, randOpen: false };
+  var seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, hits: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, randOpen: false };
   var modalId = "";
 
   function resetSeat() {
-    seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null, randOpen: false };
+    seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, hits: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null, randOpen: false };
   }
 
   /* 장바구니에 담아둔 이 상품의 번호 (서버 상태와 별개로 이 브라우저의 장바구니 기준) */
@@ -1446,9 +1447,10 @@
           (on ? " 선택됨" : inCart ? " 장바구니에 담김" : "") + '">' + n + "</button>";
       } else {
         var lock = st === "held";
+        var hit = !lock && seat.hits[n] === true;
         html +=
-          '<button class="seat__btn is-off' + (lock ? " is-lock" : "") + '" type="button" data-seat-num="' + n +
-          '" disabled aria-label="' + n + "번 " + (lock ? "입금대기" : "판매완료") + '">' + n + "</button>";
+          '<button class="seat__btn is-off' + (lock ? " is-lock" : "") + (hit ? " is-hit" : "") + '" type="button" data-seat-num="' + n +
+          '" disabled aria-label="' + n + "번 " + (lock ? "입금대기" : hit ? "판매완료 힛" : "판매완료") + '">' + n + "</button>";
       }
     }
     host.innerHTML = html;
@@ -1564,6 +1566,7 @@
       end: total > 0 ? start + total - 1 : 0,
       price: Number(p.price) || 0,
       status: {},
+      hits: {},
       picked: [],
       page: 0,
       open: true,
@@ -1573,7 +1576,10 @@
       randOpen: false,
     };
     (board.seats || []).forEach(function (x) {
-      if (x && x.n) seat.status[x.n] = x.s || "available";
+      if (x && x.n) {
+        seat.status[x.n] = x.s || "available";
+        seat.hits[x.n] = x.h === true;
+      }
     });
     /* 장바구니에 담아둔 번호는 열자마자 선택된 상태로 — 상세를 다시 열어도 금액이 바로 뜨게. */
     seat.picked = seatInitialPicks();

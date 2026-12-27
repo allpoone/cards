@@ -3798,6 +3798,32 @@ body.auth-pending #headerUser { visibility: hidden; }
   transform: rotate(-14deg);
 }
 .seat__btn.is-off:hover { border-color: rgba(255, 255, 255, 0.06); }
+/* 힛(HIT) 번호 — 내가 선택(금색)과 구분되는 보라색 테두리 + 👑 힛 카드 */
+.seat__btn.is-off.is-hit {
+  color: #f3e8ff;
+  font-weight: 850;
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.35), 0 0 12px -4px rgba(168, 85, 247, 0.75);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  cursor: default;
+  /* 👑 왕관이 숫자 바로 위에 오는 만큼 숫자를 살짝 아래로 내려 정렬 */
+  padding-top: 17px;
+  overflow: visible;
+}
+.seat__btn.is-off.is-hit::after { content: none; display: none; }
+.seat__btn.is-off.is-hit::before {
+  content: "👑";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.66rem;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.seat__btn.is-off.is-hit:hover { border-color: #c084fc; }
 .seat__btn.is-lock { color: #6a6250; }
 .seat__btn.is-lock::before {
   content: "";
@@ -3830,6 +3856,11 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .seat__dot--on { border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); }
 .seat__dot--picked { background: linear-gradient(180deg, #f0d9a9, #e3c07a); }
+.seat__dot--hit {
+  border: 1px solid #a855f7;
+  background: rgba(168, 85, 247, 0.22);
+  box-shadow: 0 0 5px rgba(168, 85, 247, 0.65);
+}
 .seat__dot--cart {
   border: 1px solid rgba(86, 214, 208, 0.7);
   background: linear-gradient(180deg, rgba(86, 214, 208, 0.32), rgba(86, 214, 208, 0.12));
