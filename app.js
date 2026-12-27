@@ -1261,6 +1261,14 @@
     return out;
   }
 
+  /* 빠른 버튼(1·3·5·10구)의 누적 클릭 피드백 표시를 모두 끕니다. */
+  function clearSeatRandChipActive() {
+    var panel = document.querySelector("[data-seat-rand-panel]");
+    if (!panel) return;
+    var chips = panel.querySelectorAll("[data-seat-rand].is-active");
+    for (var i = 0; i < chips.length; i++) chips[i].classList.remove("is-active");
+  }
+
   /* [🎲 랜덤 선택] 버튼·패널 상태 갱신 (남은 수에 따라 빠른 버튼·입력칸 비활성) */
   function paintSeatRandom() {
     var btn = document.querySelector("[data-seat-rand-toggle]");
@@ -1295,6 +1303,7 @@
       input.disabled = remain === 0;
       if (remain === 0) {
         if (input.value) input.value = "";
+        clearSeatRandChipActive();
       } else if (Number(input.value) > remain) {
         input.value = String(remain);
       }
@@ -1463,7 +1472,11 @@
         (picked.length > 12 ? '<span class="seat__sum-more">외 ' + (picked.length - 12) + "구</span>" : "")
       : '<span class="seat__sum-none">번호를 선택해 주세요</span>';
     box.innerHTML =
-      '<span class="seat__sum-label">선택 번호</span>' +
+      '<div class="seat__sum-head">' +
+        '<span class="seat__sum-label">선택 번호</span>' +
+        '<button class="seat__sum-clear" type="button" data-seat-clear' +
+          (picked.length ? "" : " hidden") + '>선택 취소</button>' +
+      "</div>" +
       '<span class="seat__sum-nums">' + nums + "</span>" +
       '<span class="seat__sum-total">' + (picked.length
         ? '<span class="unit-price">' + seatWon(seat.price) + " × " + picked.length + "</span> · " + seatWon(picked.length * seat.price)
@@ -1863,6 +1876,12 @@
       if (p) updateBuySummary(p);
     });
 
+    /* 랜덤 직접 입력칸을 직접 고치면 빠른 버튼 피드백 표시 해제 */
+    $("modalBody").addEventListener("input", function (e) {
+      if (!e.target || !e.target.matches || !e.target.matches("[data-seat-rand-input]")) return;
+      clearSeatRandChipActive();
+    });
+
     /* 랜덤 직접 입력칸에서 Enter → [뽑기] */
     $("modalBody").addEventListener("keydown", function (e) {
       if (!e.target || !e.target.matches || !e.target.matches("[data-seat-rand-input]")) return;
@@ -1900,11 +1919,27 @@
         return;
       }
 
-      /* ── 랜덤 빠른 버튼 (1·3·5·10구) ── */
+      /* ── 랜덤 빠른 버튼 (1·3·5·10구) — 뽑지 않고 직접 입력칸에 누적해서 채웁니다 ── */
       var randChip = e.target.closest("[data-seat-rand]");
       if (randChip) {
         if (randChip.disabled) return;
-        seatRandomPick(Number(randChip.getAttribute("data-seat-rand")));
+        var addN = Math.floor(Number(randChip.getAttribute("data-seat-rand")) || 0);
+        if (addN < 1) return;
+        var chipInput = document.querySelector("[data-seat-rand-input]");
+        if (!chipInput || chipInput.disabled) return;
+        var chipRemain = seatRandomCandidates().length;
+        var curN = Math.floor(Number(String(chipInput.value || "").replace(/[^0-9]/g, "")) || 0);
+        var nextN = curN + addN;
+        var capped = false;
+        if (chipRemain > 0 && nextN > chipRemain) { nextN = chipRemain; capped = true; }
+        chipInput.value = String(nextN);
+        var chipPanel = randChip.closest("[data-seat-rand-panel]");
+        if (chipPanel) {
+          var allChips = chipPanel.querySelectorAll("[data-seat-rand]");
+          for (var cc = 0; cc < allChips.length; cc++) allChips[cc].classList.toggle("is-active", allChips[cc] === randChip);
+        }
+        if (capped) toast("남은 " + chipRemain + "구까지만 뽑을 수 있습니다.", "warn");
+        try { chipInput.focus(); } catch (errChip) { /* 무시 */ }
         return;
       }
 
@@ -1920,7 +1955,27 @@
           if (randInput) { try { randInput.focus(); } catch (err) { /* 무시 */ } }
           return;
         }
-        if (seatRandomPick(want) && randInput) randInput.value = "";
+        if (seatRandomPick(want) && randInput) {
+          randInput.value = "";
+          clearSeatRandChipActive();
+        }
+        return;
+      }
+
+      /* ── 선택 번호 요약 박스의 [선택 취소] — 고른 번호를 한 번에 모두 비웁니다 ── */
+      var clearPick = e.target.closest("[data-seat-clear]");
+      if (clearPick) {
+        if (clearPick.disabled || clearPick.hidden) return;
+        if (!seat.picked.length) return;
+        var clearBefore = seat.picked.slice();
+        seat.picked = [];
+        var clearOk = true;
+        if (seat.sync) clearOk = seatSyncCart(clearBefore);
+        if (clearOk) toast("선택을 모두 취소했습니다.", "ok");
+        paintSeatGrid();
+        paintSeatSum();
+        paintSeatAll();
+        paintSeatRandom();
         return;
       }
 
