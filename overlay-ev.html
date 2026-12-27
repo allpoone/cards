@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261224100514";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227233541";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -228,6 +228,8 @@
 
   /* 상위 힛 3 — 사진 없이 순위 배지 + 카드/상품 이름 + 당첨(닉네임)/미출현 */
   .hits{padding:10px 12px 10px 18px;display:flex;flex-direction:column;}
+  .hits[hidden]{display:none;}
+  .right.no-hits{grid-template-rows:1fr;}
   .hit-list{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;margin-top:4px;}
   .hit-row{
     flex:1;min-height:0;display:flex;align-items:center;gap:11px;padding:0 12px 0 10px;min-width:0;
@@ -487,6 +489,7 @@
       document.querySelector('[data-hit-row="2"]'),
       document.querySelector('[data-hit-row="3"]')
     ],
+    hitsCard: document.querySelector(".right .hits"),
     qCount: document.getElementById("qCount"),
     curBox: document.getElementById("curBox"),
     curWho: document.getElementById("curWho"),
@@ -762,8 +765,22 @@
   }
 
   /* ── 🏆 상위 힛 3 — 사진 없이 순위·이름·당첨자 닉네임 (없으면 예전 아이디/이름) ── */
+  function topHitsHasData(list) {
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i] || {};
+      if (String(x.name == null ? "" : x.name).trim() || String(x.nickname || x.username || "").trim()) return true;
+    }
+    return false;
+  }
+
   function paintTopHits() {
     var list = Array.isArray(state.topHits) ? state.topHits : [];
+    /* 관리자에서 상위 힛 3을 끄면(top_hits 비움) 방송 현황판에서 이 카드를 숨깁니다. */
+    var has = topHitsHasData(list);
+    if (el.hitsCard) {
+      el.hitsCard.hidden = !has;
+      if (el.hitsCard.parentNode) el.hitsCard.parentNode.classList.toggle("no-hits", !has);
+    }
     for (var i = 0; i < el.hitRows.length; i++) {
       var row = el.hitRows[i];
       if (!row) continue;

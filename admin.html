@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" sizes="160x160" href="logo-160.png" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="styles.css?v=202612272314" />
-<link rel="stylesheet" href="admin.css?v=202612272314" />
+<link rel="stylesheet" href="styles.css?v=202612272336" />
+<link rel="stylesheet" href="admin.css?v=202612272336" />
 <style>/* 사장님 페이지는 기존 글꼴(Pretendard) 유지 — 손님 쇼핑몰만 기기 기본 글꼴 */
 body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;}</style>
 </head>
@@ -53,7 +53,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <div class="lock__card">
       <p class="lock__eyebrow">OWNER ONLY</p>
       <h1 class="lock__title">관리자 페이지</h1>
-      <p class="lock__desc" id="lockDesc">주문 확인 · 입금 처리 · 재고 수정은 관리자 계정으로 로그인해야 합니다.</p>
 
       <form id="loginForm" class="lock__form" novalidate>
         <label class="lock__label" for="adminEmail">관리자 이메일</label>
@@ -83,14 +82,10 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
       <!-- 테스트 모드(DB 연동 전) 전용 -->
       <div class="lock__demo" id="demoLock" hidden>
-        <p class="lock__desc">DB 연동 전 테스트 모드입니다. 로그인 없이 이 브라우저에만 저장된 주문을 처리해 볼 수 있습니다.</p>
         <button class="btn btn--gold btn--block" type="button" id="demoOpenBtn">테스트 모드로 열기</button>
       </div>
 
       <button class="btn btn--ghost btn--block lock__logout" type="button" id="logoutInline" hidden>다른 계정으로 로그인</button>
-
-      <p class="lock__hint" id="lockHint">관리자 계정은 Supabase Authentication 에 등록된 이메일 계정이며, 관리자 권한(<code>role: admin</code>)이 있는 계정만 열 수 있습니다.</p>
-      <p class="lock__warn">비밀번호는 사이트 코드에 저장하지 않습니다. 로그인 상태는 이 브라우저에 안전하게 보관되며, [로그아웃]을 누르면 즉시 해제됩니다.</p>
     </div>
   </section>
 
@@ -124,8 +119,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <button class="admin-stat admin-stat--money admin-stat--btn" type="button" id="statRevenueCard" aria-haspopup="dialog" aria-controls="revModal">
           <span class="admin-stat__label">확정 매출 합계</span>
           <strong id="statRevenue">₩0</strong>
-          <span class="admin-stat__amt">입금완료 + 개봉완료 + 배송준비중 + 배송완료</span>
-          <span class="admin-stat__hint">눌러서 기간별 보기 ›</span>
         </button>
       </section>
 
@@ -133,7 +126,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">주문 관리</h2>
-            <p class="panel__desc">입금이 확인되면 [입금확인 완료], 오리파는 개봉 후 [배송준비중]·[적립금 지급]을 누르고, 택배 배송 시 [배송완료]를 눌러 주세요. 오리파 주문은 카드에서 <b>🏆 당첨</b>을 바로 표시하고 바꿀 수 있습니다(1구 주문은 당첨으로 표시하면 꽝 적립금이 지급되지 않고, <b>2구 이상</b>은 일부 당첨 시 남은 꽝 구수만 적립금으로 지급합니다). 2구 이상 주문은 [배송준비중]에서 <b>🏆 당첨 표시 + 꽝 적립금</b>을 한 번에 처리할 수 있습니다. 미입금 취소는 재고를 자동 복구합니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="refreshBtn">새로고침</button>
         </header>
@@ -174,7 +166,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="aorder-list" id="orderList"></div>
         <div class="admin-empty" id="orderEmpty" hidden>
           <p>아직 주문이 없습니다.</p>
-          <p class="admin-empty__desc" id="orderEmptyDesc">손님이 주문하면 이곳에 바로 표시됩니다.</p>
         </div>
       </section>
     </div>
@@ -186,13 +177,11 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">주문 설정</h2>
-            <p class="panel__desc">손님이 로그인 없이 주문할 수 있는지 정합니다. 바꾸면 손님 화면에 바로 적용됩니다.</p>
           </div>
         </header>
         <div class="set-row">
           <div class="set-row__text">
             <b id="requireLoginTitle">비로그인(게스트) 주문 허용</b>
-            <p id="requireLoginDesc">지금은 누구나 로그인 없이 주문할 수 있습니다. 회원만 주문하게 하려면 스위치를 켜세요.</p>
           </div>
           <button class="switch" type="button" id="requireLoginSwitch" role="switch" aria-checked="false" aria-labelledby="requireLoginTitle" disabled>
             <span class="switch__knob" aria-hidden="true"></span>
@@ -205,11 +194,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
         <div class="ship-set" id="shipSetBox">
           <b class="rate-grades__title">배송비 설정</b>
-          <p class="rate-grades__desc">
-            <b>오리파</b> 상품만 담긴 주문은 금액과 상관없이 배송비가 없습니다. <b>일반 상품</b>(박스·팩 등)이 섞이면 아래 기준으로 계산합니다.
-            일반 상품 합계가 <b>무료배송 기준</b> 이상이면 무료이고, 기준에 못 미쳐도 <b>이미 입금완료된 미배송 주문</b>이 있으면 합배송으로 무료입니다.
-            나중에 그 합계가 무료배송 기준을 넘으면 앞서 낸 배송비를 회원 <b>적립금</b>으로 자동 돌려줍니다.
-          </p>
           <div class="ship-set__grid">
             <label class="pf"><span>기본 택배비 <em>(원)</em></span>
               <input type="text" id="shipFeeInput" inputmode="numeric" autocomplete="off" data-comma value="4,000" aria-label="기본 택배비(원)" />
@@ -229,7 +213,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">상품 관리</h2>
-            <p class="panel__desc">상품명·가격·재고·사진을 고치고 적립금 지급 여부(ON/OFF)를 정한 뒤 [저장]을 누르면 손님 사이트에 바로 반영됩니다. <b>상품 사진·이름을 누르면 손님이 보는 화면이 그대로 뜹니다</b>(숨김 상품도 확인 가능 · 오리파는 [오버레이 화면]까지). 각 상품 오른쪽 <b>▲ / ▼</b> 를 누르면 상품 순서가 바뀌고, <b>손님 사이트 상품 목록도 같은 순서</b>로 나옵니다(자동 저장). 적립률은 [회원 관리] 탭의 기본 적립률을 따릅니다. <b>오리파</b>는 <b>재고 수만큼 [시작 번호]부터 번호판</b>이 자동으로 만들어지고(기본 시작 번호 1 · 예: 재고 300·시작 101 → 101~400번, 수정할 때는 기존 번호판 유지), 당첨 라인업(라스트원·힛)을 함께 저장할 수 있습니다.</p>
           </div>
           <div class="panel__actions">
             <button class="btn btn--gold btn--sm" type="button" id="newProductBtn">+ 새 상품 추가</button>
@@ -257,14 +240,12 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">기본 적립률</h2>
-            <p class="panel__desc">계좌이체 주문은 회원등급과 상관없이 아래 적립률을 그대로 적용하고, 카드결제 주문만 회원등급별 적립률을 적용합니다. 100원 단위로 반올림됩니다. (0 ~ 50%)</p>
           </div>
         </header>
         <div class="rate-rows">
           <div class="set-row set-row--rate">
             <div class="set-row__text">
               <b id="pointRateTitle">계좌입금 기본 적립률(%)</b>
-              <p id="pointRateDesc">계좌이체 주문에 적용됩니다. 회원등급과 무관합니다.</p>
             </div>
             <div class="rate-edit">
               <input type="number" id="pointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="2" aria-label="계좌입금 기본 적립률(%)" />
@@ -279,7 +260,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
         <div class="rate-grades" id="cardGradeBox" hidden>
           <b class="rate-grades__title">카드결제 등급별 기본 적립률(%) · 자동등업 기준</b>
-          <p class="rate-grades__desc">등급마다 카드결제 주문에 적용할 적립률입니다. 회원에게 개별 적립률을 입력하면 그 값이 등급 기본률보다 먼저 적용됩니다. <b>자동등업 기준</b>은 회원의 누적 결제(입금완료·배송완료) 금액이 그 금액 이상이 되면 자동으로 그 등급까지 올려 줍니다. 0원이면 그 등급은 자동등업에 쓰지 않고, 등급은 내려가지 않습니다.</p>
           <div class="rate-grades__list">
             <div class="rate-grade">
               <span class="grade-badge" data-grade="bronze"><i aria-hidden="true">◆</i>브론즈</span>
@@ -338,7 +318,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             </div>
           </div>
           <div class="rate-grades__foot">
-            <span>5개 등급의 적립률과 자동등업 기준을 한 번에 저장합니다.</span>
             <button class="btn btn--gold btn--sm" type="button" id="cardGradeSave">저장</button>
           </div>
         </div>
@@ -347,7 +326,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="set-row set-row--rate" id="cardBaseRow" hidden>
           <div class="set-row__text">
             <b id="cardPointRateTitle">카드결제 기본 적립률(%)</b>
-            <p id="cardPointRateDesc">카드결제(PG) 주문에 일괄 적용됩니다.</p>
           </div>
           <div class="rate-edit">
             <input type="number" id="cardPointRateInput" inputmode="decimal" min="0" max="50" step="0.1" value="1" aria-label="카드결제 기본 적립률(%)" />
@@ -362,7 +340,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">회원 관리</h2>
-            <p class="panel__desc">회원마다 <b>보유 적립금</b>을 보고 <b>[적립금 조정]</b>으로 지급(+)·차감(-)하고 <b>[내역 보기]</b>로 적립·사용 내역을 확인합니다. 등급과 카드결제 적립률을 정하고, <b>[회원 수정]</b>으로 이름·닉네임·아이디·휴대폰 번호·등급을 한 번에 고치거나 번호를 차단하고, 필요하면 계정을 삭제합니다. <b>[계정 삭제]</b>는 <b>[삭제하기]</b>(계정·적립금만 삭제, 번호·카카오 차단 없음 — 재가입 가능)와 <b>[차단+삭제]</b>(번호·카카오까지 차단) 중에서 골라 진행합니다. 주문 기록은 그대로 남습니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="manageReloadBtn">새로고침</button>
         </header>
@@ -379,7 +356,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">차단된 번호 관리</h2>
-            <p class="panel__desc">미입금 허위 주문이 들어온 휴대폰 번호를 차단합니다. 차단된 번호는 <b>회원가입도 주문도 모두 막힙니다.</b> 회원이 아닌 주문자의 번호도 바로 입력해 차단할 수 있습니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="blockReloadBtn">새로고침</button>
         </header>
@@ -401,7 +377,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">차단된 카카오 계정</h2>
-            <p class="panel__desc">회원 계정을 삭제할 때 그 회원이 카카오로 로그인한 계정이면 <b>카카오 계정도 자동으로 차단</b>됩니다. 차단된 카카오 계정은 다시 로그인해도 바로 막히며, 여기서 해제할 수 있습니다.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="kakaoReloadBtn">새로고침</button>
         </header>
@@ -425,7 +400,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
       <!-- 🔔 구독 인증 적립금 지급 — 구독 인증 전용 (계정당 1회 · 회원을 검색해 지급) -->
       <section class="panel se-grant se-grant--sub" id="seGrant" aria-labelledby="seGrantTitle">
-        <b class="se-grant__title" id="seGrantTitle">🔔 구독 인증 적립금 지급 <span>(계정당 1회 · 회원을 검색해 지급)</span></b>
+        <b class="se-grant__title" id="seGrantTitle">🔔 구독 인증 적립금 지급</b>
 
         <div class="se-grant__search">
           <input type="search" id="seGrantSearch" placeholder="아이디 · 이름 · 닉네임 · 휴대폰 번호로 검색" aria-label="지급할 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />
@@ -433,8 +408,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </div>
         <p class="se-grant__hint" id="seGrantHint" role="status" aria-live="polite" hidden></p>
         <div class="se-grant__results" id="seGrantResults" role="listbox" aria-label="검색된 회원" hidden></div>
-
-        <p class="se-grant__empty" id="seGrantNoPick">위 검색칸에서 회원을 찾아 눌러 선택해 주세요.</p>
 
         <div class="se-grant__picked" id="seGrantPicked" hidden>
           <div class="se-grant__who">
@@ -444,8 +417,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <div class="se-grant__bal"><span>보유 적립금</span><b id="seGrantPickedBal">0P</b></div>
           <button class="btn btn--text btn--xs" type="button" id="seGrantClearPick">선택 해제</button>
         </div>
-
-        <p class="se-grant__subnote se-grant__policy">📌 🔔 구독 인증 적립금은 <b>소멸되지 않습니다</b>. 구독·창파나이트·채팅 이벤트·채팅 게이지 4개 이벤트 적립금은 <b>상품 1개(1구)당 합쳐서 최대 5,000P</b>(총 수량 × 5,000P — 2개 구매 시 최대 10,000P)까지 사용할 수 있습니다. (일반 적립금은 제한·소멸 없음)</p>
 
         <div class="se-grant__subcfg" id="seGrantSubCfg">
           <label class="se-grant__subcfg-lbl" for="seGrantSubDefault">🔔 구독 인증 기본 포인트</label>
@@ -480,19 +451,13 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title" id="cgTitle">🎯 채팅 게이지 보너스 룰렛</h2>
-            <p class="panel__desc">
-              방송 화면(<code>overlay-event.html</code>) 아래 <b>🎁 룰렛 발동까지</b> 게이지가 가득 차면
-              <b>시간과 상관없이 보너스 룰렛이 1회 즉시</b> 돌고 게이지가 <b>0으로 리셋</b>됩니다.
-              기존 <b>30분 정시 룰렛</b>과는 따로 <b>각각 1번씩</b> 돌아가고, 하루 당첨도
-              <b>정시 1회 · 게이지 1회</b>로 각각 따로 셉니다.
-            </p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="cgReloadBtn">새로고침</button>
         </header>
 
         <!-- ① 게이지 룰렛 당첨자 — 🎁 게이지 당첨 건만 (정시 당첨 건은 아래 채팅 이벤트 패널에 따로 표시) -->
         <div class="ce-paybox cg-paybox">
-          <h3 class="ce-h ce-h--pay">🎁 오늘 게이지 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <h3 class="ce-h ce-h--pay">🎁 오늘 게이지 당첨자</h3>
           <ul class="ce-list ce-list--winners" id="cgWinners"></ul>
           <p class="ce-empty" id="cgWinnersEmpty">오늘 게이지 당첨자가 없습니다.</p>
         </div>
@@ -519,21 +484,20 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         </div>
 
         <div class="cg-grid">
-          <label class="pf"><span>목표 채팅 수 <em>(게이지량)</em></span>
+          <label class="pf"><span>목표 채팅 수</span>
             <input type="number" id="cgGoal" min="1" max="10000" step="1" value="50" inputmode="numeric" aria-label="목표 채팅 수" />
           </label>
           <label class="pf pf--pt"><span>보너스 룰렛 당첨 포인트 <em>P</em></span>
             <input type="number" id="cgPoints" min="100" max="100000" step="100" value="3000" inputmode="numeric" aria-label="보너스 룰렛 당첨 포인트(P)" />
           </label>
-          <label class="pf"><span>2배 키워드 <em>(비우면 키워드 미션 없음)</em></span>
+          <label class="pf"><span>2배 키워드</span>
             <input type="text" id="cgKeyword" maxlength="30" autocomplete="off" value="올포원 온!" placeholder="예: 올포원 온!" aria-label="2배 키워드" />
           </label>
-          <label class="pf"><span>배수 <em>(키워드 채팅에 곱함)</em></span>
+          <label class="pf"><span>배수</span>
             <input type="number" id="cgMult" min="1" max="10" step="1" value="2" inputmode="numeric" aria-label="키워드 게이지 배수" />
           </label>
         </div>
-
-        <label class="pf pf--wide cg-mission"><span>2배 미션 멘트 <em>(오버레이에 표시 · 비우면 기본 문구 · {키워드}·{배수} 사용 가능)</em></span>
+        <label class="pf pf--wide cg-mission"><span>2배 미션 멘트</span>
           <input type="text" id="cgMission" maxlength="80" autocomplete="off" value="" placeholder="비우면 기본: 지금 '{키워드}' 치면 게이지 {배수}배!" aria-label="2배 미션 멘트" />
         </label>
 
@@ -560,20 +524,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="btn btn--ghost btn--sm" type="button" id="cgResetBtn">게이지 수동 리셋</button>
         </div>
         <p class="set-hint" id="cgHint" hidden></p>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> <b>목표 채팅 수</b>는 게이지가 가득 차기까지 필요한 인정 채팅 점수입니다(기본 50).
-            게이지는 <b>채팅 1건마다 +1</b>, <b>키워드가 들어간 채팅 +배수(기본 2배)</b>로 오릅니다 — 1글자·ㅋㅋ·같은 말 연속까지 모든 채팅이 인정됩니다(빈 메시지만 제외).
-            <b>2)</b> <b>보너스 룰렛 당첨 포인트</b>는 게이지가 가득 찰 때 돌아가는 보너스 룰렛의 당첨 적립금입니다(기본 3,000P).
-            <b>3)</b> <b>2배 키워드</b>와 <b>배수</b>를 정하고, <b>2배 미션 멘트</b>를 비워 두면 오버레이에 <code>⚡ 지금 '{키워드}' 치면 게이지 {배수}배!</code> 기본 문구가 나옵니다 —
-            직접 넣으면 그 문구가 그대로 표시되고, <code>{키워드}</code>·<code>{배수}</code> 자리는 자동으로 바뀌며 키워드는 오버레이에서 금색 알약으로 강조됩니다.
-            <b>4)</b> 게이지가 <b>100%</b>가 되면 그 채팅에서 바로 <b>보너스 룰렛이 1회</b> 돌고 게이지가 <b>0으로 리셋</b>되어 다음 판을 셉니다.
-            정시 룰렛과 게이지 룰렛은 <b>각각 1번씩</b> 따로 돌아가며, 당첨자도 <b>정시 1회 · 게이지 1회(하루)</b>로 각각 따로 셉니다.
-            <b>5)</b> <b>[게이지 수동 리셋]</b>은 룰렛을 돌리지 않고 지금 게이지와 이번 판 참여 점수만 0으로 지웁니다.
-          </p>
-        </details>
       </section>
 
       <section class="panel ce" id="chatEventPanel">
@@ -586,7 +536,7 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
         <!-- ① 맨 위 — 포인트 지급: 오늘 정시 당첨자 (정시/채팅 당첨 건만 · 게이지 건은 위 게이지 패널에 따로) -->
         <div class="ce-paybox">
-          <h3 class="ce-h ce-h--pay">⏱ 오늘 정시 당첨자 <span class="ce-h__hint">회원 연결 → 오픈톡 확인 → [지급]</span></h3>
+          <h3 class="ce-h ce-h--pay">⏱ 오늘 정시 당첨자</h3>
           <ul class="ce-list ce-list--winners" id="ceWinners"></ul>
           <p class="ce-empty" id="ceWinnersEmpty">오늘 정시 당첨자가 없습니다.</p>
         </div>
@@ -601,7 +551,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <!-- ③ 중간 — 회차 세팅 (현재 회차·타이머·시작/추첨·시간/금액/인원·응모자) -->
         <div class="ce-set">
         <h3 class="ce-h">⚙️ 회차 세팅</h3>
-        <p class="panel__desc ce-guide__desc">회차 시간·당첨 포인트·최소 인원을 정하고 <b>[▶ N분 시작]</b> 또는 <b>[🎲 추첨 돌리기]</b>로 진행합니다. 여기서 정하는 것은 <b>정시 룰렛</b>이고, <b>게이지 보너스 룰렛</b>(목표 채팅 수·보너스 포인트·2배 키워드/멘트)은 바로 위 <b>🎯 채팅 게이지 보너스 룰렛</b>에서 정합니다. 자세한 규칙은 <b>맨 아래 설명서</b>에 있습니다.</p>
 
         <div class="ce-top">
           <div class="ce-stat"><span>현재 회차</span><strong id="ceRound">없음</strong></div>
@@ -629,7 +578,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <input id="ceMinutes" type="number" min="1" max="180" step="1" value="30" inputmode="numeric"><span>분</span>
           </label>
           <button class="btn btn--ghost btn--sm" type="button" id="ceSaveMinBtn">시간 저장</button>
-          <span class="ce-dur__hint" id="ceMinHint">저장한 시간은 다음 회차부터 적용됩니다.</span>
         </div>
 
         <div class="ce-dur ce-prize" id="cePrizeBar">
@@ -644,7 +592,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <input id="cePrizeInput" type="number" min="100" max="100000" step="100" value="5000" inputmode="numeric"><span>P</span>
           </label>
           <button class="btn btn--ghost btn--sm" type="button" id="ceSavePrizeBtn">금액 저장</button>
-          <span class="ce-dur__hint" id="cePrizeHint">저장한 금액은 다음 회차부터 적용됩니다. 지금 바로 바꾸려면 [▶ N분 시작]을 누르세요.</span>
         </div>
 
         <div class="ce-dur ce-ppl" id="cePplBar">
@@ -659,7 +606,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <input id="cePplInput" type="number" min="1" max="50" step="1" value="1" inputmode="numeric"><span>명</span>
           </label>
           <button class="btn btn--ghost btn--sm" type="button" id="ceSavePplBtn">인원 저장</button>
-          <span class="ce-dur__hint" id="cePplHint">저장하면 지금 회차부터 바로 적용됩니다. 이 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다.</span>
         </div>
 
         <p class="ce-state" id="ceState">⏸️ 대기 중(타이머 정지) — [▶ 30분 시작]을 누르면 30분 카운트다운이 시작됩니다.</p>
@@ -672,22 +618,12 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <p class="ce-empty" id="ceEntriesEmpty">아직 응모자가 없습니다.</p>
         </div>
         </div>
-
-        <!-- ④ 맨 밑 — 긴 설명서 (접기/펼치기, 기본은 접힘) -->
-        <details class="ce-guide-box" id="ceGuide">
-          <summary class="ce-guide-box__sum">📖 채팅 이벤트 사용 설명서 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body"><b>v24</b> — <b>시청자가 치는 일반 채팅이 자동으로 응모</b>됩니다. <b>제외 없이 모든 채팅</b>이 표로 쌓이고(1글자·<b>ㅋㅋ</b>·<b>ㅎㅎㅎ</b>·<b>1111</b>·같은 말 연속까지 모두 인정, 빈 메시지만 제외), <b>채팅을 많이 칠수록 당첨확률이 올라갑니다</b>(예: 10표 vs 5표 → 10/15 : 5/15, 오버레이 룰렛 칸도 같은 비율). 아래 <b>응모자</b> 목록의 <b>×N</b>이 그 사람의 표 수입니다. <b>회차 시간</b>은 <b>[⏱️ 회차 시간]</b>에서 <b>1~180분</b> 사이로 직접 정할 수 있고(기본 30분 · 10/20/30/60분 버튼), <b>당첨 포인트</b>는 <b>[🎁 당첨 포인트]</b>에서 <b>100~100,000P</b> 사이로 직접 정할 수 있습니다(기본 5,000P · 1,000/3,000/5,000/10,000P 버튼). <b>최소 인원</b>은 <b>[👥 최소 인원]</b>에서 <b>1~50명</b> 사이로 정할 수 있고(기본 1명 · 1/2/3/5명 버튼), 회차 시간·금액과 달리 <b>저장하면 지금 회차부터 바로 적용</b>됩니다 — 최소 인원이 모이기 전에는 추첨하지 않고 그 응모자를 유지한 채 타이머를 다시 시작합니다. <b>[▶ N분 시작]</b>을 누르면 그 시간만큼 타이머가 흐르고, <b>[🎲 추첨 돌리기]</b>는 <b>응모 인원(0명 포함)·남은 시간과 상관없이 언제든</b> 누를 수 있습니다. 1명을 추첨해 <b>지금 회차의 당첨 포인트</b>를 드리고, 같은 사람은 <b>정시 룰렛 1회 · 게이지 보너스 룰렛 1회</b>로 <b>각각 하루 1회까지</b> 당첨됩니다(정시에서 당첨돼도 게이지 룰렛에는 다시 응모되고, 그 반대도 같습니다). 오버레이 아래 <b>🎁 게이지</b>가 목표 채팅 수에 도달하면 시간과 상관없이 <b>보너스 룰렛이 1회 즉시</b> 돌고 게이지가 0으로 리셋됩니다(설정은 위 <b>🎯 채팅 게이지 보너스 룰렛</b>에서). <b>최소 인원</b>을 넘겨 <b>참여자(추첨 가능 인원)가 1명 이상</b>이면 인원수와 상관없이 <b>꽝 칸 없이 그 참여자들로만 룰렛</b>을 돌려 1명이 당첨됩니다(칸 넓이는 표 수 비율). <b>응모자 0명</b>일 때만 <b>[꽝, 꽝, 꽝]</b>으로 회차만 마감됩니다(당첨자·적립금 없음). <b>00:00이 되면 자동으로 넘어갑니다</b> — 추첨 가능 인원이 <b>최소 인원보다 적으면</b> 응모자를 그대로 두고 <b>설정한 시간만큼 자동 연장</b>, <b>최소 인원 이상</b>이면 <b>자동으로 추첨</b>한 뒤 <b>곧바로 다음 회차</b>가 시작됩니다. 추첨(자동·수동) 뒤에도 다음 회차가 자동으로 열립니다. 추첨을 해도 <b>적립금은 자동으로 지급되지 않습니다</b> — <b>오늘 당첨자</b>에서 <b>회원을 검색(아이디·이름·닉네임·번호)해 연결</b>한 뒤, 오픈톡에서 당첨자 본인 확인이 되면 <b>[지급]</b> 버튼을 눌러 그때 <b>그 당첨 건의 포인트</b>를 지급합니다. (이벤트만 참여하고 나가는 사람에게 자동으로 들어가지 않게 하려는 것입니다.) <b>채팅 이벤트 적립금은 지급한 날 24:00까지 쓰지 않으면 자동 소멸</b>하고, 손님이 적립금을 쓰면 <b>이 적립금부터 먼저 차감</b>됩니다. 돌아간 회차는 <b>오늘 룰렛 내역</b>에서 꽝까지 전부 확인할 수 있고, 회차마다 <b>✅ 지급완료 / ⏳ 미지급</b>이 표시됩니다.</p>
-        </details>
       </section>
 
       <section class="panel tb" id="eventHeightPanel">
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🎁 채팅 이벤트 높이 조절</h2>
-            <p class="panel__desc">
-              방송 화면의 채팅 이벤트 박스(<code>overlay-event.html</code>)의 높이(세로 두께)를 정합니다.
-              <b>240~800px</b> 사이에서 고르고 <b>[저장]</b>을 누르면 방송 화면에 <b>5초 안에</b> 새로고침 없이 바로 반영됩니다.
-            </p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="evhReloadBtn">새로고침</button>
         </header>
@@ -725,16 +661,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="btn btn--gold btn--sm" type="button" id="evhSaveBtn">저장</button>
         </div>
         <p class="set-hint" id="evhHint" hidden></p>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-event.html</code> 을 넣습니다(배경 투명).
-            <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(430 / 533 / 640) 중 편한 방법으로 높이를 고르고 <b>[저장]</b>을 누릅니다. 기본 <b>533px</b> 이 확정 시안(1080×533) 비율입니다.
-            <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면의 채팅 이벤트 박스에 새로고침 없이 적용됩니다 — 박스는 1080px 기준 비율을 유지한 채 위쪽에 붙고,
-            높이에 맞춰 안쪽 시계·안내문·①②③·참여자 6칸과 아래 게이지 바도 함께 맞춰집니다. <b>4)</b> 주소 끝에 <code>?h=430</code> 을 붙이면 그 화면에서만 테스트로 높이를 바꿔 볼 수 있습니다.
-          </p>
-        </details>
       </section>
 
       <div class="admin-sec-head"><span>🦆 창파나이트 · 📌 상단 띠 배너</span></div>
@@ -743,19 +669,13 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">🦆 창파나이트 출몰 이벤트</h2>
-            <p class="panel__desc">
-              방송 화면에 <b>창파나이트가 몇 초마다 몇 초 동안</b> 랜덤한 위치에 나타납니다.
-              시청자가 그 화면을 <b>캡쳐해서 문의톡으로 보내면 적립금</b>을 주는 이벤트입니다.
-              <b>👑 왕관 쓴 창파나이트</b> 하나만 출몰하며, 간격마다 <b>설정한 왕관 출몰 확률(%)</b>을 굴려
-              걸리면 등장하고 못 들면 그 주기는 나오지 않습니다.
-            </p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="seReloadBtn">새로고침</button>
         </header>
 
         <!-- 🦆 창파나이트 적립금 지급 — 회원을 검색해 왕관 포인트 칩 · 직접 금액으로 바로 지급 -->
         <div class="se-grant se-grant--sirf" id="sgSirfBox" aria-label="창파나이트 적립금 지급">
-          <b class="se-grant__title">🦆 창파나이트 적립금 지급 <span>(회원을 검색해 바로 지급 · 다음날 00:00 소멸)</span></b>
+          <b class="se-grant__title">🦆 창파나이트 적립금 지급</b>
 
           <div class="se-grant__search">
             <input type="search" id="sgSirfSearch" placeholder="아이디 · 이름 · 닉네임 · 휴대폰 번호로 검색" aria-label="창파 지급할 회원 검색" autocomplete="off" autocapitalize="off" spellcheck="false" />
@@ -763,8 +683,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           </div>
           <p class="se-grant__hint" id="sgSirfHint" role="status" aria-live="polite" hidden></p>
           <div class="se-grant__results" id="sgSirfResults" role="listbox" aria-label="검색된 회원" hidden></div>
-
-          <p class="se-grant__empty" id="sgSirfNoPick">위 검색칸에서 회원을 찾아 눌러 선택해 주세요.</p>
 
           <div class="se-grant__picked" id="sgSirfPicked" hidden>
             <div class="se-grant__who">
@@ -806,7 +724,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <div class="set-row se-on">
           <div class="set-row__text">
             <b id="seToggleTitle">창파나이트 출몰</b>
-            <p id="seToggleDesc">켜 두면 설정한 간격마다 방송 화면에 나타납니다. 끄면 바로 사라집니다.</p>
           </div>
           <button class="switch" type="button" id="seSwitch" role="switch" aria-checked="false" aria-labelledby="seToggleTitle">
             <span class="switch__knob" aria-hidden="true"></span>
@@ -823,12 +740,12 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           </label>
         </div>
 
-        <label class="pf pf--wide se-notice"><span>안내 문구 <em>(비워 두면 자동 — 👑 뚫린 왕관 <b data-se-pt="crown">3,000P</b> / 직접 넣으면 그 문구)</em></span>
+        <label class="pf pf--wide se-notice"><span>안내 문구</span>
           <input type="text" id="seNotice" maxlength="60" autocomplete="off" value="" placeholder="비워 두면 자동 (3000P)" aria-label="안내 문구" />
         </label>
 
         <div class="se-odds">
-          <b class="se-odds__title">👑 왕관 출몰 확률·지급 포인트 <span>(등장 간격마다 이 확률로 굴려, 걸리면 나타나고 못 들면 그 주기는 나오지 않습니다 — 0~100%)</span></b>
+          <b class="se-odds__title">👑 왕관 출몰 확률·지급 포인트</b>
           <div class="se-odds__grid se-odds__grid--one">
             <div class="se-odds__item">
               <b class="se-odds__name">👑 뚫린 왕관</b>
@@ -853,32 +770,17 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <p class="set-hint" id="seHint" hidden></p>
 
         <div class="se-kinds">
-          <b class="se-kinds__title">나타나는 창파나이트 <span>(👑 왕관 쓴 창파나이트 하나만 출몰 — 설정한 포인트를 말풍선에 띄웁니다)</span></b>
+          <b class="se-kinds__title">나타나는 창파나이트</b>
           <ul class="se-kinds__list">
             <li><img src="assets/sirf/crown/stand.png" alt="뚫린 왕관 창파나이트" loading="lazy" /><span class="se-kinds__name">👑 뚫린 왕관</span><span class="se-kinds__meta"><b id="seKindCrownPct">5%</b><em id="seKindCrownPt">3,000P</em></span></li>
           </ul>
         </div>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> PRISM 의 웹 소스에 <b>오버레이 주소</b>를 넣습니다 — <code>https://allpoone.github.io/cards/overlay-sirfetchd.html</code>
-            (세로 9:16 화면 전체에 투명하게 얹히는 주소입니다). <b>[PRISM 주소 복사]</b>를 누르면 그대로 복사됩니다.
-            <b>2)</b> <b>등장 간격</b>·<b>유지 시간</b>·<b>왕관 출몰 확률(%)</b>·<b>왕관 포인트(P)</b>를 정하고 <b>[저장]</b>을 누르면 방송 화면에 바로 적용됩니다(켠 시점부터 한 간격을 셉니다).
-            <b>3)</b> <b>[지금 바로 테스트 등장]</b>을 누르면 확률과 상관없이 방송 화면에 <b>한 번</b> 나타납니다 — 👑 왕관 쓴 창파나이트가 바로 나옵니다. <b>4)</b> 이벤트가 도는 동안 적립금은 자동으로 지급되지 않습니다 —
-            시청자가 보낸 캡쳐를 확인하고 위 <b>🦆 창파나이트 적립금 지급</b>에서 회원을 검색해 바로 지급하거나, <b>[회원 관리]</b> 탭에서 직접 지급해 주세요.
-          </p>
-        </details>
       </section>
 
       <section class="panel tb" id="topbarPanel">
         <header class="panel__head">
           <div>
             <h2 class="panel__title">📌 상단 배너 두께 조절</h2>
-            <p class="panel__desc">
-              방송 화면 맨 위 상단 배너(<code>overlay-topbar.html</code>)의 두께를 정합니다.
-              <b>50~260px</b> 사이에서 고르고 <b>[저장]</b>을 누르면 방송 화면에 <b>5초 안에</b> 새로고침 없이 바로 반영됩니다.
-            </p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="tbReloadBtn">새로고침</button>
         </header>
@@ -916,16 +818,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
           <button class="btn btn--gold btn--sm" type="button" id="tbSaveBtn">저장</button>
         </div>
         <p class="set-hint" id="tbHint" hidden></p>
-
-        <details class="ce-guide-box se-guide">
-          <summary class="ce-guide-box__sum">📖 사용 방법 <span>(눌러서 펼치기)</span></summary>
-          <p class="panel__desc ce-guide-box__body">
-            <b>1)</b> PRISM 웹 소스에 <code>https://allpoone.github.io/cards/overlay-topbar.html</code> 을 넣습니다(배경 투명 · 배경·테두리 없이 글자만 표시).
-            <b>2)</b> 슬라이더 · 숫자 입력 · 빠른 선택(94 / 140 / 180) 중 편한 방법으로 두께를 고르고 <b>[저장]</b>을 누릅니다.
-            <b>3)</b> 저장한 값은 최대 <b>5초 안에</b> 방송 화면 상단 배너에 새로고침 없이 적용됩니다 — 배너는 비율을 유지해 위쪽에 붙고,
-            두께가 커지면 글자 크기도 그에 맞춰 함께 커집니다. <b>4)</b> 주소 끝에 <code>?h=160</code> 을 붙이면 그 화면에서만 테스트로 두께를 바꿔 볼 수 있습니다.
-          </p>
-        </details>
       </section>
     </div>
 
@@ -935,7 +827,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <header class="panel__head">
           <div>
             <h2 class="panel__title">자동 입금 확인 로그</h2>
-            <p class="panel__desc">은행 입금 알림(MacroDroid)으로 자동 처리된 결과입니다. <b>ambiguous</b>(동명이인·같은 금액 2건 이상)·<b>unmatched</b>(금액·입금자명 불일치)는 자동 확정하지 않으니 주문 관리에서 직접 확인해 주세요.</p>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" id="eventReloadBtn">로그 새로고침</button>
         </header>
@@ -944,9 +835,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </section>
     </div>
 
-    <p class="admin-foot">
-      주문 상태: <b>입금대기</b> → <b>입금완료</b> → (오리파) <b>개봉완료</b>·<b>배송준비중</b> → <b>배송완료</b> · 미입금 취소 시 차감된 재고가 복구됩니다.
-    </p>
   </div>
 </main>
 
@@ -957,7 +845,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <button class="modal__close" type="button" data-close-ship aria-label="닫기">×</button>
     <div class="modal__body shipmodal__body">
       <h2 class="shipmodal__title" id="shipModalTitle">배송완료 처리</h2>
-      <p class="shipmodal__desc" id="shipModalDesc">택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. 보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [배송완료]를 눌러도 됩니다.</p>
       <form class="shipmodal__form" id="shipForm" novalidate>
         <label class="pf"><span>택배사</span>
           <select id="shipCompanyInput" aria-label="택배사">
@@ -997,7 +884,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <button class="modal__close" type="button" data-close-hit aria-label="닫기">×</button>
     <div class="modal__body shipmodal__body">
       <h2 class="shipmodal__title" id="hitModalTitle">이번 주문에서 나온 힛 개수</h2>
-      <p class="shipmodal__desc" id="hitModalDesc">이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요.</p>
       <form class="shipmodal__form" id="hitForm" novalidate>
         <div class="hitpick" id="hitPick" role="group" aria-label="힛 개수 빠른 선택">
           <button class="hitpick__btn" type="button" data-hit="0">0개<em>꽝 AR카드 등</em></button>
@@ -1009,10 +895,9 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
         <label class="pf" id="hitCustomWrap" hidden><span>힛 개수</span>
           <input type="number" id="hitCustomInput" min="0" max="200" inputmode="numeric" autocomplete="off" placeholder="숫자 (0~200)" />
         </label>
-        <label class="pf hitnote"><span>🏷️ 당첨 상품 / 배송 메모 <em>(선택)</em></span>
+        <label class="pf hitnote"><span>🏷️ 당첨 상품 / 배송 메모</span>
           <input type="text" id="hitNoteInput" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="예) 뮤츠 SAR, 리자몽 V 등" />
         </label>
-        <p class="hitnote__hint">적어 두면 주문 카드에 남아 택배 포장할 때 바로 보입니다. 비워 두어도 됩니다.</p>
         <p class="hitpreview" id="hitPreview"></p>
         <!-- 오리파 2구 이상: 🏆 당첨 표시 + 꽝 적립금 지급 + 배송준비중을 한 번에 처리 -->
         <div class="hitcombo" id="hitCombo" hidden>
@@ -1026,7 +911,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
             <span class="hitcombo__unit" id="hitComboUnit">구 × 1,000P</span>
             <span class="hitcombo__preview" id="hitComboPreview">= 1,000P</span>
           </div>
-          <p class="hitcombo__hint" id="hitComboHint">확인 한 번으로 <b>꽝 적립금 지급 → 🏆 당첨 표시 → 배송준비중</b>까지 처리합니다. 모두 당첨이면 체크를 풀어 주세요. (힛 0개면 당첨 표시 없이 처리됩니다.)</p>
         </div>
         <p class="hitcombo__note" id="hitComboNote" hidden></p>
         <div class="shipmodal__actions">
@@ -1047,10 +931,9 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       <h2 class="shipmodal__title" id="prizeNoteTitle">🏷️ 당첨 상품 / 배송 메모</h2>
       <p class="shipmodal__desc" id="prizeNoteDesc"></p>
       <form class="shipmodal__form" id="prizeNoteForm" novalidate>
-        <label class="pf"><span>당첨 상품 / 메모 <em>(선택)</em></span>
+        <label class="pf"><span>당첨 상품 / 메모</span>
           <input type="text" id="prizeNoteInput" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="예) 뮤츠 SAR, 리자몽 V 등" />
         </label>
-        <p class="hitnote__hint">비우고 저장하면 메모를 지웁니다.</p>
         <div class="shipmodal__actions">
           <button class="btn btn--ghost btn--sm" type="button" data-close-prize>취소</button>
           <button class="btn btn--gold btn--sm" type="submit" id="prizeNoteSubmitBtn">저장</button>
@@ -1071,11 +954,9 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       <div class="delmodal">
         <div class="delmodal__opt">
           <button class="btn btn--danger btn--sm" type="button" id="delMemberOnlyBtn">삭제하기</button>
-          <p class="delmodal__hint">계정과 적립금만 삭제합니다. <b>전화번호·카카오는 차단하지 않아</b> 다시 가입할 수 있습니다.</p>
         </div>
         <div class="delmodal__opt">
           <button class="btn btn--danger btn--sm" type="button" id="delMemberBlockBtn">차단+삭제</button>
-          <p class="delmodal__hint">계정·적립금을 삭제하고 <b>전화번호·카카오 계정도 함께 차단</b>합니다. (재가입 불가)</p>
         </div>
       </div>
       <div class="shipmodal__actions">
@@ -1101,13 +982,11 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       <button class="pvmodal__tab is-on" type="button" role="tab" data-pv-tab="shop" aria-selected="true">손님 화면</button>
       <button class="pvmodal__tab" type="button" role="tab" data-pv-tab="overlay" aria-selected="false">오버레이 화면</button>
     </div>
-    <p class="pvmodal__hide" id="pvHiddenNote" hidden>🙈 숨김 상품입니다 — 손님 사이트 목록에는 나오지 않지만, 아래 화면은 손님에게 보이는 모습 그대로입니다.</p>
+    <p class="pvmodal__hide" id="pvHiddenNote" hidden>🙈 숨김 상품</p>
     <div class="pvmodal__stage" id="pvStage">
       <iframe class="pvmodal__frame" id="pvFrame" title="상품 미리보기 화면" loading="lazy"></iframe>
       <div class="pvmodal__loading" id="pvLoading">화면을 불러오는 중…</div>
     </div>
-    <p class="pvmodal__tip" id="pvOverlayTip" hidden>방송(PRISM) 5:4 화면 비율 그대로입니다. 크게 보려면 [새 탭에서 열기]를 누르세요.</p>
-    <p class="pvmodal__tip" id="pvShopTip">손님에게 보이는 그대로입니다. 미리보기에서는 주문 버튼이 눌리지 않습니다.</p>
     <footer class="pvmodal__foot">
       <a class="btn btn--ghost btn--sm" id="pvOpenTab" href="index.html" target="_blank" rel="noopener">새 탭에서 열기</a>
       <button class="btn btn--gold btn--sm" type="button" data-close-pv>닫기</button>
@@ -1177,8 +1056,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
       </div>
     </div>
 
-    <p class="photoed__hint" id="photoEdHint">사진을 톡 누르면 그 자리에 도장이 찍힙니다. 끌어서 옮기고, 오른쪽 아래 ○로 가로·세로 조절, 두 손가락으로 돌리면 회전합니다.</p>
-
     <footer class="photoed__foot">
       <button class="btn btn--ghost btn--sm" type="button" id="photoEdUndo" disabled>↶ 되돌리기</button>
       <button class="btn btn--ghost btn--sm" type="button" id="photoEdReset">원본으로</button>
@@ -1198,7 +1075,6 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
     <div class="modal__body revmodal__body">
       <p class="revmodal__eyebrow">확정 매출</p>
       <h2 class="revmodal__title" id="revTitle">기간별 매출 보기</h2>
-      <p class="revmodal__desc">입금완료 · 배송준비중 · 개봉완료 · 배송완료 주문만 셉니다. 취소·입금대기는 빠지고, 날짜는 <b>한국 시간 주문일</b> 기준입니다.</p>
 
       <div class="revmodal__quick" id="revQuick" role="group" aria-label="기간 빠른 선택">
         <button class="chip chip--sm" type="button" data-rev-range="all" aria-pressed="true">전체</button>
@@ -1241,8 +1117,8 @@ body.admin-body{--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSy
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
-<script src="cards.js?v=202612272314"></script>
-<script src="store.js?v=202612272314"></script>
-<script src="admin.js?v=202612272314"></script>
+<script src="cards.js?v=202612272336"></script>
+<script src="store.js?v=202612272336"></script>
+<script src="admin.js?v=202612272336"></script>
 </body>
 </html>
