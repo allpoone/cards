@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261225210525";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227121402";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -86,8 +86,8 @@
 <!-- ══ 상단 띠 배너 1줄 · 교대 전환 오버레이 (2026-12-25) ══════════════════════
      work/cards-live/overlay-topbar.html(1줄 고정)과 같은 스타일·높이·구조의 별도 파일.
      한 줄 안에서 아래 두 문구가 4초마다 부드럽게(0.35s fade) 교대 전환된다.
-       · A: 📌 주문은 채널 프로필 링크 · 🎁 회원가입 시 5,000P 즉시지급
-       · B: 📌 주문은 채널 프로필 링크 · 🔔 구독 인증 시 5,000P 지급!
+       · A: 📌 문의·주문은 채널 프로필 링크 · 🎁 회원가입 시 5,000P 즉시지급
+       · B: 📌 문의·주문은 채널 프로필 링크 · 🔔 구독 인증 시 5,000P 지급!
        · .topbar / Pretendard 폰트 / fitTopbar 자동 폭 맞춤 /
          1080px 고정 캔버스 + 비율 유지(min) 스케일링 — sc = Math.min(vw/1080, vh/BASE_H).
          위쪽에 붙여 그리고 아래 남는 영역은 투명으로 비운다(두께 50~260px 가 그대로 보이도록).
@@ -191,8 +191,8 @@
 <!-- 상단 띠 배너 1줄 교대 전환 오버레이. PRISM 미리보기는 ?preview=1 또는 ?bg=1 -->
   <div class="stage" id="stage">
     <div class="topbar" id="topbar">
-      <b id="topTextA" class="on" aria-hidden="false">📌 주문은 채널 프로필 링크 · 🎁 회원가입 시 <em>5,000P</em> 즉시지급</b>
-      <b id="topTextB" aria-hidden="true">📌 주문은 채널 프로필 링크 · 🔔 구독 인증 시 <em>5,000P</em> 지급!</b>
+      <b id="topTextA" class="on" aria-hidden="false">📌 문의·주문은 채널 프로필 링크 · 🎁 회원가입 시 <em>5,000P</em> 즉시지급</b>
+      <b id="topTextB" aria-hidden="true">📌 문의·주문은 채널 프로필 링크 · 🔔 구독 인증 시 <em>5,000P</em> 지급!</b>
     </div>
   </div>
 
