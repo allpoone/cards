@@ -2066,13 +2066,14 @@
         if (biz.mailOrderNo) bizLine1.push("통신판매업 신고 " + biz.mailOrderNo);
         var bizLine2 = [];
         if (biz.address) bizLine2.push("사업장 " + biz.address);
+        /* 전화번호는 화면에는 그대로 보이되 구글 검색 미리보기(스니펫)에서만 빠지도록 data-nosnippet 으로 감쌉니다. */
         var bizLine3 = [];
-        if (biz.tel) bizLine3.push("Tel " + biz.tel);
-        if (biz.email) bizLine3.push(biz.email);
-        var bizLines = [bizLine1.join(" · ")];
-        if (bizLine2.length) bizLines.push(bizLine2.join(" · "));
+        if (biz.tel) bizLine3.push("<span data-nosnippet>" + esc("Tel " + biz.tel) + "</span>");
+        if (biz.email) bizLine3.push(esc(biz.email));
+        var bizLines = [esc(bizLine1.join(" · "))];
+        if (bizLine2.length) bizLines.push(esc(bizLine2.join(" · ")));
         if (bizLine3.length) bizLines.push(bizLine3.join(" · "));
-        bizEl.innerHTML = bizLines.map(esc).join("<br>");
+        bizEl.innerHTML = bizLines.join("<br>");
         bizEl.hidden = false;
       } else {
         bizEl.hidden = true;
