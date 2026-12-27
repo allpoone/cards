@@ -90,8 +90,8 @@
   }
 
   /* [회원 수정] 폼 안내문 */
-  var MEMBER_EDIT_HINT = "아이디를 바꾸면 그 회원은 새 아이디로 로그인해야 합니다(비밀번호는 그대로). 닉네임을 비우면 닉네임이 지워집니다.";
-  var MEMBER_EDIT_HINT_EMAIL = "카카오·이메일로 로그인하는 계정은 아이디를 바꿀 수 없습니다. 이름·닉네임·번호·등급만 고칠 수 있습니다.";
+  var MEMBER_EDIT_HINT = "";
+  var MEMBER_EDIT_HINT_EMAIL = "";
 
   function gradeOptions(selected) {
     var sel = GRADE_LABEL[selected] ? selected : "bronze";
@@ -293,11 +293,11 @@
     var blocks = parseDescBlocks(description);
     return (
       '<div class="pf pf--wide desc-editor" data-desc-editor>' +
-      "<span>상세 설명 <em>(글 · 사진 블록 — 손님 상세 화면에 순서대로 보입니다)</em></span>" +
+      "<span>상세 설명</span>" +
       '<div class="desc-editor__blocks" data-desc-blocks>' +
       (blocks.length
         ? blocks.map(descBlockMarkup).join("")
-        : '<p class="desc-editor__empty" data-desc-empty>블록이 없습니다. [+ 글 추가] 또는 [+ 사진 추가]로 설명을 만들어 주세요.</p>') +
+        : '<p class="desc-editor__empty" data-desc-empty>내용 없음</p>') +
       "</div>" +
       '<div class="desc-editor__actions">' +
       '<button class="btn btn--ghost btn--xs" type="button" data-desc-add="text">+ 글 추가</button>' +
@@ -380,22 +380,17 @@
   function missRewardMarkup(on, amount, ready) {
     var dis = ready ? "" : " disabled";
     return (
-      '<div class="oripa-miss" data-miss-box>' +
-      '<p class="oripa-miss__title">꽝 적립금 <em>(꽝 보상)</em></p>' +
-      '<div class="pf__check">' +
-      '<label class="pf__earn"><input type="checkbox" data-field="oripa_miss_reward_enabled" data-miss-toggle ' +
-      (on ? "checked " : "") + dis + " />" +
-      " <span>꽝이 나온 구수만큼 적립금을 지급합니다</span></label>" +
-      "</div>" +
+      '<div class="oripa-miss" data-miss-box data-ev-item="miss">' +
+      '<label class="oripa-miss__head">' +
+      '<span class="oripa-miss__title">꽝 적립금</span>' +
+      '<input type="checkbox" data-field="oripa_miss_reward_enabled" data-miss-toggle data-ev-toggle ' +
+      (on ? "checked " : "") + dis + "/>" +
+      "</label>" +
       '<label class="pf oripa-miss__amount" data-miss-amount' + (on ? "" : " hidden") + '>' +
       '<span>구당 꽝 적립금(P)</span>' +
       '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="11" data-field="oripa_miss_reward_amount" value="' +
       esc(commaNum(amount > 0 ? amount : MISS_DEFAULT_AMOUNT)) + '"' + dis + " />" +
       "</label>" +
-      '<p class="pf__note" data-miss-off-note' + (on ? " hidden" : "") + '>꽝 적립금 없이 [개봉완료]만 처리됩니다.</p>' +
-      (ready
-        ? '<p class="pf__note">켜면 사장님 주문관리에 [적립금 지급] 버튼이 생깁니다. 손님 주문서에는 선택창이 뜨지 않습니다.</p>'
-        : '<p class="pf__note">상품별 꽝 적립금은 SQL 패치(supabase-patch-oripa-miss-per-product.sql)를 실행한 뒤부터 쓸 수 있습니다.</p>') +
       "</div>"
     );
   }
@@ -490,21 +485,18 @@
       rowsHtml += hitRewardRowMarkup(items[i], items.length > 1);
     }
     return (
-      '<div class="oripa-miss" data-hit-reward-box>' +
-      '<p class="oripa-miss__title">N번째 힛 적립금 배너 <em>(방송 오버레이 · 여러 개 설정 가능)</em></p>' +
-      '<div class="pf__check">' +
-      '<label class="pf__earn"><input type="checkbox" data-field="oripa_hit_reward_enabled" data-hit-reward-toggle ' +
+      '<div class="oripa-miss" data-hit-reward-box data-ev-item="hitreward">' +
+      '<label class="oripa-miss__head">' +
+      '<span class="oripa-miss__title">N번째 힛 적립금 배너</span>' +
+      '<input type="checkbox" data-field="oripa_hit_reward_enabled" data-hit-reward-toggle data-ev-toggle ' +
       (on ? "checked " : "") + "/>" +
-      " <span>방송 화면 대기열 맨 아래에 힛 적립금 안내 띠를 띄웁니다</span></label>" +
-      "</div>" +
+      "</label>" +
       '<div data-hit-reward-fields' + (on ? "" : " hidden") + ' style="margin-top:8px;">' +
       '<div data-hit-reward-list>' + rowsHtml + "</div>" +
       '<button type="button" class="btn btn--ghost btn--sm" data-hit-reward-add style="margin-bottom:8px;">+ 힛 적립금 추가</button>' +
-      '<label class="pf pf--wide" style="display:block;"><span>방송 표시 문구 <em>(자동 생성 · 직접 수정 가능)</em></span>' +
+      '<label class="pf pf--wide" style="display:block;"><span>방송 표시 문구</span>' +
       '<input type="text" maxlength="120" data-field="oripa_hit_reward_text" value="' + esc(txt) + '" /></label>' +
       "</div>" +
-      '<p class="pf__note" data-hit-reward-off-note' + (on ? " hidden" : "") + '>꺼두면 방송 오버레이에 배너가 뜨지 않습니다.</p>' +
-      '<p class="pf__note" data-hit-reward-on-note' + (on ? "" : " hidden") + '>※ 적립금은 사장님이 직접 회원관리에서 지급하시면 됩니다. 여기서는 방송 안내 띠만 켜고 끕니다.</p>' +
       "</div>"
     );
   }
@@ -520,6 +512,69 @@
     if (fields) fields.hidden = !on;
     if (offNote) offNote.hidden = on;
     if (onNote) onNote.hidden = !on;
+  }
+
+  /* ── 이벤트 설정 접기/펼치기 (2026-12-27) ────────────────────
+     · 체크박스가 켜진 이벤트는 늘 보이고, 꺼진 이벤트는 기본 숨김.
+     · 꺼진 이벤트가 하나라도 있으면 [이벤트 설정 펼치기 (N개) ▼] 버튼이 보이고,
+       누르면 숨은 이벤트들이 펼쳐집니다(다시 누르면 접힘).
+     · 🏆 상위 힛 3은 제목 줄이 늘 보이고, 본문(1~3위 입력칸)은 [펼치기 ▼]로 엽니다. */
+  function evItemToggle(item) {
+    return item ? item.querySelector("[data-ev-toggle]") : null;
+  }
+
+  function evItemOn(item) {
+    var t = evItemToggle(item);
+    return !!(t && t.checked);
+  }
+
+  function syncEventGroup(scope) {
+    if (!scope) return;
+    var groups = [];
+    if (scope.matches && scope.matches("[data-ev-group]")) groups.push(scope);
+    else if (scope.querySelectorAll) groups = Array.prototype.slice.call(scope.querySelectorAll("[data-ev-group]"));
+    for (var g = 0; g < groups.length; g++) {
+      var group = groups[g];
+      var open = group.getAttribute("data-ev-open") === "1";
+      var items = group.querySelectorAll("[data-ev-item]");
+      var offCount = 0;
+      for (var i = 0; i < items.length; i++) {
+        var on = evItemOn(items[i]);
+        if (!on) offCount++;
+        items[i].hidden = !(on || open);
+      }
+      var btn = group.querySelector("[data-ev-more]");
+      if (btn) {
+        btn.hidden = offCount === 0;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        btn.textContent = open ? "이벤트 설정 접기 ▲" : "이벤트 설정 펼치기 (" + offCount + "개) ▼";
+      }
+    }
+  }
+
+  function toggleEventGroup(btn) {
+    var group = btn ? btn.closest("[data-ev-group]") : null;
+    if (!group) return;
+    group.setAttribute("data-ev-open", group.getAttribute("data-ev-open") === "1" ? "0" : "1");
+    syncEventGroup(group);
+  }
+
+  function syncTopHitsFold(box) {
+    if (!box) return;
+    var open = box.getAttribute("data-fold-open") === "1";
+    var body = box.querySelector("[data-top-hits-body]");
+    if (body) body.hidden = !open;
+    var btn = box.querySelector("[data-top-hits-fold]");
+    if (btn) {
+      btn.textContent = open ? "접기 ▲" : "펼치기 ▼";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
+
+  function toggleTopHitsFold(box) {
+    if (!box) return;
+    box.setAttribute("data-fold-open", box.getAttribute("data-fold-open") === "1" ? "0" : "1");
+    syncTopHitsFold(box);
   }
 
   function collectHitRewardItems(box) {
@@ -582,32 +637,27 @@
     /* 새 상품은 아직 상품 id 가 없어 적립금 설정을 붙일 수 없습니다 — 저장 뒤 [수정]에서 켭니다. */
     if (isExisting === false) {
       return (
-        '<div class="oripa-bonus oripa-bonus--new">' +
-        '<p class="oripa-bonus__title">선착순 적립금 이벤트 <em>(선착순 구매 추가 적립)</em></p>' +
-        '<p class="pf__note">상품을 먼저 저장한 뒤, 상품 카드의 [수정]에서 켜고 구수·포인트를 정할 수 있습니다.</p>' +
+        '<div class="oripa-bonus oripa-bonus--new" data-ev-item="bonus">' +
+        '<p class="oripa-bonus__title">선착순 적립금 이벤트</p>' +
         "</div>"
       );
     }
     return (
-      '<div class="oripa-bonus" data-bonus-box data-bonus-ready="0" data-bonus-exists="0">' +
-      '<p class="oripa-bonus__title">선착순 적립금 이벤트 <em>(선착순 구매 추가 적립)</em></p>' +
-      '<div class="pf__check">' +
-      '<label class="pf__earn"><input type="checkbox" data-field="bonus_active" data-bonus-toggle />' +
-      " <span>선착순 구매 고객에게 추가 적립금을 지급합니다</span></label>" +
-      "</div>" +
+      '<div class="oripa-bonus" data-bonus-box data-bonus-ready="0" data-bonus-exists="0" data-ev-item="bonus">' +
+      '<label class="oripa-miss__head">' +
+      '<span class="oripa-bonus__title">선착순 적립금 이벤트</span>' +
+      '<input type="checkbox" data-field="bonus_active" data-bonus-toggle data-ev-toggle />' +
+      "</label>" +
       '<div class="oripa-bonus__grid" data-bonus-fields hidden>' +
       '<label class="pf"><span>선착순 구수</span>' +
-      '<input type="number" inputmode="numeric" min="1" max="1000" step="1" data-field="bonus_total_slots" value="' + total + '" />' +
-      '<span class="pf__note">이 상품을 먼저 산 순서대로 이 구수까지 지급합니다</span></label>' +
+      '<input type="number" inputmode="numeric" min="1" max="1000" step="1" data-field="bonus_total_slots" value="' + total + '" /></label>' +
       '<label class="pf"><span>구당 지급 포인트(P)</span>' +
-      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="bonus_points" value="' + esc(commaNum(per)) + '" />' +
-      '<span class="pf__note" data-bonus-pct>' + esc(bonusPctText(per, price)) + '</span></label>' +
+      '<input type="text" inputmode="numeric" autocomplete="off" data-comma maxlength="9" data-field="bonus_points" value="' + esc(commaNum(per)) + '" /></label>' +
       "</div>" +
       '<div class="oripa-bonus__now">' +
       '<p class="oripa-bonus__status" data-bonus-status>불러오는 중…</p>' +
       '<button class="btn btn--ghost btn--xs oripa-bonus__reset" type="button" data-bonus-reset>새 라운드 시작(0구부터)</button>' +
       "</div>" +
-      '<p class="pf__note">켜는 순간부터 0구로 세고, 켜기 전에 팔린 구수는 세지 않습니다. 켜면 손님 상세 화면·방송 오버레이에 “선착순 N구 · 5,000P 추가적립 | K구 남음” 띠가 자동으로 뜨고, 다 나가면 저절로 사라집니다. [새 회차 초기화]를 하면 이 카운트도 함께 0구부터 다시 셉니다. 적립금은 로그인 회원에게만 들어갑니다.</p>' +
       "</div>"
     );
   }
@@ -659,14 +709,12 @@
         if (resetBtn) resetBtn.disabled = false;
         var left = Math.max(0, b.total_slots - b.awarded_slots);
         if (statusEl) {
-          var whenTxt = bonusStartedText(b.started_at);
+          statusEl.hidden = false;
           if (b.is_active) {
-            statusEl.textContent = "남은 " + left + "구 / 총 " + b.total_slots + "구 · " + b.awarded_slots + "구 지급 · 진행 중" +
-              (whenTxt ? " (" + whenTxt + "부터 셈)" : "") +
-              (left <= 0 ? " — 모두 나갔습니다. [새 라운드 시작]을 누르면 다시 " + b.total_slots + "구" : "");
+            statusEl.textContent = "남은 " + left + "/" + b.total_slots + "구 · " + b.awarded_slots + "구 지급" +
+              (left <= 0 ? " · 마감" : "");
           } else {
-            statusEl.textContent = "꺼짐 · 누적 " + b.awarded_slots + "구 지급 / 총 " + b.total_slots + "구" +
-              " (켜면 켠 시각부터 " + b.total_slots + "구로 다시 셉니다)";
+            statusEl.textContent = "꺼짐 · " + b.awarded_slots + "/" + b.total_slots + "구 지급";
           }
         }
       } else {
@@ -675,13 +723,15 @@
         if (totalIn && !keep) totalIn.value = 10;
         if (perIn && !keep) perIn.value = commaNum(bonusPointsDefault(bonusPriceOf(scope)));
         if (resetBtn) resetBtn.disabled = true;
-        if (statusEl) statusEl.textContent = "아직 라운드가 없습니다. 켜고 [저장]하면 그 시각부터 이 구수만큼 새로 셉니다.";
+        if (statusEl) { statusEl.textContent = ""; statusEl.hidden = true; }
       }
       box.setAttribute("data-bonus-ready", "1");
       if (!keep) {
         syncBonusToggle(chip, box);
         paintBonusPct(scope);
       }
+      /* 선착순 ON/OFF 가 서버 값으로 정해졌으니 이벤트 접기/펼치기 상태를 다시 맞춥니다. */
+      syncEventGroup(scope);
     });
   }
 
@@ -719,7 +769,6 @@
       '<span class="top-hit__rk" aria-hidden="true">' + rank + '</span>' +
       /* 순위 순서 변경 — 1·2·3순위 자리는 그대로 두고 내용(카드명·당첨자)만 이웃 순위와 맞바꿉니다 */
       '<span class="top-hit__move" role="group" aria-label="' + rank + '순위 순서 변경">' +
-      '<span class="top-hit__movelbl" aria-hidden="true">순서</span>' +
       '<button class="top-hit__movebtn" type="button" data-top-hit-move="up" aria-label="' + rank + '순위 위로 이동" title="위로 이동"' + (rank <= 1 ? " disabled" : "") + '>▲</button>' +
       '<button class="top-hit__movebtn" type="button" data-top-hit-move="down" aria-label="' + rank + '순위 아래로 이동" title="아래로 이동"' + (rank >= 3 ? " disabled" : "") + '>▼</button>' +
       '</span>' +
@@ -761,25 +810,38 @@
   function topHitsMarkup(p, isExisting) {
     if (!isExisting) {
       return (
-        '<div class="oripa-miss" data-top-hits-box data-top-hits-new="1">' +
-        '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판)</em></p>' +
-        '<p class="pf__note">상품을 먼저 저장한 뒤, 상품 카드의 [수정]에서 상위 힛 3을 입력할 수 있습니다.</p>' +
+        '<div class="oripa-miss" data-top-hits-box data-top-hits-new="1" data-ev-item="tophits">' +
+        '<p class="oripa-miss__title">🏆 상위 힛 3</p>' +
         '</div>'
       );
     }
     var list = Array.isArray(p.topHits) ? p.topHits : [];
+    /* 기존 데이터(카드/상품 이름이 하나라도 채워져 있음)가 있으면 켜짐 상태로 시작, 모두 비면 꺼짐 */
+    var hasData = false;
+    for (var k = 0; k < list.length; k++) {
+      var nm = list[k] && list[k].name != null ? String(list[k].name).trim() : "";
+      if (nm) { hasData = true; break; }
+    }
     var rows = "";
     for (var i = 0; i < 3; i++) rows += topHitRowMarkup(list[i] || null, i + 1);
     return (
-      '<div class="oripa-miss" data-top-hits-box>' +
-      '<p class="oripa-miss__title">🏆 상위 힛 3 <em>(방송 현황판 표시 · 당첨자는 닉네임으로 표시)</em></p>' +
-      '<p class="pf__note">카드/상품 이름은 직접 입력하고, 당첨자는 회원을 검색해 선택하세요. 선택하면 회원의 <b>닉네임</b>으로 “✓ 닉네임님 당첨” 이 표시됩니다. 선택하지 않으면 “미출현 · 도전 가능”으로 표시됩니다. 순서는 각 칸 위쪽 <b>▲▼</b> 버튼으로 바꿀 수 있고, 상품 [저장]을 누르면 바뀐 순서 그대로 함께 저장됩니다.</p>' +
-      '<div class="top-hit-list">' + rows + '</div>' +
+      '<div class="oripa-miss top-hits" data-top-hits-box data-ev-item="tophits">' +
+      '<div class="oripa-miss__head top-hits__head" data-top-hits-head>' +
+      '<p class="oripa-miss__title">🏆 상위 힛 3</p>' +
+      '<span class="top-hits__tools">' +
+      '<button type="button" class="ev-fold" data-top-hits-fold aria-expanded="false">펼치기 ▼</button>' +
+      '<input type="checkbox" data-top-hits-toggle data-ev-toggle aria-label="상위 힛 3 켜기/끄기"' + (hasData ? " checked" : "") + ' />' +
+      '</span>' +
+      '</div>' +
+      '<div class="top-hit-list" data-top-hits-body hidden>' + rows + '</div>' +
       '</div>'
     );
   }
 
   function collectTopHits(box) {
+    /* 켜짐/꺼짐 체크박스를 끄면 빈 목록으로 저장 — 방송 현황판에 뜨지 않습니다. */
+    var toggle = box ? box.querySelector("[data-top-hits-toggle]") : null;
+    if (toggle && !toggle.checked) return [];
     var rows = box ? box.querySelectorAll("[data-top-hit]") : [];
     var out = [];
     for (var i = 0; i < rows.length && out.length < 3; i++) {
@@ -984,7 +1046,6 @@
       '<input type="number" inputmode="numeric" min="1" max="99999" step="1"' +
       (isNew ? ' id="npStartNo"' : ' data-field="oripa_start_no"') +
       ' value="' + n + '" />' +
-      '<span class="pf__note">번호판이 이 번호부터 시작합니다 (시작 15 · 재고 30 → 15~44번)</span>' +
       '</label>'
     );
   }
@@ -1051,17 +1112,20 @@
     return (
       '<div class="pf pf--wide oripa-box" data-oripa-box' + (show ? "" : " hidden") + '>' +
       '<p class="oripa-box__title">오리파 번호판</p>' +
+      '<div class="ev-group" data-ev-group data-ev-open="0">' +
       missRewardMarkup(missOn, missAmt, missReady) +
       bonusProgramMarkup(p, isExisting) +
       hitRewardMarkup(p, isExisting) +
       topHitsMarkup(p, isExisting) +
+      '<button type="button" class="ev-more" data-ev-more hidden aria-expanded="false">이벤트 설정 펼치기 ▼</button>' +
+      '</div>' +
       roundSalesMarkup(isExisting) +
       '<div class="oripa-box__row">' +
       (isExisting
         ? '<label class="pf"><span>총 구수(번호판)</span>' +
           '<input type="number" inputmode="numeric" min="1" max="500" step="1" data-field="total_slots" value="' +
           (total > 0 ? total : 1) + '" />' +
-          '<span class="pf__note">재고(남은 수량)와 따로 저장됩니다</span></label>' +
+          '</label>' +
           '<div class="oripa-box__range">' +
           '<p class="oripa-miss__readonly" data-seat-total>' +
           (total > 0 ? seatRangeText(total, startNo) : "번호판이 아직 없습니다") +
@@ -1079,11 +1143,6 @@
       '<span class="pf__note" data-win-slots-note>' +
       esc(winSlotsNoteText(isExisting ? total : 0, winSlots)) +
       '</span></label>' +
-      '<p class="oripa-box__status" data-seat-status>' +
-      (total > 0
-        ? "총 구수를 고치면 번호판 칸 수가 바뀝니다. 팔린 번호는 그대로 남고, 재고는 따로 저장됩니다."
-        : "새 오리파는 [재고] 수만큼 [시작 번호]부터 번호판이 만들어집니다. (기존 번호는 유지)") +
-      "</p>" +
       "</div>" +
       '<div class="oripa-seats" data-seat-map hidden></div>' +
       "</div>"
@@ -1102,7 +1161,6 @@
       "</div>" +
       '<b class="oripa-round__amount" data-round-amount>불러오는 중…</b>' +
       '<p class="oripa-round__meta" data-round-meta></p>' +
-      '<p class="oripa-round__note" data-round-note></p>' +
       "</div>"
     );
   }
@@ -1323,12 +1381,11 @@
   function earnFieldMarkup(boxAttr, on) {
     var checked = on !== false;
     return (
-      '<div class="pf pf--wide"><span>적립금 지급 <em>(ON/OFF)</em></span>' +
+      '<div class="pf pf--wide">' +
       '<div class="pf__check">' +
       '<label class="pf__earn"><input type="checkbox" ' + (checked ? "checked " : "") + boxAttr + " />" +
-      " <span>이 상품을 살 때 적립금을 지급합니다</span></label>" +
+      " <span>적립금 지급</span></label>" +
       "</div>" +
-      '<p class="pf__note">적립률은 [회원 관리] 탭의 기본 적립률(계좌이체 · 카드결제 등급별)을 따릅니다.</p>' +
       "</div>"
     );
   }
@@ -2564,9 +2621,7 @@
 
     var desc = $("shipModalDesc");
     if (desc) {
-      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") +
-        " 님 주문을 [배송완료]로 바꿉니다. 택배사와 송장번호를 넣으면 손님 주문 내역 · 주문 조회에 <b>[배송 조회]</b>가 표시됩니다. " +
-        "보낼 물건이 없으면(오리파 미당첨 등) 빈칸으로 두고 [배송완료]를 눌러도 됩니다.";
+      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님";
     }
 
     shipBusy = false;
@@ -2912,8 +2967,7 @@
     var desc = $("prizeNoteDesc");
     if (desc) {
       desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
-        (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
-        "<br />이 주문에서 나온 상품(카드)을 적어 두면 주문 카드에 남아 포장할 때 바로 보입니다.";
+        (qty ? " · 오리파 <b>" + qty + "구</b>" : "");
     }
     if ($("prizeNoteInput")) $("prizeNoteInput").value = prizeNoteText(target);
     setBusy($("prizeNoteSubmitBtn"), false);
@@ -3106,7 +3160,7 @@
       '<div class="prow__grid">' +
       '<label class="pf pf--wide"><span>상품명</span>' +
       '<input type="text" data-field="name" maxlength="60" value="' + esc(p.name) + '" /></label>' +
-      '<div class="pf pf--wide"><span>대표 사진 <em>(썸네일/메인)</em></span>' +
+      '<div class="pf pf--wide"><span>대표 사진</span>' +
       '<div class="pf__photo">' +
       '<input type="file" accept="image/*" id="' + esc(fid) + '" data-photo-input="' + esc(p.id) + '" hidden />' +
       '<label class="btn btn--ghost btn--xs" for="' + esc(fid) + '">사진 선택</label>' +
@@ -3129,7 +3183,7 @@
       '<input type="number" inputmode="numeric" min="0" max="99999" data-field="stock" value="' + p.stock + '" /></label>' +
       startNoFieldMarkup(false, p.startNo, p.type === "oripa") +
       earnFieldMarkup('data-earn-toggle data-field="earn_points"', p.earnPoints !== false) +
-      '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
+      '<label class="pf pf--wide"><span>한줄 설명</span>' +
       '<input type="text" data-field="subtitle" maxlength="80" value="' + esc(p.subtitle || "") + '" placeholder="예: SV8a / 슈링크 O" /></label>' +
       descEditorMarkup(p.description || "") +
       oripaBoxMarkup(p) +
@@ -3635,6 +3689,8 @@
     /* 오리파 카드의 '이번 회차 결제금액' — 있던 값을 먼저 칠하고, 오래됐으면 서버에서 새로 읽습니다. */
     paintRoundStats();
     loadRoundStats();
+    /* 이벤트 접기/펼치기 — 꺼진 이벤트는 기본 숨김, 꺼진 게 있으면 [이벤트 설정 펼치기 (N개) ▼] */
+    syncEventGroup(host);
   }
 
   /* ── 새 상품 추가 ─────────────────────────────────────── */
@@ -3648,7 +3704,7 @@
       '<div class="np__grid">' +
       '<label class="pf pf--wide"><span>상품명 <em>*</em></span>' +
       '<input type="text" id="npName" maxlength="60" placeholder="예: 테라스탈 페스티벌 ex 박스" /></label>' +
-      '<div class="pf pf--wide"><span>대표 사진 <em>(썸네일/메인 · 선택)</em></span>' +
+      '<div class="pf pf--wide"><span>대표 사진</span>' +
       '<div class="pf__photo">' +
       '<input type="file" accept="image/*" id="npPhoto" data-photo-input="new" hidden />' +
       '<label class="btn btn--ghost btn--xs" for="npPhoto">사진 선택</label>' +
@@ -3669,7 +3725,7 @@
       '<input type="number" id="npStock" inputmode="numeric" min="0" max="99999" value="1" /></label>' +
       startNoFieldMarkup(true, 1, false) +
       earnFieldMarkup('id="npEarn" data-earn-toggle', true) +
-      '<label class="pf pf--wide"><span>한줄 설명 <em>(선택)</em></span>' +
+      '<label class="pf pf--wide"><span>한줄 설명</span>' +
       '<input type="text" id="npSubtitle" maxlength="80" placeholder="예: SV8a / 슈링크 O" /></label>' +
       descEditorMarkup("") +
       oripaBoxMarkup({ type: "box", totalSlots: 0, lineup: [] }) +
@@ -3691,6 +3747,7 @@
     var name = $("npName");
     if (name) name.focus();
     paintWinSlotsNote(host);
+    syncEventGroup(host);
     host.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -4053,7 +4110,9 @@
             (out.topError
               ? "상위 힛 3은 저장하지 못했습니다: " + ((out.topError && out.topError.message) || "") + " "
               : (top && Array.isArray(top.items)
-                  ? "상위 힛 3(" + top.items.filter(function (x) { return x && (x.name || x.username); }).length + "개). "
+                  ? (top.items.filter(function (x) { return x && (x.name || x.username); }).length
+                      ? "상위 힛 3(" + top.items.filter(function (x) { return x && (x.name || x.username); }).length + "개). "
+                      : "상위 힛 3 꺼짐. ")
                   : "")) +
             (p && p.hidden ? "(숨김 — 손님 화면에는 보이지 않습니다)" : ""),
           (out.bonusError || out.hitError || out.topError) ? "warn" : "ok"
@@ -4078,6 +4137,7 @@
     var typeSel = box.querySelector('[data-field="type"]');
     toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
     paintRowSeatTotal(row);
+    syncEventGroup(box);
     if (!typeSel || typeSel.value === "oripa") loadSeatMap(box, id);
     if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
   }
@@ -4270,7 +4330,7 @@
       return;
     }
     if (!v.active) {
-      toast("먼저 [선착순 구매 고객에게 추가 적립금을 지급합니다]를 켜 주세요.", "warn");
+      toast("먼저 [선착순 적립금 이벤트]를 켜 주세요.", "warn");
       return;
     }
     if (v.points < 1) {
@@ -4299,7 +4359,8 @@
         var statusEl = row ? row.querySelector("[data-bonus-status]") : null;
         if (statusEl) {
           var total = res && res.total_slots ? res.total_slots : v.total;
-          statusEl.textContent = "남은 " + total + "구 / 총 " + total + "구 · 0구 지급 · 진행 중 (지금부터 셈)";
+          statusEl.hidden = false;
+          statusEl.textContent = "남은 " + total + "/" + total + "구 · 0구 지급";
         }
         toast(
           "선착순 적립금 새 라운드를 열었습니다. " +
@@ -6357,8 +6418,7 @@
 
   function memberOrdersHtml(list) {
     if (!list || !list.length) {
-      return '<p class="phist__note">로그인 주문 내역이 없어요.</p>' +
-        '<p class="morders__hint">비회원으로 주문한 건은 회원 주문에 합치지 않습니다.</p>';
+      return '<p class="phist__note">로그인 주문 내역이 없어요.</p>';
     }
     var paidSum = 0;
     var paidN = 0;
@@ -6384,7 +6444,7 @@
       "</div>" +
       '<ul class="morders">' + list.map(memberOrderRow).join("") + "</ul>" +
       '<p class="morders__shipempty" data-morders-empty hidden>배송준비중·배송완료 주문이 없어요.</p>' +
-      '<p class="morders__hint">로그인 주문만 표시합니다 · 비회원 주문은 합산하지 않아요</p>'
+      '<p class="morders__hint">로그인 주문만 표시</p>'
     );
   }
 
@@ -6702,7 +6762,7 @@
       '<div class="memprow__fields">' +
       '<label class="pf"><span>지급(+) / 차감(-) P</span>' +
       '<input type="text" inputmode="numeric" autocomplete="off" data-comma data-pt-amount placeholder="예: 1,000 / -500" /></label>' +
-      '<label class="pf pf--wide"><span>사유 <em>(선택)</em></span>' +
+      '<label class="pf pf--wide"><span>사유</span>' +
       '<input type="text" maxlength="60" data-pt-memo placeholder="예: 이벤트 적립" /></label>' +
       "</div>" +
       '<div class="memprow__actions">' +
@@ -6734,7 +6794,6 @@
       (gradeReady ? "비우면 " + fallbackRate + "% 적용" : "SQL 패치 후 쓸 수 있습니다") +
       "</span>" +
       "</div>" +
-      '<p class="memprow__note">계좌이체는 기존 적립률 그대로 적용 · <b>카드결제만</b> 등급/개별 적립률 적용</p>' +
       '<div class="memprow__manage">' +
       '<button class="btn btn--ghost btn--xs" type="button" data-member-edit>회원 수정</button>' +
       '<button class="btn btn--ghost btn--xs" type="button" data-phone-block>' +
@@ -7686,11 +7745,11 @@
         : "켜 두면 설정한 간격마다 설정한 확률로 방송 화면에 나타납니다. 끄면 바로 사라집니다.";
     }
     if (c.enabled === true) {
-      seState("is-on", "켜짐 · " + iSec + "초마다 " + wc + "% 확률로 " + dur + "초" +
-              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+      seState("is-on", "켜짐 · " + iSec + "초마다 " + wc + "% · " + dur + "초" +
+              (c.updated_at ? " · " + seTimeText(c.updated_at) : ""));
     } else {
-      seState("is-off", "꺼짐 — 켜면 설정한 간격마다 설정한 확률로 나타납니다." +
-              (c.updated_at ? " (마지막 저장 " + seTimeText(c.updated_at) + ")" : ""));
+      seState("is-off", "꺼짐" +
+              (c.updated_at ? " · " + seTimeText(c.updated_at) : ""));
     }
   }
 
@@ -7729,11 +7788,7 @@
     var el = $("seOddsSum");
     var c = seCrownPct();
     if (el) {
-      el.textContent = c <= 0
-        ? "지금 0% — 자동 출몰하지 않습니다 (테스트 등장은 됩니다)"
-        : (c >= 100
-          ? "지금 100% — 매 간격마다 등장합니다"
-          : "지금 " + c + "% — 간격마다 " + c + "% 확률로 등장, 못 들면 그 주기는 나오지 않습니다");
+      el.textContent = "지금 " + c + "%";
       el.className = "se-odds__sum";
     }
     /* 아래 '나타나는 창파나이트' 카드의 확률 표시도 입력칸 값에 맞춰 바로 바꾼다 */
@@ -8710,11 +8765,10 @@
     tbQuickMark(h);
     tbPaintPreview(h);
     if (draft == null) {
-      tbState("is-on", "저장된 두께 " + h + "px" +
-              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+      tbState("is-on", "저장됨 " + h + "px" +
+              (c.updated_at ? " · " + seTimeText(c.updated_at) : ""));
     } else {
-      tbState("is-off", "고른 두께 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
-              (h === saved ? " (지금 저장된 값과 같음)" : ""));
+      tbState("is-off", "미저장 · " + h + "px");
     }
   }
 
@@ -8726,8 +8780,7 @@
     tbQuickMark(h);
     tbPaintPreview(h);
     var saved = tbClamp((tbCfg || {}).topbar_height != null ? tbCfg.topbar_height : TB_DEF);
-    tbState("is-off", "고른 두께 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
-            (h === saved ? " (지금 저장된 값과 같음)" : ""));
+    tbState("is-off", "미저장 · " + h + "px" + (h === saved ? " · 저장됨" : ""));
   }
 
   function loadTopbarHeight() {
@@ -8842,11 +8895,10 @@
     evhQuickMark(h);
     evhPaintPreview(h);
     if (draft == null) {
-      evhState("is-on", "저장된 높이 " + h + "px" +
-              (c.updated_at ? " · 마지막 저장 " + seTimeText(c.updated_at) : ""));
+      evhState("is-on", "저장됨 " + h + "px" +
+              (c.updated_at ? " · " + seTimeText(c.updated_at) : ""));
     } else {
-      evhState("is-off", "고른 높이 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
-              (h === saved ? " (지금 저장된 값과 같음)" : ""));
+      evhState("is-off", "미저장 · " + h + "px");
     }
   }
 
@@ -8858,8 +8910,7 @@
     evhQuickMark(h);
     evhPaintPreview(h);
     var saved = evhClamp((evhCfg || {}).event_height != null ? evhCfg.event_height : EVH_DEF);
-    evhState("is-off", "고른 높이 " + h + "px — [저장]을 누르면 방송 화면에 반영됩니다." +
-            (h === saved ? " (지금 저장된 값과 같음)" : ""));
+    evhState("is-off", "미저장 · " + h + "px" + (h === saved ? " · 저장됨" : ""));
   }
 
   function loadEventOverlayHeight() {
@@ -9644,6 +9695,10 @@
     /* ── 새 상품 추가 ── */
     $("newProductBtn").addEventListener("click", openNewProduct);
     $("newProductForm").addEventListener("click", function (e) {
+      if (e.target.closest("[data-ev-more]")) { toggleEventGroup(e.target.closest("[data-ev-more]")); return; }
+      if (e.target.closest("[data-top-hits-fold]")) { toggleTopHitsFold(e.target.closest("[data-top-hits-box]")); return; }
+      var npThHead = e.target.closest("[data-top-hits-head]");
+      if (npThHead && !e.target.closest('input[type="checkbox"]')) { toggleTopHitsFold(e.target.closest("[data-top-hits-box]")); return; }
       if (e.target.closest("#npCancel")) { closeNewProduct(); return; }
       if (e.target.closest("#npSave")) { saveNewProduct(); return; }
     });
@@ -9658,6 +9713,21 @@
     $("stockList").addEventListener("click", function (e) {
       var row = e.target.closest(".prow");
       if (!row) return;
+
+      /* 이벤트 설정 접기/펼치기 · 상위 힛 3 본문 펼치기 */
+      if (e.target.closest("[data-ev-more]")) {
+        toggleEventGroup(e.target.closest("[data-ev-more]"));
+        return;
+      }
+      if (e.target.closest("[data-top-hits-fold]")) {
+        toggleTopHitsFold(e.target.closest("[data-top-hits-box]"));
+        return;
+      }
+      var thHead = e.target.closest("[data-top-hits-head]");
+      if (thHead && !e.target.closest('input[type="checkbox"]')) {
+        toggleTopHitsFold(e.target.closest("[data-top-hits-box]"));
+        return;
+      }
 
       if (e.target.closest("[data-top-hit-move]")) {
         topHitMove(e.target.closest("[data-top-hit-move]"));
@@ -9725,6 +9795,7 @@
           toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
           paintRowSeatTotal(row);
           paintWinSlotsNote(row);
+          syncEventGroup(box);
           if (!typeSel || typeSel.value === "oripa") {
             if (typeSel) typeSel.value = typeSel.value || "oripa";
             loadSeatMap(box, row.getAttribute("data-id"));
@@ -9826,11 +9897,13 @@
     /* 유형을 바꾸면 오리파 번호판 설정칸을 보이고 감춥니다. */
     document.addEventListener("change", function (e) {
       var missToggle = e.target.closest("[data-miss-toggle]");
-      if (missToggle) { syncMissToggle(missToggle); return; }
+      if (missToggle) { syncMissToggle(missToggle); syncEventGroup(missToggle.closest("[data-ev-group]")); return; }
       var hitRewardToggle = e.target.closest("[data-hit-reward-toggle]");
-      if (hitRewardToggle) { syncHitRewardToggle(hitRewardToggle); return; }
+      if (hitRewardToggle) { syncHitRewardToggle(hitRewardToggle); syncEventGroup(hitRewardToggle.closest("[data-ev-group]")); return; }
       var bonusToggle = e.target.closest("[data-bonus-toggle]");
-      if (bonusToggle) { syncBonusToggle(bonusToggle); paintBonusPct(bonusToggle.closest(".prow__edit")); return; }
+      if (bonusToggle) { syncBonusToggle(bonusToggle); paintBonusPct(bonusToggle.closest(".prow__edit")); syncEventGroup(bonusToggle.closest("[data-ev-group]")); return; }
+      var topHitsToggle = e.target.closest("[data-top-hits-toggle]");
+      if (topHitsToggle) { syncEventGroup(topHitsToggle.closest("[data-ev-group]")); return; }
       var sel = e.target.closest('[data-field="type"], #npType');
       if (!sel) return;
       var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
@@ -10285,7 +10358,7 @@
     if (n === cePpl.saved) {
       cePpl.touched = false;
       ceSyncPplUi();
-      ceSetResult("최소 인원은 이미 " + n + "명입니다. 지금 회차부터 " + n + "명 이상 모여야 추첨합니다.", "");
+      ceSetResult("최소 인원 " + n + "명", "");
       return;
     }
     var d = chatEvent.data || {};
@@ -10342,7 +10415,7 @@
 
   function ceStateText() {
     var d = chatEvent.data;
-    if (!d) return "이벤트 정보를 불러오는 중입니다.";
+    if (!d) return "불러오는 중…";
     var round = d.round || null;
     var last = d.last_round || null;
     var n = Number(d.entry_count) || 0;
@@ -10353,30 +10426,24 @@
     if (round && cand >= 1) {
       var mp = ceRoundMinPpl();
       if (cand < mp) {
-        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차(" + dm + "분) · 최소 " + mp + "명 필요 — 지금 추첨 가능 " + cand + "명(응모 " + n + "명)이라 추첨하지 않고 그 응모자를 유지한 채 " + dm + "분 타이머를 다시 시작합니다. [👥 최소 인원]을 낮추면 바로 추첨할 수 있습니다.";
+        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차(" + dm + "분) · 최소 " + mp + "명 필요 · 추첨 가능 " + cand + "명(응모 " + n + "명)";
       }
-      var odds = cand === 1
-        ? " (응모 1명 — 꽝 없이 바로 당첨)"
-        : " (" + cand + "명 — 꽝 없이 1명 추첨)";
-      return running
-        ? "🟢 " + round.round_no + "회차(" + dm + "분) 진행 중 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]로 지금 바로 추첨하거나, 00:00 도달 시 자동으로 추첨되고 다음 회차가 곧바로 시작됩니다."
-        : "⏰ " + round.round_no + "회차 타이머 종료 · 추첨 가능 " + cand + "명(응모 " + n + "명)" + odds + " — [🎲 추첨 돌리기]를 눌러 추첨하세요.";
+      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차(" + dm + "분) " + (running ? "진행 중" : "시간 종료") +
+        " · 응모 " + n + "명 · 추첨 가능 " + cand + "명";
     }
     if (round) {
       if (n === 0) {
-        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-          + " · 아직 응모 0명 — 시청자는 채팅만 치면 자동 응모됩니다(모든 채팅 인정). 지금 [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다.";
+        return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "시간 종료") + " · 응모 0명";
       }
-      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "타이머 종료")
-        + " · 응모 " + n + "명이지만 오늘 정시 룰렛에 이미 당첨돼 추첨 가능 인원이 0명 — 지금 [🎲 추첨 돌리기]를 누르면 꽝으로 회차만 마감합니다. (게이지 보너스 룰렛은 따로 셉니다)";
+      return (running ? "🟢 " : "⏰ ") + round.round_no + "회차 " + (running ? "진행 중" : "시간 종료") +
+        " · 응모 " + n + "명 · 오늘 정시 이미 당첨 → 추첨 가능 0명";
     }
     if (last && last.status === "drawn") {
       var lastMiss = !!last.is_miss || String(last.winner_name || "") === "꽝";
-      return "⏸️ 대기 중(타이머 정지) — " + last.round_no + "회차 추첨 결과 "
-        + (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"))
-        + ". [▶ " + dm + "분 시작]을 누르면 " + dm + "분 회차가 다시 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
+      return "⏸️ 대기 · " + last.round_no + "회차 결과 " +
+        (lastMiss ? "😅 꽝" : (last.winner_name ? last.winner_name + " 님 당첨" : "완료"));
     }
-    return "⏸️ 대기 중(타이머 정지) — [▶ " + dm + "분 시작]을 누르면 " + dm + "분 카운트다운이 시작되고, [🎲 추첨 돌리기]를 누르면 회차를 새로 열어 바로 추첨합니다.";
+    return "⏸️ 대기 중";
   }
 
   function ceSetResult(text, kind) {
@@ -11111,8 +11178,8 @@
       var n = Number(d.entry_count) || 0;
       if (cand < 1 && !chatEvent.busy && chatEvent.resultKind !== "err") {
         ceSetResult(n > 0
-          ? "응모 " + n + "명 — 오늘 정시 룰렛에 이미 당첨돼 추첨 가능 인원이 0명입니다. [🎲 추첨 돌리기]를 누르면 [꽝, 꽝, 꽝] 꽝으로 회차만 마감합니다. (게이지 보너스 룰렛은 따로 셉니다)"
-          : "응모 0명 — 채팅을 치면 자동 응모됩니다(모든 채팅 인정). [🎲 추첨 돌리기]로 [꽝, 꽝, 꽝] 꽝 마감할 수도 있습니다.", "");
+          ? "응모 " + n + "명 · 오늘 정시 당첨 → 추첨 가능 0명"
+          : "응모 0명", "");
         chatEvent.hint = true;
       } else if (chatEvent.hint) {
         /* 응모자가 들어오면 “응모 0명” 안내를 지운다 */

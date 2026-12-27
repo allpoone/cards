@@ -1427,6 +1427,28 @@
   color: #8ff7cc;
 }
 .oripa-miss__title em { font-style: normal; font-weight: 700; color: var(--text-faint); }
+/* 이벤트 이름 + 체크박스 한 줄 (2026-12-27 간소화) — 이름·체크박스 어느 쪽을 눌러도 토글 */
+.oripa-miss__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.oripa-miss__head .oripa-miss__title,
+.oripa-miss__head .oripa-bonus__title { margin: 0; }
+.oripa-miss__head input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: #3ddc97;
+  cursor: pointer;
+}
+.oripa-miss__head input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }
 .oripa-miss__amount { margin-top: 6px; }
 .oripa-miss__amount[hidden] { display: none; }
 /* 이번 회차 결제금액 — 수정 폼 안 큰 숫자 */
@@ -1486,6 +1508,7 @@
   background: rgba(227, 192, 122, 0.05);
 }
 .oripa-bonus--new { border-style: dashed; }
+.oripa-bonus--new .oripa-bonus__title { margin-bottom: 0; }
 .oripa-bonus__title {
   margin: 0 0 6px;
   font-size: 0.72rem;
@@ -1513,6 +1536,8 @@
   padding-top: 8px;
   border-top: 1px dashed rgba(227, 192, 122, 0.28);
 }
+/* 아직 라운드가 없으면 진행 수치·[새 라운드 시작] 줄은 숨김 (켜고 저장하면 라운드가 생기며 보입니다) */
+.oripa-bonus[data-bonus-exists="0"] .oripa-bonus__now { display: none; }
 .oripa-bonus__status {
   flex: 1 1 160px;
   margin: 0;
@@ -1521,6 +1546,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-dim);
 }
+.oripa-bonus__status[hidden] { display: none; }
 .oripa-bonus__reset { white-space: nowrap; }
 .oripa-bonus__reset[disabled] { opacity: 0.45; }
 .aorder__miss-preview { font-weight: 800; color: #8ff7cc; font-variant-numeric: tabular-nums; }
@@ -3983,7 +4009,7 @@
 .ce-tag--kind.is-gauge { color: #ffe6a8; background: rgba(245,196,81,.14); border-color: rgba(245,196,81,.45); }
 
 /* 🏆 상위 힛 3 — 상품관리 오리파 편집 (2026-12-22) */
-.top-hit-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.top-hit-list { display: flex; flex-direction: column; gap: 10px; margin-top: 0; }
 .top-hit {
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
   padding: 10px 11px; border-radius: 11px;
@@ -4052,3 +4078,186 @@
 .top-hit__result b { font-size: 0.8rem; font-weight: 800; }
 .top-hit__result span { font-size: 0.68rem; color: var(--text-faint, #9aa4b2); overflow-wrap: anywhere; }
 .top-hit__nores { margin: 0; padding: 6px 4px; font-size: 0.72rem; color: #ffb4b4; }
+
+/* ============================================================
+   2026-12-27 — 사장님 페이지 컴팩트 모드
+   설명 문구를 덜어 낸 만큼 상하 여백·간격을 줄여 한 화면에 더 많이 보이게 합니다.
+   ============================================================ */
+.admin-body { padding-bottom: 28px; }
+.admin-main { padding-top: 10px; }
+
+/* 상단 탭 · 탭 바 */
+.admin-tabs { margin-bottom: 10px; padding: 4px; }
+.admin-tab { padding: 8px 4px; }
+@media (max-width: 560px) { .admin-tab { padding: 7px 7px; } }
+@media (max-width: 430px) {
+  .admin-tabs { gap: 3px; padding: 3px; }
+  .admin-tab { padding: 7px 5px; }
+}
+.ev-filter { margin-bottom: 8px; padding: 4px; }
+.ev-filter__chip { padding: 7px 2px; }
+.admin-sec-head { margin: 2px 2px 8px; }
+
+/* 요약 카드 */
+.admin-stats { gap: 6px; margin-bottom: 10px; }
+.admin-stat { padding: 8px 11px; border-radius: 11px; }
+.admin-stat__label { margin-bottom: 1px; font-size: 0.66rem; }
+.admin-stat strong { font-size: 1.25rem; }
+.admin-stat--money strong { font-size: 1rem; }
+
+/* 패널 */
+.panel { margin-bottom: 10px; padding: 12px 11px; border-radius: 14px; }
+@media (min-width: 720px) { .panel { padding: 14px 14px 15px; } }
+.panel__head { margin-bottom: 8px; gap: 8px; align-items: center; }
+.panel__title { margin: 0; font-size: 0.98rem; }
+
+/* 필터 칩 · 기간 검색 */
+.filters--admin { margin-bottom: 8px; }
+.filters--admin .chips { row-gap: 4px; gap: 4px; padding: 0; }
+.filters--admin .chip { padding: 6px 9px; font-size: 0.74rem; }
+.filters--product { margin-bottom: 8px; }
+.filters--product .chips { row-gap: 4px; }
+@media (max-width: 430px) {
+  .filters--admin .chip, .filters--product .chip { padding: 5px 8px; font-size: 0.72rem; }
+}
+.adate { margin: 0 0 8px; padding: 7px 8px; gap: 5px; border-radius: 10px; }
+.chip--sm { padding: 4px 8px; font-size: 0.72rem; }
+.adate__input { height: 32px; }
+@media (max-width: 430px) { .adate { padding: 6px 8px; } }
+
+/* 주문 카드 */
+.aorder-list { gap: 7px; }
+.aorder { padding: 10px 11px; border-radius: 12px; }
+.aorder__head { margin-bottom: 6px; gap: 4px 8px; }
+.aorder__items { margin-bottom: 6px; gap: 2px; }
+.aorder__total { padding: 5px 0; margin-bottom: 6px; }
+.aorder__used { margin-bottom: 4px; }
+.aorder__info { margin-bottom: 7px; gap: 2px 8px; }
+.aorder__actions { gap: 4px; }
+.admin-empty { padding: 20px 12px; border-radius: 12px; }
+.admin-empty p { margin: 0; }
+
+/* 설정 카드 · 입력칸 */
+.set-row { padding: 9px 11px; border-radius: 10px; gap: 10px; }
+.set-sep { margin: 8px 0; }
+.set-hint { margin-top: 6px; }
+.pf { gap: 3px; }
+.pf input, .pf select { height: 34px; }
+.pf__check { min-height: 30px; gap: 6px; }
+.pf__note { line-height: 1.35; }
+.ship-set__grid { margin-top: 7px; gap: 7px; }
+.ship-set__save { margin-top: 7px; }
+.rate-rows { gap: 7px; }
+.rate-grades__list { gap: 5px; }
+.rate-grade { padding: 7px 9px; gap: 5px; border-radius: 10px; }
+.rate-grades__foot { margin-top: 7px; }
+.member-search { margin-bottom: 7px; }
+.member-list { gap: 6px; }
+.memprow__top { padding: 8px 10px; gap: 8px; }
+.memprow__points { padding: 0 10px 7px; }
+.memprow__manage { padding: 0 10px 8px; gap: 5px; }
+.memprow__edit, .memprow__hist, .memprow__ptedit, .memprow__phone-edit { padding: 3px 10px 9px; }
+.memprow__fields { gap: 7px; padding: 7px 0 3px; }
+.memprow__actions { gap: 5px; margin-top: 3px; }
+.memprow__grade, .memprow__cardrate { padding: 0 10px 7px; }
+.memprow__pick { gap: 4px; }
+.block-form { gap: 7px; padding: 0 0 4px; }
+.block-list { margin-top: 4px; gap: 5px; }
+
+/* 상품 카드 · 새 상품 · 오리파 설정 */
+.stock-list { gap: 6px; }
+.prow__top { padding: 7px 9px 4px; gap: 8px; }
+.prow__foot { padding: 0 9px 6px; }
+.prow__edit { padding: 2px 9px 9px; }
+.prow__editbar { padding: 6px 0 2px; }
+.prow__grid { gap: 7px; padding: 7px 0; }
+.prow__actions { gap: 5px; margin-top: 3px; }
+.new-product { padding: 10px; margin-bottom: 8px; border-radius: 11px; }
+.np__grid { gap: 7px; padding: 8px 0; }
+.oripa-miss { margin-bottom: 7px; padding: 7px 9px 8px; }
+.oripa-bonus { margin-bottom: 7px; padding: 7px 9px 8px; }
+.oripa-bonus__grid { gap: 6px; margin-top: 4px; }
+.oripa-bonus__now { margin-top: 6px; padding-top: 6px; gap: 6px; }
+.oripa-miss__amount { margin-top: 4px; }
+.oripa-round { margin-bottom: 7px; padding: 8px 10px 9px; }
+.oripa-round__amount { font-size: 1.18rem; }
+.oripa-box__row { gap: 6px; margin-bottom: 6px; }
+.oripa-box__win { margin-bottom: 4px; }
+.top-hit-list { gap: 6px; }
+.top-hit { padding: 7px 9px; gap: 5px; border-radius: 10px; }
+.top-hit__body { gap: 5px; }
+.top-hit__search input { padding: 6px 9px; }
+
+/* 이벤트 탭 */
+.se-grant__search { margin-top: 7px; }
+.se-grant__search input { height: 36px; }
+.se-state { margin-bottom: 8px; padding: 6px 10px; font-size: 0.76rem; border-radius: 10px; }
+.se-grid { margin-top: 8px; gap: 7px 10px; }
+.se-notice { margin-top: 8px; }
+.se-actions { margin-top: 9px; gap: 6px; }
+.se-kinds { margin: 12px 0 2px; }
+.se-odds { margin-top: 10px; }
+.se-odds__grid { margin-top: 6px; gap: 7px 10px; }
+.se-odds__sum { margin-top: 5px; }
+.se-odds__item { padding: 7px 9px; }
+.ce-paybox { margin-bottom: 8px; padding: 8px 10px 9px; border-radius: 12px; }
+.ce-history { margin-top: 8px; padding-top: 8px; }
+.ce-set { margin-top: 10px; padding-top: 8px; }
+.ce-top { gap: 5px; margin-bottom: 7px; }
+.ce-stat { min-width: 72px; padding: 5px 9px; border-radius: 9px; }
+.ce-dur { margin-bottom: 7px; padding: 6px 9px; border-radius: 10px; gap: 6px; }
+.ce-state { margin-bottom: 7px; padding: 6px 9px; font-size: 0.74rem; }
+.ce-h { margin: 0 0 6px; }
+.ce-item { padding: 5px 8px; }
+.cg-now { margin-bottom: 8px; padding: 8px 10px; border-radius: 11px; }
+.cg-now__meta { margin-top: 5px; }
+.cg-grid { margin-top: 8px; gap: 7px 10px; }
+.cg-mission { margin-top: 8px; }
+.cg-preview { margin-top: 8px; padding: 9px 10px; border-radius: 11px; gap: 7px; }
+.cg-quick { margin-top: 8px; gap: 5px; }
+.tb-preview { margin-bottom: 8px; height: 52px; }
+.tb-control { gap: 7px; padding: 9px 10px 10px; border-radius: 11px; }
+
+/* 로그인 · 모달 */
+.lock { padding: 12px 0 24px; min-height: min(52vh, 420px); }
+.lock__card { padding: 20px 18px 18px; }
+.lock__form { margin-bottom: 4px; gap: 7px; }
+.lock__input { padding: 10px 12px; }
+.shipmodal__body { padding: 12px 14px 14px; }
+.shipmodal__form { gap: 8px; }
+.hitpick { gap: 6px; margin-bottom: 8px; }
+.hitpick__btn { min-height: 42px; padding: 6px 5px; }
+.revmodal__desc { margin-bottom: 8px; }
+.revmodal__li { padding: 7px 10px; }
+
+/* 상위 힛 3 — 당첨자 상태 배지와 [미출현 초기화]를 한 줄에 (세로 길이 축소) */
+.top-hit__picked { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
+.top-hit__pickstate { flex: 1 1 auto; min-width: 0; padding: 4px 8px; }
+.top-hit__picked [data-top-hit-clear] { align-self: auto; flex: none; white-space: nowrap; }
+
+/* ── 이벤트 설정 접기/펼치기 (2026-12-27) ───────────────────
+   체크박스가 꺼진 이벤트는 기본 숨김 — [이벤트 설정 펼치기 (N개) ▼] 버튼으로 펼칩니다.
+   🏆 상위 힛 3은 제목 줄이 늘 보이고, 본문(1~3위 입력칸)은 [펼치기 ▼]로 엽니다. */
+.ev-group { display: block; }
+.ev-group [data-ev-item][hidden] { display: none; }
+.ev-more {
+  display: block; width: 100%; margin: 0 0 7px; padding: 8px 10px;
+  border-radius: 10px; border: 1px dashed rgba(227, 192, 122, 0.45);
+  background: rgba(227, 192, 122, 0.06); color: var(--gold-soft, #e3c07a);
+  font: inherit; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.01em;
+  text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ev-more[hidden] { display: none; }
+.ev-more:active { background: rgba(227, 192, 122, 0.16); }
+.top-hits__head { cursor: pointer; }
+.top-hits__tools { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.ev-fold {
+  min-height: 30px; padding: 4px 10px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.06);
+  color: var(--text); font: inherit; font-size: 0.7rem; font-weight: 800;
+  line-height: 1.1; white-space: nowrap; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ev-fold:active { background: rgba(255, 176, 32, 0.28); border-color: rgba(255, 176, 32, 0.6); }
+.top-hit-list[hidden] { display: none; }
