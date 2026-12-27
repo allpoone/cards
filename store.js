@@ -1732,6 +1732,29 @@
       });
   }
 
+  /* 힛 번호 — [{product_id, seat_no}] 또는 [27, 89] 를 항상 [{product_id, seat_no}] 로 맞춥니다. */
+  function normalizeHitSeats(raw) {
+    var out = [];
+    if (!Array.isArray(raw)) return out;
+    raw.forEach(function (x) {
+      if (x == null) return;
+      var pid = "";
+      var sn = 0;
+      if (typeof x === "object") {
+        pid = String(x.product_id || "");
+        sn = Math.floor(Number(x.seat_no) || 0);
+      } else {
+        sn = Math.floor(Number(x) || 0);
+      }
+      if (sn <= 0) return;
+      for (var i = 0; i < out.length; i++) {
+        if (out[i].product_id === pid && out[i].seat_no === sn) return;
+      }
+      out.push({ product_id: pid, seat_no: sn });
+    });
+    return out;
+  }
+
   function normalizeDbOrder(o) {
     var items = (o.items || o.order_items || []).map(function (it) {
       return {
@@ -1779,6 +1802,8 @@
       oripa_amount: Number(o.oripa_amount) || 0,
       oripa_result: o.oripa_result === "win" ? "win" : (o.oripa_result === "miss" ? "miss" : ""),
       hit_count: Number(o.hit_count) || 0,
+      /* 이 주문에서 나온 힛 번호 — [{product_id, seat_no}] */
+      hit_seats: normalizeHitSeats(o.hit_seats),
       /* 관리자 전용 — 이 주문에서 나온 당첨 상품 / 배송(포장) 메모 */
       prize_note: o.prize_note ? String(o.prize_note) : "",
       miss_points: Number(o.miss_points) || 0,
@@ -2019,7 +2044,7 @@
   /* ── 주문 상태 변경 (관리자) ──────────────────────────── */
   var STATUS_ORDER = ["pending_payment", "paid", "opened", "preparing", "shipped", "cancelled"];
 
-  function localSetStatus(orderNo, status, shipping, hitCount, prizeNote) {
+  function localSetStatus(orderNo, status, shipping, hitCount, prizeNote, hitSeats) {
     var orders = readOrders();
     var target = null;
     for (var i = 0; i < orders.length; i++) {
@@ -2084,13 +2109,21 @@
       var note = String(prizeNote).replace(/\s+/g, " ").trim().slice(0, 200);
       target.prize_note = note;
     }
+    /* 힛 번호: [{product_id, seat_no}] — 되돌리기([])면 지워지고, 취소하면 비우기 */
+    if (status === "cancelled") {
+      target.hit_seats = [];
+    } else if (hitSeats !== null && hitSeats !== undefined &&
+        (status === "opened" || status === "preparing" || status === "shipped")) {
+      target.hit_seats = normalizeHitSeats(hitSeats);
+    }
     saveOrders(orders);
     return target;
   }
 
   /* shipping: {company, tracking} · hitCount: 이번 주문에서 나온 힛 카드 수(개봉완료/배송준비중/배송완료에서만)
-     prizeNote: 이 주문에서 나온 당첨 상품 / 배송 메모(null·undefined = 그대로 두기, '' = 지우기) */
-  function setOrderStatus(orderNo, status, shipping, hitCount, prizeNote) {
+     prizeNote: 이 주문에서 나온 당첨 상품 / 배송 메모(null·undefined = 그대로 두기, '' = 지우기)
+     hitSeats: 이번 주문에서 나온 힛 번호 [{product_id, seat_no}] (null·undefined = 그대로 두기, [] = 지우기) */
+  function setOrderStatus(orderNo, status, shipping, hitCount, prizeNote, hitSeats) {
     var company = shipping && shipping.company ? String(shipping.company).trim() : "";
     var tracking = shipping && shipping.tracking ? String(shipping.tracking).trim() : "";
     var hit = (hitCount === null || hitCount === undefined || hitCount === "")
@@ -2099,10 +2132,11 @@
     var note = (prizeNote === null || prizeNote === undefined)
       ? null
       : String(prizeNote).replace(/\s+/g, " ").trim().slice(0, 200);
+    var hitList = (hitSeats === null || hitSeats === undefined) ? null : normalizeHitSeats(hitSeats);
 
     if (mode !== "db") {
       try {
-        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }, hit, note));
+        return Promise.resolve(localSetStatus(orderNo, status, { company: company, tracking: tracking }, hit, note, hitList));
       } catch (err) {
         return Promise.reject(err);
       }
@@ -2129,10 +2163,12 @@
     };
     /* 메모를 넘길 때만 보냅니다 — 예전 DB(메모 칸 없음)에서도 나머지는 그대로 동작하게 */
     if (note !== null) args.p_prize_note = note;
+    /* 힛 번호를 넘길 때만 보냅니다 — 예전 DB(힛 번호 칸 없음)에서도 나머지는 그대로 동작하게 */
+    if (hitList !== null) args.p_hit_seats = hitList;
 
     return rpc("update_order_status", args).then(done).catch(function (err) {
       /* 송장번호·힛·메모 패치 전 DB는 예전 3칸 함수로 다시 시킵니다. */
-      if (rpcMissing(err) && !company && !tracking && hit === null && note === null) {
+      if (rpcMissing(err) && !company && !tracking && hit === null && note === null && hitList === null) {
         return rpc("update_order_status", { p_order_no: orderNo, p_status: status, p_pin: null }).then(done);
       }
       throw err;
@@ -2850,9 +2886,10 @@
     return Math.max(0, Math.floor(Number(p.totalUnits) || 0));
   }
 
-  /* 테스트 모드: 주문 기록으로 번호 상태(입금대기=held, 입금완료·배송=sold)를 만듭니다. */
+  /* 테스트 모드: 주문 기록으로 번호 상태(입금대기=held, 입금완료·배송=sold)와 힛 번호를 만듭니다. */
   function localSeatMarks(id) {
     var marks = {};
+    var hits = {};
     var total = localSeatTotal(id);
     var now = Date.now();
     readOrders().forEach(function (o) {
@@ -2865,8 +2902,13 @@
         var st = o.status === "pending_payment" ? "held" : "sold";
         seats.forEach(function (n) { marks[n] = st; });
       });
+      normalizeHitSeats(o.hit_seats).forEach(function (h) {
+        if (h.product_id && h.product_id !== id) return;
+        if (marks[h.seat_no] === "held") return;
+        hits[h.seat_no] = true;
+      });
     });
-    return { total: total, marks: marks, ready: total > 0 };
+    return { total: total, marks: marks, hits: hits, ready: total > 0 };
   }
 
   function localLineup(id) {
@@ -2890,7 +2932,7 @@
     var seats = [];
     for (var i = 0; i < info.total; i++) {
       var n = start + i;
-      seats.push({ n: n, s: info.marks[n] || "available" });
+      seats.push({ n: n, s: info.marks[n] || "available", h: info.hits[n] === true });
     }
     return {
       product_id: id,
@@ -2918,7 +2960,7 @@
           start_no: Math.max(1, Math.floor(Number(raw.start_no) || 1)),
           end_no: Math.max(0, Math.floor(Number(raw.end_no) || 0)),
           seats: (raw.seats || []).map(function (x) {
-            return { n: Number(x.n), s: String(x.s || "available") };
+            return { n: Number(x.n), s: String(x.s || "available"), h: x.h === true };
           }),
           lineup: raw.lineup || [],
           available: Number(raw.available) || 0,

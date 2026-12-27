@@ -1796,7 +1796,14 @@
   function hitBadge(o) {
     if (["preparing", "shipped"].indexOf(o.status) < 0) return "";
     if ((Number(o.oripa_qty) || 0) <= 0) return "";
+    var nums = [];
+    (Array.isArray(o.hit_seats) ? o.hit_seats : []).forEach(function (x) {
+      var sn = Math.floor(Number(x && typeof x === "object" ? x.seat_no : x) || 0);
+      if (sn > 0 && nums.indexOf(sn) < 0) nums.push(sn);
+    });
+    nums.sort(function (a, b) { return a - b; });
     return '<p class="aorder__hit">🔥 이 주문에서 나온 힛 <b>' + (Number(o.hit_count) || 0) + "개</b>" +
+      (nums.length ? '<em class="aorder__hitseats">' + nums.map(function (n) { return "#" + n; }).join(" ") + "</em>" : "") +
       '<span>방송 화면 남은 힛 ' + oripaRemainingHits(null) + "개</span></p>";
   }
 
@@ -2695,14 +2702,16 @@
       });
   }
 
-  /* ── 배송준비중: 이번 주문에서 나온 힛 개수 선택 ──────────
-     [배송준비중]을 누르면 바로 바꾸지 않고, 이번 주문에서 나온 힛 카드 수를
-     고르게 한 뒤 상태(preparing)와 hit_count 를 함께 저장합니다.
+  /* ── 배송준비중: 이번 주문에서 나온 힛 번호 선택 ──────────
+     [배송준비중]을 누르면 바로 바꾸지 않고, 이번 주문이 번호판에서 고른 번호를
+     눌러 힛 번호를 고르게 한 뒤 상태(preparing)와 hit_count·hit_seats·
+     oripa_tickets.is_hit 를 함께 저장합니다.
      방송 화면의 '남은 힛' = 14 − (배송준비중·배송완료 오리파 주문의 hit_count 합) */
   var HIT_TOTAL = 14;
   var hitNo = "";
   var hitBusy = false;
-  var hitPick = "1";   /* 숫자 문자열 = 빠른 선택, "custom" = 직접 입력 */
+  var hitSeats = [];      /* 선택한 힛 번호 [{product_id, seat_no}] */
+  var hitSeatMode = false; /* 번호 버튼이 있으면 true, 없으면(예전 주문) 숫자 입력 */
 
   /* 지금 남은 힛(고른 주문 제외) — 서버 계산과 같은 기준(배송준비중·배송완료 + 오리파) */
   function oripaRemainingHits(skipNo) {
@@ -2716,14 +2725,50 @@
     return Math.max(0, left);
   }
 
-  function pickedHitValue() {
-    if (hitPick === "custom") {
-      var input = $("hitCustomInput");
-      var raw = input ? String(input.value).replace(/[^0-9]/g, "") : "";
-      if (!raw) return null;
-      return Math.floor(Number(raw));
+  /* 이 주문이 번호판에서 고른 번호들 — 상품별로 묶어 돌려줍니다. */
+  function hitSeatItemsOf(o) {
+    var out = [];
+    ((o && o.items) || []).forEach(function (it) {
+      if (!it) return;
+      var raw = it.seat_numbers || it.seats;
+      if (!Array.isArray(raw) || !raw.length) return;
+      var seats = [];
+      raw.forEach(function (n) {
+        var v = Math.floor(Number(n) || 0);
+        if (v > 0 && seats.indexOf(v) < 0) seats.push(v);
+      });
+      if (!seats.length) return;
+      out.push({
+        product_id: String(it.product_id || ""),
+        product_name: String(it.product_name || ""),
+        seats: seats,
+      });
+    });
+    return out;
+  }
+
+  function hitSeatOn(pid, seat) {
+    var p = String(pid || "");
+    var n = Math.floor(Number(seat) || 0);
+    for (var i = 0; i < hitSeats.length; i++) {
+      if (String(hitSeats[i].product_id || "") === p && Number(hitSeats[i].seat_no) === n) return true;
     }
-    return Number(hitPick);
+    return false;
+  }
+
+  function hitSeatNumsText() {
+    var nums = hitSeats.map(function (x) { return Math.floor(Number(x.seat_no) || 0); })
+      .filter(function (n) { return n > 0; })
+      .sort(function (a, b) { return a - b; });
+    return nums.map(function (n) { return "#" + n; }).join(" ");
+  }
+
+  function pickedHitValue() {
+    if (hitSeatMode) return hitSeats.length;
+    var input = $("hitFallbackInput");
+    var raw = input ? String(input.value).replace(/[^0-9]/g, "") : "";
+    if (!raw) return null;
+    return Math.floor(Number(raw));
   }
 
   function paintHitPreview() {
@@ -2736,20 +2781,67 @@
       return;
     }
     box.innerHTML = "지금 방송 화면 남은 힛 <b>" + left + "개</b> → 이 주문을 넘기면 <b>" +
-      Math.max(0, left - v) + "개</b>";
+      Math.max(0, left - v) + "개</b>" +
+      (hitSeatMode && hitSeats.length
+        ? ' <span class="hitpreview__nums">' + esc(hitSeatNumsText()) + "</span>"
+        : "");
   }
 
-  function setHitPick(v) {
-    hitPick = String(v);
-    var wrap = $("hitCustomWrap");
-    if (wrap) wrap.hidden = hitPick !== "custom";
-    var btns = document.querySelectorAll("#hitPick [data-hit]");
-    for (var i = 0; i < btns.length; i++) {
-      var on = btns[i].getAttribute("data-hit") === hitPick;
-      btns[i].classList.toggle("is-on", on);
-      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+  /* 주문 번호 버튼 그리드 — 아무것도 안 누르면 0개(꽝), 누른 번호만 힛 */
+  function paintHitSeatPick() {
+    var host = $("hitSeatPick");
+    var fb = $("hitFallbackWrap");
+    var target = null;
+    orders.forEach(function (o) { if (o.order_no === hitNo) target = o; });
+    var items = hitSeatItemsOf(target);
+    if (!host) return;
+    if (!items.length) {
+      hitSeatMode = false;
+      host.hidden = true;
+      host.innerHTML = "";
+      if (fb) fb.hidden = false;
+      return;
     }
+    hitSeatMode = true;
+    if (fb) fb.hidden = true;
+    var multi = items.length > 1;
+    var html = "";
+    items.forEach(function (it) {
+      html += '<div class="hitseats__group">' +
+        (multi ? '<span class="hitseats__name">' + esc(it.product_name || "오리파") + "</span>" : "") +
+        '<div class="hitseats__grid">';
+      it.seats.slice().sort(function (a, b) { return a - b; }).forEach(function (n) {
+        var on = hitSeatOn(it.product_id, n);
+        html += '<button class="hitseat' + (on ? " is-on" : "") + '" type="button"' +
+          ' data-hit-pid="' + esc(it.product_id) + '" data-hit-seat="' + n + '"' +
+          ' aria-pressed="' + (on ? "true" : "false") + '"' +
+          ' aria-label="' + n + "번" + (on ? " 힛" : "") + '">' +
+          '<span class="hitseat__num">' + n + "</span>" +
+          '<span class="hitseat__crown" aria-hidden="true">👑</span>' +
+          "</button>";
+      });
+      html += "</div></div>";
+    });
+    host.innerHTML = html;
+    host.hidden = false;
+  }
+
+  function toggleHitSeat(btn) {
+    var pid = String(btn.getAttribute("data-hit-pid") || "");
+    var seat = Math.floor(Number(btn.getAttribute("data-hit-seat")) || 0);
+    if (seat <= 0) return;
+    var idx = -1;
+    for (var i = 0; i < hitSeats.length; i++) {
+      if (String(hitSeats[i].product_id || "") === pid && Number(hitSeats[i].seat_no) === seat) { idx = i; break; }
+    }
+    if (idx >= 0) hitSeats.splice(idx, 1);
+    else hitSeats.push({ product_id: pid, seat_no: seat });
+    var on = idx < 0;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", seat + "번" + (on ? " 힛" : ""));
     paintHitPreview();
+    paintHitCombo();
   }
 
   /* ── 오리파 2구 이상 "한 번에 처리" (꽝 적립금 + 🏆 당첨 + 배송준비중) ──
@@ -2764,25 +2856,37 @@
     return missInfoOf(o).qty >= 2;
   }
 
-  function hitComboSlotsValue() {
-    var inp = $("hitComboSlots");
-    if (!inp) return null;
-    var raw = String(inp.value == null ? "" : inp.value).replace(/[^0-9]/g, "");
-    if (!raw) return null;
-    return Math.floor(Number(raw));
+  /* 꽝 구수 = 총 구수 − 선택한 힛 개수 (자동 계산) */
+  function hitComboAutoSlots(target) {
+    var info = missInfoOf(target);
+    var hits = pickedHitValue();
+    if (hits == null) return null;
+    return Math.max(0, info.qty - hits);
   }
 
   function paintHitCombo() {
     var chk = $("hitComboMissChk");
     var row = $("hitComboMissRow");
-    var on = !!(chk && chk.checked);
-    if (row) row.hidden = !on;
+    var box = $("hitCombo");
     var target = null;
     orders.forEach(function (o) { if (o.order_no === hitNo) target = o; });
+    if (!target) return;
+    var combo = comboEligibleOf(target);
+    var info = missInfoOf(target);
+    var slots = hitComboAutoSlots(target);
+    /* 오리파 2구 이상 한 번에 처리 대상이 아니거나, 고른 번호가 모두 힛(꽝 0구)이면 숨김 */
+    if (box) box.hidden = !(combo && slots != null && slots > 0);
+    var slotsIn = $("hitComboSlots");
+    if (slotsIn) {
+      slotsIn.min = "1";
+      slotsIn.max = String(Math.max(1, info.qty));
+      slotsIn.value = slots == null ? "1" : String(slots);
+    }
+    var on = !!(chk && chk.checked) && box && !box.hidden;
+    if (row) row.hidden = !on;
     var pv = $("hitComboPreview");
-    if (!pv || !target) return;
+    if (!pv) return;
     if (!on) { pv.textContent = ""; return; }
-    var slots = hitComboSlotsValue();
     pv.textContent = "= " + (slots == null ? "0P" : pts(missPointsFor(target, slots)));
   }
 
@@ -2795,31 +2899,41 @@
     hitBusy = false;
     var qty = Number(target.oripa_qty) || 0;
     var combo = comboEligibleOf(target);
-    var desc = $("hitModalDesc");
-    if (desc) {
-      desc.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
-        (qty ? " · 오리파 <b>" + qty + "구</b>" : "") +
-        "<br />이 주문에서 실제로 나온 <b>힛 카드 수</b>를 골라 주세요. 고른 만큼 방송 화면의 남은 힛이 줄어듭니다." +
-        (combo ? "<br />🏆 <b>한 번에 처리</b> — 꽝 적립금 지급 · 🏆 당첨 표시 · 배송준비중을 <b>확인 한 번</b>으로 끝냅니다." : "");
+    var meta = $("hitMeta");
+    if (meta) {
+      meta.innerHTML = "<b>" + esc(orderNo) + "</b> · " + esc(target.customer_name || "손님") + " 님" +
+        (qty ? " · 오리파 " + qty + "구" : "");
     }
-    if ($("hitCustomInput")) $("hitCustomInput").value = "";
+
+    /* 주문할 때 고른 번호들 — 없으면(예전 주문) 숫자 입력칸으로 대체 */
+    var seatItems = hitSeatItemsOf(target);
+    hitSeats = [];
+    hitSeatMode = seatItems.length > 0;
+    if (hitSeatMode) {
+      var stored = Array.isArray(target.hit_seats) ? target.hit_seats : [];
+      stored.forEach(function (x) {
+        var pid = x && typeof x === "object" ? String(x.product_id || "") : "";
+        var sn = Math.floor(Number(x && typeof x === "object" ? x.seat_no : x) || 0);
+        if (sn <= 0) return;
+        for (var i = 0; i < seatItems.length; i++) {
+          var it = seatItems[i];
+          if (it.seats.indexOf(sn) < 0) continue;
+          if (pid && it.product_id !== pid) continue;
+          if (!hitSeatOn(it.product_id, sn)) hitSeats.push({ product_id: it.product_id, seat_no: sn });
+          break;
+        }
+      });
+    }
+    if ($("hitFallbackInput")) $("hitFallbackInput").value = hitSeatMode ? "" : "1";
     /* 이미 적어 둔 당첨 상품 메모가 있으면 그대로 보여 줍니다(고쳐서 저장 가능). */
     if ($("hitNoteInput")) $("hitNoteInput").value = prizeNoteText(target);
+    paintHitSeatPick();
 
     /* 오리파 2구 이상 · 꽝 적립금(회원 · 미지급) → "🏆 당첨 표시 + 꽝 적립금 같이 지급" 칸 */
-    var box = $("hitCombo");
-    if (box) box.hidden = !combo;
     if (combo) {
       var info = missInfoOf(target);
-      var maxSlots = Math.max(1, info.qty - 1);
       var chk = $("hitComboMissChk");
       if (chk) chk.checked = true;
-      var slotsIn = $("hitComboSlots");
-      if (slotsIn) {
-        slotsIn.min = "1";
-        slotsIn.max = String(maxSlots);
-        slotsIn.value = String(maxSlots);
-      }
       var unit = $("hitComboUnit");
       if (unit) unit.textContent = "구 × " + missUnitText(info);
     }
@@ -2845,8 +2959,8 @@
       delete sub.dataset.label;
     }
 
-    setHitPick("1");
-    if (combo) paintHitCombo();
+    paintHitCombo();
+    paintHitPreview();
     setBusy($("hitSubmitBtn"), false);
     var modal = $("hitModal");
     if (modal) modal.hidden = false;
@@ -2859,6 +2973,8 @@
     document.body.classList.remove("modal-open");
     hitNo = "";
     hitBusy = false;
+    hitSeats = [];
+    hitSeatMode = false;
   }
 
   function submitHit() {
@@ -2875,21 +2991,14 @@
     var target = null;
     orders.forEach(function (o) { if (o.order_no === no) target = o; });
 
-    /* 2구 이상 한 번에 처리: 체크된 꽝 구수(1 ~ 전체−1) 확인 */
+    /* 2구 이상 한 번에 처리: 꽝 구수는 (총 구수 − 선택한 힛 개수) 로 자동 */
     var comboOn = false;
     var comboSlots = 0;
     if (comboEligibleOf(target)) {
       var chk = $("hitComboMissChk");
-      if (chk && chk.checked) {
-        var cinfo = missInfoOf(target);
-        var maxSlots = Math.max(1, cinfo.qty - 1);
-        comboSlots = hitComboSlotsValue();
-        if (comboSlots == null || comboSlots < 1 || comboSlots > maxSlots) {
-          toast("꽝 구수는 1~" + maxSlots + "구 사이로 넣어 주세요. (모두 당첨이면 체크를 풀어 주세요)", "warn");
-          var si = $("hitComboSlots");
-          if (si) si.focus();
-          return;
-        }
+      var autoSlots = hitComboAutoSlots(target);
+      if (chk && chk.checked && autoSlots != null && autoSlots >= 1) {
+        comboSlots = autoSlots;
         comboOn = true;
       }
     }
@@ -2901,13 +3010,21 @@
     var autoResult = "";
     if (!comboOn && target && target.oripa_result !== "win" && n > 0) autoResult = "win";
 
+    /* 번호 버튼 모드에서만 힛 번호를 함께 보냅니다(예전 주문은 개수만 저장). */
+    var payloadSeats = null;
+    if (hitSeatMode) {
+      payloadSeats = hitSeats.map(function (x) {
+        return { product_id: x.product_id, seat_no: x.seat_no };
+      });
+    }
+
     hitBusy = true;
     var btn = $("hitSubmitBtn");
     setBusy(btn, true, "처리 중…");
 
     var awarded = null;
     var steps = Promise.resolve();
-    /* 1) 꽝 적립금 지급 (필요하면 [당첨] 표시까지) → 2) [배송준비중] + 메모 저장 */
+    /* 1) 꽝 적립금 지급 (필요하면 [당첨] 표시까지) → 2) [배송준비중] + 힛 번호·메모 저장 */
     if (comboOn) {
       var wantWin = n > 0;
       steps = steps.then(function () {
@@ -2916,10 +3033,11 @@
     }
 
     steps.then(function () {
-      return s.setOrderStatus(no, "preparing", null, n, note);
+      return s.setOrderStatus(no, "preparing", null, n, note, payloadSeats);
     }).then(function () {
       hitBusy = false;
       setBusy(btn, false);
+      var hitNums = hitSeatMode && n > 0 ? " (" + hitSeatNumsText() + ")" : "";
       closeHitModal();
       filter = "preparing";
       var auto = autoResult && s.setOripaResult
@@ -2930,9 +3048,9 @@
         if (comboOn) {
           var amt = awarded && awarded.amount != null ? awarded.amount : missPointsFor(target, comboSlots);
           msg = no + " · " + (n > 0 ? "🏆 당첨 + " : "") + "꽝 적립금 " + pts(amt) +
-            " + 힛 " + n + "개 [배송준비중] 한 번에 처리했습니다." + (note ? " 🏷️ " + note : "");
+            " + 힛 " + n + "개" + hitNums + " [배송준비중] 한 번에 처리했습니다." + (note ? " 🏷️ " + note : "");
         } else {
-          msg = no + " · 힛 " + n + "개로 [배송준비중] 처리했습니다." +
+          msg = no + " · 힛 " + n + "개" + hitNums + "로 [배송준비중] 처리했습니다." +
             (note ? " 🏷️ " + note : "") +
             (autoResult ? " (🏆 당첨으로 표시 · 카드에서 변경 가능)" : "");
         }
@@ -2944,7 +3062,7 @@
       setBusy(btn, false);
       var raw = (err && (err.message || "")) + " " + (err && err.code ? err.code : "");
       var msg = (err && err.code === "PGRST202") || /could not find the function|schema cache/i.test(raw)
-        ? "힛 개수를 저장하려면 SQL 패치(supabase-patch-oripa-hit-count.sql)가 필요합니다."
+        ? "힛 번호를 저장하려면 SQL 패치(supabase-patch-oripa-hit-seats-20261228.sql)가 필요합니다."
         : ((err && err.message) || "배송준비중으로 바꾸지 못했습니다.");
       toast(msg, "warn");
       /* 한 번에 처리 중 적립금 지급까지 끝난 뒤 실패했을 수 있어 목록을 맞춥니다. */
@@ -3028,7 +3146,7 @@
       "(적립금·꽝 보상은 그대로 두고 상태만 되돌립니다. 송장번호를 이미 넣었다면 그대로 남습니다.)";
     if (!window.confirm(msg)) return;
 
-    s.setOrderStatus(orderNo, "opened", null, 0).then(function () {
+    s.setOrderStatus(orderNo, "opened", null, 0, null, []).then(function () {
       toast(orderNo + " · [개봉완료]로 되돌렸습니다 — 힛 0개, 방송 화면 남은 힛 " + back + "개", "ok");
       return loadOrders();
     }).catch(function (err) {
@@ -9629,19 +9747,17 @@
       e.preventDefault();
       submitHit();
     });
-    if ($("hitPick")) $("hitPick").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-hit]");
+    if ($("hitSeatPick")) $("hitSeatPick").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-hit-seat]");
       if (!b) return;
-      var v = b.getAttribute("data-hit");
-      setHitPick(v);
-      if (v === "custom" && $("hitCustomInput")) {
-        setTimeout(function () { try { $("hitCustomInput").focus(); } catch (err) { /* 무시 */ } }, 30);
-      }
+      toggleHitSeat(b);
     });
-    if ($("hitCustomInput")) $("hitCustomInput").addEventListener("input", paintHitPreview);
-    /* 오리파 2구 이상 한 번에 처리: 체크 · 꽝 구수 변경 → 예상 지급 포인트 미리보기 */
+    if ($("hitFallbackInput")) $("hitFallbackInput").addEventListener("input", function () {
+      paintHitPreview();
+      paintHitCombo();
+    });
+    /* 오리파 2구 이상 한 번에 처리: 체크 변경 → 예상 지급 포인트 미리보기 (꽝 구수는 자동) */
     if ($("hitComboMissChk")) $("hitComboMissChk").addEventListener("change", paintHitCombo);
-    if ($("hitComboSlots")) $("hitComboSlots").addEventListener("input", paintHitCombo);
     /* 당첨 상품 칸에서 Enter 는 줄바꿈·전송이 아니라 키보드만 닫습니다(실수 제출 방지). */
     if ($("hitNoteInput")) $("hitNoteInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); this.blur(); }
