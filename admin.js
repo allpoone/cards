@@ -7586,6 +7586,8 @@
     if ($("seKindCrownPt")) $("seKindCrownPt").textContent = t;
     /* 🦆 창파나이트 적립금 지급 — 왕관 금액 칩 라벨도 위 입력칸 값과 같이 바뀝니다 */
     if ($("sgSirfChipCrown")) $("sgSirfChipCrown").textContent = t;
+    /* 지급 금액 칸: 사용자가 다른 금액을 직접 입력 중이 아니면 왕관 포인트를 자동으로 채워 둡니다 */
+    if (sirfGrantCtl) sirfGrantCtl.syncAmountDefault();
     if (sirfGrantCtl) sirfGrantCtl.markChips();
   }
 
@@ -7821,6 +7823,7 @@
          — 응답 전에 ‘없습니다’를 먼저 띄우는 깜박임 방지 + 같은 검색어 중복 요청 방지 */
       pendingQ: "",
       inFlightQ: "",
+      autoAmount: null,
       recent: []
     };
 
@@ -8007,6 +8010,7 @@
       if (picked) picked.hidden = false;
       if (noPick) noPick.hidden = true;
       if (form) form.hidden = false;
+      ctl.syncAmountDefault();
       ctl.markChips();
     };
 
@@ -8033,7 +8037,10 @@
     ctl.clearPick = function () {
       ctl.user = null;
       var amt = ctl.el("Amount");
-      if (amt) amt.value = "";
+      if (amt) {
+        if (ctl.kind === "sirf") ctl.syncAmountDefault(true);
+        else amt.value = "";
+      }
       var memoEl = ctl.el("Memo");
       if (memoEl) memoEl.value = SE_GRANT_MEMO_DEF;
       ctl.renderPicked();
@@ -8048,6 +8055,26 @@
     ctl.chipVal = function (kind) {
       if (kind === "sub") return seSubDefault;
       return sePtNum("sePCrown", SE_POINT_DEF.crown);
+    };
+
+    /* 🦆 창파 지급 금액 자동 입력 — 하단 '뚫린 왕관' 포인트 설정값을 기본값으로 채웁니다.
+       · 칸이 비어 있거나, 지금 값이 자동으로 채워 둔 값 그대로일 때만 새 기본값으로 바꿉니다
+       · 사용자가 다른 금액을 직접 입력했거나 입력 중이면 건드리지 않습니다 (force=true 는 강제) */
+    ctl.syncAmountDefault = function (force) {
+      if (ctl.kind !== "sirf") return;
+      var amtEl = ctl.el("Amount");
+      if (!amtEl) return;
+      var def = ctl.chipVal("crown");
+      if (!force) {
+        var cur = commaValue(amtEl.value);
+        /* 입력 중 빈 칸이거나, 사용자가 다른 금액을 직접 넣었으면 건드리지 않습니다 */
+        if (document.activeElement === amtEl && cur === 0) return;
+        if (cur > 0 && (ctl.autoAmount == null || cur !== ctl.autoAmount)) return;
+      }
+      ctl.autoAmount = def;
+      var next = def > 0 ? sePtComma(def) : "";
+      if (amtEl.value !== next) amtEl.value = next;
+      ctl.markChips();
     };
 
     /* 입력한 금액이 금액 칩과 같으면 그 칩을 골드로 강조
@@ -8098,6 +8125,7 @@
         return;
       }
       amt.value = sePtComma(v);
+      ctl.autoAmount = v;
       ctl.markChips();
     };
 
@@ -8219,7 +8247,10 @@
           patchBal(ctl.remote.list);
           patchBal(ctl.found);
           var amtEl = ctl.el("Amount");
-          if (amtEl) amtEl.value = "";
+          if (amtEl) {
+            if (isSub) amtEl.value = "";
+            else ctl.syncAmountDefault(true);   /* 창파: 지급 후에도 비우지 않고 기본 금액으로 복귀 */
+          }
           if (isSub) {
             seSubNoteGranted({
               user_id: user.user_id,
@@ -8322,6 +8353,7 @@
     var applyBtn = ctl.el("Apply");
     if (applyBtn) applyBtn.addEventListener("click", function () { ctl.apply(); });
     ctl.loadRecent();
+    ctl.syncAmountDefault();
     ctl.markChips();
   }
 
