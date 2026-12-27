@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227230107";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227231435";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -808,20 +808,34 @@
     var ringW = parseFloat(after.borderTopWidth) || 0;
     var R = ((st.clientWidth || 108) - inset * 2 - ringW * 2) / 2 - 2;   /* 안쪽 링 안쪽 반지름 − 여백 2px */
     if (R <= 4) return;
+    /* 기준 캔버스(1080×480)는 .stage 의 transform: scale(sx, sy) 로 화면에 맞게 늘어난다.
+       getBoundingClientRect() 는 배율이 적용된 뷰포트 px 이라, clientWidth 로 구한 R 과
+       단위가 다르다 → .stage 의 실제 배율로 나눠 기준 캔버스 레이아웃 px 로 환산한다.
+       (1920×1080 처럼 1×가 아닌 화면에서 글씨가 과하게 작아지거나 안 줄어들던 버그 수정) */
+    var sx = 1, sy = 1;
+    if (stageEl) {
+      var sr = stageEl.getBoundingClientRect();
+      var sw = stageEl.offsetWidth || BASE_W, sh = stageEl.offsetHeight || BASE_H;
+      if (sw > 0 && sr.width > 0) sx = sr.width / sw;
+      if (sh > 0 && sr.height > 0) sy = sr.height / sh;
+      if (!isFinite(sx) || sx <= 0) sx = 1;
+      if (!isFinite(sy) || sy <= 0) sy = 1;
+    }
     /* 회전(-6deg)을 잠시 빼고 글자의 실제 한 줄 폭·높이를 잰다 */
     var rot = st.style.transform;
     st.style.transform = "none";
     var r0 = b.getBoundingClientRect();
-    var w0 = r0.width, h0 = r0.height || base;
+    var w0 = r0.width / sx, h0 = r0.height / sy || base;
     if (!w0) { st.style.transform = rot; return; }
     var k = w0 / base, kh = h0 / base;
     var fs = Math.max(11, Math.min(base, (2 * R) / Math.sqrt(k * k + kh * kh)));
     b.style.fontSize = fs.toFixed(1) + "px";
     for (var i = 0; i < 3; i++) {                 /* 반올림 오차 보정 — 링 안에 확실히 들어올 때까지 */
       var r1 = b.getBoundingClientRect();
-      var chord = 2 * Math.sqrt(Math.max(1, R * R - (r1.height * r1.height) / 4));
-      if (r1.width <= chord) break;
-      fs = Math.max(11, fs * chord / r1.width * 0.99);
+      var w1 = r1.width / sx, h1 = r1.height / sy;
+      var chord = 2 * Math.sqrt(Math.max(1, R * R - (h1 * h1) / 4));
+      if (w1 <= chord) break;
+      fs = Math.max(11, fs * chord / w1 * 0.99);
       b.style.fontSize = fs.toFixed(1) + "px";
     }
     st.style.transform = rot;
