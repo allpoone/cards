@@ -96,78 +96,25 @@
   }
 
   /* ── 오리파 구성 · 당첨 확률 ──────────────────────────
-     상품 상세의 [구성 및 당첨 확률] 표에 쓰는 값입니다.
-     당첨 카드는 각 1장씩 전체 구수 안에 들어가므로
-     확률(%) = 당첨 수량 ÷ 전체 구수 × 100 입니다.
-     라인업이나 수량이 바뀌면 아래 rows 의 qty 만 고치면 됩니다. */
-  var ORIPA_ODDS = {
-    "db-b921a371c2": {
-      total: 150,
-      rows: [
-        { tier: "last", qty: 1, cards: "인페르노X 메가리자몽X ex SAR" },
-        { tier: "hit", qty: 10, cards: "메가드림 팬텀 SAR · 피카츄 SAR · 뮤츠 SAR · 메가브레이 루카리오 SAR · 리자몽 MA · 배틀파트너즈 레시라무 AR · 고라파덕 AR · 제크로무 AR · 망나뇽 MA · 팬텀 MA" },
-      ],
-    },
-    "db-d115e5adf7": {
-      total: 100,
-      rows: [
-        { tier: "last", qty: 1, cards: "라스트원 블래키 ex SAR" },
-        { tier: "hit", qty: 10, cards: "블래키 ex (마스터볼) · 님피아 ex · 리피아 ex · 샤미드 ex · 에브이 ex · 글레이시아 ex · 쥬피썬더 ex · 부스터 ex · 이브이 ex 2종" },
-      ],
-    },
-    "db-7a297a82ad": {
-      total: 10,
-      rows: [
-        { tier: "last", qty: 1, cards: "테라스탈 블래키 ex SAR PSA10" },
-      ],
-    },
-  };
-
-  /* 상품 행의 라인업(qty 있음)으로 표를 만들 수 있으면 그 값을 먼저 씁니다. */
+     상품 상세·주문서의 [구성 및 당첨 확률] 표에 쓰는 값입니다.
+     개별 당첨 카드 이름은 표시하지 않습니다.
+     DB의 실제 총 구수(total_slots)와 사장님이 설정한 당첨 구수(oripa_win_slots)로
+     당첨·꽝 구수와 확률을 계산합니다. (확률 = 구수 ÷ 전체 구수 × 100) */
   function oddsTableOf(p) {
-    var fixed = ORIPA_ODDS[p && p.id];
-    var total = Math.max(0, Math.floor(Number((fixed && fixed.total) || p.totalUnits || 0)));
-    var rows = [];
-    var use = [];
-    if (fixed && fixed.rows && fixed.rows.length) {
-      use = fixed.rows.map(function (r) { return { key: r.tier, qty: Math.max(0, Math.floor(Number(r.qty) || 0)), cards: r.cards || "" }; });
-    } else {
-      lineupOf(p).forEach(function (r) {
-        if (r.qty === null || !(r.qty > 0)) return;
-        use.push({ key: r.key, qty: r.qty, cards: r.name });
-      });
-    }
-    use = use.filter(function (r) { return r.qty > 0; });
-    /* 같은 등급(힛)은 한 줄로 합칩니다 — 예전 5등급 라인업도 [힛 13구]처럼 한 줄. */
-    var merged = [];
-    use.forEach(function (r) {
-      var prev = merged[merged.length - 1];
-      if (prev && prev.key === r.key) {
-        prev.qty += r.qty;
-        if (r.cards) prev.cards = prev.cards ? prev.cards + " · " + r.cards : r.cards;
-      } else {
-        merged.push({ key: r.key, qty: r.qty, cards: r.cards || "" });
-      }
-    });
-    use = merged;
-    if (!total || !use.length) return null;
-    var hit = 0;
-    use.forEach(function (r) { hit += r.qty; });
-    if (hit > total) return null;
-    rows = use.map(function (r) {
-      var t = TIER_BY_KEY[r.key] || {};
-      var pct = (r.qty / total) * 100;
-      return {
-        key: r.key,
-        label: t.label || (r.key === "last" ? "라스트원" : "힛"),
-        cls: t.cls || "prize--gold",
-        cards: r.cards,
-        qty: r.qty,
-        pct: pct,
-        pctText: (Math.round(pct * 100) / 100).toString().replace(/\.0+$/, ""),
-      };
-    });
-    return { total: total, hit: hit, rest: total - hit, rows: rows };
+    var total = Math.max(0, Math.floor(Number((p && (p.totalUnits || p.totalSlots)) || 0)));
+    if (!total) return null;
+    var win = (p && p.winSlots != null) ? Math.floor(Number(p.winSlots)) : 1;
+    if (!isFinite(win) || win < 0) win = 0;
+    if (win > total) win = total;
+    var rest = total - win;
+    var pctOf = function (n) { return Math.round((n / total) * 10000) / 100; };
+    return {
+      total: total,
+      win: win,
+      rest: rest,
+      winPct: pctOf(win),
+      restPct: pctOf(rest),
+    };
   }
 
   /* 오리파 현재 잔여 수량 */
@@ -220,8 +167,8 @@
       '<div class="odds__head">' +
       '<h3 class="odds__title">구성 및 당첨 확률</h3>' +
       (t
-        ? '<p class="odds__sum">총 <b>' + t.total + '구</b> · 당첨 <b>' + t.hit + '구</b> (' +
-          (Math.round((t.hit / t.total) * 10000) / 100) + '%) · 일반 ' + t.rest + '구</p>'
+        ? '<p class="odds__sum">총 <b>' + t.total + '구</b> · 당첨 <b>' + t.win + '구</b> (' + t.winPct +
+          '%) · 꽝 ' + t.rest + '구</p>'
         : (total ? '<p class="odds__sum">총 <b>' + total + '구</b></p>' : "")) +
       "</div>" +
       (total
@@ -229,28 +176,30 @@
         : "");
     var body;
     if (!t) {
-      body = '<p class="odds__note">등급별 당첨 카드와 수량·확률은 판매 개시 전에 이 표에 표시합니다.</p>';
+      body = '<p class="odds__note">당첨 구수와 확률은 판매 개시 전에 이 표에 표시합니다.</p>';
     } else {
+      var rowsHtml = "";
+      if (t.win > 0) {
+        rowsHtml +=
+          '<li class="odds__row prize--hit">' +
+          '<span class="odds__rank">당첨</span>' +
+          '<span class="odds__cards">당첨 구</span>' +
+          '<span class="odds__qty">' + t.win + '구</span>' +
+          '<span class="odds__pct">' + t.winPct + '%</span>' +
+          '</li>';
+      }
+      if (t.rest > 0) {
+        rowsHtml +=
+          '<li class="odds__row odds__row--rest">' +
+          '<span class="odds__rank">꽝</span>' +
+          '<span class="odds__cards">일반(비당첨) 구 · 일판 정품 AR 카드 1장' + (miss ? " · 미당첨 보상 " + esc(miss) : "") + '</span>' +
+          '<span class="odds__qty">' + t.rest + '구</span>' +
+          '<span class="odds__pct">' + t.restPct + '%</span>' +
+          '</li>';
+      }
       body =
-        '<ul class="odds__list">' +
-        t.rows.map(function (r) {
-          return (
-            '<li class="odds__row ' + esc(r.cls) + '">' +
-            '<span class="odds__rank">' + esc(r.label) + "</span>" +
-            '<span class="odds__cards">' + esc(r.cards) + "</span>" +
-            '<span class="odds__qty">' + r.qty + "구</span>" +
-            '<span class="odds__pct">' + esc(r.pctText) + "%</span>" +
-            "</li>"
-          );
-        }).join("") +
-        '<li class="odds__row odds__row--rest">' +
-        '<span class="odds__rank">일반</span>' +
-        '<span class="odds__cards">일반(비당첨) 구 · 일판 정품 AR 카드 1장' + (miss ? " · 미당첨 보상 " + esc(miss) : "") + "</span>" +
-        '<span class="odds__qty">' + t.rest + "구</span>" +
-        '<span class="odds__pct">' + (Math.round((t.rest / t.total) * 10000) / 100) + "%</span>" +
-        "</li>" +
-        "</ul>" +
-        '<p class="odds__note">당첨 카드는 각 1장씩 전체 ' + t.total + '구 안에 들어 있으며, 확률은 (당첨 수량 ÷ 전체 구수) × 100 기준입니다.</p>';
+        (rowsHtml ? '<ul class="odds__list">' + rowsHtml + '</ul>' : "") +
+        '<p class="odds__note">당첨 확률은 (당첨 구수 ÷ 전체 구수) × 100 기준입니다.</p>';
     }
     return (
       '<section class="odds" aria-label="구성 및 당첨 확률 안내">' +
