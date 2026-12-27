@@ -1039,7 +1039,7 @@
     return (
       '<div class="co-odds" id="coOddsDisclosure" aria-label="오리파 확률 및 배송·환불 안내">' +
       '<h3 class="co-odds__title">오리파 상품 정보 공개</h3>' +
-      '<p class="co-odds__lede">결제 전에 상품 구성·등급별 당첨 확률·잔여 수량·최저 구성 상품과 배송·환불 기준을 확인해 주세요.</p>' +
+      '<p class="co-odds__lede">결제 전에 상품 구성·당첨 확률·잔여 수량·최저 구성 상품과 배송·환불 기준을 확인해 주세요.</p>' +
       items.map(function (p) {
         return (
           '<div class="co-odds__item">' +

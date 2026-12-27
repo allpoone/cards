@@ -997,9 +997,45 @@
     return "총 " + n + "구 (" + s + "~" + (s + n - 1) + "번)";
   }
 
+  /* 오리파 당첨 구수 안내 — 꽝 구수와 당첨 확률을 실시간 계산 */
+  function winSlotsNoteText(total, win) {
+    total = Math.max(0, Math.floor(Number(total) || 0));
+    win = Math.max(0, Math.floor(Number(win) || 0));
+    if (total <= 0) return "총 구수를 먼저 정하면 꽝 구수·확률이 계산됩니다.";
+    if (win > total) return "⚠ 당첨 구수가 총 구수(" + total + "구)보다 큽니다. " + total + "구 이하로 넣어 주세요.";
+    var pct = Math.round((win / total) * 10000) / 100;
+    return "꽝 " + (total - win) + "구 · 당첨 " + pct + "%";
+  }
+
+  /* 오리파 당첨 구수 칸(input)과 아래 안내문을 현재 총 구수에 맞춰 다시 그립니다.
+     scope: 상품 수정 행(.prow) 또는 새 상품 폼(#newProductForm) */
+  function paintWinSlotsNote(scope) {
+    if (!scope || !scope.querySelector) return;
+    var winInput = scope.querySelector('#npWinSlots, [data-field="oripa_win_slots"]');
+    var note = scope.querySelector("[data-win-slots-note]");
+    if (!winInput || !note) return;
+    var total = 0;
+    if (scope.querySelector("#npWinSlots")) {
+      var stockEl = $("npStock");
+      total = Math.floor(Number(String(stockEl ? stockEl.value : "").replace(/[^0-9]/g, "")) || 0);
+    } else {
+      var totalEl = scope.querySelector('[data-field="total_slots"]');
+      if (totalEl) total = Math.floor(Number(String(totalEl.value).replace(/[^0-9]/g, "")) || 0);
+      if (total <= 0) {
+        var stockIn = scope.querySelector('[data-field="stock"]');
+        if (stockIn) total = Math.floor(Number(String(stockIn.value).replace(/[^0-9]/g, "")) || 0);
+      }
+    }
+    total = Math.min(total, 500);
+    var win = Math.floor(Number(String(winInput.value).replace(/[^0-9]/g, "")) || 0);
+    note.textContent = winSlotsNoteText(total, win);
+    note.classList.toggle("is-warn", total > 0 && win > total);
+  }
+
   /* 오리파 총 구수 · 번호판 현황 */
   function oripaBoxMarkup(p) {
     var total = Number(p.totalSlots) || 0;
+    var winSlots = (p.winSlots == null) ? 1 : Math.max(0, Math.floor(Number(p.winSlots) || 0));
     var startNo = Math.max(1, Math.floor(Number(p.startNo) || 1));
     var show = p.type === "oripa";
     var isExisting = !!p.id;
@@ -1036,6 +1072,13 @@
           '<p class="oripa-miss__readonly" data-seat-total>' +
           (total > 0 ? seatRangeText(total, startNo) : "새 상품은 재고 수만큼 시작 번호부터 만들어집니다") +
           '</p></div>') +
+      '<label class="pf oripa-box__win"><span>당첨 구수</span>' +
+      '<input type="number" inputmode="numeric" min="0" max="500" step="1" ' +
+      (isExisting ? 'data-field="oripa_win_slots"' : 'id="npWinSlots"') +
+      ' value="' + winSlots + '" />' +
+      '<span class="pf__note" data-win-slots-note>' +
+      esc(winSlotsNoteText(isExisting ? total : 0, winSlots)) +
+      '</span></label>' +
       '<p class="oripa-box__status" data-seat-status>' +
       (total > 0
         ? "총 구수를 고치면 번호판 칸 수가 바뀝니다. 팔린 번호는 그대로 남고, 재고는 따로 저장됩니다."
@@ -3647,6 +3690,7 @@
     $("newProductBtn").hidden = true;
     var name = $("npName");
     if (name) name.focus();
+    paintWinSlotsNote(host);
     host.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -3768,6 +3812,16 @@
       data.oripa_miss_reward_enabled = missOnVal;
       data.oripa_miss_reward_amount = missAmtVal;
     }
+    if (isOripa) {
+      var winEl = $("npWinSlots");
+      var winVal = Math.max(0, Math.min(500, Math.floor(Number(String(winEl ? winEl.value : "1").replace(/[^0-9]/g, "")) || 0)));
+      if (winVal > slots) {
+        toast("당첨 구수(" + winVal + "구)는 총 구수(" + slots + "구)보다 클 수 없습니다.", "warn");
+        if (winEl) winEl.focus();
+        return;
+      }
+      data.oripa_win_slots = winVal;
+    }
     data.description = serializeDescBlocks(host);
 
     setBusy($("npSave"), true, "저장 중…");
@@ -3786,6 +3840,9 @@
         toast(
           (p ? p.name : "상품") + "을(를) 추가했습니다. " +
             (isOripa && slots > 0 ? "번호판 " + startNo + "~" + (startNo + slots - 1) + "번이 준비되었습니다. " : "") +
+            (isOripa && data.oripa_win_slots != null
+              ? "당첨 " + data.oripa_win_slots + "구 / 꽝 " + Math.max(0, slots - data.oripa_win_slots) + "구. "
+              : "") +
             (data.is_hidden ? "숨김 상태라 손님 화면에는 보이지 않습니다." : "손님 사이트에 바로 보입니다."),
           "ok"
         );
@@ -3846,6 +3903,12 @@
         var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 1);
         return Math.max(1, Math.min(99999, n));
       })(),
+      oripa_win_slots: (function () {
+        var input = row.querySelector('[data-field="oripa_win_slots"]');
+        if (!input) return null;
+        var n = Math.floor(Number(String(input.value).replace(/[^0-9]/g, "")) || 0);
+        return Math.max(0, Math.min(500, n));
+      })(),
       total_slots: (function () {
         var input = row.querySelector('[data-field="total_slots"]');
         if (!input) return 0;
@@ -3880,6 +3943,10 @@
         toast("오리파 총 구수는 1 ~ 500 사이로 입력해 주세요.", "warn");
         return;
       }
+      if (values.oripa_win_slots != null && values.oripa_win_slots > slots) {
+        toast("당첨 구수(" + values.oripa_win_slots + "구)는 총 구수(" + slots + "구)보다 클 수 없습니다.", "warn");
+        return;
+      }
     }
     if (isOripa && values.oripa_miss_reward_enabled && values.oripa_miss_reward_amount < 1) {
       toast("구당 꽝 적립금은 1P 이상 넣어 주세요. (끄려면 체크를 해제)", "warn");
@@ -3912,6 +3979,7 @@
       payload.oripa_miss_reward_enabled = values.oripa_miss_reward_enabled;
       payload.oripa_miss_reward_amount = values.oripa_miss_reward_amount;
       payload.oripa_start_no = values.oripa_start_no;
+      if (values.oripa_win_slots != null) payload.oripa_win_slots = values.oripa_win_slots;
     }
     var desc = serializeDescBlocks(row);
     if (desc !== undefined) payload.description = desc;
@@ -3966,6 +4034,9 @@
           (p ? p.name : "상품") + " 저장했습니다. " +
             (isOripa && slots > 0
               ? "번호판 " + values.oripa_start_no + "~" + (values.oripa_start_no + slots - 1) + "번으로 저장했습니다. "
+              : "") +
+            (isOripa && values.oripa_win_slots != null
+              ? "당첨 " + values.oripa_win_slots + "구 / 꽝 " + Math.max(0, slots - values.oripa_win_slots) + "구. "
               : "") +
             (isOripa && p && p.stock != null ? "남은 " + p.stock + "구. " : "") +
             (bonus && bonus.is_active
@@ -9576,10 +9647,11 @@
       if (e.target.closest("#npCancel")) { closeNewProduct(); return; }
       if (e.target.closest("#npSave")) { saveNewProduct(); return; }
     });
-    /* 새 오리파: 재고·시작 번호를 입력하면 번호판 범위(예: 총 30구 (15~44번))가 따라갑니다. */
+    /* 새 오리파: 재고·시작 번호·당첨 구수를 입력하면 번호판 범위와 꽝 구수·확률이 따라갑니다. */
     $("newProductForm").addEventListener("input", function (e) {
-      if (!e.target || (e.target.id !== "npStock" && e.target.id !== "npStartNo")) return;
+      if (!e.target || (e.target.id !== "npStock" && e.target.id !== "npStartNo" && e.target.id !== "npWinSlots")) return;
       paintNewProductSeatTotal();
+      paintWinSlotsNote($("newProductForm"));
     });
 
     /* ── 상품 행: 수정 열기 · 저장 · 삭제 ── */
@@ -9652,6 +9724,7 @@
           var typeSel = box.querySelector('[data-field="type"]');
           toggleOripaBox(box, !!typeSel && typeSel.value === "oripa");
           paintRowSeatTotal(row);
+          paintWinSlotsNote(row);
           if (!typeSel || typeSel.value === "oripa") {
             if (typeSel) typeSel.value = typeSel.value || "oripa";
             loadSeatMap(box, row.getAttribute("data-id"));
@@ -9687,7 +9760,7 @@
       var row = e.target.closest(".prow");
       if (!row) return;
       var f = e.target.getAttribute && e.target.getAttribute("data-field");
-      if (f !== "stock" && f !== "oripa_start_no" && f !== "total_slots") return;
+      if (f !== "stock" && f !== "oripa_start_no" && f !== "total_slots" && f !== "oripa_win_slots") return;
       if (f === "stock" || f === "total_slots") {
         var typeSel = row.querySelector('[data-field="type"]');
         if (typeSel && typeSel.value === "oripa") {
@@ -9699,6 +9772,7 @@
         }
       }
       paintRowSeatTotal(row);
+      paintWinSlotsNote(row);
     });
 
     /* 꽝 구수 입력 → 지급 예정 적립금 미리보기 */
@@ -9762,6 +9836,7 @@
       var scope = sel.closest(".prow__edit") || e.target.closest("#newProductForm") || document;
       toggleOripaBox(scope, sel.value === "oripa");
       if (sel.id === "npType") paintNewProductSeatTotal();
+      paintWinSlotsNote(scope.querySelector("#npWinSlots") ? $("newProductForm") : (sel.closest(".prow") || scope));
       if (sel.value === "oripa" && scope !== document) {
         var id = scope.getAttribute ? scope.getAttribute("data-id") : "";
         if (id) loadSeatMap(scope, id);

@@ -713,6 +713,8 @@
 .pf__rate.is-off .pf__rate-unit { opacity: 0.5; }
 .pf__rate-unit { font-size: 0.8rem; font-weight: 700; color: var(--text-dim); }
 .pf__note { margin: 0; font-size: 0.68rem; line-height: 1.45; color: var(--gold-soft); }
+.pf__note.is-warn { color: #ff8f7a; }
+.oripa-box__win { margin: 0 0 8px; }
 
 /* 회원 목록 */
 .member-search { display: flex; gap: 6px; margin-bottom: 10px; }

@@ -241,6 +241,9 @@
       out.description = row.description || "";
       out.earnPoints = row.earn_points !== false;
       out.totalSlots = row.total_slots || 0;
+      out.winSlots = row.oripa_win_slots == null
+        ? 1
+        : Math.max(0, Math.floor(Number(row.oripa_win_slots) || 0));
       out.startNo = Math.max(1, Math.floor(Number(row.oripa_start_no) || 1));
       out.missRewardEnabled = row.oripa_miss_reward_enabled !== false;
       out.missRewardAmount = row.oripa_miss_reward_amount == null
@@ -350,6 +353,11 @@
         ? (local.total_slots != null ? local.total_slots : (row.total_slots || 0))
         : Math.max(0, Math.floor(Number(local.total_slots) || 0));
       if (slots > 0) out.totalUnits = slots;
+      /* 당첨 구수 — DB(oripa_win_slots) 값, 없으면 1구 */
+      var winSlotsRaw = row
+        ? row.oripa_win_slots
+        : (local.oripa_win_slots === undefined ? d.winSlots : local.oripa_win_slots);
+      out.winSlots = winSlotsRaw == null ? 1 : Math.max(0, Math.floor(Number(winSlotsRaw) || 0));
       /* 시작 번호 — 번호판이 시작~시작+총구수-1 번으로 만들어집니다. */
       var startNo = row
         ? (local.start_no != null ? local.start_no : (row.oripa_start_no || 1))
@@ -1073,7 +1081,7 @@
     /* 최신 DB — 필요한 칸을 한 번에 다 받습니다(요청 1번).
        · 예전 DB에는 없는 칸이 있어 실패하므로, 실패하면 아래 단계별 목록으로 내려갑니다.
        · 당첨 라인업(oripa_lineup)은 손님 화면에서 쓰지 않고 anon 조회 권한도 없어(401) 뺐습니다. */
-    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, oripa_hit_reward_items, top_hits, description",
+    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_win_slots, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, oripa_hit_reward_items, top_hits, description",
     oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     oripa_slots: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     hidden:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden",
@@ -1111,6 +1119,8 @@
       is_hidden: r.is_hidden === true,
       /* 오리파 총 구수(번호판 시작~끝) — total_slots 칸이 없는 DB에서는 0 */
       total_slots: Math.max(0, Math.floor(Number(r.total_slots) || 0)),
+      /* 오리파 당첨 구수 — oripa_win_slots 칸이 없는 DB에서는 1 */
+      oripa_win_slots: r.oripa_win_slots == null ? 1 : Math.max(0, Math.floor(Number(r.oripa_win_slots) || 0)),
       /* 오리파 시작 번호 — 칸이 없는 DB에서는 1번부터 */
       oripa_start_no: Math.max(1, Math.floor(Number(r.oripa_start_no) || 1)),
       /* 상품별 꽝 적립금 — 칸이 없는 DB에서는 기존과 같이 ON · 1,000P */
@@ -2255,6 +2265,9 @@
       : Number(data.oripa_miss_reward_amount);
     if (!isFinite(missAmt) || missAmt < 0) missAmt = 0;
     missAmt = Math.min(1000000, Math.floor(missAmt));
+    var winSlots = data.oripa_win_slots === undefined
+      ? (prev.oripa_win_slots == null ? 1 : Math.max(0, Math.floor(Number(prev.oripa_win_slots) || 0)))
+      : Math.max(0, Math.min(500, Math.floor(Number(data.oripa_win_slots) || 0)));
     var status = statusFromStock(stock, prev.status || (base && base.status) || "available");
 
     if (!name) {
@@ -2266,7 +2279,7 @@
     if (base && !prev.id) {
       /* cards.js 상품: 로컬 수정값만 덮어쓰기 */
       productState[id] = { name: name, price: price, stock: stock, status: status, earn_points: earnPoints, point_rate: pointRate, is_hidden: hidden,
-        oripa_miss_reward_enabled: missOn, oripa_miss_reward_amount: missAmt };
+        oripa_miss_reward_enabled: missOn, oripa_miss_reward_amount: missAmt, oripa_win_slots: winSlots };
     } else {
       var row = {
         id: id,
@@ -2290,6 +2303,7 @@
         oripa_start_no: data.oripa_start_no === undefined
           ? Math.max(1, Math.floor(Number(prev.oripa_start_no) || 1))
           : Math.max(1, Math.floor(Number(data.oripa_start_no) || 1)),
+        oripa_win_slots: winSlots,
         total_slots: prev.total_slots || 0,
         sort_order: prev.sort_order || (1000 + extraProducts.length * 10),
       };
@@ -2461,6 +2475,17 @@
       payload.p_oripa_start_no = startNo;
     }
 
+    /* 오리파 당첨 구수 — 보내면 저장, 비워 보내면 기존 값을 그대로 둡니다. */
+    if (data.oripa_win_slots !== undefined) {
+      var winSlots = Math.floor(Number(data.oripa_win_slots));
+      if (!isFinite(winSlots) || winSlots < 0 || winSlots > 500) {
+        var badWin = new Error("당첨 구수는 0 ~ 500 사이로 입력해 주세요.");
+        badWin.code = "BAD_INPUT";
+        return Promise.reject(badWin);
+      }
+      payload.p_oripa_win_slots = winSlots;
+    }
+
     function done(res) {
       var row = res || {};
       var pid = row.id || id;
@@ -2490,7 +2515,8 @@
       (!hasHidden || payload.p_is_hidden === (prev.is_hidden === true)) &&
       (!hasMiss || payload.p_oripa_miss_reward_enabled === undefined || payload.p_oripa_miss_reward_enabled === (prev.oripa_miss_reward_enabled !== false)) &&
       (!hasMiss || payload.p_oripa_miss_reward_amount === undefined || payload.p_oripa_miss_reward_amount === (prev.oripa_miss_reward_amount == null ? 1000 : Number(prev.oripa_miss_reward_amount))) &&
-      (payload.p_oripa_start_no === undefined || payload.p_oripa_start_no === (prev.oripa_start_no || 1));
+      (payload.p_oripa_start_no === undefined || payload.p_oripa_start_no === (prev.oripa_start_no || 1)) &&
+      (payload.p_oripa_win_slots === undefined || payload.p_oripa_win_slots === (prev.oripa_win_slots == null ? 1 : Number(prev.oripa_win_slots)));
 
     if (onlyBasic) {
       return rpc("admin_update_product", {
