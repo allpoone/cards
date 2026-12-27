@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227024917";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20261227230107";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -344,31 +344,31 @@
   .rhead.no-stamp{gap:0;}
 
   /* 빨간 원형 도장 — 번짐(그림자·번지는 글씨) 없이 또렷하게
-     v26 (2026-12-27): 지름 108 → 160px 로 키우고, 금액 글씨(fitStamp)는 테두리를 넘지 않고
-     안쪽 링 원 안에 여유 있게 들어오게 맞춘다. 위 칸(rhead) 위쪽에 붙여, 남는 아래·오른쪽
-     공간(사진 칸 왼쪽 위 빈 곳)을 쓴다. */
+     v27 (2026-12-27): 지름 160 → 122px 로 줄여 카드 위·왼쪽 테두리와 여유를 두고 민트 배지와 균형을 맞춘다.
+     안쪽 글씨(미당첨시·적립)는 18/16px 로 올리고 줄 간격을 넓혀 원 안을 고르게 채우며,
+     금액 글씨(fitStamp)는 안쪽 링 원 안에 네 귀퉁이까지 들어오게 맞춘다(5,000P ≈ 27.7px). */
   .stamp{
-    position:relative;flex:none;align-self:flex-start;margin-top:-1px;z-index:2;
-    width:160px;height:160px;border-radius:50%;
+    position:relative;flex:none;align-self:flex-start;margin-top:6px;z-index:2;
+    width:122px;height:122px;border-radius:50%;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:1px;transform:rotate(-6deg);
-    border:5px solid #ff5c6c;
+    gap:5px;transform:rotate(-6deg);
+    border:4px solid #ff5c6c;
     background:#3d0a11;
     box-shadow:none;text-shadow:none;
     color:#ffb9c0;line-height:1;
   }
   .stamp[hidden]{display:none;}
   .stamp::after{
-    content:"";position:absolute;inset:6px;border-radius:50%;
+    content:"";position:absolute;inset:4px;border-radius:50%;
     border:2px solid rgba(255,92,108,.55);pointer-events:none;
   }
-  .stamp .s1{font-size:19px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
+  .stamp .s1{font-size:18px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
   /* 둘째 줄 = 금액+P 한 덩어리 — 자릿수가 늘면 JS(fitStamp)가 폰트를 줄여 원 안에 맞춘다 */
   .stamp .s2{
-    font-size:37px;font-weight:900;letter-spacing:-.05em;margin:2px 0 2px;
+    font-size:30px;font-weight:900;letter-spacing:-.05em;margin:4px 0 4px;
     color:#ff6272;white-space:nowrap;font-variant-numeric:tabular-nums;
   }
-  .stamp .s3{font-size:16.5px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
+  .stamp .s3{font-size:16px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
 
   .mint{
     flex:0 0 auto;min-width:0;height:64px;margin-left:auto;
