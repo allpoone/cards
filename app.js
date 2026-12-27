@@ -1094,6 +1094,24 @@
       '<div class="seat__pager" data-seat-pager hidden></div>' +
       '<div class="seat__tools">' +
       '<button class="seat__all" type="button" data-seat-all hidden disabled>전체 선택</button>' +
+      '<button class="seat__rand" type="button" data-seat-rand-toggle hidden disabled aria-expanded="false" aria-controls="seatRandPanel">🎲 랜덤 선택</button>' +
+      "</div>" +
+      /* 랜덤 선택 바 — [🎲 랜덤 선택] 을 누르면 버튼 바로 아래에 열림 */
+      '<div class="seat__randpanel" id="seatRandPanel" data-seat-rand-panel hidden>' +
+      '<div class="seat__rand-head">' +
+      '<span class="seat__rand-title">무작위로 몇 구를 뽑을까요?</span>' +
+      '<span class="seat__rand-left" data-seat-rand-left></span>' +
+      "</div>" +
+      '<div class="seat__rand-quick">' +
+      '<button class="seat__rand-chip" type="button" data-seat-rand="1">1구</button>' +
+      '<button class="seat__rand-chip" type="button" data-seat-rand="3">3구</button>' +
+      '<button class="seat__rand-chip" type="button" data-seat-rand="5">5구</button>' +
+      '<button class="seat__rand-chip" type="button" data-seat-rand="10">10구</button>' +
+      "</div>" +
+      '<div class="seat__rand-custom">' +
+      '<input class="seat__rand-input" type="number" inputmode="numeric" min="1" step="1" placeholder="직접 입력" aria-label="랜덤으로 뽑을 구수" data-seat-rand-input />' +
+      '<button class="seat__rand-go" type="button" data-seat-rand-go>뽑기</button>' +
+      "</div>" +
       "</div>" +
       '<ul class="seat__legend" data-seat-legend hidden>' +
       '<li><span class="seat__dot seat__dot--on"></span>선택 가능</li>' +
@@ -1108,11 +1126,11 @@
 
   /* ── 번호 선택 상태 ───────────────────────────────────── */
   var SEAT_PAGE_SIZE = 50;   /* 한 페이지에 보여줄 번호 개수 */
-  var seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false };
+  var seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, randOpen: false };
   var modalId = "";
 
   function resetSeat() {
-    seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null };
+    seat = { id: "", total: 0, start: 1, end: 0, price: 0, status: {}, picked: [], page: 0, open: false, inCart: {}, sync: false, bonus: null, randOpen: false };
   }
 
   /* 장바구니에 담아둔 이 상품의 번호 (서버 상태와 별개로 이 브라우저의 장바구니 기준) */
@@ -1229,6 +1247,99 @@
     return out;
   }
 
+  /* 랜덤 선택 후보: 전체 페이지(1~끝 번호)에서 아직 고를 수 있는(available) 번호 중
+     내가 이미 고른 번호를 뺀 나머지. */
+  function seatRandomCandidates() {
+    var picked = {};
+    seat.picked.forEach(function (n) { picked[n] = true; });
+    var out = [];
+    for (var n = seat.start; n <= seat.end; n++) {
+      if ((seat.status[n] || "available") !== "available") continue;
+      if (picked[n] === true) continue;
+      out.push(n);
+    }
+    return out;
+  }
+
+  /* [🎲 랜덤 선택] 버튼·패널 상태 갱신 (남은 수에 따라 빠른 버튼·입력칸 비활성) */
+  function paintSeatRandom() {
+    var btn = document.querySelector("[data-seat-rand-toggle]");
+    var panel = document.querySelector("[data-seat-rand-panel]");
+    if (!btn) return;
+    if (!seat.total) {
+      btn.hidden = true;
+      btn.disabled = true;
+      btn.classList.remove("is-open");
+      btn.setAttribute("aria-expanded", "false");
+      if (panel) panel.hidden = true;
+      return;
+    }
+    var remain = seatRandomCandidates().length;
+    if (remain === 0 && seat.randOpen) seat.randOpen = false;
+    btn.hidden = false;
+    btn.disabled = remain === 0;
+    btn.classList.toggle("is-open", !!seat.randOpen);
+    btn.setAttribute("aria-expanded", seat.randOpen ? "true" : "false");
+    if (!panel) return;
+    panel.hidden = !seat.randOpen;
+    var left = panel.querySelector("[data-seat-rand-left]");
+    if (left) left.textContent = "뽑을 수 있는 번호 " + remain + "구";
+    var chips = panel.querySelectorAll("[data-seat-rand]");
+    for (var i = 0; i < chips.length; i++) {
+      var need = Number(chips[i].getAttribute("data-seat-rand")) || 0;
+      chips[i].disabled = remain < need;
+    }
+    var input = panel.querySelector("[data-seat-rand-input]");
+    if (input) {
+      input.max = String(remain);
+      input.disabled = remain === 0;
+      if (remain === 0) {
+        if (input.value) input.value = "";
+      } else if (Number(input.value) > remain) {
+        input.value = String(remain);
+      }
+    }
+    var go = panel.querySelector("[data-seat-rand-go]");
+    if (go) go.disabled = remain === 0;
+  }
+
+  /* 랜덤 뽑기 — 후보를 Fisher-Yates 로 섞어 N개를 seat.picked 에 '추가'하고 오름차순 정렬 */
+  function seatRandomPick(count) {
+    var want = Math.floor(Number(count) || 0);
+    var pool = seatRandomCandidates();
+    if (!pool.length) {
+      toast("남은 미선택 번호가 없습니다.", "warn");
+      return false;
+    }
+    if (!isFinite(want) || want < 1) {
+      toast("뽑을 구수를 1구 이상 입력해 주세요.", "warn");
+      return false;
+    }
+    if (want > pool.length) {
+      toast("남은 " + pool.length + "구까지만 뽑을 수 있습니다.", "warn");
+      return false;
+    }
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    var chosen = pool.slice(0, want).sort(function (a, b) { return a - b; });
+    var before = seat.picked.slice();
+    seat.picked = seat.picked.concat(chosen).sort(function (a, b) { return a - b; });
+    var ok = true;
+    if (seat.sync) ok = seatSyncCart(before);
+    if (ok) {
+      var msg = "랜덤으로 " + chosen.length + "구를 추가 선택했습니다.";
+      if (chosen.length <= 5) msg += " (" + chosen.join(", ") + ")";
+      toast(msg, "ok");
+    }
+    paintSeatGrid();
+    paintSeatSum();
+    paintSeatAll();
+    paintSeatRandom();
+    return ok;
+  }
+
   /* 번호판을 열 때 처음부터 선택해 둘 번호 = 장바구니에 담아둔 이 상품의 번호 중
      지금도 고를 수 있는(available) 번호. 팔렸거나 입금대기 중이면 뺍니다. */
   function seatInitialPicks() {
@@ -1259,6 +1370,7 @@
     if (!seat.total) {
       btn.hidden = true;
       btn.disabled = true;
+      paintSeatRandom();
       return;
     }
     var targets = seatAllTargets();
@@ -1268,6 +1380,7 @@
     btn.textContent = on ? "전체 해제" : "전체 선택";
     btn.classList.toggle("is-all-on", on);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
+    paintSeatRandom();
   }
 
   /* 페이지 바 (51구 이상일 때만) */
@@ -1393,6 +1506,8 @@
       cartBtn.disabled = picked.length === 0 && !inCart;
       cartBtn.textContent = picked.length === 0 && inCart ? "장바구니에서 빼기" : "장바구니 담기";
     }
+    /* 번호를 고르거나 풀 때마다 랜덤 버튼의 남은 수·비활성 상태도 맞춥니다. */
+    paintSeatRandom();
   }
 
   /* 번호판 데이터를 화면에 적용 (없으면 기존 수량 스테퍼로 대체) */
@@ -1442,6 +1557,7 @@
       inCart: cartSeatMap(p.id),
       sync: false,
       bonus: seat.bonus || null,
+      randOpen: false,
     };
     (board.seats || []).forEach(function (x) {
       if (x && x.n) seat.status[x.n] = x.s || "available";
@@ -1594,7 +1710,7 @@
       st.id = "apoPreviewStyle";
       st.textContent =
         ".apo-preview .qty,.apo-preview .detail__buy-actions,.apo-preview .seat__grid," +
-        ".apo-preview .seat__pager,.apo-preview .seat__tools{pointer-events:none;}" +
+        ".apo-preview .seat__pager,.apo-preview .seat__tools,.apo-preview .seat__randpanel{pointer-events:none;}" +
         ".apo-preview .detail__buy-actions .btn{opacity:.5;}";
       document.head.appendChild(st);
     }
@@ -1747,6 +1863,15 @@
       if (p) updateBuySummary(p);
     });
 
+    /* 랜덤 직접 입력칸에서 Enter → [뽑기] */
+    $("modalBody").addEventListener("keydown", function (e) {
+      if (!e.target || !e.target.matches || !e.target.matches("[data-seat-rand-input]")) return;
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      var goBtn = document.querySelector("[data-seat-rand-go]");
+      if (goBtn && !goBtn.disabled) goBtn.click();
+    });
+
     $("modalBody").addEventListener("click", function (e) {
       /* ── 상품 사진 누르기 → 크게 보기 ── */
       var photoEl = e.target.closest("[data-photo]");
@@ -1763,6 +1888,39 @@
         var dp = findProduct(modalId);
         var pname = dp ? dp.name : (($("detailPageTitle") || {}).textContent || "상품");
         Photo.open(descPic.getAttribute("src"), pname + " 상세 사진", descPic);
+        return;
+      }
+
+      /* ── 랜덤 선택 바 열기·닫기 ── */
+      var randToggle = e.target.closest("[data-seat-rand-toggle]");
+      if (randToggle) {
+        if (randToggle.disabled) return;
+        seat.randOpen = !seat.randOpen;
+        paintSeatRandom();
+        return;
+      }
+
+      /* ── 랜덤 빠른 버튼 (1·3·5·10구) ── */
+      var randChip = e.target.closest("[data-seat-rand]");
+      if (randChip) {
+        if (randChip.disabled) return;
+        seatRandomPick(Number(randChip.getAttribute("data-seat-rand")));
+        return;
+      }
+
+      /* ── 랜덤 직접 입력 뽑기 ── */
+      var randGo = e.target.closest("[data-seat-rand-go]");
+      if (randGo) {
+        if (randGo.disabled) return;
+        var randInput = document.querySelector("[data-seat-rand-input]");
+        var raw = randInput ? String(randInput.value || "").trim() : "";
+        var want = Math.floor(Number(raw));
+        if (!randInput || !raw || !isFinite(want) || want < 1) {
+          toast("뽑을 구수를 입력해 주세요.", "warn");
+          if (randInput) { try { randInput.focus(); } catch (err) { /* 무시 */ } }
+          return;
+        }
+        if (seatRandomPick(want) && randInput) randInput.value = "";
         return;
       }
 

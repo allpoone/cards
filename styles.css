@@ -3488,19 +3488,23 @@ body.auth-pending #headerUser { visibility: hidden; }
 }
 .seat__meta b { color: var(--text-dim); font-weight: 800; }
 .seat__meta .seat__meta-left { color: var(--gold-soft); }
-/* 번호판 아래 컨트롤 줄 — 크게 키운 전체 선택 · 전체 해제 */
+/* 번호판 아래 컨트롤 줄 — [전체 선택] | [🎲 랜덤 선택] 50:50 */
 .seat__tools {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 9px 0 0;
 }
-.seat__all {
-  flex: 1 1 auto;
+.seat__all,
+.seat__rand {
+  width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   min-height: 42px;
-  padding: 10px 16px;
+  padding: 10px 10px;
   border-radius: 11px;
   border: 1px solid rgba(240, 217, 169, 0.3);
   background: rgba(227, 192, 122, 0.08);
@@ -3508,18 +3512,136 @@ body.auth-pending #headerUser { visibility: hidden; }
   font-size: 0.86rem;
   font-weight: 820;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.seat__all:hover:not(:disabled) { background: rgba(227, 192, 122, 0.15); border-color: rgba(240, 217, 169, 0.5); }
-.seat__all:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.seat__all:disabled { opacity: 0.38; cursor: default; }
+.seat__all:hover:not(:disabled),
+.seat__rand:hover:not(:disabled) { background: rgba(227, 192, 122, 0.15); border-color: rgba(240, 217, 169, 0.5); }
+.seat__all:focus-visible,
+.seat__rand:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.seat__all:disabled,
+.seat__rand:disabled { opacity: 0.38; cursor: default; }
 .seat__all.is-all-on {
   border-color: transparent;
   background: linear-gradient(180deg, #f0d9a9, #e3c07a);
   color: #241a06;
 }
+.seat__rand.is-open {
+  border-color: rgba(240, 217, 169, 0.66);
+  background: rgba(227, 192, 122, 0.17);
+  color: #f7e7c2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* 랜덤 선택 바 — [🎲 랜덤 선택] 바로 아래 인라인 패널 */
+.seat__randpanel {
+  margin: 8px 0 0;
+  padding: 11px 11px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 217, 169, 0.28);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(227, 192, 122, 0.13), transparent 62%),
+    rgba(0, 0, 0, 0.24);
+}
+.seat__rand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-bottom: 8px;
+}
+.seat__rand-title {
+  font-size: 0.76rem;
+  font-weight: 820;
+  letter-spacing: -0.01em;
+  color: var(--gold-soft);
+}
+.seat__rand-left {
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.seat__rand-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.seat__rand-chip {
+  min-height: 38px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.seat__rand-chip:hover:not(:disabled) {
+  background: rgba(227, 192, 122, 0.16);
+  border-color: rgba(240, 217, 169, 0.55);
+  color: var(--gold-soft);
+}
+.seat__rand-chip:active:not(:disabled) { transform: scale(0.96); }
+.seat__rand-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.seat__rand-chip:disabled { opacity: 0.32; cursor: default; }
+.seat__rand-custom {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+.seat__rand-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.seat__rand-input::-webkit-outer-spin-button,
+.seat__rand-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.seat__rand-input::placeholder { color: var(--text-faint); font-weight: 600; }
+.seat__rand-input:focus {
+  outline: none;
+  border-color: rgba(240, 217, 169, 0.7);
+  box-shadow: 0 0 0 2px rgba(227, 192, 122, 0.18);
+}
+.seat__rand-input:disabled { opacity: 0.4; }
+.seat__rand-go {
+  flex: none;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9px;
+  border: 0;
+  background: linear-gradient(180deg, #f0d9a9, #e3c07a);
+  color: #241a06;
+  font-size: 0.82rem;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: filter 0.12s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.seat__rand-go:hover:not(:disabled) { filter: brightness(1.06); }
+.seat__rand-go:active:not(:disabled) { transform: scale(0.97); }
+.seat__rand-go:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.seat__rand-go:disabled { opacity: 0.35; cursor: default; }
 .seat__loading {
   margin: 0;
   padding: 14px 4px;
