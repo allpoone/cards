@@ -2018,13 +2018,14 @@
       "</p>";
   }
 
+  /* 고른 힛 번호 — 상품명 옆에 민트 배지로 크게 보여 줍니다(#6). 괄호 없이 배지가 괄호 역할을 합니다. */
   function seatTagOf(it) {
     var v = it && (it.seat_numbers || it.seats);
     if (!Array.isArray(v) || !v.length) return "";
-    return "(" + v.map(function (n) {
+    return v.map(function (n) {
       var num = Math.floor(Number(n) || 0);
       return '<span class="seat-num">#' + num + "</span>";
-    }).join(", ") + ")";
+    }).join(", ");
   }
 
   /* 힛(당첨) 번호 표 — 주문 카드에서 [🏆 당첨]으로 표시한 주문이 고른 번호를 상품별로 모읍니다. */
@@ -2102,13 +2103,11 @@
       (o.memo ? "<dt>메모</dt><dd>" + esc(o.memo) + "</dd>" : "") +
       "</dl>" +
 
-      resultPickMarkup(o) +
-
       '<ul class="aorder__items">' +
       (o.items || []).map(function (it) {
         var tag = seatTagOf(it);
         return "<li><span>" + esc(it.product_name) +
-          (tag ? ' <em class="seat-nums">' + tag + "</em>" : "") +
+          (tag ? ' <em class="seat-nums seat-nums--hit">' + tag + "</em>" : "") +
           ' <em>×' + it.qty + "</em></span><b>" + won(it.line_total) + "</b></li>";
       }).join("") +
       "</ul>" +
@@ -2119,7 +2118,6 @@
 
       '<div class="aorder__total"><span>' + (o.payment_method === "card" ? "결제 금액" : "총 입금액") + "</span><strong>" + won(o.total_amount) + "</strong></div>" +
       cardBadge(o) +
-      rewardBadge(o) +
       hitBadge(o) +
       prizeNoteBadge(o) +
 
@@ -2143,22 +2141,6 @@
         ? '<p class="aorder__track">택배 ' + (o.shipping_company ? esc(o.shipping_company) : "-") +
           " · 송장 <b>" + esc(o.tracking_no || "없음") + "</b></p>"
         : "") +
-
-      /* 적립 줄은 모든 주문에 같은 자리·같은 모양으로 —
-         회원 주문: 닉네임(아이디) + 적립 내역(0P도 그대로 표시)
-         비회원 주문: '비회원' 이름표만 (적립 금액·예정·완료 문구는 넣지 않습니다) */
-      (o.user_id
-        ? '<div class="aorder__points">' +
-          /* 회원 닉네임(아이디) — 줄 맨 앞에 한 번만 */
-          "<span><b class=\"aorder__pmem\">" + esc(memberLabelOf(o)) + "</b></span>" +
-          (Number(o.earned_points) > 0
-            ? "<span>" + (o.points_awarded ? "적립 완료" : "적립 예정") + " <b>+" + pts(o.earned_points) + "</b></span>"
-            : "<span class=\"aorder__pzero\">적립 <b>0P</b></span>") +
-          (Number(o.bonus_points) > 0
-            ? "<span>🔥 선착순 보너스 <b>+" + pts(o.bonus_points) + "</b> (" + (Number(o.bonus_slots) || 0) + "구)</span>"
-            : "") +
-          "</div>"
-        : '<div class="aorder__points"><span><b class="aorder__pmem aorder__pmem--guest">비회원</b></span></div>') +
 
       missPayoutMarkup(o) +
 
