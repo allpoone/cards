@@ -22,6 +22,7 @@
 | `supabase-upgrade-v2.sql` | **이미 1차 스키마를 실행한 경우**에 한 번 더 실행하는 증분 SQL (상품 관리·회원·사진) |
 | `supabase-upgrade-v3.sql` | **적립금(포인트) 증분 SQL** — 가장 최근 것. 이 파일만 [Run] 하면 됩니다 (휴대폰 중복확인 포함) |
 | `supabase-patch-product-rate.sql` | **상품별 적립률(%) + 상품 숨김(비공개) + 주문이력 상품 삭제 패치** — v3 실행 뒤 한 번 더 [Run] (오늘 배포분부터 통합) |
+| `supabase-patch-product-photo-edit-20261228.sql` | **대표 사진 편집(X 표시 · SOLD OUT 도장) 재편집** — `products.photo_edit` 칸(깨끗한 원본 주소 + 도장 배열)과 관리자 저장 RPC(`admin_set_product_photo_edit`). 저장 후 다시 열어도 도장을 하나씩 선택·복사·삭제·수정 (2026-12-28 적용됨) |
 | `supabase-patch-oripa-seats.sql` | **오리파 번호판(번호 선택) + 번호 잠금 + 당첨 라인업 5등급 + 디코 알림 번호 표시** — ①번 파일 (테이블·함수·트리거) |
 | `supabase-patch-oripa-start-no.sql` | **오리파 시작 번호(101번부터 등)** — `products.oripa_start_no` 칸 + `sync_oripa_tickets`·`admin_upsert_product`·`get_oripa_board` 개정 (기존 상품은 1번부터 그대로) |
 | `supabase-patch-oripa-seats-2.sql` | 위 패치의 **②번 파일** (`place_order` — 주문할 때 번호를 잠그고 중복을 막는 함수) |

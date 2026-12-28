@@ -261,6 +261,7 @@
       if (row.bonus) out.bonus = row.bonus;
       if (row.lineup && row.lineup.length) out.lineup = row.lineup;
     }
+    out.photoEdit = row && row.photo_edit ? row.photo_edit : null;
 
     if (!out.type) out.type = "box";
     if (!out.game) out.game = "pokemon";
@@ -299,6 +300,7 @@
     if (!row) {
       if (local.name) out.name = local.name;
       if (typeof local.price === "number") out.price = local.price;
+      if (local.image_url) { out.imageUrl = local.image_url; out.image = local.image_url; }
     }
     out.stock = stock;
     out.status = status;
@@ -344,6 +346,10 @@
     out.hidden = row
       ? row.is_hidden === true
       : (local.is_hidden === undefined ? d.hidden === true : !!local.is_hidden);
+    /* 대표 사진 편집 메타 — 테스트 모드는 로컬 저장값, DB 모드는 products.photo_edit */
+    out.photoEdit = row
+      ? cleanPhotoEditMeta(row.photo_edit)
+      : (local.photo_edit === undefined ? (d.photoEdit || null) : cleanPhotoEditMeta(local.photo_edit));
     /* 기존 화면 함수들이 쓰는 잔여 수량 필드도 같이 맞춰 줍니다. */
     if (out.type === "oripa") {
       out.remainingUnits = stock;
@@ -1081,7 +1087,7 @@
     /* 최신 DB — 필요한 칸을 한 번에 다 받습니다(요청 1번).
        · 예전 DB에는 없는 칸이 있어 실패하므로, 실패하면 아래 단계별 목록으로 내려갑니다.
        · 당첨 라인업(oripa_lineup)은 손님 화면에서 쓰지 않고 anon 조회 권한도 없어(401) 뺐습니다. */
-    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_win_slots, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, oripa_hit_reward_items, top_hits, description",
+    merged:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots, oripa_start_no, oripa_win_slots, oripa_miss_reward_enabled, oripa_miss_reward_amount, oripa_hit_reward_enabled, oripa_hit_reward_nth, oripa_hit_reward_amount, oripa_hit_reward_text, oripa_hit_reward_items, top_hits, description, photo_edit",
     oripa:       "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     oripa_slots: "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden, total_slots",
     hidden:      "id, name, type, game, edition, price, stock, status, subtitle, image_url, sort_order, earn_points, point_rate, is_hidden",
@@ -1091,6 +1097,41 @@
     v1:     "id, name, type, game, price, stock, status",
     min:    "id, name, price, stock, status",
   };
+
+  /* 대표 사진 편집 메타(photo_edit) — 도장을 구운 사진과 함께 깨끗한 원본 주소·도장 배열을
+     저장해 두어, 편집 창을 다시 열면 도장 하나하나를 선택·이동·복사·삭제·수정할 수 있게 합니다.
+     형식: { v:1, base:"<원본 URL>", out:"<합성 사진 URL = image_url>",
+             marks:[{ t:"x"|"so", x:0~1, y:0~1, w:비율, h:비율, c:"#rrggbb", r:라디안 }], at:"ISO" }
+     예전 상품(칸 없음·null)은 그대로 null → 합쳐진 사진만 있는 예전 방식으로 보입니다. */
+  function cleanPhotoEditMeta(raw) {
+    if (!raw || typeof raw !== "object" || Object.prototype.toString.call(raw) === "[object Array]") return null;
+    if (Number(raw.v) !== 1) return null;
+    var base = typeof raw.base === "string" ? raw.base.trim() : "";
+    var out = typeof raw.out === "string" ? raw.out.trim() : "";
+    if (!base || !out) return null;
+    var marks = [];
+    if (Object.prototype.toString.call(raw.marks) === "[object Array]") {
+      raw.marks.slice(0, 200).forEach(function (m) {
+        if (!m || typeof m !== "object") return;
+        var x = Number(m.x), y = Number(m.y), w = Number(m.w), h = Number(m.h);
+        if (!isFinite(x) || !isFinite(y)) return;
+        if (x < 0) x = 0; else if (x > 1) x = 1;
+        if (y < 0) y = 0; else if (y > 1) y = 1;
+        if (!isFinite(w) || w <= 0) w = 0.095;
+        if (!isFinite(h) || h <= 0) h = 0.095;
+        marks.push({
+          t: (m.t === "so" || m.t === "soldout") ? "so" : "x",
+          x: Math.round(x * 100000) / 100000,
+          y: Math.round(y * 100000) / 100000,
+          w: Math.round(w * 100000) / 100000,
+          h: Math.round(h * 100000) / 100000,
+          c: /^#[0-9a-f]{6}$/i.test(String(m.c || "")) ? String(m.c) : "#ef2b2b",
+          r: isFinite(Number(m.r)) ? Math.round(Number(m.r) * 10000) / 10000 : 0
+        });
+      });
+    }
+    return { v: 1, base: base, out: out, marks: marks, at: typeof raw.at === "string" ? raw.at : "" };
+  }
 
   function normalizeRow(r) {
     return {
@@ -1141,6 +1182,8 @@
       lineup: Array.isArray(r.oripa_lineup) ? r.oripa_lineup : [],
       /* 상세 설명(글·사진 블록) — description 칸을 함께 받은 경우 여기서 채웁니다. */
       description: typeof r.description === "string" ? r.description : "",
+      /* 대표 사진 편집 메타(X·SOLD OUT 도장 재편집용) — 패치 전 DB·예전 상품은 null */
+      photo_edit: cleanPhotoEditMeta(r.photo_edit),
     };
   }
 
@@ -1192,13 +1235,13 @@
       return fetchProductRows(c).then(function (used) {
         return bonusP.then(function (bonusRows) {
           if (used === "merged") {
-            /* 설명·꽝 적립금·시작 번호까지 이미 다 받았으니 따로 묻지 않습니다. */
+            /* 설명·꽝 적립금·시작 번호·대표 사진 편집 메타까지 이미 다 받았으니 따로 묻지 않습니다. */
             missReady = true;
             applyBonusPrograms(bonusRows);
             return;
           }
           /* 예전 DB — 없는 칸을 피해 따로 받습니다(서로 독립이라 동시에). */
-          return Promise.all([fetchDescriptions(c), fetchMissSettings(c), fetchStartNos(c)])
+          return Promise.all([fetchDescriptions(c), fetchMissSettings(c), fetchStartNos(c), fetchPhotoEdits(c)])
             .then(function () { applyBonusPrograms(bonusRows); });
         });
       });
@@ -1229,6 +1272,20 @@
         });
       })
       .catch(function () { missReady = false; });
+  }
+
+  /* 대표 사진 편집 메타(photo_edit) — merged 조회에 이 칸이 없는 예전 DB용 보충 조회. */
+  function fetchPhotoEdits(c) {
+    return c.from("products").select("id, photo_edit")
+      .then(function (res) {
+        if (res.error || !Array.isArray(res.data)) return;
+        var map = {};
+        res.data.forEach(function (r) {
+          if (r && r.id) map[String(r.id)] = cleanPhotoEditMeta(r.photo_edit);
+        });
+        dbRows.forEach(function (row) { row.photo_edit = map[row.id] || null; });
+      })
+      .catch(function () { /* 패치 전 DB — 조용히 건너뜁니다 */ });
   }
 
   /* 오리파 시작 번호(oripa_start_no) — 패치 전 DB에서는 조용히 건너뛰고 모두 1번부터로 봅니다. */
@@ -2283,6 +2340,8 @@
     var stock = clampInt(data.stock, 0, 99999);
     var subtitle = String(data.subtitle == null ? (prev.subtitle || "") : data.subtitle).trim();
     var image = String(data.image_url == null ? (prev.image_url || "") : data.image_url).trim();
+    var prevPhoto = (prev && prev.photo_edit) || (productState[id] && productState[id].photo_edit) || null;
+    var photoEdit = data.photo_edit === undefined ? cleanPhotoEditMeta(prevPhoto) : cleanPhotoEditMeta(data.photo_edit);
     var description = data.description == null ? (prev.description || "") : String(data.description);
     var earnPoints = data.earn_points === undefined ? (prev.earn_points !== false) : !!data.earn_points;
     var prevHidden = prev.is_hidden === undefined
@@ -2315,7 +2374,7 @@
     if (base && !prev.id) {
       /* cards.js 상품: 로컬 수정값만 덮어쓰기 */
       productState[id] = { name: name, price: price, stock: stock, status: status, earn_points: earnPoints, point_rate: pointRate, is_hidden: hidden,
-        oripa_miss_reward_enabled: missOn, oripa_miss_reward_amount: missAmt, oripa_win_slots: winSlots };
+        oripa_miss_reward_enabled: missOn, oripa_miss_reward_amount: missAmt, oripa_win_slots: winSlots, image_url: image, photo_edit: photoEdit };
     } else {
       var row = {
         id: id,
@@ -2330,6 +2389,7 @@
         status: status,
         subtitle: subtitle,
         image_url: image,
+        photo_edit: photoEdit,
         description: description,
         earn_points: earnPoints,
         point_rate: pointRate,
@@ -2422,6 +2482,34 @@
         console.warn("[ALL PO ONE] 오리파 재고를 번호판과 맞추지 못했습니다:", err);
       }
       return false;
+    });
+  }
+
+  /* 대표 사진 편집 메타 저장 — 관리자 RPC(admin_set_product_photo_edit).
+     p_photo_edit 가 null 이면 칸을 비웁니다. */
+  function setProductPhotoEdit(pid, meta) {
+    var id = String(pid == null ? "" : pid).trim();
+    if (!id) return Promise.reject(new Error("상품 ID가 없습니다."));
+    var clean = meta == null ? null : cleanPhotoEditMeta(meta);
+
+    if (mode !== "db") {
+      var base = findBase(id);
+      if (base && !extraById[id]) {
+        if (!productState[id]) productState[id] = {};
+        productState[id].photo_edit = clean;
+      } else {
+        var row = extraById[id];
+        if (row) row.photo_edit = clean;
+      }
+      saveProductState();
+      emit("products");
+      return Promise.resolve({ id: id, photo_edit: clean });
+    }
+
+    return rpc("admin_set_product_photo_edit", {
+      p_product_id: id,
+      p_photo_edit: clean,
+      p_pin: null,
     });
   }
 
@@ -2529,7 +2617,17 @@
       var descJob = (data.description !== undefined && pid)
         ? setProductDescription(pid, String(data.description || ""))
         : Promise.resolve(null);
-      return descJob.then(function () {
+      /* 대표 사진 편집 메타(X·SOLD OUT 도장 재편집용)도 별도 RPC로 저장합니다.
+         패치 전 DB(RPC 없음)에서는 상품 저장을 막지 않도록 조용히 건너뜁니다. */
+      var photoJob = (data.photo_edit !== undefined && pid)
+        ? setProductPhotoEdit(pid, data.photo_edit).catch(function (err) {
+            if (window.console && console.warn) {
+              console.warn("[ALL PO ONE] 대표 사진 편집 메타를 저장하지 못했습니다:", err);
+            }
+            return null;
+          })
+        : Promise.resolve(null);
+      return Promise.all([descJob, photoJob]).then(function () {
         return fetchDbProducts().then(function () {
           emit("products");
           /* 오리파는 저장된 재고가 번호판 남은 좌석 수와 같은지 확인하고, 다르면 다시 맞춥니다. */
@@ -2849,7 +2947,9 @@
       });
     }
 
-    var path = "products/" + String(idHint || "new") + "-" + Date.now() + ".jpg";
+    /* opts.suffix — 대표 사진 편집의 깨끗한 원본(base)처럼 같은 시각에 함께 올릴 때 파일 이름을 가릅니다. */
+    var suffix = (opts && opts.suffix) ? "-" + String(opts.suffix).replace(/[^a-z0-9_-]/gi, "") : "";
+    var path = "products/" + String(idHint || "new") + suffix + "-" + Date.now() + ".jpg";
 
     return shrinkImage(file, maxSide, quality, false)
       .then(function (out) {
