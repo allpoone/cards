@@ -1,18 +1,17 @@
 drop function if exists public.auto_confirm_deposit(text, text);
 
-create or replace function public.auto_confirm_deposit(
-  p_notification_text text,
-  p_secret            text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
+create or replace function public.auto_confirm_deposit(p_notification_text text, p_secret text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
 declare
   v_secret     text;
   v_text       text := btrim(coalesce(p_notification_text, ''));
   v_amount     int;
+  v_norm_text  text;
+  v_seg_keys   text[] := '{}';
   v_ids        uuid[];
   v_count      int;
   v_candidates jsonb;
@@ -94,13 +93,52 @@ begin
                               'message', '알림에서 입금 금액을 찾지 못했습니다.');
   end if;
 
+  -- 입금자명 매칭 보조값 (2026-12-29): 띄어쓰기·성/이름 어순이 달라도 매칭
+  --   v_norm_text = 알림 본문에서 공백만 모두 제거한 문자열
+  --   v_seg_keys  = 알림을 공백으로 나눈 토큰의 연속 묶음(2~20자)을 글자 순서 없이 정렬한 키 목록
+  --                 예) '... 마로 정 FBS입금 ...' → 묶음 '마로정' → 키 '로마정' (= '정마로'의 키)
+  v_norm_text := regexp_replace(v_text, '[[:space:]]+', '', 'g');
+
+  with tk as (
+    select array_agg(t.tok order by t.ord) as toks
+      from regexp_split_to_table(v_text, '[[:space:]]+') with ordinality as t(tok, ord)
+     where t.tok <> ''
+  )
+  select coalesce(array_agg(
+           (select string_agg(ch, '' order by ch)
+              from unnest(string_to_array(lower(array_to_string(tk.toks[i:j], '')), null)) as ch)
+         ), '{}'::text[])
+    into v_seg_keys
+    from tk,
+         generate_subscripts(tk.toks, 1) as i,
+         generate_subscripts(tk.toks, 1) as j
+   where j >= i
+     and char_length(array_to_string(tk.toks[i:j], '')) between 2 and 20;
+
   select array_agg(o.id order by o.created_at)
     into v_ids
     from public.orders o
+   cross join lateral (
+     select btrim(coalesce(o.depositor_name, o.customer_name, '')) as nm
+   ) n
    where o.status = 'pending_payment'
      and o.total_amount = v_amount
-     and length(btrim(coalesce(o.depositor_name, o.customer_name, ''))) between 1 and 200
-     and v_text ilike '%' || btrim(coalesce(o.depositor_name, o.customer_name)) || '%';
+     and length(n.nm) between 1 and 200
+     and (
+          -- 1) 기존: 알림 원문에 입금자명이 그대로 포함
+          v_text ilike '%' || n.nm || '%'
+          -- 2) 띄어쓰기만 다른 경우: 공백을 모두 뺀 문자열로 포함 비교 (예: '마로 정' ↔ '마로정')
+       or ( length(regexp_replace(n.nm, '[[:space:]]+', '', 'g')) between 1 and 20
+            and v_norm_text ilike '%' || regexp_replace(n.nm, '[[:space:]]+', '', 'g') || '%' )
+          -- 3) 성·이름 어순이 다른 경우: 공백을 뺀 주문자명의 글자 집합이
+          --    알림의 연속 토큰 묶음(2~20자)과 정확히 일치할 때만 허용 (예: '마로 정' ↔ '정마로')
+          --    1글자 토막이 다른 단어 안에 우연히 겹치는 오매칭을 막기 위해
+          --    토막 매칭이 아니라 '연속 토큰 묶음 전체의 글자 다중집합'과 비교한다.
+       or ( length(regexp_replace(n.nm, '[[:space:]]+', '', 'g')) >= 2
+            and (select string_agg(ch, '' order by ch)
+                   from unnest(string_to_array(lower(regexp_replace(n.nm, '[[:space:]]+', '', 'g')), null)) as ch
+                ) = any(v_seg_keys) )
+     );
 
   v_count := coalesce(array_length(v_ids, 1), 0);
 

@@ -10825,7 +10825,8 @@
     }
   }
 
-  /* [지급] — 사장님이 오픈톡에서 확인한 뒤 누르면 그때 적립금이 들어간다. */
+  /* [지급] — 회원 미연결·자동 지급 전 당첨 건을 사장님이 오픈톡에서 확인한 뒤 누르면 그때 적립금이 들어간다.
+     (회원 연결된 신규 당첨은 서버가 당첨 즉시 자동 지급한다) */
   function cePayWinner(w, payId, btn) {
     var s = store();
     var key = ceKey(w);
@@ -10962,7 +10963,7 @@
     meta.appendChild(pt);
     li.appendChild(meta);
 
-    /* 상태 배지 + [지급] 버튼 — 적립금은 사장님이 눌러야만 들어간다. */
+    /* 상태 배지 + [지급] 버튼 — 회원 연결된 신규 당첨은 서버가 자동 지급하고, 미연결 건만 사장님이 눌러 지급한다. */
     var statusRow = document.createElement("div");
     statusRow.className = "ce-payrow";
 
@@ -11070,7 +11071,7 @@
           var linkedWins = Number(res && res.linked_wins) || 0;
           ceSetResult("🔗 " + who + " 님과 연결했습니다."
             + (linkedWins > 1 ? " (이 유튜브 계정의 당첨 " + linkedWins + "건을 모두 연결)" : "")
-            + " 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요.", "ok");
+            + " 오픈톡에서 본인 확인이 되면 [지급] 버튼을 눌러 주세요. (이 계정이 앞으로 새로 당첨되면 자동 지급됩니다)", "ok");
           toast("회원을 연결했습니다.", "ok");
           ceLink.q[key] = "";
           ceLink.res[key] = [];
@@ -11207,7 +11208,7 @@
       return { cls: "ok", text: "✅ 지급완료", title: "이 회차 당첨 건의 채팅 이벤트 적립금을 지급했습니다." };
     }
     if (r.paid === false) {
-      return { cls: "wait", text: "⏳ 미지급", title: "아직 지급 전입니다. 위 [오늘 정시 당첨자] / [오늘 게이지 당첨자]에서 회원을 연결하고 [지급]을 누르세요." };
+      return { cls: "wait", text: "⏳ 미지급", title: "아직 지급 전입니다. 회원 연결된 신규 당첨은 자동 지급됩니다 — 위 [오늘 정시 당첨자] / [오늘 게이지 당첨자]에서 회원을 연결하고 [지급]을 누르세요." };
     }
     return { cls: "none", text: "기록 없음", title: "당첨 기록이 삭제되어 지급 여부를 알 수 없습니다." };
   }
@@ -11567,7 +11568,7 @@
     }
     /* 최소 인원 미만이면 서버가 보류한다 → 확인창 없이 바로 호출해 안내만 받는다 */
     if (!(cand >= 1 && cand < mp)) {
-      if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 정시 룰렛에 이미 당첨된 사람은 후보에서 빠집니다 — 게이지 보너스 룰렛은 따로 셉니다)" + oddsLine + "\n적립금은 자동 지급되지 않습니다 — 오픈톡 확인 후 [지급] 버튼으로 직접 지급합니다.")) return;
+      if (!window.confirm("지금 바로 추첨합니다. (남은 시간과 상관없이 즉시 추첨)\n응모자 " + n + "명 중 1명을 추첨합니다.\n(오늘 정시 룰렛에 이미 당첨된 사람은 후보에서 빠집니다 — 게이지 보너스 룰렛은 따로 셉니다)" + oddsLine + "\n회원 연결된 당첨자는 당첨 즉시 적립금이 자동 지급됩니다.\n회원 미연결 당첨자는 오픈톡 확인 후 회원을 연결해 [지급] 버튼으로 직접 지급합니다.")) return;
     }
     ceBusy(true);
     s.drawChatEventWinner()
@@ -11597,10 +11598,18 @@
         var pts = res && res.points ? Number(res.points) : ceRoundPrize();
         var wins = res && res.wins_today ? Number(res.wins_today) : 1;
         var solo = Number(res && res.candidates) === 1;
-        var payLine = (res && res.linked_member)
-          ? " " + res.linked_member + " 님과 연결돼 있어 [지급 대기] 상태입니다. 오픈톡 확인 후 [지급]을 눌러 주세요."
-          : " [오늘 정시 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
-        ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)" + (solo ? " · 응모 1명이라 꽝 없이 바로 당첨" : "") + " — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
+        var autoGranted = !!(res && res.auto_granted && res.points_granted);
+        if (autoGranted) {
+          var autoLine = " " + (res.linked_member ? res.linked_member + " 님(회원 연결됨)" : "회원 연결된 분")
+            + " — " + pts.toLocaleString("ko-KR") + "P 자동 지급 완료"
+            + (res.balance != null ? " (잔액 " + Number(res.balance).toLocaleString("ko-KR") + "P)" : "") + " · 오늘 미사용 시 자정 24:00 소멸.";
+          ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)" + (solo ? " · 응모 1명이라 꽝 없이 바로 당첨" : "") + "." + autoLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
+        } else {
+          var payLine = (res && res.linked_member)
+            ? " " + res.linked_member + " 님과 연결돼 있지만 자동 지급되지 않았습니다 — [오늘 정시 당첨자]에서 [지급]을 눌러 주세요."
+            : " [오늘 정시 당첨자]에서 회원을 검색해 연결하면 [지급] 버튼이 열립니다.";
+          ceSetResult("🎉 추첨 완료! @" + name + " 님 당첨 — " + pts.toLocaleString("ko-KR") + "P (오늘 " + wins + "회째)" + (solo ? " · 응모 1명이라 꽝 없이 바로 당첨" : "") + " — 아직 지급 전입니다." + payLine + " 다음 " + nextMin + "분 회차가 자동으로 시작되었습니다.", "ok");
+        }
         toast("@" + name + " 님 당첨!", "ok");
         if (window.APOStore && window.APOStore.emit) { /* 오버레이는 자체 폴링으로 즉시 반영 */ }
         return loadChatEvent();
