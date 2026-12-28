@@ -656,7 +656,7 @@
      · 상세 화면과 [크게 보기]는 원본 사진을 그대로 씁니다(화질 유지).
      · 여기에 없는 사진(새로 올린 상품)은 원본 주소를 그대로 써서 화면이 깨지지 않습니다. */
   var CARD_THUMBS = {
-    "db-7a297a82ad-1796715803336.jpg": "img/cards/db-7a297a82ad-1796715803336.webp",
+    "db-7a297a82ad-1796715803336.jpg": "img/cards/db-7a297a82ad-1796715803336-crown.webp",
     "db-b921a371c2-1798470184233.jpg": "img/cards/db-b921a371c2-1798470184233.webp",
     "db-f87914fdaf-1795872334102.jpg": "img/cards/db-f87914fdaf-1795872334102.webp?v=20261210",
     "db-512450abb1-1795872431184.jpg": "img/cards/db-512450abb1-1795872431184.webp?v=20261210",
@@ -785,6 +785,8 @@
       '<p class="card__spec">' +
       (langOf(p) ? '<span class="card__spec-lang">' + esc(langOf(p)) + " · </span>" : "") +
       esc(specText(p)) + "</p>" +
+      /* 한줄 설명(subtitle) — 사장님이 입력한 값이 있을 때만 목록 카드에 표시 */
+      (p.subtitle ? '<p class="card__note">' + esc(p.subtitle) + "</p>" : "") +
       (p.type === "oripa" && mp
         ? '<p class="card__prize">🏆 <b>' + esc(mp.label) + "</b> " + esc(mp.name) + "</p>"
         : "") +

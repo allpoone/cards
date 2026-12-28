@@ -898,6 +898,16 @@ button.badge[aria-pressed="true"]::after {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.card__note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #b7becd;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .card__prize {
   margin: 4px 0 0;
   font-size: 0.71rem;
@@ -951,6 +961,7 @@ button.badge[aria-pressed="true"]::after {
     grid-template-areas:
       "media head"
       "media spec"
+      "media note"
       "media price"
       "actions actions";
     column-gap: 6px;
@@ -1003,6 +1014,15 @@ button.badge[aria-pressed="true"]::after {
   }
   /* 모바일 리스트 카드 설명 줄에서는 판본 표시(일판·영판·한판)를 뺍니다. (상세 모달에는 그대로) */
   .card__spec-lang { display: none; }
+  .card__note {
+    grid-area: note;
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #b7becd;
+    -webkit-line-clamp: 2;
+  }
+  .card--skel .card__note { display: none; }
   .card__price-row,
   .card--skel .card__price-row { grid-area: price; justify-content: flex-end; margin-top: 1px; }
   .card__unit { font-size: 0.82rem; }
