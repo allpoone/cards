@@ -32,6 +32,11 @@
   var LS_PRODUCTS = "apo.products.v1";
   var LS_ORDERS = "apo.orders.v1";
   var LS_ADMIN = "apo.admin.v1";
+  var LS_BOOT = "apo_cache_bootstrap_v1";   // 첫 화면 선렌더 캐시 (상품·공개 설정·선착순 보너스)
+  var BOOT_TTL_MS = 24 * 60 * 60 * 1000;     // 캐시는 최근 24시간까지만 사용
+  var IS_ADMIN_PAGE = /admin\.html?$/i.test(String((window.location && window.location.pathname) || ""));
+  var bootCacheUsed = false;                  // 이번 로드에서 캐시로 먼저 그렸는지
+  var freshPromise = null;                    // 캐시 뒤에서 도는 최신화(재검증) 약속
 
   var LOW_STOCK = 2;                 // 이 수량 이하면 "마감임박"
   var NO_ORDER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 헷갈리는 O·0·I·1 제외
@@ -1890,7 +1895,21 @@
   }
 
   /* ── 주문 넣기 ────────────────────────────────────────── */
+  /* 캐시 선렌더 상태라면 주문 전에 백그라운드 최신화를 한 번 기다려
+     가격·재고·설정이 최신인지 확인한 뒤 진행합니다. (이미 끝났으면 바로 넘어갑니다)
+     네트워크가 아예 막힌 경우를 대비해 15초까지만 기다립니다. */
   function placeOrder(form) {
+    if (mode === "db" && freshPromise) {
+      var wait = Promise.race([
+        freshPromise.then(function () { return "fresh"; }, function () { return "cache"; }),
+        new Promise(function (resolve) { setTimeout(function () { resolve("timeout"); }, 15000); })
+      ]);
+      return wait.then(function () { return placeOrderCore(form); });
+    }
+    return placeOrderCore(form);
+  }
+
+  function placeOrderCore(form) {
     var lines = checkoutLines();
     if (!lines.length) {
       var e = new Error(checkoutMode === "direct" ? "주문할 상품이 없습니다." : "장바구니가 비어 있습니다.");
@@ -5543,22 +5562,207 @@
     try { sessionStorage.removeItem(LS_ADMIN); } catch (e) { /* 무시 */ }
   }
 
+  /* ── 첫 화면 선렌더 캐시 (stale-while-revalidate) ──────────
+     · Supabase REST 응답이 느릴 때(7~30초) 손님이 빈 뼈대 카드만 보지 않도록,
+       직전에 받아 둔 상품(products) · 공개 설정(shop_public_settings) ·
+       선착순 보너스(oripa_bonus_programs)를 localStorage 에 저장해 두고
+       다음 방문 때는 응답을 기다리지 않고 즉시 그 값으로 먼저 그립니다.
+     · 뒤에서 최신 값을 다시 받아 오면 조용히 다시 그립니다(재검증).
+     · 캐시는 24시간까지만 씁니다. 파싱 실패·용량 초과(QuotaExceededError)는 조용히 무시합니다.
+     · 사장님 페이지(admin.html)는 편집 중 오래된 값으로 덮어쓰지 않도록 캐시를 읽지 않습니다. */
+  function snapshotSettings() {
+    return {
+      ready: !!settings.ready,
+      requireLogin: !!settings.requireLogin,
+      pointRate: Number(settings.pointRate),
+      pointsReady: !!settings.pointsReady,
+      cardPointRate: Number(settings.cardPointRate),
+      cardRateReady: !!settings.cardRateReady,
+      cardGradeRates: normalizeGradeRates(settings.cardGradeRates),
+      gradeThresholds: normalizeGradeThresholds(settings.gradeThresholds),
+      gradeRatesReady: !!settings.gradeRatesReady,
+      thresholdsReady: !!settings.thresholdsReady,
+      cardPayReady: !!settings.cardPayReady,
+      cardPayEnabled: !!settings.cardPayEnabled,
+      shippingReady: !!settings.shippingReady,
+      shippingFee: Number(settings.shippingFee) || 0,
+      freeThreshold: Number(settings.freeThreshold) || 0,
+      signupBonus: Number(settings.signupBonus) || 0,
+      couponReady: !!settings.couponReady,
+      couponEnabled: !!settings.couponEnabled,
+      couponDiscount: Number(settings.couponDiscount) || 0,
+      couponMinSubtotal: Number(settings.couponMinSubtotal) || 0,
+      couponNextDiscount: Number(settings.couponNextDiscount) || 0,
+      couponNextMinSubtotal: Number(settings.couponNextMinSubtotal) || 0
+    };
+  }
+
+  function restoreSettingsSnapshot(s) {
+    if (!s || typeof s !== "object") return false;
+    settings.ready = !!s.ready;
+    settings.requireLogin = !!s.requireLogin;
+    settings.pointRate = isFinite(Number(s.pointRate)) ? Number(s.pointRate) : 2;
+    settings.pointsReady = !!s.pointsReady;
+    settings.cardPointRate = isFinite(Number(s.cardPointRate)) ? Number(s.cardPointRate) : 1;
+    settings.cardRateReady = !!s.cardRateReady;
+    settings.cardGradeRates = normalizeGradeRates(s.cardGradeRates);
+    settings.gradeThresholds = normalizeGradeThresholds(s.gradeThresholds);
+    settings.gradeRatesReady = !!s.gradeRatesReady;
+    settings.thresholdsReady = !!s.thresholdsReady;
+    settings.cardPayReady = !!s.cardPayReady;
+    settings.cardPayEnabled = !!s.cardPayEnabled;
+    settings.shippingReady = !!s.shippingReady;
+    settings.shippingFee = s.shippingReady ? clampInt(s.shippingFee, 0, 1000000) : 0;
+    settings.freeThreshold = s.freeThreshold != null ? clampInt(s.freeThreshold, 0, 100000000) : 100000;
+    settings.signupBonus = s.signupBonus != null ? clampInt(s.signupBonus, 0, 10000000) : 5000;
+    settings.couponReady = !!s.couponReady;
+    settings.couponEnabled = !!s.couponEnabled;
+    settings.couponDiscount = s.couponDiscount != null ? clampInt(s.couponDiscount, 0, 100000000) : 10000;
+    settings.couponMinSubtotal = s.couponMinSubtotal != null ? clampInt(s.couponMinSubtotal, 0, 100000000) : 90000;
+    settings.couponNextDiscount = s.couponNextDiscount != null ? clampInt(s.couponNextDiscount, 0, 100000000) : 5000;
+    settings.couponNextMinSubtotal = s.couponNextMinSubtotal != null ? clampInt(s.couponNextMinSubtotal, 0, 100000000) : 0;
+    return settings.ready;
+  }
+
+  /* 상품 행에 붙어 있는 선착순 보너스(oripa_bonus_programs)를 다시 표 형태로 뽑습니다. */
+  function bonusRowsFromDb() {
+    var rows = [];
+    dbRows.forEach(function (r) {
+      if (r && r.bonus && r.bonus.active) {
+        rows.push({
+          product_id: r.id,
+          total_slots: r.bonus.total_slots,
+          points_per_slot: r.bonus.points_per_slot,
+          awarded_slots: r.bonus.awarded_slots,
+          is_active: true
+        });
+      }
+    });
+    return rows;
+  }
+
+  function saveBootCache() {
+    if (mode !== "db") return false;
+    try {
+      return writeJson(LS_BOOT, {
+        v: 1,
+        ts: Date.now(),
+        products: dbRows,
+        settings: snapshotSettings(),
+        bonus: bonusRowsFromDb(),
+        dbColumns: dbColumns,
+        missReady: !!missReady
+      });
+    } catch (e) {
+      return false;   /* 용량 초과(QuotaExceededError) 등은 조용히 무시 */
+    }
+  }
+
+  function restoreBootCache() {
+    if (IS_ADMIN_PAGE) return false;
+    var cache;
+    try { cache = readJson(LS_BOOT, null); } catch (e) { return false; }
+    if (!cache || typeof cache !== "object" || cache.v !== 1) return false;
+    var ts = Number(cache.ts);
+    if (!isFinite(ts) || ts <= 0) return false;
+    var age = Date.now() - ts;
+    if (age < 0 || age > BOOT_TTL_MS) return false;
+    if (!Array.isArray(cache.products) || !cache.products.length) return false;
+    if (!cache.settings || typeof cache.settings !== "object") return false;
+    try {
+      var rows = [];
+      var byId = {};
+      cache.products.forEach(function (r) {
+        if (!r || !r.id) return;
+        rows.push(r);
+        byId[String(r.id)] = r;
+      });
+      if (!rows.length) return false;
+      dbRows = rows;
+      dbRowById = byId;
+      dbColumns = typeof cache.dbColumns === "string" ? cache.dbColumns : "merged";
+      missReady = !!cache.missReady;
+      restoreSettingsSnapshot(cache.settings);
+      if (Array.isArray(cache.bonus)) applyBonusPrograms(cache.bonus);
+      mode = "db";
+      return true;
+    } catch (e) {
+      /* 캐시가 깨졌으면 비우고 처음부터 다시 받습니다. */
+      dbRows = [];
+      dbRowById = {};
+      mode = "demo";
+      try { localStorage.removeItem(LS_BOOT); } catch (e2) { /* 무시 */ }
+      return false;
+    }
+  }
+
+  /* 캐시로 먼저 그린 뒤, 뒤에서 최신 상품·설정을 다시 받아 오면 조용히 다시 그립니다.
+     실패하면 캐시 화면을 그대로 유지합니다(테스트 모드로 떨어지지 않음). */
+  function revalidateFromDb() {
+    var prevSettings = snapshotSettings();
+    return Promise.all([
+      fetchDbProducts().then(function () { return true; }, function (err) {
+        if (window.console && console.warn) console.warn("[ALL PO ONE] 백그라운드 상품 최신화 실패:", err);
+        return false;
+      }),
+      fetchSettings().then(function (ok) { return !!ok; }, function () { return false; })
+    ]).then(function (res) {
+      var productsOk = res[0];
+      var settingsOk = res[1];
+      if (!productsOk) {
+        restoreSettingsSnapshot(prevSettings);
+        return "cache";
+      }
+      if (!settingsOk) restoreSettingsSnapshot(prevSettings);
+      mode = "db";
+      dbError = "";
+      syncCart();
+      saveBootCache();
+      emit("products");
+      emit("settings");
+      setTimeout(function () { expireNow(); }, 1500);
+      return "db";
+    }).catch(function (err) {
+      restoreSettingsSnapshot(prevSettings);
+      if (window.console && console.warn) console.warn("[ALL PO ONE] 백그라운드 최신화 실패:", err);
+      return "cache";
+    });
+  }
+
+  /* 백그라운드 최신화가 아직 안 끝났으면 끝날 때까지 기다리는 약속 (주문 등 실데이터가 중요한 동작 전에 사용) */
+  function whenFresh() {
+    if (freshPromise) return freshPromise;
+    return Promise.resolve(mode);
+  }
+
   /* ── 초기화 ───────────────────────────────────────────── */
   function init() {
     if (readyPromise) return readyPromise;
     loadProductState();
-    syncCart();
 
     if (!wantDb) {
       mode = "demo";
+      syncCart();
       readyPromise = Promise.resolve("demo");
       return readyPromise;
     }
 
+    /* 고객 페이지: 최근 24시간 안에 저장해 둔 캐시가 있으면 Supabase 응답을
+       기다리지 않고 즉시 그 값으로 먼저 그립니다(stale-while-revalidate). */
+    if (restoreBootCache()) {
+      bootCacheUsed = true;
+      syncCart();
+      freshPromise = revalidateFromDb();
+      readyPromise = Promise.resolve("db");
+      return readyPromise;
+    }
+
+    syncCart();
     readyPromise = Promise.all([fetchDbProducts(), fetchSettings()])
       .then(function () {
         mode = "db";
         dbError = "";
+        saveBootCache();
         emit("products");
         emit("settings");
       })
@@ -5590,6 +5794,7 @@
     }
     return Promise.all([fetchDbProducts(), fetchSettings()]).then(function () {
       syncCart();
+      saveBootCache();
       emit("products");
       emit("settings");
       return "db";
@@ -5600,6 +5805,8 @@
   window.APOStore = {
     init: init,
     reload: reload,
+    whenFresh: whenFresh,
+    cacheUsed: function () { return bootCacheUsed; },
     mode: function () { return mode; },
     dbError: function () { return dbError; },
     isDemo: function () { return mode !== "db"; },
