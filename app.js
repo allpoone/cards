@@ -1945,7 +1945,11 @@
           for (var cc = 0; cc < allChips.length; cc++) allChips[cc].classList.toggle("is-active", allChips[cc] === randChip);
         }
         if (capped) toast("남은 " + chipRemain + "구까지만 뽑을 수 있습니다.", "warn");
-        try { chipInput.focus(); } catch (errChip) { /* 무시 */ }
+        /* 칩은 직접 입력칸에 포커스를 주지 않습니다(모바일 숫자 키패드가 자동으로 올라오지 않게).
+           이미 입력칸에 포커스가 있던 상태라면 키패드만 내려 둡니다. */
+        try {
+          if (document.activeElement === chipInput) chipInput.blur();
+        } catch (errChip) { /* 무시 */ }
         return;
       }
 
