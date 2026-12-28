@@ -237,9 +237,10 @@
 }
 .aorder__id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .aorder__no { font-size: 0.9rem; font-weight: 850; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.aorder__time { font-size: 0.68rem; color: var(--text-faint); }
-.aorder__items { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 4px; }
-.aorder__items li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--text-dim); }
+.aorder .status-pill { padding: 2px 8px; font-size: 0.64rem; }
+.aorder__time { font-size: 0.62rem; color: var(--text-faint); }
+.aorder__items { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 2px; }
+.aorder__items li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.72rem; color: var(--text-dim); }
 .aorder__items em { font-style: normal; color: var(--text-faint); }
 .aorder__items b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 오리파 주문에 고른 번호 전체 — 너무 쨍하지 않으면서 선명하게 잘 보이도록 */
@@ -252,10 +253,10 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 8px 0;
+  padding: 5px 0;
   border-top: 1px dashed var(--line-strong);
   border-bottom: 1px dashed var(--line-strong);
-  margin-bottom: 9px;
+  margin-bottom: 6px;
 }
 /* 적립금 사용 — 상품 목록과 총 입금액 사이 한 줄 */
 .aorder__used {
@@ -263,8 +264,8 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  margin: 0 0 6px;
-  font-size: 0.8rem;
+  margin: 0 0 3px;
+  font-size: 0.68rem;
   color: var(--text-dim);
 }
 .aorder__used b {
@@ -273,17 +274,31 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.aorder__total span { font-size: 0.76rem; color: var(--text-dim); }
-.aorder__total strong { font-size: 1rem; font-weight: 850; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
-.aorder__info { display: grid; grid-template-columns: 56px 1fr; gap: 4px 10px; margin: 0 0 11px; }
-.aorder__info dt { font-size: 0.7rem; color: var(--text-faint); }
-.aorder__info dd { margin: 0; font-size: 0.78rem; color: var(--text-dim); word-break: break-word; }
-.aorder__info a { color: var(--gold-soft); text-decoration: none; }
-.aorder__dep { color: var(--gold-soft); font-weight: 700; }
+.aorder__total span { font-size: 0.66rem; color: var(--text-dim); }
+.aorder__total strong { font-size: 0.82rem; font-weight: 850; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+/* 주문자·연락처·배송지 — 주문번호 바로 아래에서 가장 크게 보이는 정보 박스 */
+.aorder__info {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+  padding: 9px 11px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-left: 3px solid var(--gold);
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.07);
+  align-items: baseline;
+}
+.aorder__info dt { font-size: 0.78rem; font-weight: 700; line-height: 1.4; color: var(--text-dim); white-space: nowrap; }
+.aorder__info dd { margin: 0; font-size: 0.96rem; font-weight: 600; line-height: 1.4; color: var(--text); word-break: keep-all; overflow-wrap: anywhere; }
+.aorder__info dd:first-of-type { font-weight: 800; }
+.aorder__nick { margin-left: 1px; font-size: 0.86rem; font-weight: 800; color: var(--gold-soft); }
+.aorder__info a { color: #ffd479; font-size: 1.06rem; font-weight: 800; letter-spacing: 0.01em; text-decoration: none; font-variant-numeric: tabular-nums; }
+.aorder__dep { color: var(--gold-soft); font-weight: 700; font-size: 0.8rem; }
 .aorder__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
 /* 위험한 [취소]는 왼쪽, 주 액션([입금확인 완료]/[배송완료])은 오른쪽 끝에 둡니다. */
 .aorder__actions .aorder__primary { margin-left: auto; }
-.aorder__done { font-size: 0.74rem; color: var(--text-faint); }
+.aorder__done { font-size: 0.66rem; color: var(--text-faint); }
 
 /* ── 재고 ───────────────────────────────────────────────── */
 .stock-list { display: grid; gap: 8px; }
@@ -1034,8 +1049,8 @@
 .morders__hint { margin: 6px 0 0; font-size: 0.66rem; color: var(--text-faint); line-height: 1.5; }
 
 /* 주문 카드 적립금 줄 */
-.aorder__points { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0 0; }
-.aorder__points span { font-size: 0.72rem; color: var(--text-dim); }
+.aorder__points { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 3px 0 0; }
+.aorder__points span { font-size: 0.64rem; color: var(--text-dim); }
 .aorder__points b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .aorder__points span:last-child b { color: #8ff7cc; }
 /* 적립 0P — 회원이면 줄은 그대로 보이고, 0P만 눈에 덜 띄게 (전액 적립금 결제·적립률 0원 주문) */
@@ -1058,12 +1073,12 @@
    회원 이름표 자리(.aorder__points)에도 '비회원'만 적렸다(적립 문구 없음). */
 .aorder__guest {
   margin-left: 6px;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-dim);
-  font-size: 0.66rem;
+  font-size: 0.6rem;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -1684,12 +1699,12 @@
 /* ── 주문 카드 숨김 배지 ──────────────────────────────── */
 .aorder__flag {
   margin-left: 6px;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid rgba(255, 176, 32, 0.45);
   background: rgba(255, 176, 32, 0.12);
   color: #ffd08a;
-  font-size: 0.66rem;
+  font-size: 0.6rem;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -1908,15 +1923,16 @@
 .ship-set__grid { display: grid; gap: 9px; margin-top: 10px; }
 @media (min-width: 560px) { .ship-set__grid { grid-template-columns: 1fr 1fr; } }
 .ship-set__save { display: flex; justify-content: flex-end; margin-top: 9px; }
-.aorder__ship { margin: 0 0 8px; font-size: 0.72rem; line-height: 1.55; color: var(--text-faint); }
+.aorder__ship { margin: 2px 0 4px; font-size: 0.64rem; line-height: 1.45; color: var(--text-faint); }
 .aorder__ship b { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.aorder__coupon { margin: 3px 0 0; font-size: 0.64rem; }
 .aorder__track {
-  margin: 0 0 9px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  margin: 3px 0 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
   border: 1px solid rgba(143, 247, 204, 0.28);
   background: rgba(143, 247, 204, 0.06);
-  font-size: 0.74rem;
+  font-size: 0.66rem;
   color: var(--text-dim);
 }
 .aorder__track b { color: #8ff7cc; font-variant-numeric: tabular-nums; }
@@ -2041,10 +2057,10 @@
   line-height: 1.5;
   color: var(--text-dim);
 }
-.aorder__hit { margin: 6px 0 0; font-size: 0.79rem; font-weight: 800; color: var(--gold-soft); }
+.aorder__hit { margin: 3px 0 0; font-size: 0.68rem; font-weight: 800; color: var(--gold-soft); }
 .aorder__hit b { font-weight: 900; }
-.aorder__hitseats { font-style: normal; margin-left: 6px; font-size: 0.73rem; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
-.aorder__hit span { margin-left: 7px; font-size: 0.67rem; font-weight: 600; color: var(--text-faint); }
+.aorder__hitseats { font-style: normal; margin-left: 4px; font-size: 0.64rem; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+.aorder__hit span { margin-left: 5px; font-size: 0.6rem; font-weight: 600; color: var(--text-faint); }
 
 /* ── 당첨 상품 / 배송 메모 (2026-12-10) — 모달 입력칸 · 주문 카드 배지 ── */
 .hitnote { margin-top: 2px; }
@@ -2054,16 +2070,16 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 8px;
-  margin: 7px 0 0;
+  gap: 5px 8px;
+  margin: 5px 0 0;
   padding: 8px 10px;
-  border: 1px solid rgba(212, 175, 55, 0.55);
+  border: 1px solid rgba(212, 175, 55, 0.7);
   border-radius: 9px;
-  background: rgba(212, 175, 55, 0.1);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  background: rgba(212, 175, 55, 0.13);
+  font-size: 0.94rem;
+  line-height: 1.4;
 }
-.aorder__prize-key { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.02em; color: var(--gold-soft); white-space: nowrap; }
+.aorder__prize-key { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.01em; color: var(--gold-soft); white-space: nowrap; }
 .aorder__prize-val { flex: 1 1 auto; min-width: 0; font-weight: 850; color: var(--text); word-break: break-all; }
 .aorder__prizeedit {
   flex: 0 0 auto;
@@ -2073,20 +2089,20 @@
   background: rgba(0, 0, 0, 0.35);
   color: var(--text-dim);
   font: inherit;
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
 }
 .aorder__prizeedit:hover { border-color: var(--gold-soft); color: var(--gold-soft); }
 .aorder__prizeadd {
-  margin: 7px 0 0;
+  margin: 5px 0 0;
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px dashed var(--line-strong);
   background: transparent;
   color: var(--text-faint);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2098,14 +2114,14 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 0 0 9px;
-  padding: 7px 9px;
-  border-radius: 10px;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
   border: 1px dashed var(--line-strong);
   background: rgba(255, 255, 255, 0.03);
 }
 .aorder__result-title {
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   font-weight: 800;
   color: var(--text-faint);
   letter-spacing: 0.02em;
@@ -2120,11 +2136,11 @@
   margin-left: auto;
 }
 .aorder__result-badge {
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   color: var(--text-faint);
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   font-weight: 850;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -2141,15 +2157,15 @@
   margin-left: auto;
 }
 .aorder__rbtn {
-  min-width: 58px;
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: 9px;
+  min-width: 48px;
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 7px;
   border: 1px solid var(--line-strong);
   background: rgba(0, 0, 0, 0.35);
   color: var(--text-dim);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 800;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -2166,8 +2182,8 @@
 
 /* ── 카드결제 주문 표시 (2026-11-30 페이앱) ───────────────────── */
 .aorder__card {
-  margin: 6px 0 0;
-  font-size: 0.8rem;
+  margin: 3px 0 0;
+  font-size: 0.68rem;
   font-weight: 700;
   color: #b9ccff;
 }
@@ -2180,8 +2196,8 @@
 
 /* ── 오리파 꽝 보상 (2026-12-03 AR 카드 / 1구당 1,000P) ─────── */
 .aorder__oripa {
-  margin: 6px 0 0;
-  font-size: 0.78rem;
+  margin: 3px 0 0;
+  font-size: 0.68rem;
   font-weight: 850;
   color: var(--gold-soft);
 }
@@ -2190,34 +2206,36 @@
   font-weight: 700;
   color: var(--text-faint);
   margin-left: 4px;
+  font-size: 0.62rem;
 }
 .aorder__oripa[data-reward="points_1000"] { color: #8ff7cc; }
 .aorder__miss {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding: 8px 10px;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 5px 8px;
   border: 1px dashed rgba(143, 247, 204, 0.4);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(143, 247, 204, 0.06);
-  font-size: 0.72rem;
-  line-height: 1.5;
+  font-size: 0.64rem;
+  line-height: 1.4;
   color: var(--text-dim);
 }
 .aorder__miss input {
-  width: 60px;
-  padding: 6px 8px;
-  border-radius: 7px;
+  width: 44px;
+  padding: 3px 5px;
+  border-radius: 6px;
   border: 1px solid var(--line-strong);
   background: rgba(0, 0, 0, 0.35);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+.aorder__miss .btn--xs { padding: 3px 8px; font-size: 0.64rem; }
 .aorder__miss-label { font-weight: 800; color: var(--text); }
 .aorder__miss-win {
   padding: 1px 6px;
@@ -2225,7 +2243,7 @@
   border: 1px solid rgba(227, 192, 122, 0.45);
   background: rgba(227, 192, 122, 0.14);
   color: var(--gold-soft);
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -4146,9 +4164,9 @@
 .aorder { padding: 10px 11px; border-radius: 12px; }
 .aorder__head { margin-bottom: 6px; gap: 4px 8px; }
 .aorder__items { margin-bottom: 6px; gap: 2px; }
-.aorder__total { padding: 5px 0; margin-bottom: 6px; }
-.aorder__used { margin-bottom: 4px; }
-.aorder__info { margin-bottom: 7px; gap: 2px 8px; }
+.aorder__total { padding: 4px 0; margin-bottom: 5px; }
+.aorder__used { margin-bottom: 3px; }
+.aorder__info { margin-bottom: 8px; gap: 3px 9px; padding: 8px 9px 9px; grid-template-columns: 40px 1fr; }
 .aorder__actions { gap: 4px; }
 .admin-empty { padding: 20px 12px; border-radius: 12px; }
 .admin-empty p { margin: 0; }
