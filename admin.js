@@ -4166,6 +4166,8 @@
     }
     var desc = serializeDescBlocks(row);
     if (desc !== undefined) payload.description = desc;
+    /* 대표 사진 편집 창에서 만든 도장 메타(깨끗한 원본 + 도장 배열) — [적용 후 저장]·[사진만 바꾸기] 뒤 [저장] 때 함께 저장 */
+    if (row._photoEdit) payload.photo_edit = row._photoEdit;
 
     var btn = row.querySelector("[data-product-save]");
     setBusy(btn, true, "저장 중…");
@@ -4580,6 +4582,8 @@
       .then(function (res) {
         if (busy) busy.hidden = true;
         if (urlInput) urlInput.value = res.url;
+        /* 밖에서 새 사진으로 바꿨으니, 전에 편집 창에서 만들어 둔 도장 메타는 더 이상 이 사진과 맞지 않습니다. */
+        if (!isNew) wrap._photoEdit = null;
         if (preview) {
           var nmIn = isNew ? $("npName") : wrap.querySelector('[data-field="name"]');
           preview.innerHTML = photoPreviewMarkup(isNew ? "" : idHint, nmIn ? nmIn.value : "", res.url);
@@ -4633,6 +4637,10 @@
   var PHOTO_ED_TWIST_SNAP = 3 * Math.PI / 180;            /* 0·90·180·270도 ±3도 안이면 딱 맞춤 */
   var photoEd = {
     id: "", name: "", src: "", base: null,
+    /* clean — 지금 캔버스의 깨끗한 원본 사진 주소(저장해 둔 photo_edit.base 를 다시 열었을 때).
+       새 사진을 처음 불러왔으면 "" → [적용 후 저장] 때 원본을 Storage 에 함께 올립니다.
+       restored — 저장해 둔 도장 배열을 다시 불러왔는지 */
+    clean: "", restored: false,
     tool: "x", size: "m", color: "#ef2b2b",
     ops: [], history: [], sel: null, busy: false, open: false,
     zoom: 1, panX: 0, panY: 0,
@@ -4992,6 +5000,56 @@
     }
   }
 
+  /* ── 저장용 도장 배열(photo_edit.marks) ──────────────────────────────
+     캔버스 픽셀 좌표를 사진 크기와 무관한 비율로 바꿔 저장합니다.
+       · x·y : 사진 가로·세로 대비 0~1
+       · w·h : 사진 짧은 변 대비 비율(도장 크기 — 크기 버튼 소·중·대와 같은 단위)
+       · t   : "x" | "so" (SOLD OUT), c : "#rrggbb", r : 라디안 회전 */
+  function photoEdSerializeMarks() {
+    var canvas = $("photoEdCanvas");
+    if (!canvas || !canvas.width || !canvas.height) return [];
+    var cw = canvas.width, ch = canvas.height;
+    return photoEd.ops.map(function (o) {
+      var d = photoEdDims(o);
+      return {
+        t: o.tool === "soldout" ? "so" : "x",
+        x: Math.round(Math.min(1, Math.max(0, o.x / cw)) * 100000) / 100000,
+        y: Math.round(Math.min(1, Math.max(0, o.y / ch)) * 100000) / 100000,
+        w: Math.round(d.w * 100000) / 100000,
+        h: Math.round(d.h * 100000) / 100000,
+        c: /^#[0-9a-f]{6}$/i.test(String(o.color || "")) ? String(o.color) : "#ef2b2b",
+        r: Math.round((o.rot || 0) * 10000) / 10000
+      };
+    });
+  }
+
+  /* 저장해 둔 도장 배열을 지금 캔버스 픽셀로 되살립니다 — 다시 불러온 도장도 똑같이
+     선택·이동·크기·색·도구 변경·복사·삭제할 수 있습니다. */
+  function photoEdRestoreMarks(marks, cw, ch) {
+    if (!marks || Object.prototype.toString.call(marks) !== "[object Array]") return [];
+    var out = [];
+    marks.slice(0, 200).forEach(function (m) {
+      if (!m || typeof m !== "object") return;
+      var x = Number(m.x), y = Number(m.y);
+      if (!isFinite(x) || !isFinite(y)) return;
+      var tool = (m.t === "so" || m.t === "soldout") ? "soldout" : "x";
+      var w = Number(m.w), h = Number(m.h);
+      if (!isFinite(w) || w <= 0) w = isFinite(Number(m.k)) ? Number(m.k) : PHOTO_ED_SIZE.m;
+      if (!isFinite(h) || h <= 0) h = isFinite(Number(m.k)) ? Number(m.k) : PHOTO_ED_SIZE.m;
+      var rot = Number(m.r);
+      out.push({
+        tool: tool,
+        x: Math.min(cw, Math.max(0, x * cw)),
+        y: Math.min(ch, Math.max(0, y * ch)),
+        w: photoEdClampSide(w),
+        h: photoEdClampSide(h),
+        color: /^#[0-9a-f]{6}$/i.test(String(m.c || "")) ? String(m.c) : "#ef2b2b",
+        rot: isFinite(rot) ? rot : 0
+      });
+    });
+    return out;
+  }
+
   /* ── 되돌리기: 도장 목록 전체를 단계별로 기억합니다(삭제·크기 변경도 되돌아감) ── */
   function photoEdPushHistory() {
     try {
@@ -5015,11 +5073,18 @@
     photoEd.justAdded = false;      /* 직접 고른 도장이면, 빈 곳 탭은 먼저 '선택 해제'가 됩니다 */
     if (op) {
       var selDims = photoEdDims(op);
-      photoEdMarkGroup($("photoEdSize"), "data-size", photoEdKeyOfSize(selDims.w, selDims.h));
+      var selSizeKey = photoEdKeyOfSize(selDims.w, selDims.h);
+      /* 고른 도장의 크기·색·도구를 도구줄과 새로 찍는 기본값에도 맞춥니다(보이는 버튼과 새 도장이 어긋나지 않게). */
+      photoEd.size = selSizeKey;
+      photoEd.color = op.color;
+      photoEd.tool = op.tool;
+      photoEdMarkGroup($("photoEdSize"), "data-size", selSizeKey);
       photoEdMarkGroup($("photoEdColor"), "data-color", op.color);
+      photoEdMarkGroup($("photoEdTool"), "data-tool", op.tool);
     } else {
       photoEdMarkGroup($("photoEdSize"), "data-size", photoEd.size);
       photoEdMarkGroup($("photoEdColor"), "data-color", photoEd.color);
+      photoEdMarkGroup($("photoEdTool"), "data-tool", photoEd.tool);
     }
     photoEdButtons();
     photoEdSync();
@@ -5237,13 +5302,17 @@
       });
   }
 
-  /* 사진을 편집 캔버스에 올립니다(열 때·직전 사진으로 돌아갈 때 같이 씀). 성공하면 true */
-  function photoEdLoadInto(src) {
+  /* 사진을 편집 캔버스에 올립니다(열 때·직전 사진으로 돌아갈 때 같이 씀). 성공하면 true.
+     restoreMeta — 저장해 둔 photo_edit({base, out, marks})이 있으면 깨끗한 원본(base)을 올리고
+     도장 배열을 하나씩 다시 불러옵니다. 이때 photoEd.src 는 실제 상품 사진(out 합성본)을 가리킵니다. */
+  function photoEdLoadInto(src, restoreMeta) {
     var canvas = $("photoEdCanvas");
     var stage = $("photoEdStage");
     var loading = $("photoEdLoading");
     if (!canvas) return Promise.resolve(false);
     photoEd.base = null;
+    photoEd.clean = "";
+    photoEd.restored = false;
     photoEd.ops = [];
     photoEd.history = [];
     photoEd.sel = null;
@@ -5276,11 +5345,24 @@
         canvas.width = cw;
         canvas.height = ch;
         photoEd.base = base;
-        photoEd.src = String(src || "");
+        photoEd.src = (restoreMeta && restoreMeta.out) ? String(restoreMeta.out) : String(src || "");
+        if (restoreMeta && restoreMeta.base && String(src || "") === String(restoreMeta.base)) {
+          photoEd.ops = photoEdRestoreMarks(restoreMeta.marks, cw, ch);
+          photoEd.clean = String(restoreMeta.base);
+          photoEd.restored = true;
+        }
         if (stage) stage.classList.remove("is-loading");
         if (loading) loading.hidden = true;
         photoEdRender();
         photoEdButtons();
+        if (photoEd.restored) {
+          photoEdHint(
+            photoEd.ops.length
+              ? "저장해 둔 도장 " + photoEd.ops.length + "개를 불러왔습니다. 도장을 눌러 고르면 끌어서 옮기기·복사·삭제·크기·색·도구 변경이 됩니다."
+              : "저장해 둔 원본 사진을 불러왔습니다. 사진을 톡 누르면 도장이 찍힙니다.",
+            false
+          );
+        }
         return true;
       })
       .catch(function (err) {
@@ -5294,6 +5376,22 @@
         photoEdButtons();
         return false;
       });
+  }
+
+  /* 이 상품에 저장해 둔 대표 사진 편집 메타 — 지금 상품 사진(image_url)이 그 메타의 합성 사진(out)과
+     같을 때만 씁니다. 사진을 밖에서 바꿨거나 예전 합성 사진만 있는 상품이면 null
+     (합쳐진 사진을 그대로 편집 — 기존 상품은 예전처럼 안전하게 보이고 깨지지 않습니다). */
+  function photoEdMetaFor(row, id, src) {
+    var m = row && row._photoEdit ? row._photoEdit : null;
+    if (!m && id) {
+      try {
+        var p = window.APOStore && window.APOStore.getProduct ? window.APOStore.getProduct(id) : null;
+        m = p && p.photoEdit ? p.photoEdit : null;
+      } catch (e) { m = null; }
+    }
+    if (!m || typeof m !== "object" || !m.base || !m.out) return null;
+    if (String(m.out).trim() !== String(src || "").trim()) return null;
+    return m;
   }
 
   function openPhotoEditor(row) {
@@ -5336,7 +5434,9 @@
     document.body.classList.add("modal-open");
     photoEdSetZoom(false);   /* 열 때마다 기본은 전체 보기 */
 
-    photoEdLoadInto(src);
+    /* 저장해 둔 깨끗한 원본 + 도장 배열이 있으면 그것을 복원해 도장을 다시 선택·수정할 수 있게 합니다. */
+    var restoreMeta = photoEdMetaFor(row, photoEd.id, src);
+    photoEdLoadInto(restoreMeta ? restoreMeta.base : src, restoreMeta);
   }
 
   /* ── 사진 확대·축소(핀치 줌) ──────────────────────────────────────────
@@ -5793,6 +5893,8 @@
     photoEd.open = false;
     photoEd.busy = false;
     photoEd.base = null;
+    photoEd.clean = "";
+    photoEd.restored = false;
     photoEd.ops = [];
     photoEd.history = [];
     photoEd.sel = null;
@@ -5839,15 +5941,14 @@
   }
 
   /* 캔버스 → JPEG Blob (다른 사이트 사진이라 캔버스가 오염됐으면 SecurityError 로 걸립니다) */
-  function photoEdExport() {
+  function photoEdCanvasBlob(canvas, errMsg) {
     return new Promise(function (resolve, reject) {
-      var canvas = $("photoEdCanvas");
-      if (!canvas) { reject(new Error("편집 화면을 찾지 못했습니다.")); return; }
+      if (!canvas) { reject(new Error(errMsg || "편집 화면을 찾지 못했습니다.")); return; }
       if (canvas.toBlob) {
         try {
           canvas.toBlob(function (blob) {
             if (blob) resolve(blob);
-            else reject(new Error("사진을 파일로 만들지 못했습니다."));
+            else reject(new Error(errMsg || "사진을 파일로 만들지 못했습니다."));
           }, "image/jpeg", 0.92);
         } catch (err) {
           reject(err);
@@ -5868,6 +5969,19 @@
     });
   }
 
+  /* 도장을 구운 최종 사진(지금 캔버스) */
+  function photoEdExport() {
+    var canvas = $("photoEdCanvas");
+    if (!canvas) return Promise.reject(new Error("편집 화면을 찾지 못했습니다."));
+    return photoEdCanvasBlob(canvas, "사진을 파일로 만들지 못했습니다.");
+  }
+
+  /* 도장이 없는 깨끗한 원본 사진(photoEd.base) — 재편집용으로 함께 올립니다. */
+  function photoEdExportBase() {
+    if (!photoEd.base) return Promise.reject(new Error("원본 사진을 찾지 못했습니다."));
+    return photoEdCanvasBlob(photoEd.base, "원본 사진을 파일로 만들지 못했습니다.");
+  }
+
   function photoEdApply(mode) {
     var s = window.APOStore;
     if (!s || !photoEd.base || photoEd.busy) return;
@@ -5877,6 +5991,10 @@
     }
     var id = photoEd.id;
     var name = photoEd.name;
+    /* 도장 배열은 closePhotoEditor 가 비우기 전에 지금 잡아 둡니다(비율 좌표).
+       clean 이 있으면(저장해 둔 원본을 다시 연 것) 그 원본을 그대로 쓰고, 없으면 깨끗한 원본을 함께 올립니다. */
+    var marks = photoEdSerializeMarks();
+    var cleanUrl = photoEd.clean || "";
     photoEd.busy = true;
     photoEd.sel = null;          /* 선택 테두리·손잡이는 저장 전에 지웁니다(어차피 캔버스 밖) */
     photoEdSync();
@@ -5899,12 +6017,32 @@
     photoEdExport()
       .then(function (blob) {
         /* 방송 오버레이에 그대로 나가는 사진이라 원본에 가깝게(최대 1920px · q0.9) 올립니다. */
-        return s.uploadProductImage(blob, id, { maxSide: 1920, quality: 0.9 });
+        var compP = s.uploadProductImage(blob, id, { maxSide: 1920, quality: 0.9 });
+        /* 재편집용 깨끗한 원본도 함께 올립니다(이미 저장해 둔 원본을 다시 연 것이면 그것을 재사용). */
+        var baseP = cleanUrl
+          ? Promise.resolve({ url: cleanUrl, warning: "" })
+          : photoEdExportBase().then(function (baseBlob) {
+              return s.uploadProductImage(baseBlob, id, { maxSide: 1920, quality: 0.9, suffix: "base" });
+            });
+        return Promise.all([compP, baseP]);
       })
-      .then(function (res) {
+      .then(function (list) {
+        var res = (list && list[0]) || {};
+        var baseRes = (list && list[1]) || {};
         var url = res && res.url ? String(res.url) : "";
+        var baseUrl = baseRes && baseRes.url ? String(baseRes.url) : "";
         var row = id ? document.querySelector('.prow[data-id="' + id.replace(/["\\]/g, "") + '"]') : null;
-        if (!url || !row) throw new Error("바뀐 사진 주소를 상품에 넣지 못했습니다.");
+        if (!url || !baseUrl || !row) throw new Error("바뀐 사진 주소를 상품에 넣지 못했습니다.");
+        /* 저장할 때 products.photo_edit 으로 함께 저장할 메타 — 깨끗한 원본 + 도장 배열.
+           다음에 편집 창을 열면 이 원본 위에 도장을 하나씩 다시 불러와 선택·수정할 수 있습니다. */
+        var meta = {
+          v: 1,
+          base: baseUrl,
+          out: url,
+          marks: marks,
+          at: new Date().toISOString()
+        };
+        row._photoEdit = meta;
         photoEd.busy = false;
         /* 방금 쓰던 사진을 '직전 사진'으로 남깁니다 — 잘못 찍은 채 저장했어도 한 번 되돌릴 수 있게. */
         photoEdRememberPrev(id, photoEd.src);
@@ -5916,9 +6054,10 @@
           prev.innerHTML = photoPreviewMarkup(id, nmEl ? nmEl.value : name, url);
           prev.hidden = false;
         }
+        var warnMsg = res.warning || baseRes.warning || "";
         closePhotoEditor();
-        if (res.warning) toast(res.warning, "warn");
-        else if (mode !== "save") toast("편집한 사진으로 바꿨습니다. [저장]을 누르면 상품에 반영됩니다.", "ok");
+        if (warnMsg) toast(warnMsg, "warn");
+        else if (mode !== "save") toast("편집한 사진과 도장 정보를 준비했습니다. [저장]을 누르면 상품에 반영됩니다.", "ok");
         if (mode === "save") saveProductRow(row);
       })
       .catch(fail);
@@ -5938,6 +6077,32 @@
         if (!b) return;
         photoEd.tool = b.getAttribute("data-tool");
         photoEdMarkGroup(toolBox, "data-tool", photoEd.tool);
+        /* 고른 도장이 있으면 그 도장의 도구를 X 표시 ↔ SOLD OUT 으로 바꿉니다.
+           (도장 비율 소·중·대에 맞춰 X 는 정사각, SOLD OUT 은 배지 비율로 바꿉니다) */
+        if (photoEd.sel) {
+          if (photoEd.sel.tool !== photoEd.tool) {
+            photoEdPushHistory();
+            var tsd = photoEdDims(photoEd.sel);
+            var tk = photoEd.sel.tool === "soldout" ? (tsd.w / PHOTO_ED_SO_W) : ((tsd.w + tsd.h) / 2);
+            tk = photoEdClampSide(tk);
+            photoEd.sel.tool = photoEd.tool;
+            if (photoEd.tool === "soldout") {
+              photoEd.sel.w = photoEdClampSide(tk * PHOTO_ED_SO_W);
+              photoEd.sel.h = photoEdClampSide(tk * PHOTO_ED_SO_H);
+            } else {
+              photoEd.sel.w = tk;
+              photoEd.sel.h = tk;
+            }
+            photoEdRender();
+            photoEdButtons();
+          }
+          photoEdHint(
+            "고른 도장을 '" + (photoEd.tool === "soldout" ? "SOLD OUT 도장" : "X 표시") +
+            "'로 바꿨습니다. 새로 찍는 도장도 같은 도구입니다.",
+            false
+          );
+          return;
+        }
         photoEdHint(
           (photoEd.tool === "soldout" ? "SOLD OUT" : "X 표시") +
           " 도장을 찍을 준비 — 사진의 빈 곳을 톡 누르면 그 자리에 찍히고 바로 선택됩니다.",
