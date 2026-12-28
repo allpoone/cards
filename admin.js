@@ -3042,7 +3042,7 @@
         } else {
           msg = no + " · 힛 " + n + "개" + hitNums + "로 [배송준비중] 처리했습니다." +
             (note ? " 🏷️ " + note : "") +
-            (autoResult ? " (🏆 당첨으로 표시 · 카드에서 변경 가능)" : "");
+            (autoResult ? " (🏆 당첨으로 표시)" : "");
         }
         toast(msg, "ok");
         return loadOrders();
