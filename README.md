@@ -295,6 +295,7 @@ DB 로 바꾸면 재고 차감이 **원자적(atomic)** 으로 처리되어, 동
 - **취소·환불**: 아직 소멸 전인 묶음은 그 묶음 그대로 복원, 이미 소멸한 묶음은 일반 적립금으로만 돌아갑니다(소멸한 이벤트는 되살리지 않음).
 - **일반 적립금** (가입 축하 5,000P · 구매 적립 · 오리파 선착순 보너스 · 꽝 적립금 · 그 밖의 관리자 지급)은 이번 대상이 아니므로 제한·소멸 없이 그대로입니다.
 - 만료·차감과 무관하게 **지갑 잔액(`point_wallets.balance`)은 한 푼도 바꾸지 않고** 지급 내역으로만 구분합니다. 지급 경로: 채팅·게이지(`chat_event_grant`) · 구독 인증(`admin_grant_subscription_points`) · 창파나이트(`admin_adjust_points` 메모가 `창파나이트 출몰 이벤트`).
+- **채팅·게이지 당첨 자동 지급 (2026-12-29 — `supabase-patch-chat-gauge-auto-grant-20261229.sql`)**: 유튜브 계정이 회원과 연결돼 있으면(`chat_event_user_links.user_id`, 관리자 화면의 [회원 연결]) **정시(채팅) 룰렛·게이지 보너스 룰렛 당첨 즉시** `private.chat_event_grant` 가 자동으로 호출돼 적립금이 들어갑니다(지급 금액·당일 소멸·기록 방식은 [지급] 버튼과 100% 동일 — `point_wallets` · `point_transactions` · `event_point_lots(source 'chat'/'gauge', 지급한 날 자정 소멸)` · `chat_event_winners.points_granted=true`). 회원 미연결(비회원) 당첨자는 예전처럼 미지급으로 남아 관리자가 오픈톡 확인 후 회원 연결 → [지급] 버튼으로 지급합니다. 매칭 기준은 유튜브 채널 ID 뿐이며 닉네임으로 회원을 추정하지 않습니다. 중복 지급은 기존처럼 `points_granted` 검사로 막습니다. 과거 미지급 건은 소급 지급하지 않습니다.
 
 > 적립금 데이터는 `point_wallets`(잔액) · `point_transactions`(내역) 두 표에 쌓이고,
 > 손님 브라우저에서는 직접 읽거나 쓸 수 없습니다. 모든 처리는 서버 함수(RPC)로만 이루어집니다.
