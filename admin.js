@@ -2071,6 +2071,13 @@
     var depositLine = o.depositor_name && o.depositor_name !== o.customer_name
       ? '<b class="aorder__dep">입금자 ' + esc(o.depositor_name) + "</b>"
       : "";
+    /* 회원 닉네임 — 주문자 실명 옆에 괄호로 (예: 이도경 (피스커)). 비회원·닉네임 없음·실명과 같으면 표시하지 않음. */
+    var memberNick = o.user_id ? String(o.member_nickname || "").trim() : "";
+    var nameLine = esc(o.customer_name) +
+      (memberNick && memberNick !== String(o.customer_name || "").trim()
+        ? ' <span class="aorder__nick">(' + esc(memberNick) + ")</span>"
+        : "") +
+      (depositLine ? " " + depositLine : "");
 
     return (
       '<article class="aorder" data-status="' + esc(st.cls) + '" data-no="' + esc(o.order_no) + '">' +
@@ -2086,6 +2093,14 @@
       resultBadge(o) +
       "</span>" +
       "</header>" +
+
+      /* 주문자·연락처·배송지 — 주문번호 헤더 바로 아래에 큰 글씨로 먼저 보여 줌 */
+      '<dl class="aorder__info">' +
+      "<dt>주문자</dt><dd>" + nameLine + "</dd>" +
+      "<dt>연락처</dt><dd><a href=\"tel:" + esc(digits(o.phone)) + "\">" + esc(phoneText(o.phone)) + "</a></dd>" +
+      "<dt>배송지</dt><dd>" + esc(addr || "-") + "</dd>" +
+      (o.memo ? "<dt>메모</dt><dd>" + esc(o.memo) + "</dd>" : "") +
+      "</dl>" +
 
       resultPickMarkup(o) +
 
@@ -2111,7 +2126,7 @@
       (Number(o.shipping_fee) > 0
         ? '<p class="aorder__ship">상품 <b>' +
           won(Number(o.subtotal_amount) || (Number(o.total_amount) - Number(o.shipping_fee))) +
-          " + 배송비 <b>" + won(o.shipping_fee) + "</b>" +
+          "</b> + 배송비 <b>" + won(o.shipping_fee) + "</b>" +
           (o.shipping_refunded ? ' <em class="ship-tag ship-tag--done">합배송 배송비 적립금 환급</em>' : "") + "</p>"
         : "") +
 
@@ -2146,13 +2161,6 @@
         : '<div class="aorder__points"><span><b class="aorder__pmem aorder__pmem--guest">비회원</b></span></div>') +
 
       missPayoutMarkup(o) +
-
-      '<dl class="aorder__info">' +
-      "<dt>주문자</dt><dd>" + esc(o.customer_name) + " " + depositLine + "</dd>" +
-      "<dt>연락처</dt><dd><a href=\"tel:" + esc(digits(o.phone)) + "\">" + esc(phoneText(o.phone)) + "</a></dd>" +
-      "<dt>배송지</dt><dd>" + esc(addr || "-") + "</dd>" +
-      (o.memo ? "<dt>메모</dt><dd>" + esc(o.memo) + "</dd>" : "") +
-      "</dl>" +
 
       '<div class="aorder__actions">' + orderActions(o) + "</div>" +
       "</article>"
