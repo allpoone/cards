@@ -17,9 +17,9 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227023036";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20270101064847";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
-  var POLL_MS = 20000;
+  var POLL_MS = 60000;                    /* 2027-01-01: 20초→60초 (버전 확인) */
   var GUARD_MS = 30000;
   var KEY = "apo.ov.reload";
   var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
@@ -236,7 +236,7 @@
   /* ── Supabase (사이트와 동일한 공개 키) ───────────────── */
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
-  var POLL_MS = 3000;
+  var POLL_MS = 5000;   /* 2027-01-01: 3초→5초 (screen_event_config 확인 주기) */
   /* 예전 공통 안내 문구 — 지금은 왕관 포인트 문구를 쓴다.
      DB notice_text 가 없거나 이 예전 기본값이면 왕관 포인트 문구, 다른 값을 넣었을 때만 그 문구로 대체 */
   var DEFAULT_NOTICE = "캡쳐 후 문의톡 보내면 포인트 지급!";

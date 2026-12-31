@@ -21,9 +21,9 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227233541";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20270101064847";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
-  var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
+  var POLL_MS = 60000;                   /* 60초마다 버전 확인 (2027-01-01: 20초→60초 · egress 절감) */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
   var KEY = "apo.ov.reload";
   var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
@@ -418,7 +418,7 @@
   var REMAIN = 110;
   var PRODUCT_NAME = "3만원 150구 오리파!";
 
-  var POLL_MS = 3000;
+  var POLL_MS = 5000;                     /* 2027-01-01: 3초→5초 (egress 절감 · 번호판·대기열 갱신) */
   var QUEUE_FETCH = 40;
   var QUEUE_PAGE_MS = 4000;
 
@@ -989,9 +989,27 @@
     return true;
   }
 
+  /* 2027-01-01 egress 절감: 예전에는 3초마다 products 목록 + get_oripa_board + get_oripa_live_queue_one 3번을 호출했다.
+     · 상품 정보(이름·가격·사진)는 30초에 한 번만 다시 읽는다(loadProduct).
+     · 나머지(번호판·대기열)는 POLL_MS(5초)마다, 앞 요청이 끝난 뒤에만 다음 요청을 보낸다(tickBusy).
+     · 숨김 탭에서는 쉰다(보일 때 visibilitychange 가 즉시 한 번 부른다). 화면·레이아웃은 그대로. */
+  var PRODUCT_REFRESH_MS = 30000;
+  var productLoadedAt = 0;
+  var tickBusy = false;
   function tick() {
     if (DEMO) return;
-    loadProduct().then(fetchBoard).then(fetchQueue).catch(function () {});
+    if (document.hidden || tickBusy) return;
+    tickBusy = true;
+    var now = Date.now();
+    var pre;
+    if (!productLoadedAt || now - productLoadedAt >= PRODUCT_REFRESH_MS) {
+      productLoadedAt = now;
+      pre = loadProduct();
+    } else {
+      pre = Promise.resolve();
+    }
+    pre.then(fetchBoard).then(fetchQueue).catch(function () {})
+      .then(function () { tickBusy = false; });
   }
 
   window.__ov4 = {

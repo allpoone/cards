@@ -71,7 +71,7 @@
   var SB_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SB_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
   var MAX_ROWS = 200;        // 화면에 유지할 최근 채팅 수
-  var BACKUP_POLL_MS = 2000; // 2초 간격 REST 폴링(백업 · Realtime 실패 시)
+  var BACKUP_POLL_MS = 5000; // 5초 간격 REST 폴링(백업 · Realtime 실패 시) — 2027-01-01: 2초→5초 (egress 절감 · Realtime INSERT 는 즉시 표시)
 
   var PALETTE = [
     "#ffd166", "#7ee787", "#79c0ff", "#ff9ac6", "#c297ff",

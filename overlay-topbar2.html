@@ -21,9 +21,9 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20261227121402";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20270101064847";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
-  var POLL_MS = 20000;                    /* 20초마다 버전 확인 */
+  var POLL_MS = 60000;                   /* 60초마다 버전 확인 (2027-01-01: 20초→60초 · egress 절감) */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
   var KEY = "apo.ov.reload";
   var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
@@ -223,7 +223,7 @@
      주소에 ?h=숫자 가 있으면 그 값이 우선(테스트용)이고 DB 값은 무시한다. */
   var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
   var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
-  var POLL_MS = 5000;
+  var POLL_MS = 15000;   /* 2027-01-01: 5초→15초 (topbar_config.topbar_height 확인) */
   var DEF_H = 94, MIN_H = 50, MAX_H = 260;
 
   /* ══ 기준 캔버스 + 비율 유지(min) 스케일링 ══════════════════════════════
