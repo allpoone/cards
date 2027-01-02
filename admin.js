@@ -67,10 +67,17 @@
   }
 
   /* [data-comma] 입력칸에 쉼표를 붙입니다.
-     커서는 '커서 앞에 있던 숫자 개수'를 기준으로 되돌려, 앞·중간·뒤 어디를 지우고 쳐도
-     커서가 끝으로 튀지 않게 합니다. normalize를 주면(칸을 벗어날 때) 앞자리 0까지 정리합니다. */
+     실제 동작은 공용 comma-input.js(window.APOCommaInput)가 맡습니다 — 쉼표에 닿은 커서에서
+     Backspace/Delete 를 누르면 쉼표가 아니라 그 너머의 숫자를 지우고, 커서는 숫자 개수 기준으로
+     되돌려 앞·중간·뒤 어디를 지우고 쳐도 끝으로 튀지 않습니다.
+     normalize를 주면(칸을 벗어날 때) 앞자리 0까지 정리합니다.
+     (comma-input.js 를 못 불러온 경우에만 아래 예전 구현이 대신합니다.) */
   function formatCommaInput(el, opts) {
     if (!el) return;
+    if (window.APOCommaInput && window.APOCommaInput.format) {
+      window.APOCommaInput.format(el, opts);
+      return;
+    }
     var before = el.value;
     if (before == null || before === "") return;
     var next = (opts && opts.normalize) ? commaNum(before) : commaTyping(before);

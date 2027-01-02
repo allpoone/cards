@@ -24,6 +24,7 @@ for f in index.html admin.html; do
     -e "s/(app\.js\?v=)[0-9A-Za-z]+/\1$VER/g" \
     -e "s/(shop\.js\?v=)[0-9A-Za-z]+/\1$VER/g" \
     -e "s/(admin\.js\?v=)[0-9A-Za-z]+/\1$VER/g" \
+    -e "s/(comma-input\.js\?v=)[0-9A-Za-z]+/\1$VER/g" \
     "$f"
 done
 
