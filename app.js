@@ -665,6 +665,7 @@
     "db-3a5ff8d375-1795872386618.jpg": "img/cards/db-3a5ff8d375-1795872386618.webp?v=20261210",
     "db-d115e5adf7-1796653740596.jpg": "img/cards/db-d115e5adf7-1796653740596.webp",
     "db-612543793f-1796853295235.jpg": "img/cards/db-612543793f-1796853295235.webp",
+    "db-f0c424bbfa-crown151.jpg": "./img/cards/db-f0c424bbfa-crown151.webp",
   };
   function cardPhotoSrc(url) {
     var u = String(url || "").split("?")[0];
