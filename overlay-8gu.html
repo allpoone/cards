@@ -21,7 +21,7 @@
 <script>
 (function () {
   "use strict";
-  var BUILD_VER = "20270101064847";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var BUILD_VER = "20270102120049";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
   var VERSION_URL = "overlay-version.json";
   var POLL_MS = 60000;                   /* 60초마다 버전 확인 (2027-01-01: 20초→60초 · egress 절감) */
   var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
@@ -173,10 +173,7 @@
     min-width:0;overflow:hidden;text-overflow:ellipsis;word-spacing:.1em;
     text-shadow:none;
   }
-  /* ── v28 (2026-12-28): 이 오버레이(overlay-8gu)에서만 상단 1구 가격 배지를 숨긴다.
-     사장님: "위에 가격은 안보이게 / 이 오버레이만 가격안나오게"
-     (overlay-4man.html · overlay.html · overlay-ev.html 등 다른 오버레이는 그대로 둔다) ── */
-  #priceBox{display:none !important;}
+  /* 1구 가격 배지 — 2027-01-02 복원 */
 
   /* 1구 가격 — 큼직하게, 금색 배지 */
   .price{
@@ -1080,9 +1077,11 @@
   function paintHead() {
     setText(el.kick, NAME_OVERRIDE || state.name);
 
-    /* 1구 가격 — v28: 이 오버레이(overlay-8gu)는 상단 가격 배지를 숨긴다(#priceBox display:none).
-       금액 글자·aria-label 도 채우지 않는다. */
-    if (el.priceBox) el.priceBox.removeAttribute("aria-label");
+    /* 1구 가격 — 27000 → "2.7만" */
+    var priceTxt = formatPriceShort(state.price);
+    if (setText(el.priceShort, priceTxt) && el.priceBox) {
+      el.priceBox.setAttribute("aria-label", "1구 " + priceTxt);
+    }
 
     /* 남은 구수 — 오른쪽 민트 박스(남은/전체) */
     var total = Number(state.total);
