@@ -52,9 +52,16 @@
     return String(Number(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
-  /* 입력 중에도 커트 위치를 지키며 쉼표를 붙입니다. */
+  /* 입력 중에도 커서 위치를 지키며 쉼표를 붙입니다.
+     실제 동작은 공용 comma-input.js(window.APOCommaInput)가 맡습니다 — 쉼표에 닿은 커서에서
+     Backspace/Delete 를 누르면 쉼표가 아니라 그 너머의 숫자를 지우고 다시 포맷합니다.
+     (comma-input.js 를 못 불러온 경우에만 아래 예전 구현이 대신합니다.) */
   function formatCommaInput(el) {
     if (!el || !el.value) return;
+    if (window.APOCommaInput && window.APOCommaInput.format) {
+      window.APOCommaInput.format(el, { normalize: true });
+      return;
+    }
     var before = el.value;
     var caret = el.selectionStart == null ? before.length : el.selectionStart;
     var digitsBefore = before.slice(0, caret).replace(/[^0-9]/g, "").length;
@@ -626,7 +633,7 @@
         : "") +
       "</div>" +
       '<div class="co-points__row">' +
-      '<input id="coUsePoints" type="tel" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="사용할 적립금" value="' +
+      '<input id="coUsePoints" type="tel" inputmode="numeric" autocomplete="off" data-comma="normalize" placeholder="0" aria-label="사용할 적립금" value="' +
       (checkoutUsePoints > 0 ? commaNum(checkoutUsePoints) : "0") + '"' +
       (balance === 0 ? " disabled" : "") + " />" +
       '<span class="co-points__unit">P</span>' +
