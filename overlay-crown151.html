@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex, nofollow" />
+<!-- ══ 배포 버전 자동 감지 · 자동 새로고침 (2026-12-15) ═══════════════════
+     PRISM 주소에 ?v= 를 다시 넣지 않아도, 이 파일이 새로 배포되면 저절로 최신이 된다.
+     · deploy.sh 가 아래 BUILD_VER 줄과 overlay-version.json 을 같은 값으로 갱신한다.
+     · 20초마다 overlay-version.json 을 (캐시 무시) 확인해, 이 파일의 배포 버전이
+       지금 페이지보다 새로우면 ?v=새버전 을 붙여 딱 한 번 새로고침한다.
+       (demo · pick · preview · id 같은 다른 파라미터는 그대로 유지)
+     · 같은 버전으로 두 번 연속 새로고침하지 않도록 sessionStorage 로 막는다(무한 루프 방지).
+     · GitHub Pages 캐시가 max-age=600 이라, 그냥 reload 하면 옛 HTML 이 다시 온다.
+       그래서 ?v= 를 새 값으로 바꾼 주소로 location.replace 해서 문서까지 새로 받는다.
+     ══════════════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  "use strict";
+  var BUILD_VER = "20270102155006";              /* deploy.sh 가 배포 때마다 갱신 — 이 줄 형식 유지 */
+  var VERSION_URL = "overlay-version.json";
+  var POLL_MS = 60000;                   /* 60초마다 버전 확인 (2027-01-01: 20초→60초 · egress 절감) */
+  var GUARD_MS = 30000;                   /* 같은 버전으로 두 번 연속 새로고침 금지 */
+  var KEY = "apo.ov.reload";
+  var FILE = (location.pathname.split("/").pop() || "").toLowerCase();
+
+  /* 이 페이지 파일의 배포 버전을 overlay-version.json 에서 꺼낸다 */
+  function pick(j) {
+    if (!j) return "";
+    if (j.files && typeof j.files === "object") {
+      var k = Object.keys(j.files), i;
+      for (i = 0; i < k.length; i++) {
+        if (String(k[i]).toLowerCase() === FILE) return String(j.files[k[i]]);
+      }
+      return "";                          /* 배포 목록에 없는 페이지면 건드리지 않는다 */
+    }
+    return j.version ? String(j.version) : "";
+  }
+
+  function withVer(ver) {
+    var h = location.href;
+    try {
+      var u = new URL(h);
+      u.searchParams.set("v", ver);
+      return u.pathname + u.search + u.hash;
+    } catch (e) {
+      var re = /([?&])v=[^&#]*/;
+      if (re.test(h)) return h.replace(re, "$1v=" + encodeURIComponent(ver));
+      return h + (h.indexOf("?") < 0 ? "?" : "&") + "v=" + encodeURIComponent(ver);
+    }
+  }
+
+  function reloadTo(ver) {
+    var now = Date.now();
+    try {
+      var g = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      /* 방금 같은 버전으로 새로고침했는데도 옛 HTML 이 왔다면 더는 반복하지 않는다 */
+      if (g && g.ver === ver && now - g.at < GUARD_MS) return;
+      sessionStorage.setItem(KEY, JSON.stringify({ ver: ver, at: now }));
+    } catch (e) {}
+    location.replace(withVer(ver));
+  }
+
+  function check() {
+    fetch(VERSION_URL + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var ver = pick(j);
+        if (ver && ver > BUILD_VER) reloadTo(ver);   /* 새 버전일 때만 — 옛 값으로 되돌리지 않음 */
+      })
+      .catch(function () { /* 파일이 없거나 네트워크 오류면 조용히 넘어간다 */ });
+  }
+
+  check();
+  setInterval(check, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") check();
+  });
+})();
+</script>
+<title>ALL PO ONE — 라이브 오버레이 · 오리파 2단 · 151 이상해꽃 왕관찾기 (1~N번 현황 + 왕관 뒤 공중 사진 + 대기열 페이징)</title>
+<!-- 숨겨진 진짜 왕관을 찾아라! (151 이상해꽃 · db-f0c424bbfa) 전용 오버레이 — overlay-8gu.html 과 같은 레이아웃/왕관 컷아웃 모드/대기열을 이 상품 기본값으로 연다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  /* ══════════════════════════════════════════════════════════════════════
+     v24 (2026-12-15) — 오리파 8구 오버레이를 4만 오버레이와 같은 '2단 반반'으로
+     사장님 확정 시안(overlay-8gu-bg-lower-card-higher-2026-12-15-225930.png) 그대로.
+       · 캔버스 540×480(1단) → 1080×480(2단 · 좌 1fr / 우 1fr · column-gap 22px)
+       · 왼쪽 = 상품 카드(상품명+1구 가격 / 구분선 / N구 한정·1~N번 현황·합계 / 번호판)
+                + 실시간 주문 대기열(현재 진행 + 대기열 + N번째 힛 적립금 띠)
+       · 오른쪽 = 미당첨 적립금 빨간 도장 + 남은 구수 민트 박스 + 상품 사진
+                  (왕관 배경 상품이면 상세 설명 사진을 왕관 카드 '뒤쪽 공중'에 띄운다)
+       · overlay-4man.html 의 v20/v23 개선(현재 진행 번호 #5ef2ff 하드 섀도,
+         '대기 주문 없음' 제거, -webkit-optimize-contrast 제거) 통합 · 이 상품은 힛 적립금 배너 없음
+     v28 (2026-12-28) — 주문 대기열을 2열×3줄 칩 그리드로(한 페이지 6명) + 6명이 넘으면 4초마다
+       페이지 자동 전환(헤더에 1/2 표시) · 이 오버레이에서만 상단 1구 가격 배지 숨김 ·
+       번호판 마지막 줄이 덜 차는 구수(7구=4+3)는 가운데 정렬 · #queueCard 컴팩트화
+     v16~ (2026-12-08) 1단판 540×480 — 1~6번 현황판 + 미당첨 적립금 띠
+     v14 · v15 … (이전 이력은 git 참고)
+     ══════════════════════════════════════════════════════════════════════ */
+  :root{
+    --gold:#f5c451;
+    --gold-2:#ffe1a1;
+    --gold-deep:#c9962f;
+    --mint:#3ddcb0;
+    --line:rgba(245,196,81,.55);
+    --text:#f7f8fb;
+    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;
+    background:transparent;overflow:hidden;
+    font-family:var(--font);color:var(--text);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+    letter-spacing:-0.02em;user-select:none;-webkit-user-select:none;
+  }
+  /* ?preview=1 일 때만 깔리는 확인용 배경 — 실제 방송에서는 완전 투명 */
+  body.preview{
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgba(60,90,140,.35), transparent 60%),
+      radial-gradient(90% 50% at 50% 100%, rgba(120,80,30,.28), transparent 65%),
+      linear-gradient(180deg,#1b1f28 0%,#11141b 45%,#0b0d12 100%);
+  }
+
+  /* ── 기준 캔버스(1080×480) — JS가 통째로 scale 한다 ─────────────────
+     PRISM 웹 소스 박스의 가로·세로에 100% 맞춰 scale(vw/1080, vh/480). */
+  .stage{
+    position:absolute;left:0;top:0;
+    width:1080px;height:480px;
+    padding:10px 14px 12px;
+    display:grid;grid-template-columns:1fr 1fr;column-gap:22px;
+    transform-origin:top left;
+  }
+  .lcol{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;}
+
+  /* ── 공통 카드(블랙 & 골드) ─────────────────────────────────────── */
+  .card{
+    position:relative;min-width:0;min-height:0;
+    display:flex;flex-direction:column;
+    padding:11px 16px 11px 20px;border-radius:14px;
+    border:1.6px solid rgba(245,196,81,.62);
+    background:linear-gradient(180deg,rgba(24,20,10,.97),rgba(10,12,18,.97));
+    box-shadow:0 10px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:5px;
+    background:linear-gradient(180deg,var(--gold-2),var(--gold-deep));
+  }
+
+  /* ══ 왼쪽 위: 상품 카드 ══════════════════════════════════════════
+     ①상품명 + 1구 가격(오른쪽 금색 배지)
+     ②구분선 → 'N구 한정' 배지 + '1~N번 현황' + 판매중·입금대기·판매완료 합계
+     ③번호판(DB get_oripa_board().seats) — 높이는 내용에 맞춰 자동(auto) */
+  #mainCard{flex:1;min-height:0;justify-content:flex-start;row-gap:8px;
+    padding:11px 16px 12px 20px;}
+  .hrow{
+    display:flex;align-items:baseline;justify-content:space-between;
+    gap:12px;min-width:0;flex:none;
+  }
+  /* 상품명 — 오른쪽 가격 배지와 겹치지 않는 폭에 맞춰 JS(fitKick)가 글자를 줄인다 */
+  .kick{
+    display:flex;align-items:center;min-width:0;flex:0 1 auto;
+    font-size:40px;font-weight:900;line-height:1.04;letter-spacing:-0.045em;
+    color:#ffe0a3;white-space:nowrap;overflow:hidden;
+  }
+  .kick #kickName{
+    min-width:0;overflow:hidden;text-overflow:ellipsis;word-spacing:.1em;
+    text-shadow:none;
+  }
+  /* 1구 가격 배지 — 2027-01-02 복원 */
+
+  /* 1구 가격 — 큼직하게, 금색 배지 */
+  .price{
+    flex:none;display:flex;align-items:baseline;gap:6px;
+    padding:2px 15px 6px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(245,196,81,.2),rgba(245,196,81,.05));
+    border:1.4px solid rgba(245,196,81,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .price .p-k{font-size:17px;font-weight:900;letter-spacing:-.01em;color:rgba(255,255,255,.78);}
+  .price .p-v{
+    font-size:36px;font-weight:900;line-height:1;letter-spacing:-.055em;
+    color:#ffd76a;font-variant-numeric:tabular-nums;
+    text-shadow:none;
+  }
+
+  /* ② 구분선 아래: 'N구 한정' 배지 + '1~N번 현황' + 합계 — 남는 공간이 생겨 조금 키웠다 */
+  .bhead{
+    display:flex;align-items:center;gap:8px;min-width:0;flex:none;
+    padding-top:8px;border-top:1px solid rgba(245,196,81,.26);
+  }
+  .bbadge{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;
+    height:23px;padding:0 9px;border-radius:6px;
+    font-size:13.5px;font-weight:900;letter-spacing:-.02em;line-height:1;
+    color:#2a1206;background:linear-gradient(180deg,#ffe1a1,#f5c451);
+  }
+  .btitle{
+    font-size:18px;font-weight:900;letter-spacing:-.04em;line-height:1;
+    color:#ffe6a8;white-space:nowrap;flex:none;
+  }
+  .bsum{
+    margin-left:auto;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    font-size:15px;font-weight:800;line-height:1.1;color:rgba(235,240,250,.82);
+    white-space:nowrap;font-variant-numeric:tabular-nums;
+  }
+  .bsum b{font-weight:900;color:#fff;}
+  .bsum .on{color:#ffd76a;}
+  .bsum .held{color:#ffb347;}
+  .bsum .sold{color:#ff9aa8;}
+
+  /* 번호판 — 대기열을 1줄로 줄인 만큼 남는 세로 공간을 모두 받아 크게 그린다.
+     10구면 5칸×2줄, 6구 이하면 1~3칸×2줄. 칸 높이·숫자 크기는 JS 가 남는 높이에 맞춰 정한다. */
+  .grid{
+    display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;
+    flex:1;min-height:0;min-width:0;
+  }
+  .grid[hidden]{display:none !important;}
+  .cell{
+    position:relative;display:grid;place-items:center;
+    height:auto;min-height:0;border-radius:11px;
+    border:1.6px solid rgba(245,196,81,.55);
+    background:linear-gradient(180deg,rgba(46,36,12,.92),rgba(12,14,22,.9));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 0 10px rgba(245,196,81,.08);
+    font-size:20px;font-weight:900;letter-spacing:-.05em;line-height:1;
+    color:#ffe6a8;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 12px rgba(245,196,81,.35), 0 2px 0 rgba(0,0,0,.4);
+  }
+  .cell.sold{
+    border-color:rgba(255,255,255,.16);
+    background:linear-gradient(180deg,rgba(18,18,24,.92),rgba(6,7,12,.92));
+    color:rgba(255,255,255,.42);
+    box-shadow:inset 0 1px 5px rgba(0,0,0,.55);
+    text-shadow:none;
+  }
+  .cell.sold::after{
+    content:"";position:absolute;left:18%;right:18%;top:50%;height:3px;margin-top:-1.5px;
+    border-radius:2px;background:rgba(255,255,255,.42);transform:rotate(-14deg);
+  }
+  .cell.held{
+    border-color:rgba(255,179,71,.72);
+    background:linear-gradient(180deg,rgba(56,38,10,.94),rgba(14,12,18,.9));
+    color:#ffc46b;
+  }
+  .cell.held::before{
+    content:"";position:absolute;top:6px;right:6px;
+    width:8px;height:8px;border-radius:50%;
+    background:#ffb020;box-shadow:0 0 6px rgba(255,176,32,.9);
+  }
+
+  /* ══ 왼쪽 아래: 실시간 주문 대기열 ════════════════════════════════
+     v28 (2026-12-28): 1줄 마퀴 → 2열×3줄 칩 그리드(한 페이지 6명).
+       · 머리('실시간 주문 대기열' + 건수 + 페이지 1/2) → 현재 진행 → 6칸 칩 그리드
+       · 대기가 6명을 넘으면 4초마다 다음 페이지(6명씩)로 자동 전환한다(JS paintQueueGrid).
+       · 대기가 0명이면 그리드를 숨겨 #queueCard 가 머리+현재 진행만으로 줄고 번호판이 커진다. */
+  #queueCard{flex:none;min-height:0;padding:10px 14px 10px 18px;}
+  .qhead{display:flex;align-items:center;gap:6px;min-width:0;flex:none;}
+  .qtitle{font-size:18px;font-weight:900;letter-spacing:-0.04em;color:#ffe6a8;
+    white-space:nowrap;text-shadow:none;}
+  .qcount{
+    flex:none;margin-left:auto;padding:0 10px;border-radius:999px;
+    font-size:14px;font-weight:900;line-height:24px;color:#fff;
+    background:rgba(0,0,0,.5);border:1.2px solid rgba(255,255,255,.3);
+    font-variant-numeric:tabular-nums;
+  }
+  .qcount[hidden]{display:none;}
+  /* 현재 페이지 표시 — 대기가 한 페이지(6명)를 넘을 때만 보인다 */
+  .qpage{
+    flex:none;padding:0 9px;border-radius:999px;
+    font-size:14px;font-weight:900;line-height:24px;color:#2a1206;
+    background:linear-gradient(180deg,#ffe1a1,#f5c451);
+    border:1.2px solid rgba(245,196,81,.65);
+    font-variant-numeric:tabular-nums;
+  }
+  .qpage[hidden]{display:none;}
+
+  /* 현재 진행 (개봉중인 주문) */
+  .current{
+    display:flex;align-items:center;gap:9px;min-width:0;
+    margin-top:5px;padding:2px 12px;border-radius:11px;
+    min-height:40px;
+    background:rgba(255,92,157,.12);
+    border:1.6px solid rgba(255,92,157,.48);
+  }
+  .current .dot{width:12px;height:12px;border-radius:50%;background:#ff5c9d;
+    box-shadow:0 0 10px rgba(255,92,157,.85);flex:none;}
+  .current .k{font-size:15px;font-weight:900;letter-spacing:.01em;color:#ffc2dd;white-space:nowrap;flex:none;}
+  .current .who{
+    font-size:22px;font-weight:900;letter-spacing:.01em;color:#fff;
+    flex:0 0 auto;max-width:42%;min-width:0;
+    text-shadow:0 1px 0 rgba(0,0,0,.92);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  /* ── v23 (2026-12-15) — 고른 번호: 이름과 확실히 갈라 놓고 번짐 없이 ──
+     사장님: "오리파 선택한번호 잘안보인다 이름 이랑 색도같고 글자가 좀 번져"
+     · 색: 오버레이 어디에도 안 쓰는 선명한 시안(#5ef2ff) — 이름(흰색)·대기열 번호(흰색)·
+       금색 배지와 한눈에 갈린다.
+     · 번짐: `0 0 3px` 블러 글로우를 없애고 8방향 '하드' 섀도만 — 획 경계가 그대로 선다.
+     · 굵기: 같은 색 스트로크 0.9px(paint-order:stroke fill)로 살만 조금 더한다.
+     · tabular-nums 를 꺼서(비례폭 숫자) '1' 과 ',' 사이가 벌어지지 않게 한다. */
+  .current .nums{
+    flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
+    padding:2px 3px 3px;
+    font-family:var(--font);font-size:30px;line-height:1.06;font-weight:920;letter-spacing:.005em;
+    font-variant-numeric:normal;color:#5ef2ff;
+    -webkit-text-stroke:.9px #5ef2ff;
+    paint-order:stroke fill;
+    text-shadow:-2px 0 0 #04080e,2px 0 0 #04080e,0 -2px 0 #04080e,0 2px 0 #04080e,
+                -1.5px -1.5px 0 #04080e,1.5px -1.5px 0 #04080e,-1.5px 1.5px 0 #04080e,1.5px 1.5px 0 #04080e;
+  }
+  .current .qty{margin-left:auto;flex:none;font-size:22px;font-weight:900;color:#ffffff;
+    white-space:nowrap;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 0 rgba(0,0,0,.9);}
+  .current.idle{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);}
+  .current.idle .dot{background:rgba(255,255,255,.4);box-shadow:none;}
+  .current.idle .k{color:rgba(255,255,255,.55);}
+  .current.idle .who{color:rgba(255,255,255,.6);font-weight:800;}
+
+  /* ── 대기열 2열×3줄 칩 그리드 — 한 칸 = 닉네임(흰색) + 고른 번호(시안) + 구수 ──
+     · 한 페이지 6칸(3줄 × 2열). 6명을 넘으면 이 그리드가 6칸씩 페이지로 넘어간다.
+     · 이름이 길면 칩 안에서 말줄임(ellipsis) — 번호·구수는 줄이지 않는다.
+     · 이 카드는 내용 높이만 쓰고(flex:none), 남는 세로 공간은 위 번호판이 가져간다. */
+  .qgrid{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    column-gap:6px;row-gap:5px;margin-top:5px;flex:none;min-width:0;
+  }
+  .qgrid[hidden]{display:none !important;}
+  .qchip{
+    display:flex;align-items:center;gap:4px;min-width:0;
+    height:32px;padding:0 9px;border-radius:9px;
+    background:rgba(255,255,255,.045);border:1.1px solid rgba(255,255,255,.1);
+    white-space:nowrap;overflow:hidden;
+  }
+  /* 이름은 '현재 진행'의 이름과 똑같이 순백색 · 같은 굵기 · 같은 하드 섀도 */
+  .qchip .qnm{
+    flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    font-size:19px;font-weight:900;letter-spacing:.01em;line-height:1;color:#ffffff;
+    text-shadow:0 1px 0 rgba(0,0,0,.92);
+  }
+  /* 고른 번호는 '현재 진행'과 같은 선명한 시안 — 이름(흰색)과 확실히 갈린다 */
+  .qchip .qnu{
+    flex:none;margin-left:auto;
+    font-size:19px;font-weight:900;letter-spacing:.005em;line-height:1;color:#5ef2ff;
+    font-variant-numeric:tabular-nums;
+    text-shadow:-1px 0 0 #04080e,1px 0 0 #04080e,0 -1px 0 #04080e,0 1px 0 #04080e;
+  }
+  .qchip .qqt{
+    flex:none;font-size:16px;font-weight:900;line-height:1;color:#ffffff;
+    font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(0,0,0,.9);
+  }
+  /* 이름이 아주 길거나 고른 번호가 많아 한 칸을 넘치면 글자를 한 단계 줄인다(JS fitQueueChips) */
+  .qchip.tight{gap:3px;padding:0 7px;}
+  .qchip.tight .qnm,.qchip.tight .qnu{font-size:16px;}
+  .qchip.tight .qqt{font-size:13.5px;}
+
+
+  /* 번호 마퀴 — 번호 칸보다 긴 번호만 좌우 왕복, 짧으면 정지 */
+  .mq{display:inline-block;white-space:nowrap;}
+  .nums.has-mq,.nu.has-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 2%,#000 98%,transparent 100%);}
+  .nums.has-mq .mq,.nu.has-mq .mq{animation:mqSlide var(--mq-dur,4s) ease-in-out infinite alternate;}
+  /* v23: 양 끝에서 잠깐(14%) 멈춰 서서 번호 목록의 처음·끝을 또렷하게 읽을 수 있게 한다. */
+  @keyframes mqSlide{0%,14%{transform:translateX(0);}86%,100%{transform:translateX(var(--mq-x,0px));}}
+
+  /* ══ 오른쪽: 도장 · 남은 구수 · 상품 사진 ═════════════════════════ */
+  #rightCard{padding:12px 14px 14px 18px;}
+  /* 위 칸: (꽝 적립금 ON일 때) 도장 + 남은 구수 / OFF면 남은 구수만 (박스 크기는 그대로) */
+  .rhead{display:flex;align-items:center;justify-content:flex-start;gap:20px;
+    height:94px;flex:none;min-width:0;}
+  .rhead.no-stamp{gap:0;}
+
+  /* 빨간 원형 도장 — 번짐(그림자·번지는 글씨) 없이 또렷하게
+     v27 (2026-12-27): 지름 160 → 122px 로 줄여 카드 위·왼쪽 테두리와 여유를 두고 민트 배지와 균형을 맞춘다.
+     안쪽 글씨(미당첨시·적립)는 18/16px 로 올리고 줄 간격을 넓혀 원 안을 고르게 채우며,
+     금액 글씨(fitStamp)는 안쪽 링 원 안에 네 귀퉁이까지 들어오게 맞춘다(5,000P ≈ 27.7px). */
+  .stamp{
+    position:relative;flex:none;align-self:flex-start;margin-top:6px;z-index:2;
+    width:122px;height:122px;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:5px;transform:rotate(-6deg);
+    border:4px solid #ff5c6c;
+    background:#3d0a11;
+    box-shadow:none;text-shadow:none;
+    color:#ffb9c0;line-height:1;
+  }
+  .stamp[hidden]{display:none;}
+  .stamp::after{
+    content:"";position:absolute;inset:4px;border-radius:50%;
+    border:2px solid rgba(255,92,108,.55);pointer-events:none;
+  }
+  .stamp .s1{font-size:18px;font-weight:900;letter-spacing:-.01em;color:#ffb9c0;}
+  /* 둘째 줄 = 금액+P 한 덩어리 — 자릿수가 늘면 JS(fitStamp)가 폰트를 줄여 원 안에 맞춘다 */
+  .stamp .s2{
+    font-size:30px;font-weight:900;letter-spacing:-.05em;margin:4px 0 4px;
+    color:#ff6272;white-space:nowrap;font-variant-numeric:tabular-nums;
+  }
+  .stamp .s3{font-size:16px;font-weight:900;letter-spacing:.14em;color:#ffb9c0;}
+
+  .mint{
+    flex:0 0 auto;min-width:0;height:64px;margin-left:auto;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:0 20px;border-radius:11px;
+    border:2px solid var(--mint);
+    background:linear-gradient(180deg,rgba(10,46,38,.9),rgba(6,26,24,.9));
+    box-shadow:none;
+  }
+  /* 도장이 없어도 민트 박스는 늘어나지 않는다 — 도장 ON 과 똑같은 크기로 오른쪽 끝에 붙임 */
+  .rhead.no-stamp .mint{flex:0 0 auto;margin-left:auto;}
+  .mint .m-lbl{font-size:19px;font-weight:900;letter-spacing:-.02em;color:#eafff8;white-space:nowrap;}
+  .mint .m-v{font-size:40px;font-weight:900;letter-spacing:-.04em;color:var(--mint);
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+    text-shadow:none;}
+  /* 민트 박스의 전체 수 — '/10' 은 연한 민트로 작게 */
+  .mint .m-v .m-tot{font-size:24px;font-weight:900;letter-spacing:-.02em;
+    color:rgba(165,245,220,.62);}
+  .stage.soldout .mint .m-v{color:#ff8695;}
+
+  /* ── 상품 사진 칸 ─────────────────────────────────────────────────
+     · 상세 설명 사진이 없으면 상품 사진(image_url)만 가운데 contain
+     · 왕관 배경(db-f0c424bbfa-crown-bg) + 상세 설명 사진이면
+       .shot-stage 안에 ①배경 ②공중 카드(뒤) ③앞쪽 왕관 컷아웃(앞) 3겹 */
+  .shot{position:relative;flex:1;min-height:0;margin-top:6px;border-radius:10px;
+    background:rgba(0,0,0,.32);overflow:hidden;
+    display:flex;align-items:flex-end;justify-content:center;}
+  .shot-solo{
+    position:absolute;inset:0;width:100%;height:100%;
+    object-fit:contain;object-position:center;display:block;
+    /* Chromium 일부 버전은 -webkit-optimize-contrast 를 최근접 축소로 처리해
+       사진이 계단처럼 뭉개진다 → 기본값(auto = 고화질 리샘플) */
+    image-rendering:auto;
+  }
+  .shot-solo[hidden]{display:none;}
+  .shot-ph{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    font-size:24px;font-weight:800;color:rgba(235,240,250,.4);letter-spacing:-0.02em;
+  }
+  .shot.empty .shot-ph{display:flex;}
+
+  .shot-stage{
+    position:relative;flex:none;
+    height:86%;margin-bottom:-2%;
+    aspect-ratio:1200 / 848;max-width:100%;
+  }
+  .shot-stage[hidden]{display:none !important;}
+  .shot-stage .bg-layer,
+  .shot-stage .fg-crown{
+    position:absolute;inset:0;width:100%;height:100%;
+    object-fit:cover;object-position:center;display:block;
+    image-rendering:auto;
+  }
+  .shot-stage .bg-layer{z-index:1;}
+  /* 공중 카드 — 배경 위·앞쪽 왕관 뒤. 금빛 테두리 + 글로우로 떠 보이게
+     v26 (2026-12-27): 상세 사진이 1장뿐일 때도 부채꼴(fan) 카드와 같은 높이(61%)로 키워
+     왕관 카드 한가운데(가로 69.6%) 바로 뒤 공중에 크게 띄운다. */
+  .float-card-wrap{
+    position:absolute;
+    left:69.6%;top:-16%;
+    transform:translateX(-50%);
+    width:31%;height:61%;
+    display:flex;align-items:flex-start;justify-content:center;
+    pointer-events:none;
+    z-index:2;
+    filter:drop-shadow(0 10px 18px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(255,215,106,.55));
+  }
+  .float-card-wrap[hidden]{display:none !important;}
+  .float-card-wrap img{
+    position:relative;width:auto;height:auto;
+    max-width:100%;max-height:100%;
+    border-radius:8px;
+    border:2px solid rgba(255,224,140,.92);
+    box-shadow:0 0 14px rgba(255,200,80,.45);
+    object-fit:contain;
+  }
+  /* 앞쪽 왕관 컷아웃 — 같은 배경 이미지를 왕관 카드 영역만 남기고 잘라 앞에 겹친다.
+     그래서 공중 카드 아래쪽이 왕관 카드 뒤로 쏙 들어간다. */
+  .shot-stage .fg-crown{
+    z-index:3;pointer-events:none;
+    clip-path:inset(33.5% 19.5% 18.5% 58.8% round 10px);
+  }
+  .shot-stage .fg-crown[hidden]{display:none !important;}
+  /* 다른 상품 이미지 + 상세 사진 — 컷아웃 없이 '상단 중앙' 공중에 띄운다 */
+  .float-card-wrap.plain{
+    left:50%;top:3%;width:24%;height:46%;
+    align-items:flex-start;
+  }
+
+  /* 디버그(확인용) — ?debug=1 일 때만 */
+  #dbg{
+    position:fixed;left:6px;bottom:6px;z-index:9;display:none;
+    font:700 11px/1.3 ui-monospace,monospace;color:#7ff0c0;
+    background:rgba(0,0,0,.6);padding:3px 6px;border-radius:5px;
+  }
+  body.debug #dbg{display:block;}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
+
+  /* ── v25 (2026-12-26): 공중 카드 2장 부채꼴 — 왼쪽 메가리자몽X 앞 · 오른쪽 이상해꽃 뒤 ──
+     상세 설명 사진이 2장 이상이고 왕관 배경일 때만 .fan 이 붙는다(1장이면 기존 1장 배치). */
+  .float-card-wrap.fan{
+    left:0; top:0; width:100%; height:100%;
+    display:block; transform:none; pointer-events:none; z-index:2; filter:none;
+  }
+  .float-card-wrap.fan img{
+    position:absolute; width:auto; height:61%;
+    max-width:none; max-height:none;
+    border-radius:8px; border:2px solid rgba(255,224,140,.92);
+    box-shadow:0 0 14px rgba(255,200,80,.45);
+    filter:drop-shadow(0 10px 18px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(255,215,106,.55));
+    transform-origin:50% 50%;
+  }
+  .float-card-wrap.fan .fc-back{ left:82.10%; top:14.34%; transform:translate(-50%,-50%) rotate(7deg); z-index:1; }
+  .float-card-wrap.fan .fc-front{ left:57.20%; top:14.34%; transform:translate(-50%,-50%) rotate(-7deg); z-index:2; }
+</style>
+<!-- v24 (2026-12-15) 2단 반반:
+     · 왼쪽 = 상품 카드(상품명+1구 가격 / 구분선 / N구 한정·1~N번 현황·합계 / 번호판)
+              + 실시간 주문 대기열(현재 진행 · 대기열 · N번째 힛 적립금 띠)
+     · 오른쪽 = 미당첨 적립금 도장 + 남은 구수 민트 박스 + 상품 사진
+                (왕관 배경 상품은 상세 설명 사진을 왕관 카드 뒤 공중에 띄운다) -->
+</head>
+<body>
+<!-- 오리파 상품 2단 오버레이: ?id= 로 상품 지정, ?preview=1 은 확인용 배경 -->
+  <div class="stage" id="stage">
+    <div class="lcol">
+      <section class="card" id="mainCard" aria-live="polite">
+        <!-- ① 상품명(왼쪽) + 1구 가격(오른쪽) -->
+        <div class="hrow" id="hrow">
+          <div class="kick" id="kick"><span id="kickName">숨겨진 진짜 왕관을 찾아라!</span></div>
+          <div class="price" id="priceBox" aria-label="1구 3만">
+            <span class="p-k">1구</span><b class="p-v" id="priceShort">3만</b>
+          </div>
+        </div>
+
+        <!-- ② 구분선 아래: 'N구 한정' 배지 + '1~N번 현황' + 합계 -->
+        <div class="bhead">
+          <span class="bbadge" id="limitBadge">10구 한정</span>
+          <span class="btitle" id="bTitle">1~10번 현황</span>
+          <span class="bsum" id="bSum">판매중 <b class="on">10</b> · 입금대기 <b class="held">0</b> · 판매완료 <b class="sold">0</b></span>
+        </div>
+        <!-- ③ 번호판 (DB get_oripa_board().seats) -->
+        <div class="grid" id="seatGrid" aria-label="1~10번 판매 현황"></div>
+      </section>
+
+      <section class="card" id="queueCard" aria-live="polite">
+        <div class="qhead">
+          <span class="qtitle">실시간 주문 대기열</span>
+          <span class="qcount" id="qCount" hidden>0건</span>
+          <span class="qpage" id="qPage" hidden>1/1</span>
+        </div>
+        <!-- 현재 진행 — 개봉중인 첫 주문 -->
+        <div class="current idle" id="current">
+          <span class="dot"></span>
+          <span class="k">현재 진행</span>
+          <span class="who" id="curWho"></span>
+          <span class="nums" id="curNums"></span>
+          <span class="qty" id="curQty"></span>
+        </div>
+        <!-- 대기열 2열×3줄 — 6명씩 페이지 자동 전환 (v28) -->
+        <div class="qgrid" id="qGrid" aria-live="polite" hidden></div>
+      </section>
+    </div>
+
+    <section class="card" id="rightCard">
+      <div class="rhead no-stamp" id="rhead">
+        <!-- 꽝 적립금(products.oripa_miss_reward_enabled)이 켜져 있을 때만 보인다 -->
+        <div class="stamp" id="stamp" aria-label="미당첨시 5,000P 적립" hidden>
+          <span class="s1">미당첨시</span>
+          <b class="s2" id="stampAmt">5,000P</b>
+          <span class="s3">적립</span>
+        </div>
+        <div class="mint">
+          <span class="m-lbl">남은 구수</span>
+          <b class="m-v"><span id="remain2">10</span><span class="m-tot" id="remainTot2">/10</span></b>
+        </div>
+      </div>
+      <div class="shot" id="shotBox">
+        <div class="shot-stage" id="shotStage" hidden>
+          <img class="bg-layer" id="bgLayer" alt="" />
+          <div class="float-card-wrap" id="floatWrap" hidden><img class="fc-back" id="floatImgB" alt="" /><img class="fc-front" id="floatImgA" alt="" /></div>
+          <img class="fg-crown" id="fgCrown" alt="" hidden />
+        </div>
+        <img class="shot-solo" id="shotSolo" alt="" hidden />
+        <span class="shot-ph">상품 사진 준비 중</span>
+      </div>
+    </section>
+  </div>
+  <div id="dbg"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── 기준 캔버스 — 이 크기를 통째로 늘였다 줄인다 ─────────── */
+  var BASE_W = 1080, BASE_H = 480;
+
+  /* ── Supabase (사이트와 동일한 공개 키) ───────────────── */
+  var SUPABASE_URL = "https://mibkujlbkjkvyuugepbp.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
+
+  /* 이 상품 — ?id= 로 바꿀 수 있고, ID가 바뀌어도 이름으로 다시 찾는다 */
+  var PRODUCT_ID = "db-f0c424bbfa";
+  var NAME_HINTS = ["숨겨진 진짜 왕관", "숨겨진 왕관", "왕관을 찾아라", "이상해꽃"];
+
+  var PRICE = 30000;
+  var TOTAL = 10;
+  var REMAIN = 10;
+  var PRODUCT_NAME = "숨겨진 진짜 왕관을 찾아라!";
+
+  /* 상세 설명(DESC_TAG) 사진 블록 — admin.js 와 같은 규격 */
+  var DESC_TAG = "APO_BLOCKS_V1::";
+
+  /* 왕관 일러스트 배경 — 이 배경일 때만 '왕관 카드 뒤 공중' 3겹 합성(컷아웃 좌표가 이 이미지 기준) */
+  var CROWN_BG_KEY = "db-f0c424bbfa-crown-bg";
+
+  var POLL_MS = 5000;                     /* 2027-01-01: 3초→5초 (egress 절감 · 번호판·대기열 갱신) */
+  var QUEUE_FETCH = 40;
+
+  var params = new URLSearchParams(location.search);
+  if (params.get("preview") === "1" || params.get("preview") === "true") {
+    document.body.classList.add("preview");
+  }
+  if (params.get("debug") === "1") document.body.classList.add("debug");
+  if (params.get("id")) PRODUCT_ID = params.get("id");
+
+  /* ══ 전체 자동 스케일링 — PRISM 박스에 꽉 채우기 ═══════════════════
+     sx = vw / 1080, sy = vh / 480 → transform: scale(sx, sy)
+     · 기준 캔버스는 그대로 두므로 글자 폭 계산(JS fit)도 예측대로 맞는다.
+     · 소스 박스가 기준 캔버스와 똑같으면 변환을 아예 걸지 않는다(가장 또렷). */
+  var stageEl = document.getElementById("stage");
+  var curScale = 1;                       /* 가로 배율 sx */
+  var curScaleY = 1;                      /* 세로 배율 sy */
+  function fitStage() {
+    if (!stageEl) return;
+    var vw = Math.max(1, window.innerWidth || BASE_W);
+    var vh = Math.max(1, window.innerHeight || BASE_H);
+    var sx = vw / BASE_W, sy = vh / BASE_H;
+    if (!isFinite(sx) || sx <= 0) sx = 1;
+    if (!isFinite(sy) || sy <= 0) sy = 1;
+    curScale = sx; curScaleY = sy; window.__sx = sx;
+    stageEl.style.zoom = "";
+    stageEl.style.left = "0px";
+    stageEl.style.top = "0px";
+    if (Math.abs(sx - 1) < 1e-4 && Math.abs(sy - 1) < 1e-4) {
+      stageEl.style.transform = "none";
+    } else {
+      stageEl.style.transform = "scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")";
+    }
+    var dbg = document.getElementById("dbg");
+    if (dbg) dbg.textContent = vw + "×" + vh + " · ×" + sx.toFixed(3) + " × " + sy.toFixed(3) +
+      " · " + Math.round(BASE_W * sx) + "×" + Math.round(BASE_H * sy) + " · fill";
+  }
+  fitStage();
+  window.addEventListener("resize", function () { fitStage(); scheduleFit(); });
+  window.addEventListener("orientationchange", function () { setTimeout(fitStage, 120); });
+  if (window.ResizeObserver) { try { new ResizeObserver(fitStage).observe(document.documentElement); } catch (e) {} }
+
+  var DEMO = params.get("demo") === "1";
+  /* 시안 확인용 — ?name=... 을 넣으면 그 글자를 제목으로 보여 준다(실방송에는 영향 없음) */
+  var NAME_OVERRIDE = params.get("name") || "";
+  var DEMO_MISS = Math.max(0, Math.floor(Number(params.get("miss")) || 0)) || 5000;
+  var DEMO_PICK = Math.max(0, Math.floor(Number(params.get("pick")) || 0));   /* ?pick=N — 번호 N개 시험 */
+  /* 확인용 상세 사진 강제 — ?photo=<url> (DB 설명 사진 대신 이 사진을 공중 카드로) */
+  var PHOTO_OVERRIDE = params.get("photo") || "";
+  /* 확인용 컷아웃 강제 — ?crown=1 / ?crown=0 */
+  var CROWN_FORCE = params.get("crown");
+
+  var el = {
+    stage: stageEl,
+    kick: document.getElementById("kickName"),
+    priceShort: document.getElementById("priceShort"),
+    priceBox: document.getElementById("priceBox"),
+    remain2: document.getElementById("remain2"),
+    remainTot2: document.getElementById("remainTot2"),
+    bTitle: document.getElementById("bTitle"),
+    bSum: document.getElementById("bSum"),
+    limitBadge: document.getElementById("limitBadge"),
+    seatGrid: document.getElementById("seatGrid"),
+    rhead: document.getElementById("rhead"),
+    stamp: document.getElementById("stamp"),
+    stampAmt: document.getElementById("stampAmt"),
+    current: document.getElementById("current"),
+    curWho: document.getElementById("curWho"),
+    curNums: document.getElementById("curNums"),
+    curQty: document.getElementById("curQty"),
+    qCount: document.getElementById("qCount"),
+    qPage: document.getElementById("qPage"),
+    qGrid: document.getElementById("qGrid"),
+    shotBox: document.getElementById("shotBox"),
+    shotStage: document.getElementById("shotStage"),
+    bgLayer: document.getElementById("bgLayer"),
+    floatWrap: document.getElementById("floatWrap"),
+    floatImg: document.getElementById("floatImgA"),
+    floatImgB: document.getElementById("floatImgB"),
+    fgCrown: document.getElementById("fgCrown"),
+    shotSolo: document.getElementById("shotSolo")
+  };
+
+  var state = {
+    id: PRODUCT_ID,
+    price: PRICE,
+    total: TOTAL,
+    remain: REMAIN,
+    name: PRODUCT_NAME,
+    image: "",
+    photos: [],           /* products.description 의 DESC_TAG 사진 블록 url 목록 */
+    missOn: false,        /* products.oripa_miss_reward_enabled */
+    missAmt: 0,           /* products.oripa_miss_reward_amount (구당 P) */
+    seats: [],
+    sold: 0,
+    held: 0,
+    lastRemain: null
+  };
+
+  /* ── 공통 유틸 ─────────────────────────────── */
+  function api(path, body) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4500);
+    var opts = {
+      method: body ? "POST" : "GET",
+      headers: { "apikey": SUPABASE_KEY, "Accept": "application/json" },
+      cache: "no-store"
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    if (body) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(SUPABASE_URL + path, opts).then(function (r) {
+      clearTimeout(to);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(to); throw e; });
+  }
+
+  function setText(node, value) {
+    var s = String(value);
+    if (node && node.textContent !== s) { node.textContent = s; return true; }
+    return false;
+  }
+
+  /* 제목용 짧은 가격: 85000 → "8.5만" */
+  function formatPriceShort(n) {
+    n = Number(n) || 0;
+    if (n >= 10000) {
+      var v = Math.round((n / 10000) * 100) / 100;
+      return v + "만";
+    }
+    return n.toLocaleString("ko-KR") + "원";
+  }
+
+  /* 상세 설명(DESC_TAG + JSON 배열)에서 사진 블록 url 만 뽑는다 — admin.js 와 같은 규격 */
+  function parseDescPhotos(raw) {
+    var s = String(raw == null ? "" : raw);
+    if (s.indexOf(DESC_TAG) !== 0) return [];
+    try {
+      var arr = JSON.parse(s.slice(DESC_TAG.length));
+      if (!Array.isArray(arr)) return [];
+      var out = [], i, b;
+      for (i = 0; i < arr.length; i++) {
+        b = arr[i];
+        if (b && b.type === "photo" && b.url) out.push(String(b.url));
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+
+  /* ── 상품(이름·가격·총 구수·사진·상세 사진·꽝 적립금) ───────
+     숨김 상품이어도 이 상품 ID는 같이 받아 온다. */
+  function loadProduct() {
+    return api("/rest/v1/products?type=eq.oripa" +
+      "&or=(is_hidden.eq.false,id.eq." + encodeURIComponent(PRODUCT_ID) + ")" +
+      "&select=id,name,type,price,stock,total_slots,status,is_hidden,image_url,description," +
+      "oripa_miss_reward_enabled,oripa_miss_reward_amount&order=sort_order.asc")
+      .then(function (rows) {
+        rows = Array.isArray(rows) ? rows : [];
+        var hit = null, i, j;
+        for (i = 0; i < rows.length; i++) {
+          if (rows[i].id === PRODUCT_ID) { hit = rows[i]; break; }
+        }
+        if (!hit) {
+          /* ID가 바뀌었거나 새로 만들어진 경우: 이름에 왕관/뮤츠/사르가 들어간 상품 */
+          for (i = 0; i < rows.length && !hit; i++) {
+            var nm = String(rows[i].name || "");
+            for (j = 0; j < NAME_HINTS.length; j++) {
+              if (nm.indexOf(NAME_HINTS[j]) > -1) { hit = rows[i]; break; }
+            }
+          }
+        }
+        if (!hit) return;
+        state.id = hit.id || state.id;
+        if (hit.name) state.name = String(hit.name);
+        state.image = hit.image_url ? String(hit.image_url) : "";
+        state.photos = parseDescPhotos(hit.description);
+        paintShot();
+        var price = Number(hit.price);
+        if (isFinite(price) && price > 0) state.price = price;
+        var total = Number(hit.total_slots);
+        if (isFinite(total) && total > 0) state.total = total;
+        /* 꽝 적립금 ON/OFF · 구당 금액 — 상품 등록 화면의 설정을 그대로 따른다 */
+        state.missOn = hit.oripa_miss_reward_enabled === true;
+        state.missAmt = Math.max(0, Math.floor(Number(hit.oripa_miss_reward_amount) || 0));
+        paintMiss();
+        paintHead();
+      })
+      .catch(function () { /* 실패 시 기본값 유지, 다음 폴링에서 재시도 */ });
+  }
+
+  /* ── 오른쪽 도장(꽝 적립금) — 켜져 있고 금액이 있을 때만 ──────────
+     꺼져 있으면 도장만 숨긴다. 남은 구수 박스 크기는 켜졌을 때와 같다. */
+  function paintMiss() {
+    var on = state.missOn === true && Number(state.missAmt) > 0;
+    if (el.rhead) el.rhead.classList.toggle("no-stamp", !on);
+    if (el.stamp) el.stamp.hidden = !on;
+    if (!on || !el.stampAmt) return;
+    var amt = Math.round(Number(state.missAmt) || 0);
+    var txt = amt.toLocaleString("ko-KR") + "P";   /* 금액과 P 를 한 줄에 크게 */
+    setText(el.stampAmt, txt);
+    el.stampAmt._amt = txt;
+    if (el.stamp) el.stamp.setAttribute("aria-label", "미당첨시 " + txt + " 적립");
+    fitStamp();
+  }
+
+  /* 금액 글씨 — 원(안쪽 링) 안에 글자 네 귀퉁이까지 들어오게 맞춘다.
+     · 기본 크기는 CSS(.stamp .s2 font-size) 그대로 두고, 자릿수가 늘어 원을 넘칠 때만 줄인다.
+     · 반지름 R 인 원 안에서 높이 h 인 한 줄 글씨가 들어가는 폭은 2√(R² − (h/2)²).
+       글자 폭·높이는 글자 크기에 비례(k = 폭/fs, kh = 높이/fs)하므로
+       k·fs = 2√(R² − (kh·fs/2)²) → fs = 2R / √(k² + kh²). */
+  function fitStamp() {
+    var b = el.stampAmt;
+    if (!b || !el.stamp || el.stamp.hidden) return;
+    b.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(b).fontSize) || 0;
+    if (!base) return;
+    var st = el.stamp;
+    var after = getComputedStyle(st, "::after");
+    var inset = parseFloat(after.left) || 0;
+    var ringW = parseFloat(after.borderTopWidth) || 0;
+    var R = ((st.clientWidth || 108) - inset * 2 - ringW * 2) / 2 - 2;   /* 안쪽 링 안쪽 반지름 − 여백 2px */
+    if (R <= 4) return;
+    /* 기준 캔버스(1080×480)는 .stage 의 transform: scale(sx, sy) 로 화면에 맞게 늘어난다.
+       getBoundingClientRect() 는 배율이 적용된 뷰포트 px 이라, clientWidth 로 구한 R 과
+       단위가 다르다 → .stage 의 실제 배율로 나눠 기준 캔버스 레이아웃 px 로 환산한다.
+       (1920×1080 처럼 1×가 아닌 화면에서 글씨가 과하게 작아지거나 안 줄어들던 버그 수정) */
+    var sx = 1, sy = 1;
+    if (stageEl) {
+      var sr = stageEl.getBoundingClientRect();
+      var sw = stageEl.offsetWidth || BASE_W, sh = stageEl.offsetHeight || BASE_H;
+      if (sw > 0 && sr.width > 0) sx = sr.width / sw;
+      if (sh > 0 && sr.height > 0) sy = sr.height / sh;
+      if (!isFinite(sx) || sx <= 0) sx = 1;
+      if (!isFinite(sy) || sy <= 0) sy = 1;
+    }
+    /* 회전(-6deg)을 잠시 빼고 글자의 실제 한 줄 폭·높이를 잰다 */
+    var rot = st.style.transform;
+    st.style.transform = "none";
+    var r0 = b.getBoundingClientRect();
+    var w0 = r0.width / sx, h0 = r0.height / sy || base;
+    if (!w0) { st.style.transform = rot; return; }
+    var k = w0 / base, kh = h0 / base;
+    var fs = Math.max(11, Math.min(base, (2 * R) / Math.sqrt(k * k + kh * kh)));
+    b.style.fontSize = fs.toFixed(1) + "px";
+    for (var i = 0; i < 3; i++) {                 /* 반올림 오차 보정 — 링 안에 확실히 들어올 때까지 */
+      var r1 = b.getBoundingClientRect();
+      var w1 = r1.width / sx, h1 = r1.height / sy;
+      var chord = 2 * Math.sqrt(Math.max(1, R * R - (h1 * h1) / 4));
+      if (w1 <= chord) break;
+      fs = Math.max(11, fs * chord / w1 * 0.99);
+      b.style.fontSize = fs.toFixed(1) + "px";
+    }
+    st.style.transform = rot;
+  }
+
+  /* ══ 오른쪽 상품 사진 ════════════════════════════════════════════
+     ① 상세 설명 사진 없음 → 상품 사진(image_url)만 가운데 contain
+     ② 왕관 배경 + 상세 설명 사진 → 배경 / 공중 카드(뒤) / 앞쪽 왕관 컷아웃(앞)
+     ③ 다른 배경 + 상세 설명 사진 → 배경 위 상단 중앙에 공중 카드 (컷아웃 없음) */
+  function isCrownBg(url) {
+    return !!url && String(url).indexOf(CROWN_BG_KEY) > -1;
+  }
+  function crownMode(bg) {
+    if (CROWN_FORCE === "1") return true;
+    if (CROWN_FORCE === "0") return false;
+    return isCrownBg(bg);
+  }
+  function setImg(node, url) {
+    if (!node) return;
+    if (url) {
+      if (node.getAttribute("data-src") !== url) {
+        node.setAttribute("data-src", url);
+        node.src = url;
+      }
+      node.hidden = false;
+    } else {
+      node.removeAttribute("data-src");
+      node.removeAttribute("src");
+      node.hidden = true;
+    }
+  }
+  var PHOTO_FAILED = {};   /* 로드에 실패한 상세 사진 url → true — 그 사진만 공중 카드에서 뺀다(다른 사진이 오면 다시 시도) */
+
+  function paintShot() {
+    var bg = state.image || "";
+    var photos = PHOTO_OVERRIDE ? [PHOTO_OVERRIDE] : state.photos;
+    var alive = [], i;
+    for (i = 0; i < photos.length; i++) {
+      if (photos[i] && !PHOTO_FAILED[photos[i]]) alive.push(String(photos[i]));
+    }
+    var photo = alive.length ? alive[0] : "";
+    var crown = crownMode(bg);
+    var photoOk = !!photo;
+    /* 2장 이상이면 부채꼴 fan 배치 — [0]=뒤(오른쪽)·[1]=앞(왼쪽). 1장뿐이면 기존 1장 배치 그대로 */
+    var fan = crown && !!bg && alive.length >= 2;
+    if (!el.shotBox) return;
+
+    /* ② 왕관 배경 + 사진 → 3겹 합성 */
+    if (crown && bg && photoOk) {
+      setImg(el.bgLayer, bg);
+      setImg(el.fgCrown, bg);
+      el.floatWrap.classList.toggle("fan", fan);
+      setImg(el.floatImg, fan ? alive[1] : photo);     /* 앞(왼쪽) */
+      setImg(el.floatImgB, fan ? alive[0] : "");      /* 뒤(오른쪽) — 1장 배치일 때는 숨김 */
+      el.shotStage.hidden = false;
+      el.bgLayer.hidden = false;
+      el.fgCrown.hidden = false;
+      el.floatWrap.hidden = false;
+      el.floatWrap.classList.remove("plain");
+      if (el.floatWrap.parentNode !== el.shotStage) el.shotStage.appendChild(el.floatWrap);
+      el.shotSolo.hidden = true;
+      el.shotBox.classList.remove("empty");
+      return;
+    }
+
+    /* ③ 사진은 있으나 왕관 배경이 아님 → 상단 중앙 공중 카드 */
+    if (photoOk) {
+      el.floatWrap.classList.remove("fan");
+      setImg(el.floatImg, photo);
+      setImg(el.floatImgB, "");
+      el.floatWrap.classList.add("plain");
+      el.shotStage.hidden = false;
+      el.floatWrap.hidden = false;
+      el.bgLayer.hidden = false;
+      el.fgCrown.hidden = true;
+      setImg(el.bgLayer, bg);              /* 배경이 없으면 hidden */
+      el.shotStage.classList.toggle("no-bg", !bg);
+      if (el.floatWrap.parentNode !== el.shotStage) el.shotStage.appendChild(el.floatWrap);
+      el.shotSolo.hidden = true;
+      el.shotBox.classList.toggle("empty", !bg);
+      return;
+    }
+
+    /* ① 사진만 (상세 사진 없음) */
+    el.shotStage.hidden = true;
+    el.floatWrap.hidden = true;
+    setImg(el.shotSolo, bg);
+    el.shotBox.classList.toggle("empty", !bg);
+  }
+  if (el.shotSolo) el.shotSolo.addEventListener("error", function () {
+    if (el.shotBox) el.shotBox.classList.add("empty");
+  });
+  if (el.shotSolo) el.shotSolo.addEventListener("load", function () {
+    if (el.shotBox) el.shotBox.classList.remove("empty");
+  });
+  function photoError(img) {
+    var u = (img && img.getAttribute("data-src")) || "";
+    if (!u || PHOTO_FAILED[u]) return;
+    PHOTO_FAILED[u] = true;   /* 실패한 사진만 빼고 나머지 사진으로 다시 그린다 */
+    paintShot();
+  }
+  if (el.floatImg) el.floatImg.addEventListener("error", function () { photoError(el.floatImg); });
+  if (el.floatImgB) el.floatImgB.addEventListener("error", function () { photoError(el.floatImgB); });
+
+  function fetchBoard() {
+    return api("/rest/v1/rpc/get_oripa_board", { p_product_id: state.id })
+      .then(function (board) {
+        var b = Array.isArray(board) ? board[0] : board;
+        if (!b || typeof b !== "object") throw new Error("empty board");
+        var total = Number(b.total_slots);
+        if (isFinite(total) && total > 0) state.total = total;
+        var avail = Number(b.available);
+        if (isFinite(avail)) state.remain = avail;
+        state.sold = Number(b.sold) || 0;
+        state.held = Number(b.held) || 0;
+        state.seats = Array.isArray(b.seats) ? b.seats : [];
+        paintHead();
+        paintSeats();
+      })
+      .catch(function () { /* 실패 시 직전 상태 유지 */ });
+  }
+
+  /* ── 1~N번 현황 번호판 — get_oripa_board().seats 를 그대로 그린다 ─────
+     seats: [{n:1, s:"available"|"held"|"sold"}, ...]
+     · 합계는 좌석 상태가 아니라 기존과 똑같이 board 의 available / held 값으로 센다.
+     · 10구 이하면 한 줄(repeat(N, minmax(0,1fr))), 그보다 많으면 두 줄.
+     · 자리 상태가 그대로면 다시 그리지 않는다(_sig) — 3초 풀링에도 깜박이지 않게. */
+  function paintSeats() {
+    if (!el.seatGrid) return;
+    var total = state.total > 0 ? state.total : TOTAL;
+    var byNo = {}, i;
+    for (i = 0; i < state.seats.length; i++) {
+      var sn = Number(state.seats[i].n);
+      if (sn > 0) byNo[sn] = String(state.seats[i].s || "available");
+    }
+    var soldN = state.total - state.remain - state.held;
+    if (!(soldN > 0)) soldN = Math.max(0, Number(state.sold) || 0);
+    var sum = "판매중 <b class=\"on\">" + state.remain + "</b> · 입금대기 <b class=\"held\">" +
+      state.held + "</b> · 판매완료 <b class=\"sold\">" + soldN + "</b>";
+    if (el.bSum && el.bSum._html !== sum) { el.bSum._html = sum; el.bSum.innerHTML = sum; }
+    if (el.bTitle) setText(el.bTitle, "1~" + total + "번 현황");
+    if (el.limitBadge) setText(el.limitBadge, total + "구 한정");
+    if (el.seatGrid) el.seatGrid.setAttribute("aria-label", "1~" + total + "번 판매 현황");
+
+    var sig = total + "|" + state.seats.map(function (s) { return s.n + ":" + s.s; }).join(",");
+    if (el.seatGrid._sig === sig) return;
+    el.seatGrid._sig = sig;
+
+    /* 40구를 넘는 상품(?id=로 100구·150구 상품을 열었을 때)은 한 칸이 5px 도 안 되어
+       숫자가 뭉개지므로 번호판을 숨기고 위 머리의 합계 줄만 남긴다. */
+    var MAX_BOARD_CELLS = 40;
+    if (total > MAX_BOARD_CELLS) {
+      el.seatGrid.textContent = "";
+      el.seatGrid.hidden = true;
+      return;
+    }
+    el.seatGrid.hidden = false;
+
+    /* 10구 이하 = 2줄 이상 큰 칸(5칸×2줄 등) · 5구 이하는 1줄, 20구 이상은 3~4줄 */
+    var rows = total <= 5 ? 1 : (total <= 10 ? 2 : (total <= 20 ? 3 : 4));
+    var cols = Math.ceil(total / rows);
+    /* v28: 마지막 줄이 덜 차는 구수(7구 = 4+3)는 두 배 트랙(cols×2)으로 가운데 정렬한다.
+       꽉 차는 구수(6구 3+3, 8구 4+4, 10구 5+5)는 그대로 채워진다. */
+    el.seatGrid.style.gridTemplateColumns = "repeat(" + (cols * 2) + ",minmax(0,1fr))";
+    el.seatGrid.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
+
+    var frag = document.createDocumentFragment();
+    for (i = 1; i <= total; i++) {
+      var st = byNo[i] || "available";
+      var cell = document.createElement("div");
+      cell.className = "cell" + (st === "available" ? " on" : st === "held" ? " held" : " sold");
+      cell.textContent = String(i);
+      cell.style.gridColumn = "span 2";
+      var rowIdx = Math.floor((i - 1) / cols);
+      var colIdx = (i - 1) % cols;
+      var rowCount = Math.min(cols, total - rowIdx * cols);
+      if (rowCount < cols && colIdx === 0) {
+        /* 마지막 줄이 덜 찼을 때: 남는 트랙의 절반만큼 밀어 가운데 정렬 */
+        cell.style.gridColumn = (cols - rowCount + 1) + " / span 2";
+      }
+      cell.setAttribute("data-seat", String(i));
+      cell.setAttribute("data-status", st);
+      frag.appendChild(cell);
+    }
+    el.seatGrid.textContent = "";
+    el.seatGrid.appendChild(frag);
+    fitSeatFont();
+  }
+
+  /* 번호판 숫자 크기 — 칸 크기에 맞춰 키운다(10구 5×2 이면 38~40px 대).
+     화면은 scale 되어 있으므로 배율로 나눠 레이아웃 px 로 계산한다. */
+  function fitSeatFont() {
+    var g = el.seatGrid;
+    if (!g || g.hidden) return;
+    var cells = g.children;
+    if (!cells.length) return;
+    var kx = curScale || 1, ky = curScaleY || 1;
+    var r = cells[0].getBoundingClientRect();
+    var w = r.width / kx, hh = r.height / ky;
+    if (!(w > 0 && hh > 0)) return;
+    var fs = Math.max(14, Math.min(42, Math.min(w * 0.52, hh * 0.55)));
+    for (var i = 0; i < cells.length; i++) cells[i].style.fontSize = fs.toFixed(1) + "px";
+  }
+
+  function paintHead() {
+    setText(el.kick, NAME_OVERRIDE || state.name);
+
+    /* 1구 가격 — 27000 → "2.7만" */
+    var priceTxt = formatPriceShort(state.price);
+    if (setText(el.priceShort, priceTxt) && el.priceBox) {
+      el.priceBox.setAttribute("aria-label", "1구 " + priceTxt);
+    }
+
+    /* 남은 구수 — 오른쪽 민트 박스(남은/전체) */
+    var total = Number(state.total);
+    if (!isFinite(total) || total <= 0) total = 0;
+    var remain = Number(state.remain);
+    if (!isFinite(remain) || remain < 0) remain = 0;
+    if (total > 0 && remain > total) remain = total;
+
+    setText(el.remain2, remain);
+    if (el.remainTot2) {
+      if (total > 0) { setText(el.remainTot2, "/" + total); el.remainTot2.style.display = ""; }
+      else { el.remainTot2.style.display = "none"; }
+    }
+    el.stage.classList.toggle("soldout", remain <= 0);
+    state.lastRemain = remain;
+    fitKick();
+  }
+
+  /* 글꼴·자간을 그대로 복제한 숨은 span 으로 '한 줄 폭'(레이아웃 px)을 잰다 */
+  function measureWidth(node, text, px) {
+    var p = document.getElementById("__measure");
+    if (!p) {
+      p = document.createElement("span");
+      p.id = "__measure";
+      p.style.cssText = "position:absolute;left:-9999px;top:-9999px;white-space:nowrap;visibility:hidden;pointer-events:none;";
+      document.body.appendChild(p);
+    }
+    var cs = getComputedStyle(node);
+    p.style.fontFamily = cs.fontFamily;
+    p.style.fontWeight = cs.fontWeight;
+    p.style.letterSpacing = cs.letterSpacing;
+    p.style.wordSpacing = cs.wordSpacing;
+    p.style.fontVariantNumeric = cs.fontVariantNumeric;
+    p.style.fontSize = px + "px";
+    p.textContent = text;
+    return p.getBoundingClientRect().width;   /* body 는 scale 밖 → 레이아웃 px */
+  }
+
+  /* ── 상품명: 카드 가로 폭에 맞춰 글자를 줄여 한 줄로 다 보이게 ── */
+  function fitKick() {
+    var nm = document.getElementById("kickName");
+    var kick = document.getElementById("kick");
+    if (!nm || !kick) return;
+    nm.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(nm).fontSize) || 0;
+    if (!base) return;
+    var cs = getComputedStyle(kick);
+    var room = kick.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
+    if (room <= 4) return;
+    var w = measureWidth(nm, nm.textContent || "", base);
+    if (w > room) nm.style.fontSize = Math.max(base * 0.35, base * room / w).toFixed(2) + "px";
+  }
+
+  function scheduleFit() {
+    fitKick(); fitStamp(); fitSeatFont(); scheduleMarquee();
+  }
+
+  /* ── 실시간 주문 대기열 (이 상품만 · 개봉중 제외) ───────────── */
+  function fetchQueue() {
+    return api("/rest/v1/rpc/get_oripa_live_queue_one", { p_product_id: state.id, p_limit: QUEUE_FETCH })
+      .then(function (data) { renderQueue(data); })
+      .catch(function () { /* 실패 시 직전 대기열 유지 */ });
+  }
+
+  function sortedLists(data) {
+    data = data && typeof data === "object" ? data : {};
+    var paid = (Array.isArray(data.paid) ? data.paid : []).slice();
+    var pending = (Array.isArray(data.pending) ? data.pending : []).slice();
+    paid.sort(function (a, b) {
+      return (Date.parse(a.paid_at || a.created_at) || 0) - (Date.parse(b.paid_at || b.created_at) || 0);
+    });
+    pending.sort(function (a, b) {
+      return (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0);
+    });
+    return { paid: paid, pending: pending, data: data };
+  }
+
+  function seatList(it) {
+    it = it || {};
+    var a = it.seats || it.numbers || it.oripa_numbers ||
+            (it.order && (it.order.seats || it.order.numbers));
+    if (!Array.isArray(a)) return [];
+    var out = [], i, v;
+    for (i = 0; i < a.length; i++) {
+      v = Number(a[i]);
+      if (v > 0 && out.indexOf(v) < 0) out.push(v);
+    }
+    out.sort(function (x, y) { return x - y; });
+    return out;
+  }
+
+  function seatTags(it) {
+    var nums = seatList(it);
+    if (!nums.length) return "";
+    return "· " + nums.map(function (n) { return "#" + n; }).join(", ");
+  }
+
+  /* '현재 진행' 번호에는 앞 '· ' 없이 '#3, #5' 만 */
+  function curSeatText(it) {
+    return seatTags(it).replace(/^·\s*/, "");
+  }
+
+  /* ── 대기열 — 2열×3줄 칩 그리드, 한 페이지 6명 ─────────────────────
+     v28 (2026-12-28): 사장님 "10개까지도 주문대기 있을 수도 있으니 뒤로 넘어가게"
+     · 한 페이지에 6명(2열×3줄)을 보여주고, 6명을 넘으면 4초마다 다음 페이지로 넘어가
+       끝 페이지 다음에는 다시 1페이지로 순환한다.
+     · 헤더에 전체 건수(예: 10건)와 현재 페이지(1/2)를 함께 보여준다. */
+  var Q_PAGE_SIZE = 6;
+  var Q_PAGE_MS = 4000;
+  var qState = { all: [], total: 0, page: 0, pages: 1 };
+  var lastFixedH = "";
+
+  function renderQueue(data) {
+    var lists = sortedLists(data);
+    var paid = lists.paid, pending = lists.pending;
+    var paidTotal = lists.data.paid_total != null ? Math.max(0, parseInt(lists.data.paid_total, 10) || 0) : paid.length;
+    var pendTotal = lists.data.pending_total != null ? Math.max(0, parseInt(lists.data.pending_total, 10) || 0) : pending.length;
+
+    /* 대기열에는 '개봉중'을 넣지 않는다.
+       paid[0] 은 '현재 진행' 막대에서만 보여주고,
+       대기열은 개봉대기(두 번째 결제완료부터) → 입금대기 순서. */
+    var all = [], i;
+    for (i = 1; i < paid.length; i++) {
+      all.push({ kind: "openwait", it: paid[i] });
+    }
+    for (i = 0; i < pending.length; i++) {
+      all.push({ kind: "pending", it: pending[i] });
+    }
+    var total = Math.max(0, paidTotal - 1) + pendTotal;
+    if (!paid.length) total = Math.max(total, pendTotal + Math.max(0, paidTotal)); /* 방어 */
+
+    qState.all = all;
+    qState.total = total;
+    qState.pages = Math.max(1, Math.ceil(all.length / Q_PAGE_SIZE));
+    if (qState.page >= qState.pages) qState.page = 0;   /* 페이지가 줄면 1페이지부터 */
+    paintQueueGrid();
+
+    /* 현재 진행 = 첫 번째(가장 먼저 결제된) 개봉중 주문 */
+    var first = paid[0] || null;
+    if (first) {
+      el.current.classList.remove("idle");
+      setText(el.curWho, String(first.name || "고객"));
+      setNumbers(el.curNums, curSeatText(first));
+      setText(el.curQty, (Number(first.qty) || 1) + "구");
+    } else {
+      el.current.classList.add("idle");
+      setText(el.curWho, "");
+      setNumbers(el.curNums, "");
+      setText(el.curQty, "");
+    }
+  }
+
+  /* 대기열 페이지 한 칸의 서명 — 내용이 그대로면 다시 그리지 않는다(3초 폴링에도 깜박임 없음) */
+  function qChipKey(r) {
+    return r.kind + ":" + (r.it && r.it.name) + ":" + seatList(r.it).join(",") + ":" + (r.it && r.it.qty);
+  }
+
+  /* 대기열 2열×3줄 칩 그리드 — 현재 페이지(qState.page)의 6명을 그린다.
+     한 칸 = 닉네임(흰색) + 고른 번호(시안 #1,#2) + 구수(흰색).
+     대기가 0명이면 그리드를 숨겨 #queueCard 가 머리+현재 진행만으로 줄고 번호판이 커진다. */
+  function paintQueueGrid() {
+    if (!el.qGrid) return;
+    var all = qState.all;
+    var pages = qState.pages;
+    var page = Math.min(Math.max(0, qState.page), pages - 1);
+    var start = page * Q_PAGE_SIZE;
+    var slice = all.slice(start, start + Q_PAGE_SIZE);
+    var wasHidden = el.qGrid.hidden;
+    var keyChanged = false;
+
+    if (!slice.length) {
+      if (!el.qGrid.hidden) el.qGrid.hidden = true;
+      if (el.qGrid._key !== "") { el.qGrid._key = ""; el.qGrid.textContent = ""; }
+    } else {
+      var key = page + "|" + slice.map(qChipKey).join("~");
+      if (el.qGrid._key !== key) {
+        el.qGrid._key = key;
+        keyChanged = true;
+        el.qGrid.textContent = "";
+        for (var i = 0; i < slice.length; i++) {
+          var ent = document.createElement("div");
+          ent.className = "qchip " + slice[i].kind;
+          var nm = document.createElement("span");
+          nm.className = "qnm";
+          nm.textContent = String((slice[i].it && slice[i].it.name) || "고객");
+          ent.appendChild(nm);
+          var nums = seatList(slice[i].it);
+          if (nums.length) {
+            var nu = document.createElement("span");
+            nu.className = "qnu";
+            nu.textContent = nums.map(function (n) { return "#" + n; }).join(",");
+            ent.appendChild(nu);
+          }
+          var qt = document.createElement("span");
+          qt.className = "qqt";
+          qt.textContent = (Number(slice[i].it && slice[i].it.qty) || nums.length || 1) + "구";
+          ent.appendChild(qt);
+          el.qGrid.appendChild(ent);
+        }
+        fitQueueChips();
+      }
+      el.qGrid.hidden = false;
+    }
+
+    el.qCount.hidden = qState.total === 0;
+    setText(el.qCount, qState.total + "건");
+    var showPage = pages > 1;
+    if (el.qPage) {
+      el.qPage.hidden = !showPage;
+      if (showPage) setText(el.qPage, (page + 1) + "/" + pages);
+    }
+
+    /* 페이지가 여러 장이면 그리드 높이를 3줄(6칸)로 고정한다 — 마지막 페이지에 칩이 적어도
+       카드 높이가 그대로라 4초마다 페이지가 넘어갈 때 위 번호판이 커졌다 작아졌다 하지 않는다. */
+    var fixedH = (showPage && slice.length) ? (3 * 32 + 2 * 5) + "px" : "";
+    if (el.qGrid.style.minHeight !== fixedH) el.qGrid.style.minHeight = fixedH;
+
+    /* 그리드가 보였다/숨었다 하거나 페이지가 바뀌어 대기열 카드 높이가 바뀌면 번호판 칸 크기도 바뀐다 */
+    if (wasHidden !== el.qGrid.hidden || keyChanged || fixedH !== lastFixedH) fitSeatFont();
+    lastFixedH = fixedH;
+  }
+
+  /* 한 칸을 넘치는 칩(긴 닉네임·많은 번호)은 글자를 한 단계 줄인다(tight). 그래도 넘치면
+     .qnm 이 말줄임(ellipsis)으로 줄어든다. */
+  function fitQueueChips() {
+    if (!el.qGrid) return;
+    var chips = el.qGrid.children;
+    for (var i = 0; i < chips.length; i++) {
+      var c = chips[i];
+      if (!c || c.nodeType !== 1) continue;
+      c.classList.remove("tight");
+      if (c.scrollWidth > c.clientWidth + 1) c.classList.add("tight");
+    }
+  }
+
+  /* 4초마다 다음 페이지로 — 2페이지면 1↔2, 3페이지면 1→2→3→1 순환 */
+  setInterval(function () {
+    if (document.hidden) return;
+    if (qState.pages <= 1) return;
+    qState.page = (qState.page + 1) % qState.pages;
+    paintQueueGrid();
+  }, Q_PAGE_MS);
+
+  /* ── 오리파 번호 마퀴 — 번호 칸보다 긴 번호만 좌우로 천천히 흐른다 ── */
+  var mqRaf = 0;
+
+  function setNumbers(node, text) {
+    if (!node) return;
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1 || !s.classList || !s.classList.contains("mq")) {
+      node.textContent = "";
+      s = document.createElement("span");
+      s.className = "mq";
+      node.appendChild(s);
+    }
+    var str = String(text == null ? "" : text);
+    if (s.textContent !== str) {
+      s.textContent = str;
+      s.style.animation = "";
+      s.style.transform = "";
+      node.classList.remove("has-mq");
+      node._mqSig = null;       /* 내용이 바뀌면 다시 잰다 */
+    }
+    scheduleMarquee();
+  }
+
+  function scheduleMarquee() {
+    if (mqRaf) return;
+    mqRaf = requestAnimationFrame(function () {
+      mqRaf = 0;
+      var list = document.querySelectorAll(".nums,.nu");
+      for (var i = 0; i < list.length; i++) fitNumFont(list[i]);
+      for (var i = 0; i < list.length; i++) fitMarquee(list[i]);
+    });
+  }
+
+  var NUM_MAX_ROW = 21, NUM_MAX_CUR = 30, NUM_MIN = 16, NUM_MIN_CUR = 22;  /* 칸 안쪽 실제 글자 폭 — padding 을 뺀 값으로 축소·마퀴를 맞춘다 */
+  function numInnerWidth(node) {
+    var pad = 0;
+    if (window.getComputedStyle) {
+      var cs = window.getComputedStyle(node);
+      pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    }
+    return Math.max(40, node.clientWidth - pad);
+  }
+  function fitNumFont(node) {
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1) return;
+    if (!node.isConnected || !node.clientWidth) return;
+    var k = curScale || 1;
+    var isCur = node.classList.contains("nums");
+    var fs = isCur ? NUM_MAX_CUR : NUM_MAX_ROW;
+    var mn = isCur ? NUM_MIN_CUR : NUM_MIN;
+    var avail = numInnerWidth(node);
+    node.style.fontSize = fs + "px";
+    for (var g = 0; g < 24; g++) {
+      var sw = Math.ceil(s.getBoundingClientRect().width / k);
+      if (sw <= avail + 1 || fs <= mn) break;
+      fs -= 0.5;
+      node.style.fontSize = fs + "px";
+    }
+  }
+  function fitMarquee(node) {
+    var s = node.firstChild;
+    if (!s || s.nodeType !== 1) return;
+    if (!node.isConnected || !node.clientWidth) return;
+    var k = curScale || 1;
+    var cw = numInnerWidth(node);          /* 칩 padding 을 뺀 실제 글자 폭 */
+    var sw = Math.ceil(s.getBoundingClientRect().width / k);
+    var sig = cw + "|" + sw + "|" + s.textContent;
+    if (node._mqSig === sig) return;           /* 폭·내용 그대로면 애니메이션을 끊지 않는다 */
+    node._mqSig = sig;
+    node.classList.remove("has-mq");
+    s.style.animation = "";
+    s.style.transform = "";
+    if (sw <= cw + 1) return;                 /* 칸에 들어가는 짧은 번호는 정지 */
+    var d = sw - cw + 4;                      /* 끝 번호까지 보이도록 조금 더 */
+    var dur = Math.min(3.2, Math.max(1.8, d / (BASE_W * 0.07)));   /* 4초 페이지 안에 끝 번호까지 */
+    dur = Math.min(4.0, dur * 1.25);          /* 양 끝 14% 정지 구간만큼 이동이 빨라 보여 조금 늘린다 */
+    s.style.setProperty("--mq-x", (-d).toFixed(1) + "px");
+    s.style.setProperty("--mq-dur", dur.toFixed(2) + "s");
+    void s.offsetWidth;
+    node.classList.add("has-mq");
+  }
+
+  /* ── 시연(?demo=1) — 화면 확인용 가짜 데이터 ─────
+     대기열이 꽉 찬 모습 + 번호판 판매중/입금대기/판매완료 예시를 함께 보여 준다. */
+  /* ?pick=N 이면 '현재 진행' 번호를 N개로 (없으면 기본 2개) */
+  function demoPickSeats() {
+    if (DEMO_PICK <= 0) return [3, 7];
+    var out = [];
+    for (var i = 1; i <= Math.min(10, DEMO_PICK); i++) out.push(i);
+    return out;
+  }
+
+  function demoOnce() {
+    if (!DEMO) return false;
+    state.name = "숨겨진 진짜 왕관을 찾아라!";
+    state.price = 30000;
+    state.total = 10;
+    state.remain = 6;
+    state.held = 1;
+    state.sold = 3;
+    state.image = "https://allpoone.github.io/cards/img/cards/db-f0c424bbfa-crown-bg.jpg";
+    state.photos = [
+      "https://allpoone.github.io/cards/img/cards/db-f0c424bbfa-venusaur-card.jpg"
+    ];
+    state.missOn = true;
+    state.missAmt = DEMO_MISS;      /* 기본 5,000P — ?miss=10000 처럼 바꿔 자릿수 시험 */
+    state.seats = [];
+    for (var i = 1; i <= 10; i++) {
+      state.seats.push({ n: i, s: (i === 4 || i === 5 || i === 9) ? "sold" : (i === 8 ? "held" : "available") });
+    }
+    paintShot();
+    paintMiss();
+    paintHead();
+    paintSeats();
+    var t = Date.now();
+    renderQueue({
+      paid_total: 3,
+      pending_total: 3,
+      paid: [
+        { name: "레오", qty: 2, seats: [4, 9], paid_at: new Date(t - 300000).toISOString() },
+        { name: "크라", qty: 1, seats: [1], paid_at: new Date(t - 240000).toISOString() },
+        { name: "쿠키", qty: 2, seats: [2, 3], paid_at: new Date(t - 180000).toISOString() }
+      ],
+      pending: [
+        { name: "지니", qty: 1, seats: [7], created_at: new Date(t - 90000).toISOString() },
+        { name: "뽀삐", qty: 1, seats: [10], created_at: new Date(t - 60000).toISOString() },
+        { name: "하루", qty: 1, seats: [6], created_at: new Date(t - 30000).toISOString() }
+      ]
+    });
+    return true;
+  }
+
+  /* 2027-01-01 egress 절감: 예전에는 3초마다 products 목록 + get_oripa_board + get_oripa_live_queue_one 3번을 호출했다.
+     · 상품 정보(이름·가격·사진)는 30초에 한 번만 다시 읽는다(loadProduct).
+     · 나머지(번호판·대기열)는 POLL_MS(5초)마다, 앞 요청이 끝난 뒤에만 다음 요청을 보낸다(tickBusy).
+     · 숨김 탭에서는 쉰다(보일 때 visibilitychange 가 즉시 한 번 부른다). 화면·레이아웃은 그대로. */
+  var PRODUCT_REFRESH_MS = 30000;
+  var productLoadedAt = 0;
+  var tickBusy = false;
+  function tick() {
+    if (DEMO) return;              /* 시연 모드에서는 DB를 건드리지 않는다 */
+    if (document.hidden || tickBusy) return;
+    tickBusy = true;
+    var now = Date.now();
+    var pre;
+    if (!productLoadedAt || now - productLoadedAt >= PRODUCT_REFRESH_MS) {
+      productLoadedAt = now;
+      pre = loadProduct();
+    } else {
+      pre = Promise.resolve();
+    }
+    pre.then(fetchBoard).then(fetchQueue).catch(function () {})
+      .then(function () { tickBusy = false; });
+  }
+
+  /* 시작 */
+  paintShot();
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(scheduleFit, function () {});
+  }
+  setTimeout(scheduleFit, 400);
+  setTimeout(scheduleMarquee, 500);
+  if (!demoOnce()) {
+    paintHead();
+    paintSeats();
+    tick();
+    setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) tick();
+    });
+  }
+})();
+</script>
+</body>
+</html>
