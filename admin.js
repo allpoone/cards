@@ -7247,9 +7247,9 @@
     });
   }
 
-  /* 지금 검색어(q)에 맞는 목록을 화면에 그립니다 — 편집 중인 카드가 있으면 건드리지 않습니다. */
+  /* 지금 검색어(q)에 맞는 목록을 화면에 그립니다.
+     검색은 펼쳐 둔 결제내역·적립금 조정·내역 보기 패널을 닫고 새로 그립니다(목록을 다시 그리면 펼침은 닫힘). */
   function paintManageSearch(q) {
-    if (manageRowBusy()) return;
     if (q === manageServerQuery) { renderManage(manageMembers); return; }
     if (!q && manageAllMembers.length) { renderManage(filterManageList(manageAllMembers, "")); return; }
     renderManage(filterManageList(manageFilterPool(), q));
@@ -7276,7 +7276,7 @@
         mergeManageAll(list);
       }
       setManageLoading(false);
-      if (!manageRowBusy()) renderManage(manageMembers);
+      renderManage(manageMembers);
       return list;
     }).catch(function () {
       if (seq !== manageSearchSeq) return [];
@@ -7313,10 +7313,8 @@
     var q = manageSearchValue();
     manageQuery = q;
     if (manageSearchTimer) { clearTimeout(manageSearchTimer); manageSearchTimer = 0; }
-    if (!manageRowBusy()) {
-      if (q === manageServerQuery) renderManage(manageMembers);
-      else renderManage(filterManageList(q ? manageFilterPool() : manageAllMembers, q));
-    }
+    if (q === manageServerQuery) renderManage(manageMembers);
+    else renderManage(filterManageList(q ? manageFilterPool() : manageAllMembers, q));
     if (q === manageServerQuery) { setManageLoading(false); return; }
     searchManageRemote(q);
   }
@@ -7335,7 +7333,8 @@
     });
   }
 
-  /* 회원 카드를 편집 중인가 — 다시 그리면 입력 중인 값이 날아갑니다. */
+  /* 회원 카드를 편집 중인가 — 배경 새로고침 때 다시 그리면 입력 중인 값이 날아갑니다.
+     (검색은 이와 관계없이 펼쳐 둔 패널을 닫고 다시 그립니다.) */
   function manageRowBusy() {
     var host = $("manageList");
     if (!host) return false;
