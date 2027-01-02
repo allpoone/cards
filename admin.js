@@ -195,7 +195,7 @@
   /* 탭 하나에 필요한 데이터만 부릅니다 (보지 않는 탭은 뒤에서 프리패치) */
   function loadTabData(key) {
     if (key === "orders") loadOrders();
-    else if (key === "products") renderProducts();
+    else if (key === "products") { renderProducts(); renderSettings(); }
     else if (key === "manage") {
       renderSettings();
       loadManage();
@@ -6292,19 +6292,20 @@
     var hint = $("requireLoginHint");
     if (!sw) return;
 
-    var requireLogin = s.requireLogin();
+    /* 스위치 방향: ON = 비로그인(게스트) 주문 허용. DB에는 require_login_to_order 의 반대값으로 저장됩니다. */
+    var guestAllowed = !s.requireLogin();
     var ready = s.settingsReady();
     var demo = s.isDemo();
 
-    sw.setAttribute("aria-checked", requireLogin ? "true" : "false");
+    sw.setAttribute("aria-checked", guestAllowed ? "true" : "false");
     sw.disabled = demo || !ready;
-    if (state) state.textContent = requireLogin ? "ON · 회원만" : "OFF · 누구나";
+    if (state) state.textContent = guestAllowed ? "ON · 누구나" : "OFF · 회원만";
 
-    if (title) title.textContent = requireLogin ? "회원 로그인 필수" : "비로그인(게스트) 주문 허용";
+    if (title) title.textContent = "비로그인(게스트) 주문";
     if (desc) {
-      desc.textContent = requireLogin
-        ? "지금은 로그인한 회원만 주문할 수 있습니다. 스위치를 끄면 비회원도 주문할 수 있습니다."
-        : "지금은 누구나 로그인 없이 주문할 수 있습니다. 회원만 주문하게 하려면 스위치를 켜 주세요.";
+      desc.textContent = guestAllowed
+        ? "지금은 누구나 로그인 없이 주문할 수 있습니다. 스위치를 끄면 회원만 주문할 수 있습니다."
+        : "지금은 로그인한 회원만 주문할 수 있습니다. 스위치를 켜면 비회원도 주문할 수 있습니다.";
     }
 
     var msg = "";
@@ -6576,18 +6577,22 @@
   function toggleRequireLogin() {
     var s = window.APOStore;
     if (!s) return;
-    var next = !s.requireLogin();
-    var ask = next
-      ? "회원만 주문하도록 바꿀까요?\n로그인하지 않은 손님은 주문할 수 없게 됩니다. (회원가입은 누구나 가능)"
-      : "비회원도 주문할 수 있게 바꿀까요?\n로그인 없이도 주문이 접수됩니다.";
+    /* 스위치 ON = 비로그인(게스트) 주문 허용 → DB require_login_to_order = false */
+    var guestAllowed = !s.requireLogin();
+    var nextGuestAllowed = !guestAllowed;
+    var ask = nextGuestAllowed
+      ? "비로그인(게스트) 주문을 켤까요?\n로그인 없이도 주문이 접수됩니다."
+      : "비로그인(게스트) 주문을 끌까요?\n앞으로 로그인한 회원만 주문할 수 있습니다.";
     if (!window.confirm(ask)) return;
 
     var sw = $("requireLoginSwitch");
     if (sw) sw.disabled = true;
-    s.setRequireLogin(next)
+    s.setRequireLogin(!nextGuestAllowed)
       .then(function (val) {
         renderSettings();
-        toast(val ? "회원 로그인 필수로 바꿨습니다." : "비로그인 주문을 허용합니다.", "ok");
+        toast(val === false
+          ? "비로그인(게스트) 주문을 켰습니다."
+          : "비로그인(게스트) 주문을 껐습니다. (회원만 주문 가능)", "ok");
       })
       .catch(function (err) {
         renderSettings();
