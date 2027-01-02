@@ -2273,7 +2273,7 @@
     var n = list.length;
     var total = 0, subtotal = 0, ship = 0, coupon = 0, points = 0;
     var hiddenN = 0, hiddenSum = 0;
-    var byDay = {}, byItem = {}, byStatus = {};
+    var byDay = {}, byStatus = {}, byMember = {};
 
     list.forEach(function (o) {
       var amt = Number(o.total_amount) || 0;
@@ -2293,13 +2293,19 @@
       st.n++;
       st.sum += amt;
 
-      (o.items || []).forEach(function (it) {
-        var name = String(it.product_name || "(이름 없는 상품)");
-        var e = byItem[name] || (byItem[name] = { lines: 0, qty: 0, sum: 0 });
-        e.lines++;
-        e.qty += Number(it.qty) || 0;
-        e.sum += Number(it.line_total) || 0;
+      /* 회원별 — 로그인 회원(user_id 있음)만 회원으로 묶습니다.
+         비회원 주문은 전화번호·이름이 회원과 같아도 회원에 합산하지 않고 따로 셉니다. */
+      var mkey = o.user_id ? ("u:" + o.user_id)
+        : ("guest:" + String(o.phone || "") + "|" + String(o.customer_name || ""));
+      var me = byMember[mkey] || (byMember[mkey] = {
+        label: o.user_id
+          ? (memberLabelOf(o) || String(o.customer_name || "").trim() || "회원")
+          : "(비회원) " + (String(o.customer_name || "").trim() || "손님"),
+        orders: 0, subtotal: 0, total: 0
       });
+      me.orders++;
+      me.subtotal += revItemsSum(o);
+      me.total += amt;
     });
 
     if ($("revTotal")) $("revTotal").textContent = won(total);
@@ -2359,13 +2365,15 @@
     if (box) {
       if (!n) {
         box.innerHTML = '<li class="revmodal__empty">이 기간에 확정 매출로 잡히는 주문이 없습니다.</li>';
-      } else if (revTab === "item") {
-        var items = Object.keys(byItem).map(function (k) { return { name: k, v: byItem[k] }; });
-        items.sort(function (a, b) { return b.v.sum - a.v.sum; });
-        box.innerHTML = items.map(function (it) {
-          return '<li class="revmodal__li"><span>' + esc(it.name) +
-            "<em>" + it.v.qty + "개 · " + it.v.lines + "건</em></span>" +
-            "<b>" + won(it.v.sum) + "</b></li>";
+      } else if (revTab === "member") {
+        var mems = Object.keys(byMember).map(function (k) { return byMember[k]; });
+        /* 실입금액 내림차순 — 같은 금액이면 상품 합계가 큰 회원을 먼저 */
+        mems.sort(function (a, b) { return (b.total - a.total) || (b.subtotal - a.subtotal); });
+        box.innerHTML = mems.map(function (m) {
+          return '<li class="revmodal__li revmodal__li--mem">' +
+            '<div class="revmem__top"><b class="revmem__name">' + esc(m.label) +
+            "</b><em>" + m.orders + "건</em></div>" +
+            '<b class="revmem__amt">' + won(m.total) + "</b></li>";
         }).join("");
       } else {
         var days = Object.keys(byDay).sort().reverse();

@@ -1414,6 +1414,12 @@
 .revmodal__li b { flex: none; font-variant-numeric: tabular-nums; color: var(--text); }
 .revmodal__empty { padding: 14px 12px; font-size: 0.76rem; color: var(--text-faint); text-align: center; }
 .revmodal .shipmodal__actions { margin-top: 12px; }
+/* 회원별 탭 — 한 줄 컴팩트: 닉네임(아이디) N건 · ₩실입금액 */
+.revmodal__li--mem { align-items: baseline; gap: 10px; padding: 7px 11px; }
+.revmodal__li--mem .revmem__top { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.revmodal__li--mem .revmem__name { flex: 0 1 auto; min-width: 0; color: var(--text); font-weight: 800; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.revmodal__li--mem em { flex: none; }
+.revmodal__li--mem .revmem__amt { flex: none; font-size: 0.82rem; font-weight: 850; color: var(--text); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 430px) {
   .revmodal__herototal { font-size: 1.46rem; }
