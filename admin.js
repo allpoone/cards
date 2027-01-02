@@ -3315,7 +3315,8 @@
   var PREVIEW_OVERLAY = {
     "db-d115e5adf7": "overlay-ev.html",    /* 2.5만원 100구 이브이 오리파 */
     "db-b921a371c2": "overlay-4man.html",  /* 4만원 100구 오리파 */
-    "db-7a297a82ad": "overlay-8gu.html"    /* 메가드림 뮤츠 6구 오리파 */
+    "db-7a297a82ad": "overlay-8gu.html",   /* 메가드림 뮤츠 6구 오리파 */
+    "db-f0c424bbfa": "overlay-crown151.html" /* 숨겨진 진짜 왕관을 찾아라! (151 이상해꽃) */
   };
   var pv = { id: "", tab: "shop", opener: null };
   /* 뒤로가기 처리용 — 창을 열 때 히스토리에 한 칸을 쌓고(pushed),
@@ -3325,7 +3326,7 @@
   /* 오버레이 파일은 저마다 PRODUCT_ID(또는 LEFT_ID·RIGHT_ID)로 상품을 가리킵니다.
      그래서 새 오버레이를 올리면 그 상품 미리보기에 [오버레이 화면] 탭이 저절로 생깁니다.
      (위 표는 바로 뜨게 하는 빠른 길이고, 표에 없으면 오버레이 파일들을 한 번 읽어 찾습니다.) */
-  var PREVIEW_OVERLAY_FILES = ["overlay-ev.html", "overlay-4man.html", "overlay-8gu.html", "overlay.html", "overlay-event.html"];
+  var PREVIEW_OVERLAY_FILES = ["overlay-ev.html", "overlay-4man.html", "overlay-8gu.html", "overlay-crown151.html", "overlay.html", "overlay-event.html"];
   var overlayIndex = null;
   var overlayScan = null;
 
