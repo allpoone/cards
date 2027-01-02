@@ -72,6 +72,8 @@
   var SB_KEY = "sb_publishable_xXLUpB6ZBqggfyUOUIAZiQ_tySi4MNJ";
   var MAX_ROWS = 200;        // 화면에 유지할 최근 채팅 수
   var BACKUP_POLL_MS = 5000; // 5초 간격 REST 폴링(백업 · Realtime 실패 시) — 2027-01-01: 2초→5초 (egress 절감 · Realtime INSERT 는 즉시 표시)
+  var CLEAR_PROBE_MS = 17000;    // 2027-01-02: DB 가 비워졌는지 초경량 확인 주기(화면에 메시지가 있을 때만 · 0건이면 요청 없음)
+  var DELETE_DEBOUNCE_MS = 250;  // Realtime DELETE 가 몰려올 때(방종 정리) 1회만 확인하도록 묶는 시간
 
   var PALETTE = [
     "#ffd166", "#7ee787", "#79c0ff", "#ff9ac6", "#c297ff",
@@ -86,6 +88,7 @@
   var lastId = 0;           // DB bigserial 최대 id (REST 증분 조회 id=gt.lastId 기준 · 정수만)
   var tempSeq = 0;          // DB id 가 아직 없는 메시지의 임시 정렬 id용
   var autoScroll = true;
+  var epoch = 0;            // clearChat 마다 +1 — 비우기 전에 보낸 조회 응답이 늦게 와도 무시한다
 
   function colorFor(name) {
     var s = String(name || "");
@@ -205,8 +208,10 @@
   var SELECT = "select=id,yt_message_id,author,author_key,message,yt_at,created_at";
 
   function fetchInitial() {
+    var e = epoch;
     return rest("live_chat_messages?" + SELECT + "&order=id.desc&limit=" + MAX_ROWS)
       .then(function (rows) {
+        if (e !== epoch) return; // 비우기 전에 보낸 응답은 버린다
         rows = Array.isArray(rows) ? rows : [];
         rows.sort(function (a, b) { return (Number(a.id) || 0) - (Number(b.id) || 0); });
         for (var i = 0; i < rows.length; i++) addMessage(rows[i]);
@@ -216,11 +221,96 @@
 
   function fetchNew() {
     if (!lastId) return fetchInitial();
+    var e = epoch;
     return rest("live_chat_messages?" + SELECT + "&id=gt." + lastId + "&order=id.asc&limit=" + MAX_ROWS)
       .then(function (rows) {
+        if (e !== epoch) return; // 비우기 전에 보낸 응답은 버린다
         rows = Array.isArray(rows) ? rows : [];
         for (var i = 0; i < rows.length; i++) addMessage(rows[i]);
       });
+  }
+
+  /* ── 자동 비움 — DB(live_chat_messages)가 비워지면 F5 없이 화면을 비운다 ────────
+     · Realtime DELETE: 지운 행은 즉시 빼고, 몰려오는 삭제(방종 정리)는 250ms 묶어 확인 1회.
+     · 폴백(Realtime 끊김 대비): 화면에 메시지가 있을 때만 17초마다 DB 최신·최초 id 1건씩(각 ~15B)만 본다.
+       비었거나 id 가 되돌아갔거나(비운 뒤 재시작) 화면에 남은 가장 오래된 행이 DB 에서 사라졌으면
+       clearChat() 후 fetchInitial(). 화면이 0건이면 이 확인 요청 자체를 하지 않는다(유휴 egress 0). */
+  function clearChat() {
+    epoch += 1;
+    messages = [];
+    seen.clear();
+    lastId = 0;
+    tempSeq = 0;
+    elList.innerHTML = "";
+  }
+
+  function removeMessageById(id) {
+    var n = Number(id);
+    if (!isFinite(n)) return false;
+    for (var i = 0; i < messages.length; i++) {
+      if (messages[i].id !== n) continue;
+      var rec = messages.splice(i, 1)[0];
+      var node = elList.querySelector('[data-id="' + String(rec.id) + '"]');
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+      if (n === lastId) { // 최신 행이 지워졌으면 lastId 를 남은 실제 id 중 최대로 되돌린다
+        var mx = 0;
+        for (var j = 0; j < messages.length; j++) {
+          if (messages[j].id % 1 === 0 && messages[j].id > mx) mx = messages[j].id;
+        }
+        lastId = mx;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  var probeBusy = false;
+  var probeAgain = false;
+  function probeCleared() {
+    if (probeBusy) { probeAgain = true; return; }
+    probeBusy = true;
+    var e = epoch;
+    Promise.all([
+      rest("live_chat_messages?select=id&order=id.desc&limit=1"),
+      rest("live_chat_messages?select=id&order=id.asc&limit=1")
+    ]).then(function (res) {
+      if (e !== epoch) return; // 그 사이 이미 비워졌다
+      var head = Array.isArray(res[0]) ? res[0] : [];
+      var tail = Array.isArray(res[1]) ? res[1] : [];
+      if (!head.length || !tail.length) { // DB 가 비어 있다
+        clearChat();
+        fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ });
+        return;
+      }
+      var maxDb = Number(head[0].id) || 0;
+      var minDb = Number(tail[0].id) || 0;
+      var oldest = 0; // 화면에 남은 것 중 가장 오래된 실제 DB id(임시 id 는 제외)
+      for (var i = 0; i < messages.length; i++) {
+        if (messages[i].id % 1 === 0) { oldest = messages[i].id; break; }
+      }
+      // ① id 가 되돌아갔다(비운 뒤 재시작) ② 화면의 가장 오래된 행보다 DB 최신이 작다
+      // ③ 화면의 가장 오래된 행이 DB 에서 사라졌다(비운 뒤 새 id 로 다시 쌓임)
+      if (maxDb < lastId || (oldest > 0 && minDb > oldest)) {
+        clearChat();
+        fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ });
+      }
+    }).catch(function () { /* 다음 확인 때 재시도 */ })
+      .then(function () {
+        probeBusy = false;
+        if (probeAgain) { probeAgain = false; probeCleared(); }
+      });
+  }
+
+  var deleteTimer = null;
+  function onRowsDeleted(payload) {
+    if (payload && payload.old && payload.old.id !== undefined && payload.old.id !== null) {
+      removeMessageById(payload.old.id);
+    }
+    if (deleteTimer) clearTimeout(deleteTimer);
+    deleteTimer = setTimeout(function () {
+      deleteTimer = null;
+      probeCleared();
+    }, DELETE_DEBOUNCE_MS);
   }
 
   var fetchBusy = false;
@@ -262,6 +352,9 @@
           .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_chat_messages" }, function (payload) {
             if (payload && payload.new) addMessage(payload.new);
           })
+          .on("postgres_changes", { event: "DELETE", schema: "public", table: "live_chat_messages" }, function (payload) {
+            onRowsDeleted(payload);
+          })
           .subscribe(function () { /* 상태 표시 없음 */ });
       } catch (e) { /* Realtime 불가 → 2초 폴링만 */ }
     };
@@ -276,6 +369,10 @@
   /* 시작 */
   fetchInitial().catch(function () { /* 다음 폴링에서 재시도 */ });
   setInterval(tick, BACKUP_POLL_MS);
+  setInterval(function () {
+    if (document.hidden || !messages.length) return; // 화면이 0건이면 확인 요청 없음(유휴 egress 0)
+    probeCleared();
+  }, CLEAR_PROBE_MS);
   startRealtime();
 })();
 </script>

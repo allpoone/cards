@@ -15,6 +15,11 @@ PRISM을 유튜브 연동이 아닌 **Custom RTMP**로 송출할 때 PRISM 화�
 - 최근 200건 표시. 자동 스크롤 기본 ON — 위로 스크롤해 과거 채팅을 보면 멈추고, 다시 맨 아래로 내리면 재개.
 - 채팅이 0건이면 완전히 빈 투명 화면(안내 문구 없음).
 - 게이지 요약(`get_live_chat_summary`)은 쓰지 않는다.
+- **자동 비움 (2027-01-02)**: `live_chat_messages`가 비워지면(방종 정리 등) 새로고침(F5) 없이 화면이 저절로 비워진다.
+  - Realtime `DELETE` 구독: 지워진 행은 즉시 DOM에서 빠지고, 몰려오는 삭제(방종 때 일괄 `delete`)는 250ms 묶어 초경량 확인 1회(`select=id&limit=1`) 후 DB가 비었으면 `clearChat()`.
+  - 폴백(Realtime 끊김 대비): 화면에 메시지가 있을 때만 17초마다 DB 최신·최초 id 1건씩(각 ~15B) 확인 → 비었거나 id가 되돌아갔거나(재시작) 화면의 가장 오래된 행이 DB에서 사라졌으면 `clearChat()` → `fetchInitial()`. 화면이 0건이면 이 확인 요청 자체를 하지 않는다(유휴 egress 0).
+  - `BACKUP_POLL_MS`(5초)·`apo_chat_event_poll`(job 13)·Realtime INSERT 구독·표시 스타일은 변경 없음.
+  - 배포 전에 PRISM에 이미 떠 있던 `chat.html`은 페이지가 캐시돼 있으므로 한 번 새로고침해야 새 코드가 적용된다.
 
 ## 데이터 흐름 (2026-12-22 v27 초저지연 개편)
 ```
