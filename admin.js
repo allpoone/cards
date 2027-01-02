@@ -2266,6 +2266,21 @@
     return key.slice(5) + " (" + REV_WEEKDAY[d.getUTCDay()] + ")";
   }
 
+  /* ── 기간별 매출 [회원별] 탭 라벨 ─────────────────────────
+     실명(닉네임) — 예: 강지훈(므파), 김재환(스타짱), 한재성(후추핑), 조수호(Cho-chef).
+     카카오 가입처럼 아이디가 비어 있어도 닉네임으로 통일해 보여 줍니다(아이디는 쓰지 않음).
+     전역 memberLabelOf(o)와 달리 [회원별] 탭에서만 씁니다. */
+  function revMemberLabelOf(o) {
+    var name = String(o.member_name || o.customer_name || "").trim();
+    var nick = String(o.member_nickname || "").trim();
+    var id = String(o.member_username || "").trim();
+    if (name && nick && name !== nick) return name + "(" + nick + ")";
+    if (name) return name;
+    if (nick) return nick;
+    if (id) return id;
+    return "회원";
+  }
+
   function paintRevModal() {
     if (!$("revModal") || $("revModal").hidden) return;
 
@@ -2299,7 +2314,7 @@
         : ("guest:" + String(o.phone || "") + "|" + String(o.customer_name || ""));
       var me = byMember[mkey] || (byMember[mkey] = {
         label: o.user_id
-          ? (memberLabelOf(o) || String(o.customer_name || "").trim() || "회원")
+          ? revMemberLabelOf(o)
           : "(비회원) " + (String(o.customer_name || "").trim() || "손님"),
         orders: 0, subtotal: 0, total: 0
       });
